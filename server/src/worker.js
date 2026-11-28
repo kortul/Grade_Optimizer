@@ -15,8 +15,8 @@ export class PublicResort extends DurableObject {
     const url=new URL(request.url);
     if(url.pathname==='/status'){
       const origin=request.headers.get('Origin')||'';
-      const localDev=/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(origin);
-      const headers=new Headers({'Cache-Control':'no-store'});
+      let originUrl=null;try{originUrl=new URL(origin);}catch{}
+      const localDev=originUrl?.protocol==='http:'&&['localhost','127.0.0.1'].includes(originUrl.hostname);
       if(origin===ALLOWED_ORIGIN||localDev){
         headers.set('Access-Control-Allow-Origin',origin);
         headers.set('Vary','Origin');
