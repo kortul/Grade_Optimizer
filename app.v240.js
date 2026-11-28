@@ -468,7 +468,8 @@ function createSlopeAnalysisLabel(text, difficulty, kind){
     (SLOPE_ANALYSIS_CSS_COLORS[difficulty]?difficulty:'black');
   element.textContent=String(text??'');
   element.setAttribute('aria-label',String(text??''));
-  const labelColor=SLOPE_ANALYSIS_CSS_COLORS[difficulty]||SLOPE_ANALYSIS_CSS_COLORS.black;
+  const baseLabelColor=SLOPE_ANALYSIS_CSS_COLORS[difficulty]||SLOPE_ANALYSIS_CSS_COLORS.black;
+  const labelColor=kind==='angle'&&difficulty==='blue'?'#205FAE':baseLabelColor;
   element.style.setProperty('--slope-analysis-color',labelColor);
   if(kind==='angle')element.style.setProperty('color',labelColor,'important');
   return new CSS2DObject(element);
