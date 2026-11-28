@@ -568,7 +568,7 @@ function applySlopeAnalysisLayerVisibility(){
 const SLOPE_ANALYSIS_INTERVAL_METERS = 20.0;
 
 const SLOPE_ANALYSIS_LINE_WIDTH_PX = 4.54;
-const SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v2';
+const SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v3';
 const SLOPE_ANALYSIS_ANGLE_LIMITS = {
   green: Math.atan(0.15) * 180 / Math.PI,
   blue: Math.atan(0.25) * 180 / Math.PI,
@@ -719,8 +719,11 @@ function classifySlopeAnalysisRoute(shares){
   const categories=['green','blue','red','black'];
   for(let index=0;index<categories.length-1;index++){
     const harder=categories.slice(index+1);
-    const maximum=Math.max(0,...harder.map(category=>Number(shares[category]||0)));
-    if(maximum<=20.0+1e-9)return categories[index];
+    const harderShare=harder.reduce(
+      (total,category)=>total+Math.max(0,Number(shares[category])||0),
+      0
+    );
+    if(harderShare<=20.0+1e-9)return categories[index];
   }
   return 'black';
 }
