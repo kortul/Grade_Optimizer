@@ -8642,6 +8642,7 @@ async function setSceneMode(mode){
   }
 
   state.mode=mode;
+  applySlopeAnalysisLayerVisibility();
   syncSlopeAnalysisLabelRendererVisibility();
   if(handoffCameraPose)beginModeCameraTransition(handoffCameraPose.position,handoffCameraPose.quaternion);
   if(mode==='skier'){
