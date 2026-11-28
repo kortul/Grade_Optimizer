@@ -397,8 +397,8 @@ assert.ok(entrySource.includes("window.matchMedia('(pointer: coarse) and (max-wi
 assert.ok(entrySource.includes('controls.enableZoom=enabled'), 'mobile overview must support pinch zoom');
 assert.ok(entrySource.includes('function bindMobileStick(')&&entrySource.includes('updateMobileMoveKeys(dx,dy)'), 'virtual movement and look sticks must be wired');
 assert.ok(entrySource.includes('mobileTouch.lookX*0.55*dt')&&entrySource.includes('mobileTouch.lookX*0.8*dt'), 'right mobile stick must drive drone and skier camera direction');
-assert.ok(read('skier-controller.v94.js').toString('utf8').includes('this.touchMode = false')&&read('skier-controller.v94.js').toString('utf8').includes('if(requestPointerLock&&!this.touchMode){'), 'skier Pointer Lock must be disabled on mobile and deferable during async preparation');
-assert.ok(read('drone-controller.v76.js').toString('utf8').includes('this.touchMode=false')&&read('drone-controller.v76.js').toString('utf8').includes('if(!this.touchMode){'), 'drone Pointer Lock must be disabled on mobile');
+assert.ok(read('skier-controller.v106.js').toString('utf8').includes('this.touchMode = false')&&read('skier-controller.v106.js').toString('utf8').includes('if(requestPointerLock&&!this.touchMode){'), 'skier Pointer Lock must be disabled on mobile and deferable during async preparation');
+assert.ok(read('drone-controller.v79.js').toString('utf8').includes('this.touchMode=false')&&read('drone-controller.v79.js').toString('utf8').includes('if(!this.touchMode){'), 'drone Pointer Lock must be disabled on mobile');
 pass('mobile-only 3-mode navigation, touch sticks, action buttons and Pointer Lock-free controls are present');
 
 
@@ -460,8 +460,8 @@ assert.ok(entrySource.includes('emissiveMap:map, emissiveIntensity:forestEmissiv
 assert.ok(entrySource.includes('emissive:0x4d875c, emissiveIntensity:forestEmissiveIntensity'), 'procedural 3D tree foliage must receive daylight-matched fill');
 assert.match(entrySource, /loadSequence=\+\+slopeLoadSequence/, 'stale slope-load guard missing');
 assert.match(entrySource, /if\(document\.hidden\)/, 'background render pause missing');
-assert.ok(entrySource.includes('drone-controller.v76.js'), 'active app must use the current drone controller');
-const droneSource = read('drone-controller.v76.js').toString('utf8');
+assert.ok(entrySource.includes('drone-controller.v79.js'), 'active app must use the current drone controller');
+const droneSource = read('drone-controller.v79.js').toString('utf8');
 assert.ok(droneSource.includes('intersectObject(this.terrain,true)'), 'drone terrain raycast missing');
 assert.ok(droneSource.includes('minimumTerrainClearance=2.5'), 'drone terrain clearance missing');
 assert.ok(droneSource.includes('enforceTerrainClearance(nextPosition)'), 'drone movement collision guard missing');
