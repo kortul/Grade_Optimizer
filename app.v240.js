@@ -488,6 +488,7 @@ function persistSlopeAnalysisLayerSettings(){
 
 function applySlopeAnalysisLayerVisibility(){
   const overview=state.mode==='overview';
+  const rideMode=state.mode==='skier'||state.mode==='drone';
   const root=state.slopeAnalysisGroup;
   const queue1Visible=state.slopeAnalysisQueues.queue1!==false;
   const queue2Visible=state.slopeAnalysisQueues.queue2===true;
@@ -497,7 +498,9 @@ function applySlopeAnalysisLayerVisibility(){
     names:{group:'SlopeAnalysis_Names',visible:state.slopeAnalysisLayers.names!==false}
   };
   if(root){
-    root.visible=overview;
+    // Keep the analysis root alive in ride modes, but show only the thin
+    // colored centerline there; labels and queue previews remain Overview-only.
+    root.visible=overview||rideMode;
     const queue1=root.getObjectByName('SlopeAnalysis_Queue_1');
     const queue2=root.getObjectByName('SlopeAnalysis_Queue_2');
     if(queue1)queue1.visible=overview&&queue1Visible;
@@ -505,14 +508,14 @@ function applySlopeAnalysisLayerVisibility(){
     Object.entries(layerConfig).forEach(([key,config])=>{
       const group=root.getObjectByName(config.group);
       if(!group)return;
-      const layerVisible=overview&&queue1Visible&&config.visible;
+      const layerVisible=(overview||rideMode)&&queue1Visible&&config.visible&&
+        (key==='difficulty'||overview);
       group.visible=layerVisible;
       if(key==='angles'||key==='names'){
         group.traverse(object=>{
           if(object.isCSS2DObject&&object.element){
-            // CSS2D labels are rendered by a separate renderer. Set visibility
-            // on each label as well as its parent group so the names checkbox
-            // always takes effect immediately and remains reversible.
+            // CSS2D labels remain Overview-only; centerline geometry is visible
+            // in both first-person ride modes.
             object.visible=layerVisible;
             object.element.style.opacity=String(state.slopeAnalysisOpacity[key]);
             object.element.style.display=layerVisible?'':'none';
@@ -524,6 +527,7 @@ function applySlopeAnalysisLayerVisibility(){
   }
   state.slopeAnalysisLineMaterials.forEach(material=>{
     material.opacity=state.slopeAnalysisOpacity.difficulty;
+    material.linewidth=rideMode?1.5:SLOPE_ANALYSIS_LINE_WIDTH_PX;
     material.needsUpdate=true;
   });
 
