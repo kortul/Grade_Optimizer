@@ -527,7 +527,7 @@ function applySlopeAnalysisLayerVisibility(){
   }
   state.slopeAnalysisLineMaterials.forEach(material=>{
     material.opacity=state.slopeAnalysisOpacity.difficulty;
-    material.linewidth=rideMode?1.5:SLOPE_ANALYSIS_LINE_WIDTH_PX;
+    material.linewidth=rideMode?1.65:SLOPE_ANALYSIS_LINE_WIDTH_PX;
     material.needsUpdate=true;
   });
 
@@ -567,7 +567,7 @@ function applySlopeAnalysisLayerVisibility(){
 // ---------------------------------------------------------------------------
 const SLOPE_ANALYSIS_INTERVAL_METERS = 20.0;
 
-const SLOPE_ANALYSIS_LINE_WIDTH_PX = 4.125;
+const SLOPE_ANALYSIS_LINE_WIDTH_PX = 4.54;
 const SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v2';
 const SLOPE_ANALYSIS_ANGLE_LIMITS = {
   green: Math.atan(0.15) * 180 / Math.PI,
@@ -852,7 +852,7 @@ function renderSlopeAnalysisOverlays(data){
       const points=section.points;
       for(const point of points){
         if(!Array.isArray(point)||point.length<3)continue;
-        curvePositions.push(Number(point[0]),Number(point[1])+0.22,Number(point[2]));
+        curvePositions.push(Number(point[0]),Number(point[1])+0.08,Number(point[2]));
         curveColors.push(routeColor.r,routeColor.g,routeColor.b);
       }
 
@@ -873,7 +873,7 @@ function renderSlopeAnalysisOverlays(data){
     }
 
     // LineBasicMaterial is effectively limited to 1 px in WebGL. Line2 gives
-    // the difficulty overlay a reliable, screen-space 5.5 px stroke.
+    // the difficulty overlay a reliable, screen-space stroke (4.54 px in Overview, 1.65 px in ride modes).
     if(curvePositions.length>=6){
       const geometry=new LineGeometry();
       geometry.setPositions(curvePositions);
