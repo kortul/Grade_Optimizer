@@ -97,11 +97,11 @@ jobs:
           node --input-type=module --check < render-performance.v1.js
           node --input-type=module --check < weather-system.v9.js
           node --input-type=module --check < slope-label-index.v1.js
-          node --input-type=module --check < skier-controller.v104.js
+          node --input-type=module --check < skier-controller.v106.js
           node --input-type=module --check < skier-terrain-contact.v4.js
           node --input-type=module --check < skier-view-presentation.v1.js
           node --input-type=module --check < multiplayer.v11.js
-          node --input-type=module --check < drone-controller.v76.js
+          node --input-type=module --check < drone-controller.v79.js
       - name: Check standalone WebGPU lab modules
         run: |
           node --input-type=module --check < alpine-lab.v1.js
