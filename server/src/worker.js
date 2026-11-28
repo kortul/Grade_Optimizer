@@ -49,7 +49,7 @@ export class PublicResort extends DurableObject {
       id:requestedClientId||crypto.randomUUID(),clientId:requestedClientId,slot,name:'',state:null,lastSeen:Date.now(),
       rateStart:Date.now(),rateCount:0,acceptedStates:0,rejectedStates:0,stateMessagesReceived:0,
       lastStateAt:0,lastStateSeq:0,lastStateRejectReason:'',lastMessageAt:0,
-      peerCount:0,lastBroadcastPeers:0,broadcastAttempts:0,left:false
+      peerCount:0,lastBroadcastPeers:0,broadcastAttempts:0,droppedBroadcasts:0,lastRecipientBufferedBytes:0,maxRecipientBufferedBytes:0,lastRecipientBufferDropAt:0,left:false
     });
     return new Response(null,{status:101,webSocket:client});
   }
@@ -148,7 +148,9 @@ export class PublicResort extends DurableObject {
         peerCount:peers.length,
         broadcastPeers:Number(player.lastBroadcastPeers)||0,
         broadcastAttempts:Number(player.broadcastAttempts)||0,
-        droppedBroadcasts:Number(player.droppedBroadcasts)||0
+        droppedBroadcasts:Number(player.droppedBroadcasts)||0,
+        lastRecipientBufferedBytes:Number(player.lastRecipientBufferedBytes)||0,
+        maxRecipientBufferedBytes:Number(player.maxRecipientBufferedBytes)||0
       });
       return;
     }
@@ -281,11 +283,19 @@ export class PublicResort extends DurableObject {
     player.lastBroadcastPeers=recipients.length;
     player.broadcastAttempts=(Number(player.broadcastAttempts)||0)+1;
     const packet={t:'state',seq:msg.seq,player:this.publicPlayer(player)};
-    socket.serializeAttachment(player);
     for(const entry of recipients){
-      if((Number(entry.socket.bufferedAmount)||0)>MAX_STATE_BUFFERED_BYTES){player.droppedBroadcasts=(Number(player.droppedBroadcasts)||0)+1;continue;}
+      const bufferedBytes=Number(entry.socket.bufferedAmount)||0;
+      player.lastRecipientBufferedBytes=bufferedBytes;
+      player.maxRecipientBufferedBytes=Math.max(Number(player.maxRecipientBufferedBytes)||0,bufferedBytes);
+      if(bufferedBytes>MAX_STATE_BUFFERED_BYTES){
+        player.droppedBroadcasts=(Number(player.droppedBroadcasts)||0)+1;
+        player.lastRecipientBufferDropAt=now;
+        continue;
+      }
       this.send(entry.socket,packet);
     }
+    // Persist after the loop so drop counters and recipient-buffer metrics are not lost.
+    socket.serializeAttachment(player);
   }
 
   async clearMarkersForPlayer(playerId){
