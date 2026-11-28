@@ -943,17 +943,34 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
 
   const maxDistanceSquared=maxDistance*maxDistance;
   const keepDistance=maxDistance*1.06,keepDistanceSquared=keepDistance*keepDistance;
+  const angleLabelScaleForDistanceSquared=distanceSquared=>{
+    const distanceRatio=Math.max(0,Math.min(1,Math.sqrt(distanceSquared)/maxDistance));
+    return (1.25-0.5*distanceRatio).toFixed(3);
+  };
   for(const record of [...slopeAnalysisActiveAngleLabels]){
     const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
-    if(x*x+y*y+z*z>keepDistanceSquared)removeRecord(record);
+    const distanceSquared=x*x+y*y+z*z;
+    if(distanceSquared>keepDistanceSquared){
+      removeRecord(record);
+      continue;
+    }
+    record.marker?.element?.style.setProperty(
+      '--slope-analysis-angle-scale',
+      angleLabelScaleForDistanceSquared(distanceSquared)
+    );
   }
   forEachSlopeAngleSpatialCandidate(slopeAnalysisAngleLabelIndex,cameraX,cameraZ,maxDistance,record=>{
     if(record.marker)return;
     const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
-    if(x*x+y*y+z*z>maxDistanceSquared)return;
+    const distanceSquared=x*x+y*y+z*z;
+    if(distanceSquared>maxDistanceSquared)return;
     const marker=createSlopeAnalysisLabel(record.text,record.difficulty,'angle');
     marker.position.set(record.x,record.y,record.z);
     marker.element.style.opacity=String(state.slopeAnalysisOpacity.angles);
+    marker.element.style.setProperty(
+      '--slope-analysis-angle-scale',
+      angleLabelScaleForDistanceSquared(distanceSquared)
+    );
     group.add(marker);
     record.marker=marker;
     slopeAnalysisActiveAngleLabels.add(record);
