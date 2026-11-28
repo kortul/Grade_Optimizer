@@ -883,7 +883,7 @@ function renderSlopeAnalysisOverlays(data){
         linewidth:SLOPE_ANALYSIS_LINE_WIDTH_PX,
         transparent:true,
         opacity:state.slopeAnalysisOpacity.difficulty,
-        depthTest:false,
+        depthTest:true,
         toneMapped:false
       });
       material.resolution.set(Math.max(1,view.clientWidth),Math.max(1,view.clientHeight));
