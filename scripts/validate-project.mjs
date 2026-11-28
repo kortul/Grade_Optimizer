@@ -80,7 +80,7 @@ assert.ok(html.includes('#view > .slope-label-renderer{z-index:4;pointer-events:
 for(const menuClass of ['optimizer-open','editor-open','weather-open','slope-layers-open','material-library-open']){
   assert.ok(!html.includes('#app.'+menuClass+' #view > .slope-label-renderer'),'opening '+menuClass+' must not hide the full slope-label renderer');
 }
-assert.ok(html.includes('app.v228.js')&&!html.includes('app.v209.js'),'HTML must activate the current v227 release');
+assert.ok(html.includes(entryPath)&&!html.includes('app.v209.js'),'HTML must activate the current versioned application release');
 pass('fast spatial-index slope-label culling and menu-safe label visibility are present');
 const fenceSelectorSource=read('safety-fences.v9.js').toString('utf8');
 assert.ok(fenceSelectorSource.includes("new Set(['A','B','C','G','U','T','H'])"),'safety-fence selector must include the C piste group');
