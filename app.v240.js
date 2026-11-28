@@ -503,7 +503,7 @@ function applySlopeAnalysisLayerVisibility(){
     root.visible=overview||rideMode;
     const queue1=root.getObjectByName('SlopeAnalysis_Queue_1');
     const queue2=root.getObjectByName('SlopeAnalysis_Queue_2');
-    if(queue1)queue1.visible=overview&&queue1Visible;
+    if(queue1)queue1.visible=(overview||rideMode)&&queue1Visible;
     if(queue2)queue2.visible=overview&&queue2Visible;
     Object.entries(layerConfig).forEach(([key,config])=>{
       const group=root.getObjectByName(config.group);
@@ -532,7 +532,7 @@ function applySlopeAnalysisLayerVisibility(){
   });
 
   // The layers button and its panel are available in Overview, Skier and Drone.
-  // The actual analysis geometry remains Overview-only, as before.
+  // Only the colored difficulty centerline is shown in Skier and Drone; labels and queue previews stay Overview-only.
   const toggle=document.getElementById('slopeLayersToggle');
   if(toggle)toggle.hidden=false;
   ['angles','difficulty','names'].forEach(key=>{
