@@ -25,7 +25,27 @@ export class PublicResort extends DurableObject {
       }
       if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
       if(request.method!=='GET')return new Response('Method not allowed',{status:405,headers});
-      return Response.json({online:this.activeSockets().filter(entry=>entry.player.name).length,maxPlayers:MAX_PLAYERS,serverTime:Date.now()},{headers});
+      const players=this.activeSockets().filter(entry=>entry.player.name);
+      const requestedClientId=sanitizeClientId(url.searchParams.get('clientId'));
+      const match=requestedClientId?players.find(entry=>entry.player.clientId===requestedClientId):null;
+      const player=match?.player||null;
+      const now=Date.now();
+      const age=value=>Number(value)>0?Math.max(0,now-Number(value)):null;
+      const self=player?{
+        idSuffix:String(player.id||'').slice(-8),
+        lastSeenAgeMs:age(player.lastSeen),
+        lastMessageAgeMs:age(player.lastMessageAt),
+        lastPingAgeMs:age(player.lastPingAt),
+        pingCount:Number(player.pingCount)||0,
+        lastStateAgeMs:age(player.lastStateAt),
+        stateMessagesReceived:Number(player.stateMessagesReceived)||0,
+        acceptedStates:Number(player.acceptedStates)||0,
+        rejectedStates:Number(player.rejectedStates)||0,
+        lastStateSeq:Number(player.lastStateSeq)||0,
+        rateCount:Number(player.rateCount)||0,
+        lastStateRejectReason:String(player.lastStateRejectReason||'')
+      }:null;
+      return Response.json({online:players.length,maxPlayers:MAX_PLAYERS,serverTime:now,clientFound:!!player,self},{headers});
     }
     if(url.pathname!=='/ws')return new Response('Not found',{status:404});
     if(request.headers.get('Upgrade')!=='websocket')return new Response('WebSocket upgrade required',{status:426,headers:{Upgrade:'websocket'}});
@@ -58,7 +78,7 @@ export class PublicResort extends DurableObject {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({
       id:requestedClientId||crypto.randomUUID(),clientId:requestedClientId,slot,name:'',state:null,lastSeen:Date.now(),
-      rateStart:Date.now(),rateCount:0,acceptedStates:0,rejectedStates:0,stateMessagesReceived:0,
+      rateStart:Date.now(),rateCount:0,acceptedStates:0,rejectedStates:0,stateMessagesReceived:0,pingCount:0,lastPingAt:0,
       lastStateAt:0,lastStateSeq:0,lastStateRejectReason:'',lastMessageAt:0,
       peerCount:0,lastBroadcastPeers:0,broadcastAttempts:0,droppedBroadcasts:0,lastRecipientBufferedBytes:0,maxRecipientBufferedBytes:0,lastRecipientBufferDropAt:0,left:false
     });
@@ -143,7 +163,7 @@ export class PublicResort extends DurableObject {
     if(!msg||typeof msg!=='object'||Array.isArray(msg))return;
 
     if(msg.t==='ping'){
-      player.lastSeen=now;player.lastMessageAt=now;
+      player.lastSeen=now;player.lastMessageAt=now;player.lastPingAt=now;player.pingCount=(Number(player.pingCount)||0)+1;
       const peers=this.activeSockets().filter(entry=>entry.socket!==socket&&entry.player.name);
       player.peerCount=peers.length;
       socket.serializeAttachment(player);
