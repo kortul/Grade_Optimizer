@@ -407,7 +407,7 @@ export class ResortMultiplayer {
     try{
       const url=new URL(this.endpoint);
       url.protocol=url.protocol==='ws:'?'http:':'https:';
-      url.pathname=url.pathname.replace(/\\/ws$/i,'/status');
+      url.pathname=url.pathname.toLowerCase().endsWith('/ws')?url.pathname.slice(0,-3)+'/status':'/status';
       url.search='';
       const response=await fetch(url.toString(),{method:'GET',cache:'no-store',mode:'cors',signal:controller.signal});
       let payload=null;
