@@ -84,10 +84,10 @@ assert.ok(html.includes(entryPath)&&!html.includes('app.v209.js'),'HTML must act
 pass('fast spatial-index slope-label culling and menu-safe label visibility are present');
 const fenceSelectorSource=read('safety-fences.v9.js').toString('utf8');
 assert.ok(fenceSelectorSource.includes("new Set(['A','B','C','G','U','T','H'])"),'safety-fence selector must include the C piste group');
-assert.ok(entrySource.includes('function getSafetyFenceCenterlineRecords()')&&entrySource.includes('selectPisteSafetyFenceCurves')&&entrySource.includes('./safety-fences.v9.js?v=9'),'safety fences must use all A/B/C/G/U/T/H piste centerlines and the Stage1 surface sampler');
+assert.ok(entrySource.includes('function getSafetyFenceCenterlineRecords()')&&entrySource.includes('selectPisteSafetyFenceCurves')&&entrySource.includes('./safety-fences.v9.js?v=10'),'safety fences must use all A/B/C/G/U/T/H piste centerlines and the Stage1 surface sampler');
 assert.ok(entrySource.includes('isPreferredStageOneSkierSlopeAsset(asset)')&&entrySource.includes('state.safetyFenceAnalysisFootprint=null')&&entrySource.includes('curve.points.length>=2'),'fence source selection must use Stage1 plus valid named A/B/C/G/U/T/H piste centerlines, not arbitrary slope meshes');
 assert.ok(entrySource.includes('schedulePisteSafetyFenceBuild()')&&entrySource.includes('findCenterlineSafetyFencePlacements')&&entrySource.includes("for(const kind of ['slopes','angled'])"),'A/B/C/G/U/T/H piste safety fences must be traced against Stage1 material surfaces');
-assert.ok(entrySource.includes('buildSafetyFenceGroup')&&entrySource.includes('./safety-fences.v9.js?v=9'),'A/B/C/G/U/T/H panels must preserve the fixed v221 inset and delete sections whose full base span is unsupported');
+assert.ok(entrySource.includes('buildSafetyFenceGroup')&&entrySource.includes('./safety-fences.v9.js?v=10'),'A/B/C/G/U/T/H panels must preserve the fixed v221 inset and delete sections whose full base span is unsupported');
 assert.ok(entrySource.includes("function shouldRenderSafetyFences()")&&entrySource.includes("state.mode==='skier'||state.mode==='drone'"),'fence meshes must render only in skier and drone modes');
 assert.ok(entrySource.includes("function updateModeSwitcher(){")&&entrySource.includes("syncSafetyFenceModeVisibility();"),'every successful or fallback mode transition must resync fence visibility');
 assert.ok(entrySource.includes("visible:shouldRenderSafetyFences()"),'newly built fence groups must inherit the active mode visibility');
