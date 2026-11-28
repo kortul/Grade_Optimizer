@@ -13,8 +13,18 @@ export class PublicResort extends DurableObject {
 
   async fetch(request){
     const url=new URL(request.url);
-    if(url.pathname==='/status'&&request.method==='GET'){
-      return Response.json({online:this.activeSockets().filter(entry=>entry.player.name).length,maxPlayers:MAX_PLAYERS});
+    if(url.pathname==='/status'){
+      const origin=request.headers.get('Origin')||'';
+      const localDev=/^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(origin);
+      const headers=new Headers({'Cache-Control':'no-store'});
+      if(origin===ALLOWED_ORIGIN||localDev){
+        headers.set('Access-Control-Allow-Origin',origin);
+        headers.set('Vary','Origin');
+        headers.set('Access-Control-Allow-Methods','GET, OPTIONS');
+      }
+      if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
+      if(request.method!=='GET')return new Response('Method not allowed',{status:405,headers});
+      return Response.json({online:this.activeSockets().filter(entry=>entry.player.name).length,maxPlayers:MAX_PLAYERS,serverTime:Date.now()},{headers});
     }
     if(url.pathname!=='/ws')return new Response('Not found',{status:404});
     if(request.headers.get('Upgrade')!=='websocket')return new Response('WebSocket upgrade required',{status:426,headers:{Upgrade:'websocket'}});
