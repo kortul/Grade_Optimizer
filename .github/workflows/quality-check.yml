@@ -81,6 +81,7 @@ jobs:
           node --input-type=module --check < app.v226.js
           node --input-type=module --check < app.v227.js
           node --input-type=module --check < app.v228.js
+          node --input-type=module --check < app.v242.js
           node --input-type=module --check < app.v236.js
           node --input-type=module --check < app.v237.js
           node --input-type=module --check < safety-fences.v1.js
