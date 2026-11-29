@@ -26,6 +26,9 @@ assert.ok(existsSync(resolve(root, entryPath)), 'active module does not exist: '
 pass('active entrypoint exists: ' + entryPath);
 assert.ok(entrySource.includes('function collectImportedAssetDiagnostics')&&entrySource.includes('importedAssets:collectImportedAssetDiagnostics()'),'runtime diagnostics must expose the actual loaded model path and mesh counts');
 const stageOneGroupSource=read('stage-one-material-groups.v1.js').toString('utf8');
+const stageOneShadowSource=read('stage-one-shadow-proxies.v1.js').toString('utf8');
+assert.ok(stageOneShadowSource.includes('selectStageOneEmbankmentShadowGroups')&&stageOneShadowSource.includes('classifySurfaceKind(material) === \'angled\''),'Stage1 shadow selector must isolate angled embankment material groups');
+assert.ok(entrySource.includes('./stage-one-shadow-proxies.v1.js'),'active app must use the tested Stage1 shadow selector');
 assert.ok(entrySource.includes("import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';")&&entrySource.includes('compactStageOneMaterialGroups(THREE,object)')&&entrySource.includes('Stage1 material groups compacted'),'Stage1 FBX parsing must compact repeated groups by material before render and GLB export');
 assert.ok(entrySource.includes('preferredFbxPath')&&entrySource.includes('canonical FBX'),'remote Stage1 must prefer the canonical FBX over the legacy many-primitive GLB');
 assert.ok(stageOneGroupSource.includes('originalGroups')&&stageOneGroupSource.includes('compactGeometry.addGroup')&&stageOneGroupSource.includes('trianglesPreserved'),'Stage1 compaction must retain material ranges and preserve every source triangle');
@@ -33,7 +36,7 @@ pass('Stage1 source FBX selection and geometry-group compaction are present');
 const renderPerformanceSource=read('render-performance.v1.js').toString('utf8');
 assert.ok(renderPerformanceSource.includes('performanceProfileActive ? profileMaximum : maximum')&&renderPerformanceSource.includes('frameIntervalsMs.length < 5'),'render performance helpers must cap skier resolution and reject undersampled rolling FPS');
 pass('skier viewport-resolution cap, rolling FPS sampling and scene draw diagnostics are present');
-const weatherV8Source=read('weather-system.v11.js').toString('utf8');
+const weatherV8Source=read('weather-system.v13.js').toString('utf8');
 assert.ok(existsSync(resolve(root,'assets/cloud-atlas.v1.svg')),'AI cloud atlas asset is missing');
 assert.ok(weatherV8Source.includes('cloud-atlas.v1.svg')&&weatherV8Source.includes('cloudMaterials'),'AI cloud atlas is not used');
 assert.ok(weatherV8Source.includes('CLOUD_VOLUME_FRAGMENT_SHADER')&&weatherV8Source.includes('GROUND_FOG_FRAGMENT_SHADER')&&weatherV8Source.includes('setSceneReady(ready)'),'volumetric cloud/fog shaders are missing');
@@ -44,7 +47,7 @@ assert.ok(weatherV8Source.includes('shadowDensity')&&weatherV8Source.includes('u
 assert.ok(weatherV8Source.includes('shadowA=mix(broad,detail,0.32)')&&weatherV8Source.includes('shadowB=mix(detail,erosion,0.46)')&&!weatherV8Source.includes('float shadowA=noise2('),'cloud self-shading must reuse existing noise samples and avoid two redundant procedural-noise lookups');
 assert.ok(weatherV8Source.includes('this.sunGlow.scale.set(1760, 1760, 1)')&&weatherV8Source.includes('this.sunGlow.scale.setScalar(1640+twilight*1240+(1-sunStrength)*160)'),'sun disc sprite must be exactly twice its previous size');
 assert.ok(weatherV8Source.includes('createNightSky()')&&weatherV8Source.includes('GO_StarField')&&weatherV8Source.includes('GO_Moon')&&weatherV8Source.includes('this.cameraWeatherRig.add(this.moon)')&&weatherV8Source.includes('this.cameraWeatherRig.add(this.stars)')&&weatherV8Source.includes('const moonDepth=8500'),'night sky must display a view-following moon and star dome');
-assert.ok(entrySource.includes('./weather-system.v11.js')&&entrySource.includes('setVolumetrics')&&entrySource.includes('weatherSystem.setSceneReady(false)')&&entrySource.includes('weatherSystem.setSceneReady(!!state.root)'),'app must import the volumetric weather system');
+assert.ok(entrySource.includes('./weather-system.v13.js')&&entrySource.includes('setVolumetrics')&&entrySource.includes('weatherSystem.setSceneReady(false)')&&entrySource.includes('weatherSystem.setSceneReady(!!state.root)'),'app must import the volumetric weather system');
 assert.ok(html.includes('id="weatherVolumetrics"')&&html.includes('id="sceneVolumetrics"'),'volumetric toggle UI is missing');
 assert.ok(html.includes('id="timeOfDay" type="range" min="0" max="24"'),'time slider must span 24 hours');
 pass('AI cloud atlas, volume shaders, god rays, stars, moon, 24h time and toggle UI are present');
@@ -276,7 +279,7 @@ pass('all static DOM lookups resolve (' + new Set(staticDomRefs).size + ')');
 
 const localImports = [...entrySource.matchAll(/from\s+["'](\.[^"']+)["']/g)]
   .map(m => m[1].split(/[?#]/, 1)[0]);
-assert.ok(entrySource.includes('weather-system.v11.js'), 'active app must use the optimised atmospheric weather engine');
+assert.ok(entrySource.includes('weather-system.v13.js'), 'active app must use the optimised atmospheric weather engine');
 const mayaExporterSource = read('maya/grade_optimizer_exporter.py').toString('utf8');
 assert.ok(mayaExporterSource.includes('def _inspect_git_worktree(repo):')&&mayaExporterSource.includes('"--show-toplevel"'), 'Maya exporter must verify the selected Git working tree');
 assert.ok(
@@ -302,7 +305,7 @@ assert.ok(entrySource.includes("const FORCE_REMOTE_PROJECT=WORKSPACE_QUERY.get('
 assert.ok(entrySource.includes('if(!FORCE_REMOTE_PROJECT)') && entrySource.includes('Локальный черновик браузера оставлен без изменений.'), 'forced GitHub load must preserve unsynced browser backup');
 assert.ok(entrySource.includes('const geometryBounds=new THREE.Box3().setFromObject(root)') && entrySource.includes('if(!visibleMeshCount)'), 'FBX loader must validate actual nonempty and visible geometry');
 pass('published project bypass and imported FBX geometry diagnostics are present');
-const weatherSource = read('weather-system.v11.js').toString('utf8');
+const weatherSource = read('weather-system.v13.js').toString('utf8');
 assert.ok(weatherSource.includes("this.cameraWeatherRig = new THREE.Group()"), 'weather camera-follow scene root missing');
 assert.ok(weatherSource.includes('this.scene.add(this.cameraWeatherRig)'), 'camera-follow weather layer must belong to the renderable scene graph');
 assert.ok(weatherSource.includes('this.cameraWeatherRig.add(this.snow)')&&weatherSource.includes('this.cameraWeatherRig.add(this.streaks)'), 'snow and wind streaks must be children of the renderable camera-follow root');
@@ -950,7 +953,7 @@ assert.ok(entrySource.includes('resolveRendererPixelRatio')&&entrySource.include
 assert.ok(entrySource.includes("import { CameraOptics } from './camera-optics.v3.js'")&&entrySource.includes('postProcessingPixelRatio:cameraOptics.qualityPixelRatio()'),'post-processing targets must use the same FHD cap');
 assert.ok(entrySource.includes('syncSunShadowCoverage(now)')&&entrySource.includes('shadowHalfSpanMeters:activeShadowHalfSpan')&&entrySource.includes('sunCastsShadows:!!sun.castShadow')&&entrySource.includes('const halfSpan=THREE.MathUtils.clamp((viewDistance||1100)*0.68,700,2400);'),'directional shadow coverage must follow the active camera and report its current state');
 assert.ok(entrySource.includes('m.castShadow=false; m.receiveShadow=false; m.frustumCulled=false; forest.add(m);')&&entrySource.includes('mesh.castShadow=false;')&&entrySource.includes('mesh.name=\'Pine_Billboard_Impostors\''),'all procedural tree LODs must remain non-casters');
-assert.ok(entrySource.includes('sun.shadow.normalBias = 0.018;')&&entrySource.includes('sun.shadow.bias = -0.00004;')&&entrySource.includes('configureImportedShadowMeshes(root,{doubleSided:stageOneShadowAsset})'),'Stage1 must cast two-sided shadows with a low terrain-safe normal bias');
+assert.ok(entrySource.includes('sun.shadow.normalBias = 0.018;')&&entrySource.includes('sun.shadow.bias = -0.00004;')&&entrySource.includes('selectStageOneEmbankmentShadowGroups')&&entrySource.includes('object.castShadow=false;')&&entrySource.includes('proxy.castShadow=true;')&&entrySource.includes('casterSource:'AngledSlopes-only''),'only angled embankment faces may cast Stage1 shadows; thin Slopes surfaces stay non-casters');
 assert.ok(entrySource.includes('resolveMaxResolutionPixelRatio')&&entrySource.includes('resolveViewportPixelRatio(width,height,!!skierPerformanceRestore)')&&entrySource.includes('runtimePerformance.rafIntervalMs')&&entrySource.includes('calculateRollingFps')&&entrySource.includes('collectRenderSceneBreakdown()'),'FHD skier resolution profile must survive viewport resize; frame timing must use rolling rAF intervals; per-scene draw diagnostics must be exposed');
 assert.ok(entrySource.includes('renderer.info.autoReset = false')&&entrySource.includes('runtimePerformance.weatherUpdateMs')&&entrySource.includes('runtimePerformance.forestUpdateMs')&&entrySource.includes('runtimePerformance.opticsMs')&&entrySource.includes('runtimePerformance.drawCalls')&&entrySource.includes('renderPipeline:') ,'frame profiler must expose update, render, draw-call and pipeline diagnostics');
 assert.ok(entrySource.includes('const RENDER_FPS_LIMIT=60')&&entrySource.includes('RENDER_FRAME_INTERVAL_MS=1000/RENDER_FPS_LIMIT')&&entrySource.includes('if(now<nextRenderDeadline)')&&entrySource.includes('nextRenderDeadline=now+RENDER_FRAME_INTERVAL_MS'),'main render/update loop must be capped at 60 FPS without catch-up bursts');
