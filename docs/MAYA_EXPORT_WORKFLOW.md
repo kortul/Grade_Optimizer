@@ -24,7 +24,7 @@ The operation preserves each matched record's stable ID while updating its Maya 
 The regular **ЭКСПОРТИРОВАТЬ КРИВЫЕ СКЛОНОВ** action also reads this hierarchy for new and changed curves. If the projected-output hierarchy is flat, the transform's stored Maya queue/group attributes are used; an existing manifest queue remains the fallback for ordinary curves with no projection metadata. All curves are prepared before the manifest is written once atomically. A missing name, duplicate selected name, ambiguous manifest name, or sampling error aborts batch replacement without a partial manifest update. It does not create new slope records; it replaces existing entries only.
 
 
-The optional collapsible Maya metadata panel applies ready-made object presets to selected nodes. Presets set only Role and standard Tags; custom Role and extra Tags remain available in a collapsed advanced subsection. Collision and Forest blocker can be configured in the Web Editor's Outliner Inspector, on the individual node that needs them. The editor stores these flags in `nodeMetadata` in `clients/<slug>/scene.json`.
+The Maya Exporter UI is focused on three workflows: slope centerlines, scene FBX / GLB models, and Toro Survey tree markers. The former object-metadata panel has been removed; existing scene metadata is still preserved by the scene manifest and can be managed in the Web Editor.
 
 The FBX contains hierarchy, transforms, geometry and supported material assignments. Semantic metadata is written to the client scene manifest rather than relying on arbitrary custom Maya attributes to survive FBX export.
 
