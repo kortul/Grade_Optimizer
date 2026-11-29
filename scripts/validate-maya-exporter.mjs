@@ -15,7 +15,7 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.9.6"'), 'Maya exporter must be 0.9.6');
+assert.ok(maya.includes('VERSION = "0.9.7"'), 'Maya exporter must be 0.9.6');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
@@ -32,7 +32,7 @@ assert.ok(maya.includes('def _slope_points_cm_to_meters('), 'Maya raw curve expo
 assert.ok(maya.includes('def export_slope_centerlines(*_):'), 'Maya centerline geometry export handler is missing');
 assert.ok(maya.includes('def _slope_curve_digest(') && maya.includes('sourceDigest'), 'Maya curve export must cache raw geometry by curve fingerprint');
 
-assert.ok(maya.includes('ЭКСПОРТ ЦЕНТРАЛЬНЫХ ЛИНИЙ СКЛОНОВ') && maya.includes('ЭКСПОРТИРОВАТЬ КРИВЫЕ СКЛОНОВ'), 'Maya exporter UI must expose raw centerline geometry export');
+assert.ok(maya.includes('01  ·  ЦЕНТРАЛЬНЫЕ ЛИНИИ СКЛОНОВ') && maya.includes('ЭКСПОРТИРОВАТЬ / СИНХРОНИЗИРОВАТЬ КРИВЫЕ'), 'Maya exporter UI must expose raw centerline geometry export');
 assert.ok(maya.includes('manifest["slopeCurves"]') && maya.includes('"coordinateSystem": "project-world"') && maya.includes('"worldFrame": "maya-working-world"') && maya.includes('"units": "meters"'), 'Maya must store raw curve geometry in Maya working-world metres');
 assert.ok(maya.includes('"coordinateFrame": "maya-working-world-v2"') && maya.includes('"coordinateFrameVersion": 2'), 'Maya curve digest and manifest must version the corrected working-world coordinate frame');
 assert.ok(maya.includes('curve_fn.getPointAtParam(parameter, om2.MSpace.kWorld)') && maya.includes('return _slope_points_cm_to_meters(sampled)'), 'Slope centerlines must retain the full Maya world transform and only convert API centimetres to metres');
@@ -146,8 +146,16 @@ assert.ok(maya.includes('"sourceKey": source_key') && maya.includes('"qgis_geome
 assert.ok(maya.includes('marker_geometry = "point-locator"') && maya.includes('"positionMeaning": position_meaning'), 'point-only marker exports must be identified as point locators without a fabricated radius');
 assert.ok(maya.includes('WINDOW + "_tree_marker_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ПОЛНЫЙ НАБОР ТОЧЕК / КРУЖКОВ'), 'Maya UI must expose point and circle tree marker export');
 assert.ok(maya.includes('collapsable=True, collapse=True'), 'Maya exporter categories must be collapsible');
+assert.ok(maya.includes('WINDOW + "_asset_frame"') &&
+          maya.includes('WINDOW + "_project_frame"') &&
+          maya.includes('ДОБАВИТЬ НОВУЮ МОДЕЛЬ'),
+          'Maya exporter must use the consolidated project and scene-asset UI sections');
+assert.ok(!maya.includes('Дополнительно · Разметка объектов') &&
+          !maya.includes('WINDOW + "_preset"') &&
+          !maya.includes('def apply_metadata_to_selection('),
+          'obsolete object-metadata panel must be removed from the Maya UI');
 console.log('✓ Maya exporter: single and batch slope-curve replacement by unique Maya names');
-console.log('✓ Maya exporter 0.9.6: Outliner queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
+console.log('✓ Maya exporter 0.9.7: streamlined UI, queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
 console.log('✓ Toro survey: closed NURBS circles and QGIS point Locators export as project-world tree positions');
 console.log('✓ Stage1: 22 selected meshes, valid FBX / manifest pair, inverse Bridge metadata');
 console.log('✓ Canonical Terrain: existing working-world FBX retained unchanged');
