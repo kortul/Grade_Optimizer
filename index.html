@@ -1210,17 +1210,18 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 
 <div id="weatherPanel" role="region" aria-label="Настройки погоды">
   <div class="weather-head">
-    <div><strong>ПОГОДА И АТМОСФЕРА</strong><small>Облачность, осадки, ветер и сопротивление снега</small></div>
+    <div><strong>ПОГОДА И АТМОСФЕРА</strong><small>Облачность, солнце, снегопад и ветер</small></div>
     <button id="weatherClose" type="button" aria-label="Закрыть погоду">×</button>
   </div>
   <div class="weather-preset-grid" role="group" aria-label="Погодные пресеты">
-    <button class="weather-preset active" data-weather-preset="light" type="button">☀ Лёгкие облака</button>
-    <button class="weather-preset" data-weather-preset="clear" type="button">☀ Без облаков</button>
-    <button class="weather-preset" data-weather-preset="partly" type="button">🌤 Переменная</button>
-    <button class="weather-preset" data-weather-preset="cloudy" type="button">☁ Облачно</button>
-    <button class="weather-preset" data-weather-preset="overcast" type="button">🌥 Пасмурно</button>
+    <button class="weather-preset" data-weather-preset="clear" type="button">☀ Ясно</button>
+    <button class="weather-preset active" data-weather-preset="light" type="button">🌤 Лёгкая облачность</button>
     <button class="weather-preset" data-weather-preset="snow" type="button">❄ Снегопад</button>
     <button class="weather-preset" data-weather-preset="blizzard" type="button">🌨 Метель</button>
+  </div>
+  <div class="weather-control">
+    <label for="weatherSunIntensity">Сила солнца <strong id="weatherSunIntensityValue">100%</strong></label>
+    <input id="weatherSunIntensity" type="range" min="0" max="300" step="1" value="100"/>
   </div>
   <div class="weather-control">
     <label for="weatherClouds">Облачность <strong id="weatherCloudsValue">0%</strong></label>
@@ -2001,7 +2002,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v243.js?v=258"></script>
+<script type="module" src="./app.v244.js?v=259"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2063,7 +2064,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v243.js?v=258"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v244.js?v=259"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">
