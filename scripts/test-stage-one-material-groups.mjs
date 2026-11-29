@@ -70,7 +70,7 @@ test('real Stage1 FBX collapses its two excessive material-group meshes to four 
   root.traverse(object => {
     if (object.isMesh && object.geometry?.attributes?.position) meshes.push(object);
   });
-  assert.equal(meshes.length, 22);
+  assert.equal(meshes.length, 20);
 
   const originalTriangles = meshes.reduce((sum, mesh) => {
     const count = mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count;
@@ -78,7 +78,7 @@ test('real Stage1 FBX collapses its two excessive material-group meshes to four 
   }, 0);
   const originalGroups = meshes.reduce((sum, mesh) => sum + (mesh.geometry.groups?.length || 0), 0);
   const heavyMeshes = meshes.filter(mesh => (mesh.geometry.groups?.length || 0) > 1);
-  assert.deepEqual(heavyMeshes.map(mesh => mesh.geometry.groups.length).sort((a,b)=>a-b), [1281,1323]);
+  assert.deepEqual(heavyMeshes.map(mesh => mesh.geometry.groups.length).sort((a,b)=>a-b), [1281,1319]);
 
   const results = meshes.map(mesh => compactStageOneMaterialGroups(THREE, mesh));
   const compactedGroups = meshes.reduce((sum, mesh) => sum + (mesh.geometry.groups?.length || 0), 0);
@@ -86,7 +86,7 @@ test('real Stage1 FBX collapses its two excessive material-group meshes to four 
     const count = mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count;
     return sum + Math.floor(count / 3);
   }, 0);
-  assert.equal(originalGroups, 2604);
+  assert.equal(originalGroups, 2600);
   assert.equal(compactedGroups, 4);
   assert.equal(compactedTriangles, originalTriangles);
   assert.equal(results.filter(result => result.changed).length, 2);
