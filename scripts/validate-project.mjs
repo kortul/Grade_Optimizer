@@ -33,7 +33,7 @@ pass('Stage1 source FBX selection and geometry-group compaction are present');
 const renderPerformanceSource=read('render-performance.v1.js').toString('utf8');
 assert.ok(renderPerformanceSource.includes('performanceProfileActive ? profileMaximum : maximum')&&renderPerformanceSource.includes('frameIntervalsMs.length < 5'),'render performance helpers must cap skier resolution and reject undersampled rolling FPS');
 pass('skier viewport-resolution cap, rolling FPS sampling and scene draw diagnostics are present');
-const weatherV8Source=read('weather-system.v9.js').toString('utf8');
+const weatherV8Source=read('weather-system.v10.js').toString('utf8');
 assert.ok(existsSync(resolve(root,'assets/cloud-atlas.v1.svg')),'AI cloud atlas asset is missing');
 assert.ok(weatherV8Source.includes('cloud-atlas.v1.svg')&&weatherV8Source.includes('cloudMaterials'),'AI cloud atlas is not used');
 assert.ok(weatherV8Source.includes('CLOUD_VOLUME_FRAGMENT_SHADER')&&weatherV8Source.includes('GROUND_FOG_FRAGMENT_SHADER')&&weatherV8Source.includes('setSceneReady(ready)'),'volumetric cloud/fog shaders are missing');
@@ -41,8 +41,10 @@ assert.ok(weatherV8Source.includes('VOLUMETRIC_CLOUD_MIN_COVERAGE = 0.015')&&wea
 assert.ok(weatherV8Source.includes('material.opacity=volumetrics?0.12+coverage*0.12:0.50+coverage*0.30')&&weatherV8Source.includes('this.sceneReady&&volumetrics&&coverage>0.015'),'cloud sprites and volumetric activation must match the original weather behavior');
 assert.ok(!weatherV8Source.includes('sin(dot(p, vec2(127.1, 311.7)))')&&!weatherV8Source.includes('for (int i = 0; i < 14; i++)'),'volumetric shaders must avoid expensive trigonometric hashes and 14-step fog loops');
 assert.ok(weatherV8Source.includes('shadowDensity')&&weatherV8Source.includes('uRayStrength'),'volumetric god-ray scattering or cloud self-shadowing is missing');
+assert.ok(weatherV8Source.includes('shadowA=mix(broad,detail,0.32)')&&weatherV8Source.includes('shadowB=mix(detail,erosion,0.46)')&&!weatherV8Source.includes('float shadowA=noise2('),'cloud self-shading must reuse existing noise samples and avoid two redundant procedural-noise lookups');
+assert.ok(weatherV8Source.includes('this.sunGlow.scale.set(1760, 1760, 1)')&&weatherV8Source.includes('this.sunGlow.scale.setScalar(1640+twilight*1240+(1-sunStrength)*160)'),'sun disc sprite must be exactly twice its previous size');
 assert.ok(weatherV8Source.includes('createNightSky()')&&weatherV8Source.includes('GO_StarField')&&weatherV8Source.includes('GO_Moon'),'night sky stars or moon are missing');
-assert.ok(entrySource.includes('./weather-system.v9.js')&&entrySource.includes('setVolumetrics')&&entrySource.includes('weatherSystem.setSceneReady(false)')&&entrySource.includes('weatherSystem.setSceneReady(!!state.root)'),'app must import the volumetric weather system');
+assert.ok(entrySource.includes('./weather-system.v10.js')&&entrySource.includes('setVolumetrics')&&entrySource.includes('weatherSystem.setSceneReady(false)')&&entrySource.includes('weatherSystem.setSceneReady(!!state.root)'),'app must import the volumetric weather system');
 assert.ok(html.includes('id="weatherVolumetrics"')&&html.includes('id="sceneVolumetrics"'),'volumetric toggle UI is missing');
 assert.ok(html.includes('id="timeOfDay" type="range" min="0" max="24"'),'time slider must span 24 hours');
 pass('AI cloud atlas, volume shaders, god rays, stars, moon, 24h time and toggle UI are present');
@@ -300,7 +302,7 @@ assert.ok(entrySource.includes("const FORCE_REMOTE_PROJECT=WORKSPACE_QUERY.get('
 assert.ok(entrySource.includes('if(!FORCE_REMOTE_PROJECT)') && entrySource.includes('Локальный черновик браузера оставлен без изменений.'), 'forced GitHub load must preserve unsynced browser backup');
 assert.ok(entrySource.includes('const geometryBounds=new THREE.Box3().setFromObject(root)') && entrySource.includes('if(!visibleMeshCount)'), 'FBX loader must validate actual nonempty and visible geometry');
 pass('published project bypass and imported FBX geometry diagnostics are present');
-const weatherSource = read('weather-system.v9.js').toString('utf8');
+const weatherSource = read('weather-system.v10.js').toString('utf8');
 assert.ok(weatherSource.includes("this.cameraWeatherRig = new THREE.Group()"), 'weather camera-follow scene root missing');
 assert.ok(weatherSource.includes('this.scene.add(this.cameraWeatherRig)'), 'camera-follow weather layer must belong to the renderable scene graph');
 assert.ok(weatherSource.includes('this.cameraWeatherRig.add(this.snow)')&&weatherSource.includes('this.cameraWeatherRig.add(this.streaks)'), 'snow and wind streaks must be children of the renderable camera-follow root');
@@ -939,6 +941,11 @@ assert.ok(entrySource.includes('let pendingSceneMode = null;'), 'skier mode requ
 assert.ok(entrySource.includes("if(pendingSceneMode==='skier')"), 'queued skier mode must resume after slope loading');
 assert.ok(entrySource.includes("const reason=skierController.lastStartError||'UNKNOWN'"), 'skier startup failures must report the controller error code');
 
+assert.ok(entrySource.includes('resolveRendererPixelRatio')&&entrySource.includes('resolveMaxResolutionPixelRatio')&&entrySource.includes('resolveViewportPixelRatio(width,height')&&entrySource.includes('MAX_RENDER_WIDTH = 1920')&&entrySource.includes('MAX_RENDER_HEIGHT = 1080'),'main renderer must cap the physical drawing buffer at 1920x1080 for initialisation, resizing and skier mode');
+assert.ok(entrySource.includes("import { CameraOptics } from './camera-optics.v3.js'")&&entrySource.includes('postProcessingPixelRatio:cameraOptics.qualityPixelRatio()'),'post-processing targets must use the same FHD cap');
+assert.ok(entrySource.includes('syncSunShadowCoverage(now)')&&entrySource.includes('shadowHalfSpanMeters:activeShadowHalfSpan')&&entrySource.includes('sunCastsShadows:!!sun.castShadow'),'directional shadow coverage must follow the active camera and report its current state');
+assert.ok(entrySource.includes('m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; forest.add(m);')&&entrySource.includes('mesh.castShadow=false;')&&entrySource.includes('mesh.name=\'Pine_Billboard_Impostors\''),'near detailed tree instances must cast shadows while distant billboard impostors remain non-casters');
+assert.ok(entrySource.includes('sun.shadow.normalBias = 0.22;')&&entrySource.includes('sun.shadow.bias = -0.00012;'),'large-world directional shadows must use stable bias values');
 assert.ok(entrySource.includes('resolveRendererPixelRatio')&&entrySource.includes('performanceProfileActive:!!skierPerformanceRestore')&&entrySource.includes('runtimePerformance.rafIntervalMs')&&entrySource.includes('calculateRollingFps')&&entrySource.includes('collectRenderSceneBreakdown()'),'skier resolution profile must survive viewport resize; frame timing must use rolling rAF intervals; per-scene draw diagnostics must be exposed');
 assert.ok(entrySource.includes('renderer.info.autoReset = false')&&entrySource.includes('runtimePerformance.weatherUpdateMs')&&entrySource.includes('runtimePerformance.forestUpdateMs')&&entrySource.includes('runtimePerformance.opticsMs')&&entrySource.includes('runtimePerformance.drawCalls')&&entrySource.includes('renderPipeline:') ,'frame profiler must expose update, render, draw-call and pipeline diagnostics');
 assert.ok(entrySource.includes('const RENDER_FPS_LIMIT=60')&&entrySource.includes('RENDER_FRAME_INTERVAL_MS=1000/RENDER_FPS_LIMIT')&&entrySource.includes('if(now<nextRenderDeadline)')&&entrySource.includes('nextRenderDeadline=now+RENDER_FRAME_INTERVAL_MS'),'main render/update loop must be capped at 60 FPS without catch-up bursts');
@@ -1369,7 +1376,7 @@ pass('WebGPU Alpine Forest V22: main-app atlas sprite fill and mobile interface'
 const alpineLabHtml=read('alpine-lab.html').toString('utf8');
 const alpineLabSource=read('alpine-lab.v1.js').toString('utf8');
 assert.ok(alpineLabHtml.includes('three@0.160.0')&&alpineLabHtml.includes('src="./alpine-lab.v1.js"'),'Alpine Lab must use the stable Three.js 0.160 WebGL entrypoint');
-assert.ok(alpineLabSource.includes("new THREE.WebGLRenderer")&&alpineLabSource.includes("from './weather-system.v9.js'")&&alpineLabSource.includes('new WeatherSystem('),'Alpine Lab must use WebGL and the existing production WeatherSystem v9');
+assert.ok(alpineLabSource.includes("new THREE.WebGLRenderer")&&alpineLabSource.includes("from './weather-system.v10.js'")&&alpineLabSource.includes('new WeatherSystem('),'Alpine Lab must use WebGL and the existing production WeatherSystem v9');
 assert.ok(alpineLabSource.includes("from './solar-cycle.v1.js'")&&alpineLabSource.includes('calculateSolarCycle(THREE')&&alpineLabSource.includes('advanceSolarClock('),'Alpine Lab must support the shared rotating solar path and day cycle');
 assert.ok(alpineLabSource.includes('async function buildTerrainHeightLookup(')&&alpineLabSource.includes('function sampleTerrainSurface(')&&alpineLabSource.includes('function buildTreePlacements('),'Alpine Lab must cache real terrain triangles and distribute trees by sampled terrain height');
 assert.ok(alpineLabSource.includes('new THREE.InstancedMesh(')&&alpineLabSource.includes('GO_AlpineForest_Instances'),'Alpine Lab forest must render instanced spruce geometry');
