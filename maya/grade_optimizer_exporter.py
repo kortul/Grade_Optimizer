@@ -1583,7 +1583,9 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
         else:
             matches.append((curve, candidates[0]))
 
-    return matches, errors
+    # Never expose a partial match set: callers must treat any ambiguity or
+    # missing name as an all-or-nothing batch failure.
+    return ([], errors) if errors else (matches, errors)
 
 
 def replace_selected_slope_curve(*_):
@@ -1769,11 +1771,9 @@ def replace_selected_slope_curves_by_name(*_):
             ):
                 points = list(old_target.get("points"))
                 reused_count += 1
-                point_source = "кэш"
             else:
                 points = _sample_slope_curve_points(curve)
                 sampled_count += 1
-                point_source = "пересэмплирована"
 
             stable_id = str(
                 old_target.get("id") or _safe_asset_id(curve.rsplit("|", 1)[-1])
