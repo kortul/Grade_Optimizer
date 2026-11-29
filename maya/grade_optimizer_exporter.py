@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.9.5"
+VERSION = "0.9.6"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -1313,6 +1313,56 @@ def _slope_queue_from_control(control_name, default="queue1"):
     return _normalize_slope_queue(default)
 
 
+def _maya_string_attribute(node, attribute, default=""):
+    try:
+        if cmds.attributeQuery(attribute, node=node, exists=True):
+            return str(cmds.getAttr(node + "." + attribute) or default)
+    except Exception:
+        pass
+    return default
+
+
+def _slope_curve_group_metadata(curve, fallback_queue="queue1", fallback_group=None):
+    """Read queue and Outliner-group metadata from the projected curve hierarchy."""
+    curve_queue = _maya_string_attribute(curve, "pcmQueue")
+    curve_group = _maya_string_attribute(curve, "pcmGroup")
+    hierarchy_queue = ""
+    hierarchy_group = ""
+
+    current = curve
+    visited = set()
+    while current and current not in visited:
+        visited.add(current)
+        if current != curve:
+            if not hierarchy_queue:
+                hierarchy_queue = _maya_string_attribute(current, "pcmQueue")
+            if not hierarchy_group:
+                hierarchy_group = _maya_string_attribute(current, "pcmGroup")
+        leaf = str(current).rsplit("|", 1)[-1]
+        normalized_leaf = re.sub(r"[^a-z0-9]", "", leaf.lower())
+        if normalized_leaf == "queue1" and not hierarchy_queue:
+            hierarchy_queue = "queue1"
+        elif normalized_leaf == "queue2" and not hierarchy_queue:
+            hierarchy_queue = "queue2"
+
+        parents = cmds.listRelatives(
+            current, parent=True, fullPath=True
+        ) or []
+        current = parents[0] if parents else None
+        if current and current.rsplit("|", 1)[-1] == "Projected_Slope_Curves_GRP":
+            break
+
+    queue = _normalize_slope_queue(
+        hierarchy_queue or curve_queue or fallback_queue,
+        fallback_queue
+    )
+    group_name = hierarchy_group or curve_group or fallback_group
+    return {
+        "queue": queue,
+        "group": str(group_name).strip() if group_name else ""
+    }
+
+
 def _polyline_length_meters(points):
     if not isinstance(points, list) or len(points) < 2:
         return 0.0
@@ -1375,9 +1425,11 @@ def _update_slope_curve_details(*_):
     if not record:
         message = "Выбери кривую в папке Очередь 1 или Очередь 2."
     else:
-        message = "%s  ·  %s  ·  %.1f м  ·  %d точек\n%s" % (
+        group_label = str(record.get("outlinerGroup") or "Без группы")
+        message = "%s  ·  %s / %s  ·  %.1f м  ·  %d точек\n%s" % (
             record.get("name") or record.get("id") or "Без имени",
             _slope_queue_label(record.get("queue")),
+            group_label,
             float(record.get("_length_meters") or 0.0),
             len(record.get("points") or []),
             record.get("sourcePath") or ""
@@ -1413,48 +1465,66 @@ def refresh_slope_curve_list(*_):
             if isinstance(item, dict)
         ]
         SLOPE_CURVE_TREE_MAP = {}
-        queue_groups = {"queue1": [], "queue2": []}
+        queue_groups = {"queue1": {}, "queue2": {}}
         for record in curves:
             queue = _normalize_slope_queue(record.get("queue"), "queue1")
             record["queue"] = queue
             record["_length_meters"] = _polyline_length_meters(record.get("points"))
-            queue_groups[queue].append(record)
+            group_name = str(record.get("outlinerGroup") or "Без группы")
+            queue_groups[queue].setdefault(group_name, []).append(record)
 
         cmds.treeView(tree_control, edit=True, removeAll=True)
         previous_item = None
+        queue_counts = {"queue1": 0, "queue2": 0}
         for queue_index, queue in enumerate(("queue1", "queue2"), 1):
             root_item = "slope_queue_%d" % queue_index
-            records = queue_groups[queue]
+            grouped_records = queue_groups[queue]
+            queue_count = sum(len(items) for items in grouped_records.values())
+            queue_counts[queue] = queue_count
             cmds.treeView(tree_control, edit=True, addItem=(root_item, ""))
             cmds.treeView(
                 tree_control, edit=True,
-                displayLabel=(root_item, "%s  (%d)" % (_slope_queue_label(queue), len(records)))
+                displayLabel=(root_item, "%s  (%d)" % (_slope_queue_label(queue), queue_count))
             )
-            for index, record in enumerate(sorted(
-                    records, key=lambda item: (
-                        str(item.get("name") or item.get("id") or "").lower(),
-                        str(item.get("sourcePath") or "")
-                    )
-            )):
-                item_id = "slope_curve_%s_%04d" % (queue, index)
-                record["_tree_item"] = item_id
-                SLOPE_CURVE_TREE_MAP[item_id] = record
-                label = "%s    ·    %.1f м    [%s]" % (
-                    record.get("name") or record.get("id") or "Без имени",
-                    float(record.get("_length_meters") or 0.0),
-                    str(record.get("id") or "no-id")
+            group_items = sorted(
+                grouped_records.items(),
+                key=lambda entry: entry[0].casefold()
+            )
+            for group_index, (group_name, records) in enumerate(group_items):
+                group_item = "slope_group_%s_%04d" % (queue, group_index)
+                cmds.treeView(tree_control, edit=True, addItem=(group_item, root_item))
+                cmds.treeView(
+                    tree_control, edit=True,
+                    displayLabel=(group_item, "%s  (%d)" % (group_name, len(records)))
                 )
-                cmds.treeView(tree_control, edit=True, addItem=(item_id, root_item))
-                cmds.treeView(tree_control, edit=True, displayLabel=(item_id, label))
-                if (
-                    str(record.get("id") or "") == previous_id
-                    or str(record.get("sourcePath") or "") == previous_path
-                ):
-                    previous_item = item_id
+                for index, record in enumerate(sorted(
+                        records, key=lambda item: (
+                            str(item.get("name") or item.get("id") or "").casefold(),
+                            str(item.get("sourcePath") or "")
+                        )
+                )):
+                    item_id = "slope_curve_%s_%04d_%04d" % (
+                        queue, group_index, index
+                    )
+                    record["_tree_item"] = item_id
+                    SLOPE_CURVE_TREE_MAP[item_id] = record
+                    label = "%s    ·    %.1f м    [%s]" % (
+                        record.get("name") or record.get("id") or "Без имени",
+                        float(record.get("_length_meters") or 0.0),
+                        str(record.get("id") or "no-id")
+                    )
+                    cmds.treeView(tree_control, edit=True, addItem=(item_id, group_item))
+                    cmds.treeView(tree_control, edit=True, displayLabel=(item_id, label))
+                    if (
+                        str(record.get("id") or "") == previous_id
+                        or str(record.get("sourcePath") or "") == previous_path
+                    ):
+                        previous_item = item_id
+                cmds.treeView(tree_control, edit=True, expandItem=(group_item, True))
             cmds.treeView(tree_control, edit=True, expandItem=(root_item, True))
 
-        count_q1 = len(queue_groups["queue1"])
-        count_q2 = len(queue_groups["queue2"])
+        count_q1 = queue_counts["queue1"]
+        count_q2 = queue_counts["queue2"]
         note = (
             "Git: clients/%s/scene.json  ·  Всего кривых: %d  ·  Очередь 1: %d  ·  Очередь 2: %d"
             % (client_slug, len(curves), count_q1, count_q2)
@@ -1625,6 +1695,11 @@ def replace_selected_slope_curve(*_):
         source_uuids = cmds.ls(curve, uuid=True) or []
         source_uuid = str(source_uuids[0]) if source_uuids else ""
         old_target = existing[target_index]
+        group_metadata = _slope_curve_group_metadata(
+            curve,
+            fallback_queue=old_target.get("queue", "queue1"),
+            fallback_group=old_target.get("outlinerGroup")
+        )
         if old_target.get("sourceDigest") == digest and isinstance(old_target.get("points"), list):
             points = list(old_target.get("points"))
             reused = True
@@ -1640,9 +1715,13 @@ def replace_selected_slope_curve(*_):
             "sourcePath": str(curve),
             "sourceUuid": source_uuid,
             "sourceDigest": digest,
-            "queue": _normalize_slope_queue(old_target.get("queue")),
+            "queue": group_metadata["queue"],
             "points": points
         })
+        if group_metadata["group"]:
+            replacement["outlinerGroup"] = group_metadata["group"]
+        else:
+            replacement.pop("outlinerGroup", None)
         if bridge_context:
             replacement["workingGroup"] = bridge_context["group"]
         else:
@@ -1778,6 +1857,11 @@ def replace_selected_slope_curves_by_name(*_):
             stable_id = str(
                 old_target.get("id") or _safe_asset_id(curve.rsplit("|", 1)[-1])
             )
+            group_metadata = _slope_curve_group_metadata(
+                curve,
+                fallback_queue=old_target.get("queue", "queue1"),
+                fallback_group=old_target.get("outlinerGroup")
+            )
             replacement = dict(old_target)
             replacement.update({
                 "id": stable_id,
@@ -1785,9 +1869,13 @@ def replace_selected_slope_curves_by_name(*_):
                 "sourcePath": str(curve),
                 "sourceUuid": source_uuid,
                 "sourceDigest": digest,
-                "queue": _normalize_slope_queue(old_target.get("queue")),
+                "queue": group_metadata["queue"],
                 "points": points
             })
+            if group_metadata["group"]:
+                replacement["outlinerGroup"] = group_metadata["group"]
+            else:
+                replacement.pop("outlinerGroup", None)
             if bridge_context:
                 replacement["workingGroup"] = bridge_context["group"]
             else:
@@ -2233,16 +2321,23 @@ def export_slope_centerlines(*_):
                 }
                 exported += 1
 
+            group_metadata = _slope_curve_group_metadata(
+                curve,
+                fallback_queue=(cached or {}).get("queue", default_queue),
+                fallback_group=(cached or {}).get("outlinerGroup")
+            )
             record.update({
                 "id": _safe_asset_id(curve.rsplit("|", 1)[-1]),
                 "name": curve.rsplit("|", 1)[-1],
                 "sourcePath": str(curve),
                 "sourceUuid": source_uuid,
                 "sourceDigest": digest,
-                "queue": _normalize_slope_queue(
-                    (cached or {}).get("queue"), default_queue
-                )
+                "queue": group_metadata["queue"]
             })
+            if group_metadata["group"]:
+                record["outlinerGroup"] = group_metadata["group"]
+            else:
+                record.pop("outlinerGroup", None)
             if bridge_context:
                 record["workingGroup"] = bridge_context["group"]
             else:
