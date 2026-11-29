@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE } from '../weather-system.v9.js';
+import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE } from '../weather-system.v10.js';
 
 test('light and partly cloudy presets retain volumetric clouds', () => {
   assert.equal(VOLUMETRIC_CLOUD_MIN_COVERAGE, 0.015);
@@ -23,7 +23,7 @@ test('explicitly disabled volumetrics and invalid coverage never activate the cl
   assert.equal(shouldRenderVolumetricClouds(undefined, true), false);
 });
 
-import { resolveRendererPixelRatio, calculateRollingFps } from '../render-performance.v1.js';
+import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from '../render-performance.v1.js';
 
 test('viewport resizes preserve the active skier resolution cap', () => {
   assert.equal(resolveRendererPixelRatio(2), 2);
@@ -39,4 +39,12 @@ test('rolling FPS uses real animation-frame intervals rather than a stale comple
   assert.equal(calculateRollingFps([20,20,20,20,20]), 50);
   assert.equal(calculateRollingFps([200,200,200,200,200]), 5);
   assert.equal(calculateRollingFps([0,NaN,-1,1000,16,16,16,16,16]), 62.5);
+});
+
+test('main and post-processing render targets never exceed 1920x1080', () => {
+  assert.equal(resolveMaxResolutionPixelRatio(2, 1920, 1080), 1);
+  assert.equal(resolveMaxResolutionPixelRatio(2, 3840, 2160), 0.5);
+  assert.equal(resolveMaxResolutionPixelRatio(2, 1440, 810), 4/3);
+  assert.equal(resolveMaxResolutionPixelRatio(1, 3840, 2160), 0.5);
+  assert.equal(resolveMaxResolutionPixelRatio(2, 1440, 810, { performanceProfileActive: true }), 0.9);
 });
