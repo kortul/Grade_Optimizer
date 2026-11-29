@@ -334,8 +334,8 @@ for (const path of modulePaths) {
   pass('JavaScript syntax valid: ' + path);
 }
 
-const opticsPath = 'camera-optics.v2.js';
-assert.match(entrySource, /camera-optics\.v2\.js/, 'active app must load the current camera optics module');
+const opticsPath = 'camera-optics.v3.js';
+assert.match(entrySource, /camera-optics\.v3\.js/, 'active app must load the current camera optics module');
 const opticsSource = read(opticsPath).toString('utf8');
 const lensFragmentMatch = opticsSource.match(/fragmentShader:\s*\x60([\s\S]*?)\x60/);
 assert.ok(lensFragmentMatch, 'lens fragment shader is missing');
