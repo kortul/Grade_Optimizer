@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { compactStageOneMaterialGroups } from '../stage-one-material-groups.v1.js';
+import { classifyStageOneSurfaceKind, shareStageOneMaterialsByKind } from '../stage-one-materials.v1.js';
+import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from '../stage-one-shadow-proxies.v2.js';
 
 test('thousands of alternating face groups collapse to one contiguous group per material', () => {
   const groupCount = 2624;
@@ -91,4 +93,47 @@ test('real Stage1 FBX collapses its two excessive material-group meshes to four 
   assert.equal(compactedTriangles, originalTriangles);
   assert.equal(results.filter(result => result.changed).length, 2);
   assert.equal(meshes.length, 20);
+});
+
+test('real Stage1 FBX shadow extraction keeps only AngledSlopes triangles', () => {
+  const file = 'clients/alpine-resort/models/slopes_stage1.fbx';
+  const bytes = readFileSync(file);
+  const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const root = new FBXLoader().parse(arrayBuffer, '');
+  const shared = shareStageOneMaterialsByKind(root);
+  assert.equal(shared.materialCount, 2);
+  assert.deepEqual(new Set(shared.materialNames), new Set(['Slopes', 'AngledSlopes']));
+
+  let selectedMeshCount = 0;
+  let extractedTriangleCount = 0;
+  root.traverse(mesh => {
+    if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
+    compactStageOneMaterialGroups(THREE, mesh);
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const elementCount = mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count;
+    const selection = selectStageOneEmbankmentShadowGroups({
+      groups: mesh.geometry.groups || [],
+      materials,
+      elementCount
+    }, material => classifyStageOneSurfaceKind(
+      material?.userData?.gradeOptimizerStageOneSurfaceKind || material?.name
+    ));
+    if (!selection.wholeGeometry && !selection.groups.length) {
+      assert.ok(materials.every(material =>
+        classifyStageOneSurfaceKind(material?.userData?.gradeOptimizerStageOneSurfaceKind || material?.name) !== 'angled'
+      ), 'an unselected mesh must not contain an AngledSlopes material');
+      return;
+    }
+
+    const shadowGeometry = extractStageOneEmbankmentShadowGeometry(THREE, mesh.geometry, selection);
+    assert.ok(shadowGeometry, 'selected AngledSlopes triangles must produce a shadow geometry');
+    assert.equal(shadowGeometry.index, null);
+    assert.equal(shadowGeometry.attributes.position.count, selection.triangleCount * 3);
+    selectedMeshCount++;
+    extractedTriangleCount += selection.triangleCount;
+    shadowGeometry.dispose();
+  });
+
+  assert.equal(selectedMeshCount, 2);
+  assert.equal(extractedTriangleCount, 3887);
 });
