@@ -50,6 +50,42 @@ def _write_bytes(path, payload):
 
 def main():
     exporter = _load_exporter_with_maya_stubs()
+
+    # Batch slope-curve replacement resolves selected projected curves by
+    # unique short name, while retaining the matching scene.json record index.
+    slope_records = [
+        {"id": "slope_c", "name": "C", "sourcePath": "|Original_Curves|C"},
+        {"id": "slope_u1", "name": "U1", "sourcePath": "|Original_Curves|U1"},
+    ]
+    matches, errors = exporter._match_selected_slope_curves_by_name(
+        ["|Projected_Slope_Curves_GRP|ns:C", "|Projected_Slope_Curves_GRP|U1"],
+        slope_records,
+    )
+    assert not errors, errors
+    assert matches == [
+        ("|Projected_Slope_Curves_GRP|ns:C", 0),
+        ("|Projected_Slope_Curves_GRP|U1", 1),
+    ]
+
+    # Missing and ambiguous names must be reported rather than guessed.
+    matches, errors = exporter._match_selected_slope_curves_by_name(
+        ["|Projected_Slope_Curves_GRP|MISSING"], slope_records
+    )
+    assert not matches and len(errors) == 1 and "MISSING" in errors[0]
+
+    ambiguous_records = [
+        {"id": "a1", "name": "A1", "sourcePath": "|Original_A|A1"},
+        {"id": "a1_duplicate", "name": "A1", "sourcePath": "|Original_B|A1"},
+    ]
+    matches, errors = exporter._match_selected_slope_curves_by_name(
+        ["|Projected_Slope_Curves_GRP|A1"], ambiguous_records
+    )
+    assert not matches and len(errors) == 1 and "неоднозначно" in errors[0]
+
+    matches, errors = exporter._match_selected_slope_curves_by_name(
+        ["|Projected_A|C", "|Projected_B|C"], slope_records
+    )
+    assert not matches and len(errors) == 1 and "одинаковым именем" in errors[0]
     with tempfile.TemporaryDirectory(prefix="go-maya-replacement-") as temp_root:
         repo = Path(temp_root)
         client_dir = repo / "clients" / "test-resort"
@@ -171,6 +207,8 @@ def main():
         else:
             raise AssertionError("path traversal must be rejected")
 
+    print("✓ Maya exporter: batch slope-curve replacement matches projected NURBS curves by unique name")
+    print("✓ Maya exporter: missing and ambiguous slope-curve names safely abort batch matching")
     print("✓ Maya exporter: GLB assets appear in replacement inventory and convert safely to sibling FBX")
     print("✓ Maya exporter: Stage1 ID, phase, placement and Web Editor flags survive GLB→FBX replacement")
     print("✓ Maya exporter: original GLB remains available as rollback; FBX replacements keep their path")
