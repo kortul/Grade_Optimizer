@@ -1724,11 +1724,11 @@ def replace_selected_slope_curves_by_name(*_):
             selected_curves, existing
         )
         if match_errors:
-            details = "\\n".join("- " + item for item in match_errors[:12])
+            details = "\n".join("- " + item for item in match_errors[:12])
             if len(match_errors) > 12:
-                details += "\\n- И ещё ошибок: %d" % (len(match_errors) - 12)
+                details += "\n- И ещё ошибок: %d" % (len(match_errors) - 12)
             raise RuntimeError(
-                "Массовая замена отменена. scene.json не изменён.\\n\\n%s" % details
+                "Массовая замена отменена. scene.json не изменён.\n\n%s" % details
             )
         if not matches:
             raise RuntimeError("Не найдено ни одной кривой для замены по имени.")
@@ -1841,13 +1841,13 @@ def replace_selected_slope_curves_by_name(*_):
         cmds.confirmDialog(
             title="Grade Optimizer · Массовая замена кривых",
             message=(
-                "Обновлено записей: %d из %d\\n"
-                "Очереди и ID исходных записей сохранены.\\n"
-                "Геометрия: %d пересэмплировано · %d взято из кэша\\n\\n"
-                "%s\\n\\n%s"
+                "Обновлено записей: %d из %d\n"
+                "Очереди и ID исходных записей сохранены.\n"
+                "Геометрия: %d пересэмплировано · %d взято из кэша\n\n"
+                "%s\n\n%s"
             ) % (
                 len(matches), len(existing), sampled_count, reused_count,
-                "\\n".join(preview_rows), git_report
+                "\n".join(preview_rows), git_report
             ),
             button=["OK"],
             defaultButton="OK"
