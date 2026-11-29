@@ -15,7 +15,7 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.9.7"'), 'Maya exporter must be 0.9.6');
+assert.ok(maya.includes('VERSION = "0.9.7"'), 'Maya exporter must be 0.9.7');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
@@ -136,7 +136,7 @@ assert.ok(maya.includes('hierarchy_queue or curve_queue or fallback_queue') &&
 assert.ok(maya.includes('record.get("outlinerGroup")') &&
           maya.includes('group_item = "slope_group_%s_%04d"'),
           'Maya slope list must group exported curves by queue and their Outliner group');
-assert.ok(maya.includes('ЗАМЕНИТЬ ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ ПО ИМЕНИ') && maya.includes('Projected_Slope_Curves_GRP'), 'Maya exporter UI must expose projected-curve batch replacement');
+assert.ok(maya.includes('МАССОВАЯ ЗАМЕНА · ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ') && maya.includes('Projected_Slope_Curves_GRP'), 'Maya exporter UI must expose projected-curve batch replacement');
 assert.ok(maya.includes('Массовая замена отменена. scene.json не изменён.') && maya.includes('_write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp")'), 'Batch replacement must abort on name errors and write the manifest atomically');
 
 assert.ok(maya.includes('def _selected_closed_nurbs_curve_transforms(') && maya.includes('def export_tree_marker_positions('), 'Toro closed NURBS circle markers must be exportable as tree positions');
@@ -144,7 +144,7 @@ assert.ok(maya.includes('manifest["treeMarkers"]') && maya.includes('position_me
 assert.ok(maya.includes('def _selected_tree_spawn_locator_transforms(') && maya.includes('def _tree_marker_locator_position_meters(') && maya.includes('"markerType": "maya-point-locator"'), 'QGIS tree spawn locators must export one world-space point per Maya locator');
 assert.ok(maya.includes('"sourceKey": source_key') && maya.includes('"qgis_geometry_role"'), 'QGIS tree point IDs and source provenance must remain stable across re-imports');
 assert.ok(maya.includes('marker_geometry = "point-locator"') && maya.includes('"positionMeaning": position_meaning'), 'point-only marker exports must be identified as point locators without a fabricated radius');
-assert.ok(maya.includes('WINDOW + "_tree_marker_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ПОЛНЫЙ НАБОР ТОЧЕК / КРУЖКОВ'), 'Maya UI must expose point and circle tree marker export');
+assert.ok(maya.includes('WINDOW + "_tree_marker_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ПОЛНЫЙ НАБОР МАРКЕРОВ'), 'Maya UI must expose point and circle tree marker export');
 assert.ok(maya.includes('collapsable=True, collapse=True'), 'Maya exporter categories must be collapsible');
 assert.ok(maya.includes('WINDOW + "_asset_frame"') &&
           maya.includes('WINDOW + "_project_frame"') &&
