@@ -252,7 +252,7 @@ pass('original base terrain is preserved and Slopes_Stage1 is registered as sepa
 
 assert.ok(entrySource.includes('function adaptSceneScaleToBounds(bounds){'), 'scene framing must adapt to the actual terrain bounds');
 assert.ok(entrySource.includes('controls.maxDistance=sceneViewMaxDistance') && entrySource.includes('d * factor, 30, sceneViewMaxDistance'), 'camera zoom range must grow with the real Maya terrain');
-assert.ok(entrySource.includes('shadowHalfSpan=Math.max(1200,horizontalDiagonal*0.55)'), 'directional shadow coverage must include the full-scale terrain');
+assert.ok(entrySource.includes('shadowHalfSpan=THREE.MathUtils.clamp((controls.getDistance()||1100)*0.68,700,1900)') && entrySource.includes('shadowCamera.far=Math.max(3000,diagonal*1.5)') && entrySource.includes('syncSunShadowCoverage(now)'), 'directional shadow frustum must follow the current view while retaining full-scale scene depth coverage');
 assert.ok(entrySource.includes('scene.fog.far=Math.max(9000,diagonal*1.5)'), 'fog distance must scale with the scene bounds');
 pass('kilometre-scale camera, fog and shadow coverage adapt without recentering / normalizing terrain');
 
