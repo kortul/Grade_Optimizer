@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE, WeatherSystem, calculateSnowfallVisualIntensity, calculateSnowParticleCount, calculateSnowStreakFactor } from '../weather-system.v12.js';
+import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE, WeatherSystem, calculateSnowfallVisualIntensity, calculateSnowParticleCount, calculateSnowStreakFactor } from '../weather-system.v13.js';
 
 test('light and partly cloudy presets retain volumetric clouds', () => {
   assert.equal(VOLUMETRIC_CLOUD_MIN_COVERAGE, 0.015);
@@ -23,6 +23,7 @@ test('explicitly disabled volumetrics and invalid coverage never activate the cl
   assert.equal(shouldRenderVolumetricClouds(undefined, true), false);
 });
 
+import { selectStageOneEmbankmentShadowGroups } from '../stage-one-shadow-proxies.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from '../render-performance.v1.js';
 
 test('viewport resizes preserve the active skier resolution cap', () => {
@@ -75,4 +76,43 @@ test('strong wind drives visible snow streaks with a bounded response', () => {
   assert.equal(calculateSnowStreakFactor(40), 1);
   assert.equal(calculateSnowStreakFactor(60), 1);
   assert.equal(calculateSnowStreakFactor(Number.NaN), 0);
+});
+
+
+test('Stage1 shadow selection includes only AngledSlopes embankment groups', () => {
+  const result = selectStageOneEmbankmentShadowGroups({
+    groups: [
+      { start: 0, count: 900, materialIndex: 0 },
+      { start: 900, count: 180, materialIndex: 1 },
+      { start: 1080, count: 60, materialIndex: 0 }
+    ],
+    materials: [{ name: 'Slopes' }, { name: 'AngledSlopes' }],
+    elementCount: 1140
+  }, material => material.name === 'AngledSlopes' ? 'angled' : 'slopes');
+  assert.deepEqual(result.groups, [{ start: 900, count: 180, materialIndex: 0 }]);
+  assert.equal(result.wholeGeometry, false);
+  assert.equal(result.triangleCount, 60);
+});
+
+test('Stage1 thin Slopes surfaces never become shadow casters', () => {
+  const result = selectStageOneEmbankmentShadowGroups({
+    groups: [{ start: 0, count: 900, materialIndex: 0 }],
+    materials: [{ name: 'Slopes' }],
+    elementCount: 900
+  }, material => material.name === 'AngledSlopes' ? 'angled' : 'slopes');
+  assert.deepEqual(result, { groups: [], wholeGeometry: false, triangleCount: 0 });
+});
+
+test('single-material AngledSlopes mesh can cast its complete geometry', () => {
+  const result = selectStageOneEmbankmentShadowGroups({
+    groups: [], materials: [{ name: 'AngledSlopes' }], elementCount: 300
+  }, material => material.name === 'AngledSlopes' ? 'angled' : 'slopes');
+  assert.deepEqual(result, { groups: [], wholeGeometry: true, triangleCount: 100 });
+});
+
+test('mixed Stage1 material geometry without groups fails closed', () => {
+  const result = selectStageOneEmbankmentShadowGroups({
+    groups: [], materials: [{ name: 'Slopes' }, { name: 'AngledSlopes' }], elementCount: 1200
+  }, material => material.name === 'AngledSlopes' ? 'angled' : 'slopes');
+  assert.deepEqual(result, { groups: [], wholeGeometry: false, triangleCount: 0 });
 });
