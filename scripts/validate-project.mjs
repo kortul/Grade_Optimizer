@@ -1376,7 +1376,7 @@ pass('WebGPU Alpine Forest V22: main-app atlas sprite fill and mobile interface'
 const alpineLabHtml=read('alpine-lab.html').toString('utf8');
 const alpineLabSource=read('alpine-lab.v1.js').toString('utf8');
 assert.ok(alpineLabHtml.includes('three@0.160.0')&&alpineLabHtml.includes('src="./alpine-lab.v1.js"'),'Alpine Lab must use the stable Three.js 0.160 WebGL entrypoint');
-assert.ok(alpineLabSource.includes("new THREE.WebGLRenderer")&&alpineLabSource.includes("from './weather-system.v10.js'")&&alpineLabSource.includes('new WeatherSystem('),'Alpine Lab must use WebGL and the existing production WeatherSystem v9');
+assert.ok(alpineLabSource.includes("new THREE.WebGLRenderer")&&alpineLabSource.includes("from './weather-system.v9.js'")&&alpineLabSource.includes('new WeatherSystem('),'Alpine Lab must use WebGL and the existing production WeatherSystem v9');
 assert.ok(alpineLabSource.includes("from './solar-cycle.v1.js'")&&alpineLabSource.includes('calculateSolarCycle(THREE')&&alpineLabSource.includes('advanceSolarClock('),'Alpine Lab must support the shared rotating solar path and day cycle');
 assert.ok(alpineLabSource.includes('async function buildTerrainHeightLookup(')&&alpineLabSource.includes('function sampleTerrainSurface(')&&alpineLabSource.includes('function buildTreePlacements('),'Alpine Lab must cache real terrain triangles and distribute trees by sampled terrain height');
 assert.ok(alpineLabSource.includes('new THREE.InstancedMesh(')&&alpineLabSource.includes('GO_AlpineForest_Instances'),'Alpine Lab forest must render instanced spruce geometry');
