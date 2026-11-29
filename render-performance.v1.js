@@ -18,3 +18,25 @@ export function calculateRollingFps(frameIntervalsMs) {
   }
   return count < 5 ? 0 : 1000 / (total / count);
 }
+
+/**
+ * Resolve a renderer pixel ratio that never creates a drawing buffer larger
+ * than the supplied output dimensions. Default output is capped at 1920x1080.
+ */
+export function resolveMaxResolutionPixelRatio(
+  devicePixelRatio,
+  width,
+  height,
+  { maxWidth = 1920, maxHeight = 1080, performanceProfileActive = false, performancePixelRatio = 0.9 } = {}
+) {
+  const safeWidth = Number.isFinite(Number(width)) && Number(width) > 0 ? Number(width) : 1;
+  const safeHeight = Number.isFinite(Number(height)) && Number(height) > 0 ? Number(height) : 1;
+  const safeMaxWidth = Number.isFinite(Number(maxWidth)) && Number(maxWidth) > 0 ? Number(maxWidth) : 1920;
+  const safeMaxHeight = Number.isFinite(Number(maxHeight)) && Number(maxHeight) > 0 ? Number(maxHeight) : 1080;
+  const outputCap = Math.min(2, safeMaxWidth / safeWidth, safeMaxHeight / safeHeight);
+  return resolveRendererPixelRatio(devicePixelRatio, {
+    maxPixelRatio: outputCap,
+    performanceProfileActive,
+    performancePixelRatio
+  });
+}
