@@ -15,7 +15,7 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.9.5"'), 'Maya exporter must be 0.9.5');
+assert.ok(maya.includes('VERSION = "0.9.6"'), 'Maya exporter must be 0.9.6');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
@@ -124,9 +124,18 @@ assert.ok(app.includes('mayaExport:item.mayaExport||null') &&
 
 
 assert.ok(maya.includes('def refresh_slope_curve_list(') && maya.includes('SLOPE_CURVE_TREE_MAP'), 'Maya exporter must list current slope curves from scene.json');
-assert.ok(maya.includes('"queue": _normalize_slope_queue(') && maya.includes('(cached or {}).get("queue"), default_queue'), 'each slope curve must retain a Queue 1 / Queue 2 assignment');
+assert.ok(maya.includes('def _slope_curve_group_metadata(') &&
+          maya.includes('"queue": group_metadata["queue"]') &&
+          maya.includes('record["outlinerGroup"] = group_metadata["group"]'),
+          'projected curve Outliner hierarchy must determine queue and group metadata in the Git manifest');
 assert.ok(maya.includes('def assign_selected_slope_curve_queue(') && maya.includes('def replace_selected_slope_curve('), 'Maya exporter must support queue assignment and targeted curve replacement');
 assert.ok(maya.includes('def _match_selected_slope_curves_by_name(') && maya.includes('def replace_selected_slope_curves_by_name('), 'Maya exporter must support batch curve replacement by unique name');
+assert.ok(maya.includes('hierarchy_queue or curve_queue or fallback_queue') &&
+          maya.includes('hierarchy_group or curve_group or fallback_group'),
+          'Maya exporter must prioritize projected curve Outliner hierarchy and retain fallback metadata');
+assert.ok(maya.includes('record.get("outlinerGroup")') &&
+          maya.includes('group_item = "slope_group_%s_%04d"'),
+          'Maya slope list must group exported curves by queue and their Outliner group');
 assert.ok(maya.includes('ЗАМЕНИТЬ ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ ПО ИМЕНИ') && maya.includes('Projected_Slope_Curves_GRP'), 'Maya exporter UI must expose projected-curve batch replacement');
 assert.ok(maya.includes('Массовая замена отменена. scene.json не изменён.') && maya.includes('_write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp")'), 'Batch replacement must abort on name errors and write the manifest atomically');
 
@@ -138,7 +147,7 @@ assert.ok(maya.includes('marker_geometry = "point-locator"') && maya.includes('"
 assert.ok(maya.includes('WINDOW + "_tree_marker_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ПОЛНЫЙ НАБОР ТОЧЕК / КРУЖКОВ'), 'Maya UI must expose point and circle tree marker export');
 assert.ok(maya.includes('collapsable=True, collapse=True'), 'Maya exporter categories must be collapsible');
 console.log('✓ Maya exporter: single and batch slope-curve replacement by unique Maya names');
-console.log('✓ Maya exporter 0.9.5: queue-aware slope curves and FBX/GLB asset replacement (GLB → FBX)');
+console.log('✓ Maya exporter 0.9.6: Outliner queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
 console.log('✓ Toro survey: closed NURBS circles and QGIS point Locators export as project-world tree positions');
 console.log('✓ Stage1: 22 selected meshes, valid FBX / manifest pair, inverse Bridge metadata');
 console.log('✓ Canonical Terrain: existing working-world FBX retained unchanged');
