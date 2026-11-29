@@ -931,7 +931,7 @@ assert.ok(entrySource.includes("if(state.mode==='drone')droneController.update(d
 assert.ok(!entrySource.includes('modeTransition'), 'stale transition lock must not block mode changes');
 assert.ok(skierSource.includes('_downhillClearance('), 'skier spawn must validate downhill run-out');
 assert.ok(skierSource.includes('if(!spawnFound&&!isDroneSpawn){')&&skierSource.includes('const defaultHit=this._findSpawn(0);'), 'ordinary starts use the exact default summit spawn while drone starts remain at the drone location');
-assert.ok(skierSource.includes('this.velocity.copy(downhill).multiplyScalar(initialSpeed)'), 'drone handoff must initialize downhill movement');
+assert.ok(skierSource.includes('this.velocity.copy(droneForward).multiplyScalar(initialSpeed)') && skierSource.includes('const downhillCarry=Math.max(0,droneVelocity.dot(downhill))'), 'drone handoff must preserve camera heading and carry downhill velocity into the skier');
 assert.ok(skierSource.includes('const fallbackDivisions=12'), 'skier spawn must have a bounded last-resort terrain scan');
 assert.ok(skierSource.includes('fallbackCandidates.sort((a,b)=>b.baseScore-a.baseScore)')&&skierSource.includes('evaluatedFallbacks=fallbackCandidates.map(candidate=>'), 'skier spawn fallback must rank candidates and score downhill clearance');
 assert.ok(skierSource.includes('this.lastPointerLockError=null'), 'pointer-lock denial must not abort skier startup');
