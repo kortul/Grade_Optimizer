@@ -15,6 +15,13 @@ Maya linear units are converted to metres through the imported asset's root tran
 
 For `Slopes_Stage1`, the manifest may currently point to `models/slopes_stage1.glb`. The Maya replacement tree includes both FBX and GLB assets. When replacing a GLB, Maya writes a same-stem FBX (for example `models/slopes_stage1.fbx`) and changes only the asset's `file` in `scene.json` after the export succeeds. The original GLB is left on disk as a rollback copy; it is not deleted. The asset keeps its ID, category `slope`, phase `stage_1`, `activeTerrain: false`, placement, visibility and Web Editor flags. This leaves the original surface visible and lets the skier controller select this piste as its dedicated physics surface.
 
+## Replacing exported slope centerlines in batches
+
+The **ЭКСПОРТ ЦЕНТРАЛЬНЫХ ЛИНИЙ СКЛОНОВ** panel keeps the single-record replacement action and also provides **ЗАМЕНИТЬ ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ ПО ИМЕНИ**. Select the generated NURBS curve transforms in Maya, or select their parent `Projected_Slope_Curves_GRP`, then run the batch action. The exporter matches each selected curve's unique short name against the existing `slopeCurves.curves` entries in `scene.json`.
+
+The operation preserves each matched record's stable ID and Queue 1 / Queue 2 assignment, while updating its Maya path, UUID, geometry digest and sampled world-space points. All curves are prepared before the manifest is written once atomically. A missing name, duplicate selected name, ambiguous manifest name, or sampling error aborts the whole batch without a partial manifest update. It does not create new slope records; it replaces existing entries only.
+
+
 The optional collapsible Maya metadata panel applies ready-made object presets to selected nodes. Presets set only Role and standard Tags; custom Role and extra Tags remain available in a collapsed advanced subsection. Collision and Forest blocker can be configured in the Web Editor's Outliner Inspector, on the individual node that needs them. The editor stores these flags in `nodeMetadata` in `clients/<slug>/scene.json`.
 
 The FBX contains hierarchy, transforms, geometry and supported material assignments. Semantic metadata is written to the client scene manifest rather than relying on arbitrary custom Maya attributes to survive FBX export.
