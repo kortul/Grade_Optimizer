@@ -86,6 +86,80 @@ def main():
         ["|Projected_A|C", "|Projected_B|C"], slope_records
     )
     assert not matches and len(errors) == 1 and "одинаковым именем" in errors[0]
+
+    # Project Curve on Meshes writes queue/group tags to both the generated
+    # curve and its queue/category ancestors. The exporter must prefer the DAG
+    # grouping so a re-parented/reprojected curve goes to the right scene queue.
+    cmds = exporter.cmds
+    original_attribute_query = getattr(cmds, "attributeQuery", None)
+    original_get_attr = getattr(cmds, "getAttr", None)
+    original_list_relatives = getattr(cmds, "listRelatives", None)
+    attribute_values = {
+        "|Projected_Slope_Curves_GRP|Queue_1": {"pcmQueue": "queue1"},
+        "|Projected_Slope_Curves_GRP|Queue_1|Mound_1_Center": {
+            "pcmQueue": "queue1",
+            "pcmGroup": "Mound 1 Center",
+        },
+        "|Projected_Slope_Curves_GRP|Queue_2": {"pcmQueue": "queue2"},
+        "|Projected_Slope_Curves_GRP|Queue_2|Mound_2": {
+            "pcmQueue": "queue2",
+            "pcmGroup": "Mound 2",
+        },
+        "|Projected_Slope_Curves_GRP|Queue_1|Mound_1_Center|A1": {
+            "pcmQueue": "queue1",
+            "pcmGroup": "Mound 1 Center",
+        },
+        "|Projected_Slope_Curves_GRP|Queue_2|Mound_2|H1": {
+            "pcmQueue": "queue2",
+            "pcmGroup": "Mound 2",
+        },
+    }
+    parent_paths = {
+        "|Projected_Slope_Curves_GRP|Queue_1|Mound_1_Center|A1": [
+            "|Projected_Slope_Curves_GRP|Queue_1|Mound_1_Center"
+        ],
+        "|Projected_Slope_Curves_GRP|Queue_1|Mound_1_Center": [
+            "|Projected_Slope_Curves_GRP|Queue_1"
+        ],
+        "|Projected_Slope_Curves_GRP|Queue_1": [
+            "|Projected_Slope_Curves_GRP"
+        ],
+        "|Projected_Slope_Curves_GRP|Queue_2|Mound_2|H1": [
+            "|Projected_Slope_Curves_GRP|Queue_2|Mound_2"
+        ],
+        "|Projected_Slope_Curves_GRP|Queue_2|Mound_2": [
+            "|Projected_Slope_Curves_GRP|Queue_2"
+        ],
+        "|Projected_Slope_Curves_GRP|Queue_2": [
+            "|Projected_Slope_Curves_GRP"
+        ],
+        "|Projected_Slope_Curves_GRP": [],
+    }
+    cmds.attributeQuery = lambda attribute, node, exists=False: attribute in attribute_values.get(node, {})
+    cmds.getAttr = lambda plug: attribute_values[plug.rsplit(".", 1)[0]][plug.rsplit(".", 1)[1]]
+    cmds.listRelatives = lambda node, parent=False, fullPath=False, **kwargs: (
+        parent_paths.get(node, []) if parent else []
+    )
+    queue_one_metadata = exporter._slope_curve_group_metadata(
+        "|Projected_Slope_Curves_GRP|Queue_1|Mound_1_Center|A1"
+    )
+    assert queue_one_metadata == {"queue": "queue1", "group": "Mound 1 Center"}
+    queue_two_metadata = exporter._slope_curve_group_metadata(
+        "|Projected_Slope_Curves_GRP|Queue_2|Mound_2|H1"
+    )
+    assert queue_two_metadata == {"queue": "queue2", "group": "Mound 2"}
+    if original_attribute_query is None:
+        delattr(cmds, "attributeQuery")
+    else:
+        cmds.attributeQuery = original_attribute_query
+    if original_get_attr is None:
+        delattr(cmds, "getAttr")
+    else:
+        cmds.getAttr = original_get_attr
+    if original_list_relatives is None:
+        delattr(cmds, "listRelatives")
+    else:
+        cmds.listRelatives = original_list_relatives
     with tempfile.TemporaryDirectory(prefix="go-maya-replacement-") as temp_root:
         repo = Path(temp_root)
         client_dir = repo / "clients" / "test-resort"
@@ -207,6 +281,7 @@ def main():
         else:
             raise AssertionError("path traversal must be rejected")
 
+    print("✓ Maya exporter: projected curve queue and Outliner-group hierarchy is exported correctly")
     print("✓ Maya exporter: batch slope-curve replacement matches projected NURBS curves by unique name")
     print("✓ Maya exporter: missing and ambiguous slope-curve names safely abort batch matching")
     print("✓ Maya exporter: GLB assets appear in replacement inventory and convert safely to sibling FBX")
