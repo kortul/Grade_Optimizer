@@ -849,7 +849,11 @@ function reclassifyPrecomputedSlopeCurve(curve){
   let hasUnboundedSlope=false;
   const sections=rawSections.map(section=>{
     const angle=Number(section?.angleDegrees);
-    const sectionLength=Math.max(0,Number(section?.endMeters)-Number(section?.startMeters));
+    const startMeters=Number(section?.startMeters);
+    const endMeters=Number(section?.endMeters);
+    const sectionLength=Number.isFinite(startMeters)&&Number.isFinite(endMeters)
+      ?Math.max(0,endMeters-startMeters)
+      :0;
     if(!Number.isFinite(angle)||sectionLength<=0)return section;
     const difficulty=classifySlopeAnalysisAngle(angle);
     const slopePercent=Math.tan(angle*Math.PI/180)*100;
