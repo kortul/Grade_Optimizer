@@ -568,12 +568,20 @@ function applySlopeAnalysisLayerVisibility(){
 const SLOPE_ANALYSIS_INTERVAL_METERS = 20.0;
 
 const SLOPE_ANALYSIS_LINE_WIDTH_PX = 4.54;
-const SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v3';
+// +5 percentage-point local allowance is implemented as a working model.
+// The whole-route mean is still checked against the base 15/25/40% bands.
+const SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v4';
 const SLOPE_ANALYSIS_ANGLE_LIMITS = {
-  green: Math.atan(0.15) * 180 / Math.PI,
-  blue: Math.atan(0.25) * 180 / Math.PI,
-  red: Math.atan(0.40) * 180 / Math.PI
+  green: Math.atan(0.20) * 180 / Math.PI,
+  blue: Math.atan(0.30) * 180 / Math.PI,
+  red: Math.atan(0.45) * 180 / Math.PI
 };
+const SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT = {
+  green: 15.0,
+  blue: 25.0,
+  red: 40.0
+};
+const SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT = 20.0;
 const SLOPE_ANGLE_LABEL_CELL_METERS = 200;
 let slopeAnalysisAngleLabelRecords = [];
 let slopeAnalysisAngleLabelIndex = buildSlopeAngleSpatialIndex([],SLOPE_ANGLE_LABEL_CELL_METERS);
@@ -607,7 +615,10 @@ function slopeCurveCacheKey(curve){
     SLOPE_ANALYSIS_ANGLE_LIMITS.green,
     SLOPE_ANALYSIS_ANGLE_LIMITS.blue,
     SLOPE_ANALYSIS_ANGLE_LIMITS.red,
-    20.0
+    SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT.green,
+    SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT.blue,
+    SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT.red,
+    SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT
   ].join('|');
   if(curve?.sourceDigest)return config+'|'+String(curve.sourceDigest);
   const source=JSON.stringify(curve?.points||[]);
@@ -715,17 +726,37 @@ function classifySlopeAnalysisAngle(angle){
   return 'black';
 }
 
-function classifySlopeAnalysisRoute(shares){
+// Classifies the length-weighted mean of the 20 m section grades using the
+// base category limits (15/25/40%). The local +5 pp allowance does not relax
+// this independent whole-route check.
+function classifySlopeAnalysisAverageSlope(slopePercent){
+  const value=Number(slopePercent);
+  if(!Number.isFinite(value))return 'black';
+  if(value<=SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT.green)return 'green';
+  if(value<=SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT.blue)return 'blue';
+  if(value<=SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT.red)return 'red';
+  return 'black';
+}
+
+// First apply the >20% harder-section rule, then ensure the final route grade
+// is not easier than the category indicated by its whole-route mean.
+function classifySlopeAnalysisRoute(shares,averageDifficulty='green'){
   const categories=['green','blue','red','black'];
+  let distributionDifficulty='black';
   for(let index=0;index<categories.length-1;index++){
     const harder=categories.slice(index+1);
     const harderShare=harder.reduce(
       (total,category)=>total+Math.max(0,Number(shares[category])||0),
       0
     );
-    if(harderShare<=20.0+1e-9)return categories[index];
+    if(harderShare<=SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT+1e-9){
+      distributionDifficulty=categories[index];
+      break;
+    }
   }
-  return 'black';
+  const distributionIndex=categories.indexOf(distributionDifficulty);
+  const averageIndex=Math.max(0,categories.indexOf(averageDifficulty));
+  return categories[Math.max(distributionIndex,averageIndex)];
 }
 
 function analyzeSlopeCenterline(curve){
@@ -744,6 +775,8 @@ function analyzeSlopeCenterline(curve){
 
   const lengths={green:0,blue:0,red:0,black:0};
   const sections=[];
+  let weightedSlopePercentTotal=0;
+  let hasUnboundedSlope=false;
   for(let sectionStart=0;sectionStart<totalLength-1e-8;){
     const sectionEnd=Math.min(totalLength,sectionStart+SLOPE_ANALYSIS_INTERVAL_METERS);
     const startSample=slopePointAtDistance(points,cumulative,sectionStart);
@@ -751,14 +784,20 @@ function analyzeSlopeCenterline(curve){
     const horizontal=slopeHorizontalDistance(points,startSample,endSample);
     const vertical=Math.abs(endSample.point[1]-startSample.point[1]);
     const angle=horizontal<=1e-8?(vertical>1e-8?90:0):Math.atan2(vertical,horizontal)*180/Math.PI;
+    const slopePercent=horizontal<=1e-8
+      ?(vertical>1e-8?Infinity:0)
+      :(vertical/horizontal)*100;
     const difficulty=classifySlopeAnalysisAngle(angle);
     const sectionLength=sectionEnd-sectionStart;
+    if(Number.isFinite(slopePercent))weightedSlopePercentTotal+=slopePercent*sectionLength;
+    else hasUnboundedSlope=true;
     lengths[difficulty]+=sectionLength;
     const midpoint=slopePointAtDistance(points,cumulative,(sectionStart+sectionEnd)*0.5);
     sections.push({
       startMeters:sectionStart,
       endMeters:sectionEnd,
       angleDegrees:angle,
+      slopePercent,
       difficulty,
       labelPosition:midpoint.point,
       points:slopeSectionPolyline(points,cumulative,sectionStart,sectionEnd,startSample,endSample)
@@ -776,18 +815,75 @@ function analyzeSlopeCenterline(curve){
     if(Math.abs(shares[category]-shares[best])<=1e-12&&categories.indexOf(category)>categories.indexOf(best))return category;
     return best;
   },'green');
-  const routeDifficulty=classifySlopeAnalysisRoute(shares);
+  const averageSlopePercent=hasUnboundedSlope
+    ?Infinity
+    :weightedSlopePercentTotal/totalLength;
+  const averageSlopeAngleDegrees=Number.isFinite(averageSlopePercent)
+    ?Math.atan(averageSlopePercent/100)*180/Math.PI
+    :90;
+  const averageDifficulty=classifySlopeAnalysisAverageSlope(averageSlopePercent);
+  const routeDifficulty=classifySlopeAnalysisRoute(shares,averageDifficulty);
   return {
     id:String(curve.id||curve.name||'slope'),
     name:String(curve.name||curve.id||'Slope'),
     sourceDigest:String(curve.sourceDigest||''),
     routeDifficulty,
     dominantDifficulty,
+    averageDifficulty,
+    averageSlopePercent,
+    averageSlopeAngleDegrees,
     difficultyShares:shares,
     totalLengthMeters:totalLength,
     intervalMeters:SLOPE_ANALYSIS_INTERVAL_METERS,
     namePosition:(()=>{const midpoint=slopePointAtDistance(points,cumulative,totalLength*0.5).point;return [midpoint[0]+20.0,midpoint[1],midpoint[2]];})(),
     sections
+  };
+}
+
+// Reclassify precomputed analysis payloads too, so the updated route-painting
+// rules apply even when the manifest does not include raw centerline curves.
+function reclassifyPrecomputedSlopeCurve(curve){
+  const rawSections=Array.isArray(curve?.sections)?curve.sections:[];
+  const lengths={green:0,blue:0,red:0,black:0};
+  let weightedSlopePercentTotal=0;
+  let hasUnboundedSlope=false;
+  const sections=rawSections.map(section=>{
+    const angle=Number(section?.angleDegrees);
+    const sectionLength=Math.max(0,Number(section?.endMeters)-Number(section?.startMeters));
+    if(!Number.isFinite(angle)||sectionLength<=0)return section;
+    const difficulty=classifySlopeAnalysisAngle(angle);
+    const slopePercent=Math.tan(angle*Math.PI/180)*100;
+    lengths[difficulty]+=sectionLength;
+    if(Number.isFinite(slopePercent))weightedSlopePercentTotal+=slopePercent*sectionLength;
+    else hasUnboundedSlope=true;
+    return {...section,slopePercent,difficulty};
+  });
+  const totalLength=Object.values(lengths).reduce((sum,value)=>sum+value,0);
+  if(totalLength<=1e-8)return curve;
+  const shares={};
+  for(const category of ['green','blue','red','black']){
+    shares[category]=lengths[category]/totalLength*100;
+  }
+  const categories=['green','blue','red','black'];
+  const dominantDifficulty=categories.reduce((best,category)=>{
+    if(shares[category]>shares[best]+1e-12)return category;
+    if(Math.abs(shares[category]-shares[best])<=1e-12&&categories.indexOf(category)>categories.indexOf(best))return category;
+    return best;
+  },'green');
+  const averageSlopePercent=hasUnboundedSlope?Infinity:weightedSlopePercentTotal/totalLength;
+  const averageDifficulty=classifySlopeAnalysisAverageSlope(averageSlopePercent);
+  return {
+    ...curve,
+    sections,
+    totalLengthMeters:curve.totalLengthMeters??totalLength,
+    difficultyShares:shares,
+    dominantDifficulty,
+    averageDifficulty,
+    averageSlopePercent,
+    averageSlopeAngleDegrees:Number.isFinite(averageSlopePercent)
+      ?Math.atan(averageSlopePercent/100)*180/Math.PI
+      :90,
+    routeDifficulty:classifySlopeAnalysisRoute(shares,averageDifficulty)
   };
 }
 
@@ -797,7 +893,15 @@ async function buildSlopeAnalysisFromManifest(manifest){
   rebuildPisteCenterlineSpatialIndex(rawCurves);
   if(!rawCurves.length){
     state.slopeCurvesData=null;
-    renderSlopeAnalysisOverlays(manifest?.slopeAnalysis||null);
+    const fallback=manifest?.slopeAnalysis||null;
+    const reclassifiedCurves=Array.isArray(fallback?.curves)
+      ?fallback.curves.map(reclassifyPrecomputedSlopeCurve)
+      :null;
+    renderSlopeAnalysisOverlays(
+      fallback&&reclassifiedCurves
+        ?{...fallback,curves:reclassifiedCurves,source:'browser-reclassified-fallback'}
+        :fallback
+    );
     return;
   }
   state.slopeCurvesData=payload;
