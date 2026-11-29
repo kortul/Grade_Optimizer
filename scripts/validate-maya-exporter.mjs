@@ -145,7 +145,7 @@ assert.ok(maya.includes('def _selected_tree_spawn_locator_transforms(') && maya.
 assert.ok(maya.includes('"sourceKey": source_key') && maya.includes('"qgis_geometry_role"'), 'QGIS tree point IDs and source provenance must remain stable across re-imports');
 assert.ok(maya.includes('marker_geometry = "point-locator"') && maya.includes('"positionMeaning": position_meaning'), 'point-only marker exports must be identified as point locators without a fabricated radius');
 assert.ok(maya.includes('WINDOW + "_tree_marker_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ПОЛНЫЙ НАБОР МАРКЕРОВ'), 'Maya UI must expose point and circle tree marker export');
-assert.ok(maya.includes('collapsable=True, collapse=True'), 'Maya exporter categories must be collapsible');
+assert.ok(maya.includes('collapsable=True') && maya.includes('collapse=True'), 'Maya exporter categories must be collapsible');
 assert.ok(maya.includes('WINDOW + "_asset_frame"') &&
           maya.includes('WINDOW + "_project_frame"') &&
           maya.includes('ДОБАВИТЬ НОВУЮ МОДЕЛЬ'),
