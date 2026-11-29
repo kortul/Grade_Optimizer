@@ -126,6 +126,10 @@ assert.ok(app.includes('mayaExport:item.mayaExport||null') &&
 assert.ok(maya.includes('def refresh_slope_curve_list(') && maya.includes('SLOPE_CURVE_TREE_MAP'), 'Maya exporter must list current slope curves from scene.json');
 assert.ok(maya.includes('"queue": _normalize_slope_queue(') && maya.includes('(cached or {}).get("queue"), default_queue'), 'each slope curve must retain a Queue 1 / Queue 2 assignment');
 assert.ok(maya.includes('def assign_selected_slope_curve_queue(') && maya.includes('def replace_selected_slope_curve('), 'Maya exporter must support queue assignment and targeted curve replacement');
+assert.ok(maya.includes('def _match_selected_slope_curves_by_name(') && maya.includes('def replace_selected_slope_curves_by_name('), 'Maya exporter must support batch curve replacement by unique name');
+assert.ok(maya.includes('ЗАМЕНИТЬ ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ ПО ИМЕНИ') && maya.includes('Projected_Slope_Curves_GRP'), 'Maya exporter UI must expose projected-curve batch replacement');
+assert.ok(maya.includes('Массовая замена отменена. scene.json не изменён.') && maya.includes('_write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp")'), 'Batch replacement must abort on name errors and write the manifest atomically');
+
 assert.ok(maya.includes('def _selected_closed_nurbs_curve_transforms(') && maya.includes('def export_tree_marker_positions('), 'Toro closed NURBS circle markers must be exportable as tree positions');
 assert.ok(maya.includes('manifest["treeMarkers"]') && maya.includes('position_meaning = "world-space circle center"') && maya.includes('"radiusMeters"'), 'Toro circle markers must retain world-space center coordinates and radii in metres');
 assert.ok(maya.includes('def _selected_tree_spawn_locator_transforms(') && maya.includes('def _tree_marker_locator_position_meters(') && maya.includes('"markerType": "maya-point-locator"'), 'QGIS tree spawn locators must export one world-space point per Maya locator');
@@ -133,6 +137,7 @@ assert.ok(maya.includes('"sourceKey": source_key') && maya.includes('"qgis_geome
 assert.ok(maya.includes('marker_geometry = "point-locator"') && maya.includes('"positionMeaning": position_meaning'), 'point-only marker exports must be identified as point locators without a fabricated radius');
 assert.ok(maya.includes('WINDOW + "_tree_marker_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ПОЛНЫЙ НАБОР ТОЧЕК / КРУЖКОВ'), 'Maya UI must expose point and circle tree marker export');
 assert.ok(maya.includes('collapsable=True, collapse=True'), 'Maya exporter categories must be collapsible');
+console.log('✓ Maya exporter: single and batch slope-curve replacement by unique Maya names');
 console.log('✓ Maya exporter 0.9.5: queue-aware slope curves and FBX/GLB asset replacement (GLB → FBX)');
 console.log('✓ Toro survey: closed NURBS circles and QGIS point Locators export as project-world tree positions');
 console.log('✓ Stage1: 22 selected meshes, valid FBX / manifest pair, inverse Bridge metadata');
