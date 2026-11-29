@@ -163,6 +163,7 @@ test('Stage1 shadow geometry physically contains only selected embankment triang
   assert.equal(extracted.index, undefined);
   assert.equal(extracted.drawRange.count, 6);
   assert.deepEqual(Array.from(extracted.attributes.position.array), [
-    9,10,11,12,13,14,15,16,17
+    9,10,11,12,13,14,15,16,17,
+    18,19,20,21,22,23,24,25,26
   ]);
 });
