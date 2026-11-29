@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE } from '../weather-system.v10.js';
+import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE, WeatherSystem, calculateSnowfallVisualIntensity, calculateSnowParticleCount, calculateSnowStreakFactor } from '../weather-system.v11.js';
 
 test('light and partly cloudy presets retain volumetric clouds', () => {
   assert.equal(VOLUMETRIC_CLOUD_MIN_COVERAGE, 0.015);
@@ -47,4 +47,32 @@ test('main and post-processing render targets never exceed 1920x1080', () => {
   assert.equal(resolveMaxResolutionPixelRatio(2, 1440, 810), 4/3);
   assert.equal(resolveMaxResolutionPixelRatio(1, 3840, 2160), 0.5);
   assert.equal(resolveMaxResolutionPixelRatio(2, 1440, 810, { performanceProfileActive: true }), 0.9);
+});
+
+
+test('weather exposes exactly the four requested presets', () => {
+  assert.deepEqual(Object.keys(WeatherSystem.PRESETS), ['clear', 'light', 'snow', 'blizzard']);
+  assert.equal(WeatherSystem.PRESETS.clear.clouds, 0);
+  assert.equal(WeatherSystem.PRESETS.light.clouds, 0.18);
+  assert.equal(WeatherSystem.PRESETS.snow.snowfall, 0.68);
+  assert.equal(WeatherSystem.PRESETS.blizzard.snowfall, 1);
+  assert.ok(WeatherSystem.PRESETS.blizzard.wind > WeatherSystem.PRESETS.snow.wind);
+  assert.ok(WeatherSystem.PRESETS.blizzard.visibility < WeatherSystem.PRESETS.snow.visibility);
+});
+
+test('snowfall intensity increases particle count smoothly and safely', () => {
+  assert.equal(calculateSnowfallVisualIntensity(0), 0);
+  assert.equal(calculateSnowParticleCount(0), 0);
+  assert.equal(calculateSnowParticleCount(1), 2600);
+  assert.ok(calculateSnowfallVisualIntensity(0.5) > 0.5);
+  assert.ok(calculateSnowParticleCount(0.68) > calculateSnowParticleCount(0.62));
+  assert.equal(calculateSnowParticleCount(Number.NaN), 0);
+});
+
+test('strong wind drives visible snow streaks with a bounded response', () => {
+  assert.equal(calculateSnowStreakFactor(10), 0);
+  assert.ok(calculateSnowStreakFactor(18) > 0);
+  assert.equal(calculateSnowStreakFactor(40), 1);
+  assert.equal(calculateSnowStreakFactor(60), 1);
+  assert.equal(calculateSnowStreakFactor(Number.NaN), 0);
 });
