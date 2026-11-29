@@ -18,52 +18,17 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.9.6"
+VERSION = "0.9.7"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
 }
 
-# Maya optionVars keep the export settings and last-used metadata preset between
-# Script Editor / Shelf launches, so users do not have to re-enter them.
+# The Git working-copy path is remembered between Script Editor / Shelf launches.
 OPTION_REPO = "gradeOptimizerRepoPath"
-OPTION_PRESET = "gradeOptimizerMetadataPreset"
-OPTION_CUSTOM_ROLE = "gradeOptimizerCustomRole"
-OPTION_EXTRA_TAGS = "gradeOptimizerExtraTags"
 GIT_ASSET_ITEMS = []
 GIT_ASSET_TREE_MAP = {}
 SLOPE_CURVE_TREE_MAP = {}
-PRESET_PLACEHOLDER = "— Выбрать тип объекта —"
-
-METADATA_PRESETS = {
-    "Рельеф": {
-        "role": "terrain", "tags": ["terrain", "ground"]
-    },
-    "Здание": {
-        "role": "building", "tags": ["building", "structure"]
-    },
-    "Станция": {
-        "role": "station", "tags": ["station", "building"]
-    },
-    "Подъёмник / опора": {
-        "role": "lift", "tags": ["lift", "transport", "support"]
-    },
-    "Дорога / площадка": {
-        "role": "road", "tags": ["road", "access"]
-    },
-    "Вода": {
-        "role": "water", "tags": ["water"]
-    },
-    "Скала / препятствие": {
-        "role": "obstacle", "tags": ["rock", "obstacle"]
-    },
-    "Растительность": {
-        "role": "vegetation", "tags": ["vegetation"]
-    },
-    "Другое": {
-        "role": "object", "tags": ["object"]
-    }
-}
 
 
 def safe_path(path):
@@ -371,12 +336,6 @@ def collect_node_metadata(selection_only=False, selection_roots=None):
     return records
 
 
-def _set_string_attribute(node, attribute, value):
-    if not cmds.attributeQuery(attribute, node=node, exists=True):
-        cmds.addAttr(node, longName=attribute, dataType="string")
-    cmds.setAttr(node + "." + attribute, str(value or ""), type="string")
-
-
 def _selected_transforms():
     selection = cmds.ls(selection=True, long=True) or []
     transforms = []
@@ -427,94 +386,12 @@ def remember_export_settings(*_):
                 cmds.text(WINDOW + "_repo_status", edit=True, label=status)
             except Exception as exc:
                 cmds.text(WINDOW + "_repo_status", edit=True, label="Git не подтверждён · " + str(exc).split("\n")[0])
-        if cmds.control(WINDOW + "_git_asset", exists=True):
+        if cmds.control(WINDOW + "_git_asset_tree", exists=True):
             refresh_git_asset_list()
         if cmds.control(WINDOW + "_slope_curve_tree", exists=True):
             refresh_slope_curve_list()
     except Exception:
         pass
-
-
-def remember_custom_metadata(*_):
-    try:
-        custom_role = cmds.textFieldGrp(WINDOW + "_custom_role", query=True, text=True).strip()
-        extra_tags = cmds.textFieldGrp(WINDOW + "_extra_tags", query=True, text=True).strip()
-        _remember_option(OPTION_CUSTOM_ROLE, custom_role)
-        _remember_option(OPTION_EXTRA_TAGS, extra_tags)
-    except Exception:
-        pass
-
-
-def on_metadata_preset_changed(*_):
-    try:
-        label = cmds.optionMenuGrp(WINDOW + "_preset", query=True, value=True)
-        _remember_option(OPTION_PRESET, label)
-        # Presets define Role / Tags only; simulation hints are edited in Web Editor.
-        pass
-    except Exception as exc:
-        cmds.warning("[Grade Optimizer] Metadata preset update failed: " + str(exc))
-
-
-def apply_metadata_to_selection(*_):
-    transforms = _selected_transforms()
-    if not transforms:
-        cmds.confirmDialog(
-            title="Grade Optimizer",
-            message="Сначала выдели один или несколько объектов или групп в Maya.",
-            button=["OK"]
-        )
-        return
-
-    preset_label = cmds.optionMenuGrp(WINDOW + "_preset", query=True, value=True)
-    preset = METADATA_PRESETS.get(preset_label)
-    custom_role = cmds.textFieldGrp(WINDOW + "_custom_role", query=True, text=True).strip()
-    extra_tags = cmds.textFieldGrp(WINDOW + "_extra_tags", query=True, text=True).strip()
-    if not preset and not (custom_role or extra_tags):
-        cmds.confirmDialog(
-            title="Grade Optimizer",
-            message="Выбери готовый тип объекта или укажи свои метки в разделе «Дополнительно».",
-            button=["OK"]
-        )
-        return
-
-    # A standard preset always wins. Custom Role is used only with the
-    # placeholder selected, preventing stale custom text from overriding presets.
-    role = (preset or {}).get("role", "") if preset else custom_role
-    tags = list((preset or {}).get("tags", []))
-    tags.extend(item.strip() for item in extra_tags.split(",") if item.strip())
-    tags = list(dict.fromkeys(tags))
-    for node in transforms:
-        _set_string_attribute(node, "goRole", role)
-        _set_string_attribute(node, "goTags", ",".join(tags))
-
-    remember_export_settings()
-    remember_custom_metadata()
-    message = "Пресет «%s» применён к %d выделенным узлам." % (
-        preset_label if preset else "Свои метки", len(transforms)
-    )
-    cmds.confirmDialog(title="Grade Optimizer · Metadata", message=message, button=["OK"])
-    print("[Grade Optimizer] " + message)
-
-
-def clear_metadata_from_selection(*_):
-    transforms = _selected_transforms()
-    if not transforms:
-        cmds.confirmDialog(
-            title="Grade Optimizer",
-            message="Сначала выдели объекты или группы, у которых нужно очистить метки.",
-            button=["OK"]
-        )
-        return
-    for node in transforms:
-        for attribute in ("goRole", "goTags", "goCollision", "goForestBlocker"):
-            try:
-                if cmds.attributeQuery(attribute, node=node, exists=True):
-                    cmds.deleteAttr(node, attribute=attribute)
-            except Exception:
-                pass
-    message = "Метки очищены у %d выделенных узлов." % len(transforms)
-    cmds.confirmDialog(title="Grade Optimizer · Metadata", message=message, button=["OK"])
-    print("[Grade Optimizer] " + message)
 
 
 def enable_fbx():
@@ -3404,222 +3281,282 @@ def _export_scene(replace_asset_id=None):
             pass
 
 def show():
+    """Open the streamlined Maya exporter focused on the three active workflows."""
     if cmds.window(WINDOW, exists=True):
         cmds.deleteUI(WINDOW)
 
     repo_default = _option_string(OPTION_REPO, "C:/zGit/GradeOptimizer/Grade_Optimizer")
-    preset_default = _option_string(OPTION_PRESET, PRESET_PLACEHOLDER)
-    if preset_default not in METADATA_PRESETS and preset_default != PRESET_PLACEHOLDER:
-        preset_default = PRESET_PLACEHOLDER
 
     cmds.window(
         WINDOW,
         title="Grade Optimizer · Maya Exporter " + VERSION,
         sizeable=True,
-        widthHeight=(590, 760)
+        widthHeight=(700, 900)
     )
     cmds.scrollLayout(WINDOW + "_scroll", childResizable=True)
     cmds.columnLayout(
-        adjustableColumn=True, rowSpacing=8,
+        adjustableColumn=True,
+        rowSpacing=10,
         columnAttach=("both", 12)
     )
 
+    # Compact header.
+    cmds.rowLayout(
+        numberOfColumns=2,
+        adjustableColumn=1,
+        columnWidth2=(480, 170)
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=1)
     cmds.text(
-        label="ЭКСПОРТ ГЕОМЕТРИИ ИЗ MAYA В GRADE OPTIMIZER",
-        align="left", height=24, font="boldLabelFont"
+        label="GRADE OPTIMIZER",
+        align="left",
+        height=27,
+        font="boldLabelFont"
     )
     cmds.text(
-        label="Выбери один из двух сценариев ниже. Экспортируется текущее выделение Maya.",
-        align="left", height=30, wordWrap=True
+        label="MAYA EXPORTER  ·  PROJECT WORKFLOWS",
+        align="left",
+        height=19
     )
+    cmds.setParent("..")
+    cmds.text(
+        label="v" + VERSION,
+        align="right",
+        height=28,
+        font="smallPlainLabelFont"
+    )
+    cmds.setParent("..")
 
+    # Repository connection.
+    cmds.frameLayout(
+        WINDOW + "_project_frame",
+        label="ПРОЕКТ И GIT",
+        collapsable=True,
+        collapse=False,
+        marginWidth=10,
+        marginHeight=8,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
     cmds.textFieldButtonGrp(
         WINDOW + "_repo",
         label="Git repo",
         text=repo_default,
-        buttonLabel="Обзор…",
+        buttonLabel="ОБЗОР…",
         buttonCommand=browse_repo,
         changeCommand=remember_export_settings,
-        columnWidth3=(65, 420, 75)
-    )
-    cmds.rowLayout(numberOfColumns=2, adjustableColumn=1, columnWidth2=(390, 145))
-    cmds.text(WINDOW + "_repo_status", label="Git-папка ещё не проверена.", align="left", height=24, wordWrap=True)
-    cmds.button(label="ПРОВЕРИТЬ ПАПКУ", height=26, command=check_git_repository)
-    cmds.setParent("..")
-
-    # Slope-analysis data is exported independently from FBX geometry.
-    cmds.frameLayout(
-        WINDOW + "_slope_frame",
-        label="ЭКСПОРТ ЦЕНТРАЛЬНЫХ ЛИНИЙ СКЛОНОВ",
-        collapsable=True, collapse=False, marginWidth=9, marginHeight=8,
-        borderStyle="etchedIn"
-    )
-    cmds.columnLayout(adjustableColumn=True, rowSpacing=5)
-    cmds.text(
-        label="Выдели центральные NURBS-кривые склонов. Maya экспортирует только исходную геометрию кривых в мировых координатах. Углы, шаги 20 м и сложность рассчитывает сайт.",
-        align="left", height=48, wordWrap=True
+        columnWidth3=(75, 500, 80)
     )
     cmds.rowLayout(
-        numberOfColumns=2, adjustableColumn=1, columnWidth2=(420, 130)
+        numberOfColumns=2,
+        adjustableColumn=1,
+        columnWidth2=(500, 150)
     )
     cmds.text(
-        label="ТЕКУЩИЕ КРИВЫЕ В scene.json · ПАПКИ ПО ОЧЕРЕДЯМ",
-        align="left", font="smallBoldLabelFont"
+        WINDOW + "_repo_status",
+        label="Git-папка ещё не проверена.",
+        align="left",
+        height=32,
+        wordWrap=True
     )
-    cmds.button(label="ОБНОВИТЬ СПИСОК", height=26, command=refresh_slope_curve_list)
+    cmds.button(
+        label="ПРОВЕРИТЬ GIT",
+        height=30,
+        command=check_git_repository
+    )
     cmds.setParent("..")
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+    # 01 — slope centerlines.
+    cmds.frameLayout(
+        WINDOW + "_slope_frame",
+        label="01  ·  ЦЕНТРАЛЬНЫЕ ЛИНИИ СКЛОНОВ",
+        collapsable=True,
+        collapse=False,
+        marginWidth=10,
+        marginHeight=9,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
+    cmds.text(
+        label=(
+            "Выбери исходные NURBS-кривые и синхронизируй их с scene.json. "
+            "Углы, интервалы и сложность рассчитывает сайт."
+        ),
+        align="left",
+        height=34,
+        wordWrap=True
+    )
+
+    cmds.rowLayout(
+        numberOfColumns=2,
+        adjustableColumn=1,
+        columnWidth2=(470, 165)
+    )
+    cmds.text(
+        label="КРИВЫЕ ПРОЕКТА  ·  ОЧЕРЕДЬ → ГРУППА → КРИВАЯ",
+        align="left",
+        font="smallBoldLabelFont"
+    )
+    cmds.button(
+        label="ОБНОВИТЬ СПИСОК",
+        height=28,
+        command=refresh_slope_curve_list
+    )
+    cmds.setParent("..")
+
     cmds.treeView(
         WINDOW + "_slope_curve_tree",
-        height=175, width=540,
-        allowMultiSelection=False, allowDragAndDrop=False,
+        height=245,
+        width=650,
+        allowMultiSelection=False,
+        allowDragAndDrop=False,
         selectionChangedCommand=_update_slope_curve_details
     )
     cmds.text(
         WINDOW + "_slope_curve_status",
         label="Список кривых ещё не загружен.",
-        align="left", height=26, wordWrap=True
+        align="left",
+        height=38,
+        wordWrap=True
     )
     cmds.text(
         WINDOW + "_slope_curve_info",
-        label="Выбери кривую в папке Очередь 1 или Очередь 2.",
-        align="left", height=38, wordWrap=True,
+        label="Выбери кривую в списке, чтобы посмотреть её данные и изменить очередь.",
+        align="left",
+        height=42,
+        wordWrap=True,
         font="smallPlainLabelFont"
     )
+
     cmds.rowLayout(
-        numberOfColumns=2, adjustableColumn=2, columnWidth2=(265, 265)
+        numberOfColumns=2,
+        adjustableColumn=2,
+        columnWidth2=(300, 335)
     )
     export_queue_menu = cmds.optionMenuGrp(
-        WINDOW + "_slope_export_queue", label="Очередь новых",
-        columnWidth2=(95, 130)
+        WINDOW + "_slope_export_queue",
+        label="Очередь новых",
+        columnWidth2=(105, 160)
     )
     cmds.menuItem(parent=export_queue_menu + "|OptionMenu", label="Очередь 1")
     cmds.menuItem(parent=export_queue_menu + "|OptionMenu", label="Очередь 2")
     assign_queue_menu = cmds.optionMenuGrp(
-        WINDOW + "_slope_assign_queue_menu", label="Назначить",
-        columnWidth2=(75, 130)
+        WINDOW + "_slope_assign_queue_menu",
+        label="Назначить",
+        columnWidth2=(75, 160)
     )
     cmds.menuItem(parent=assign_queue_menu + "|OptionMenu", label="Очередь 1")
     cmds.menuItem(parent=assign_queue_menu + "|OptionMenu", label="Очередь 2")
-    cmds.optionMenuGrp(WINDOW + "_slope_export_queue", edit=True, value="Очередь 1")
-    cmds.optionMenuGrp(WINDOW + "_slope_assign_queue_menu", edit=True, value="Очередь 1")
+    cmds.optionMenuGrp(
+        WINDOW + "_slope_export_queue",
+        edit=True,
+        value="Очередь 1"
+    )
+    cmds.optionMenuGrp(
+        WINDOW + "_slope_assign_queue_menu",
+        edit=True,
+        value="Очередь 1"
+    )
     cmds.setParent("..")
+
     cmds.rowLayout(
-        numberOfColumns=2, adjustableColumn=2, columnWidth2=(265, 265)
+        numberOfColumns=2,
+        adjustableColumn=2,
+        columnWidth2=(300, 335)
     )
     cmds.button(
-        WINDOW + "_slope_assign_queue_button", label="НАЗНАЧИТЬ ОЧЕРЕДЬ",
-        height=30, enable=False, command=assign_selected_slope_curve_queue
+        WINDOW + "_slope_assign_queue_button",
+        label="НАЗНАЧИТЬ ОЧЕРЕДЬ В СПИСКЕ",
+        height=32,
+        enable=False,
+        command=assign_selected_slope_curve_queue
     )
     cmds.button(
-        WINDOW + "_slope_replace_curve", label="ЗАМЕНИТЬ ВЫБРАННУЮ КРИВУЮ ИЗ MAYA",
-        height=30, enable=False, backgroundColor=(0.62, 0.30, 0.18),
+        WINDOW + "_slope_replace_curve",
+        label="ЗАМЕНИТЬ ВЫБРАННУЮ ИЗ MAYA",
+        height=32,
+        enable=False,
+        backgroundColor=(0.48, 0.31, 0.20),
         command=replace_selected_slope_curve
     )
     cmds.setParent("..")
-    cmds.text(
-        label="Для точечной замены: выбери целевую кривую в списке, затем выдели одну новую NURBS-кривую в Maya и нажми «ЗАМЕНИТЬ». ID и очередь сохраняются.",
-        align="left", height=38, wordWrap=True
-    )
+
     cmds.button(
         WINDOW + "_slope_replace_selected_by_name",
-        label="ЗАМЕНИТЬ ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ ПО ИМЕНИ",
-        height=36, backgroundColor=(0.48, 0.30, 0.18),
+        label="МАССОВАЯ ЗАМЕНА · ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ",
+        height=36,
+        backgroundColor=(0.42, 0.31, 0.22),
         command=replace_selected_slope_curves_by_name
     )
     cmds.text(
-        label="Для массовой замены выдели новые projected curves в Maya (можно выбрать всю группу Projected_Slope_Curves_GRP). Каждая кривая сопоставляется с записью scene.json по уникальному имени. При отсутствии или неоднозначности имени вся операция отменяется без частичной записи.",
-        align="left", height=52, wordWrap=True
+        label=(
+            "Для массовой замены выдели новые projected curves или всю группу "
+            "Projected_Slope_Curves_GRP. Сопоставление выполняется по уникальным именам; "
+            "при ошибке вся операция отменяется."
+        ),
+        align="left",
+        height=42,
+        wordWrap=True
     )
     cmds.button(
-        label="ЭКСПОРТИРОВАТЬ КРИВЫЕ СКЛОНОВ",
-        height=42, backgroundColor=(0.22, 0.42, 0.63),
+        label="ЭКСПОРТИРОВАТЬ / СИНХРОНИЗИРОВАТЬ КРИВЫЕ",
+        height=43,
+        backgroundColor=(0.22, 0.43, 0.64),
         command=export_slope_centerlines
     )
     cmds.text(
-        label="Неизменённые кривые берутся из кэша. Экспортируются только изменённые или новые линии.",
-        align="left", height=30, wordWrap=True
+        label="Неизменённая геометрия берётся из кэша. Результат записывается в clients/<slug>/scene.json.",
+        align="left",
+        height=28,
+        wordWrap=True
     )
     cmds.setParent("..")
     cmds.setParent("..")
 
-    # Survey tree circles are exported as point data, not as meshes.
+    # 02 — scene assets: new export and replacement share one compact workflow.
     cmds.frameLayout(
-        WINDOW + "_tree_marker_frame",
-        label="TORO SURVEY · МАРКЕРЫ ДЕРЕВЬЕВ",
-        collapsable=True, collapse=True,
-        marginWidth=9, marginHeight=8,
-        borderStyle="etchedIn"
-    )
-    cmds.columnLayout(adjustableColumn=True, rowSpacing=5)
-    cmds.text(
-        label="Выдели всю группу survey-маркеров: замкнутые NURBS-кружки или QGIS tree-spawn Locators (по одному на дерево). Открытые spline-кривые склонов и обычные Locators игнорируются. В scene.json записываются мировые координаты в метрах.",
-        align="left", height=60, wordWrap=True
-    )
-    cmds.button(
-        label="ЭКСПОРТИРОВАТЬ ПОЛНЫЙ НАБОР ТОЧЕК / КРУЖКОВ",
-        height=38, backgroundColor=(0.22, 0.42, 0.63),
-        command=export_tree_marker_positions
-    )
-    cmds.text(
-        WINDOW + "_tree_marker_status",
-        label="Tree marker set ещё не экспортирован.",
-        align="left", height=28, wordWrap=True
-    )
-    cmds.text(
-        label="Экспорт заменяет весь предыдущий набор treeMarkers текущим выделением. Для QGIS Locators сохраняются только координаты (без выдуманного радиуса); для старых круглых NURBS-маркеров сохраняются центр и радиус.",
-        align="left", height=48, wordWrap=True
-    )
-    cmds.setParent("..")
-    cmds.setParent("..")
-
-    # 1. NEW ASSET — always creates a fresh ID and a separate FBX.
-    cmds.frameLayout(
-        label="1. НОВЫЙ ОБЪЕКТ",
-        collapsable=True, collapse=True, marginWidth=9, marginHeight=8,
-        borderStyle="etchedIn"
-    )
-    cmds.columnLayout(adjustableColumn=True, rowSpacing=5)
-    cmds.text(
-        label="Создаёт отдельную модель и новый ID. Существующие объекты проекта не затрагиваются.",
-        align="left", height=36, wordWrap=True
-    )
-    cmds.button(
-        label="ДОБАВИТЬ КАК НОВЫЙ ОБЪЕКТ",
-        height=42, backgroundColor=(0.18, 0.48, 0.32),
-        command=export_scene
-    )
-    cmds.setParent("..")
-    cmds.setParent("..")
-
-    # 2. REPLACE ASSET — choose an existing published FBX/GLB in a tree.
-    cmds.frameLayout(
-        label="2. ЗАМЕНА СУЩЕСТВУЮЩЕГО ОБЪЕКТА",
-        collapsable=True, collapse=True, marginWidth=9, marginHeight=8,
+        WINDOW + "_asset_frame",
+        label="02  ·  МОДЕЛИ СЦЕНЫ  ·  FBX / GLB",
+        collapsable=True,
+        collapse=False,
+        marginWidth=10,
+        marginHeight=9,
         borderStyle="etchedIn"
     )
     cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
     cmds.text(
-        label="Выбери опубликованную FBX/GLB-модель. Для GLB Maya запишет FBX и переключит на него scene.json.",
-        align="left", height=34, wordWrap=True
+        label=(
+            "Добавь выбранную Maya-иерархию как новую модель или замени "
+            "уже опубликованную модель проекта."
+        ),
+        align="left",
+        height=32,
+        wordWrap=True
     )
     cmds.rowLayout(
-        numberOfColumns=2, adjustableColumn=1,
-        columnWidth2=(435, 95)
-    )
-    cmds.text(
-        label="FBX / GLB → FBX + БАЗОВЫЙ РЕЛЬЕФ",
-        align="left", font="smallBoldLabelFont"
+        numberOfColumns=2,
+        adjustableColumn=1,
+        columnWidth2=(405, 230)
     )
     cmds.button(
-        label="ОБНОВИТЬ",
-        height=28, command=refresh_git_asset_list
+        label="ДОБАВИТЬ НОВУЮ МОДЕЛЬ",
+        height=36,
+        backgroundColor=(0.20, 0.45, 0.32),
+        command=export_scene
+    )
+    cmds.button(
+        label="ОБНОВИТЬ СПИСОК МОДЕЛЕЙ",
+        height=32,
+        command=refresh_git_asset_list
     )
     cmds.setParent("..")
 
     cmds.treeView(
         WINDOW + "_git_asset_tree",
-        height=205,
-        width=540,
+        height=230,
+        width=650,
         allowMultiSelection=False,
         allowDragAndDrop=False,
         selectCommand=_git_asset_tree_select,
@@ -3627,106 +3564,93 @@ def show():
     )
     cmds.text(
         WINDOW + "_git_asset_status",
-        label="Список ещё не загружен.",
-        align="left", height=42, wordWrap=True
+        label="Список моделей ещё не загружен.",
+        align="left",
+        height=42,
+        wordWrap=True
     )
     cmds.text(
         WINDOW + "_git_asset_info",
-        label="Выбери FBX/GLB-модель в дереве.",
-        align="left", height=38, wordWrap=True,
+        label="Выбери опубликованную модель для просмотра деталей и замены.",
+        align="left",
+        height=42,
+        wordWrap=True,
         font="smallPlainLabelFont"
     )
     cmds.button(
         WINDOW + "_replace_asset",
-        label="ЗАМЕНИТЬ ВЫБРАННЫЙ ОБЪЕКТ",
+        label="ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA",
         height=42,
-        backgroundColor=(0.62, 0.30, 0.18),
+        backgroundColor=(0.57, 0.31, 0.20),
         enable=False,
         command=replace_selected_scene_asset
     )
     cmds.text(
-        label="«Основной рельеф» показан отдельной категорией. При его замене выбирай только terrainShape; CAD Bridge offset / scale будут отменены на временных копиях.",
-        align="left", height=42, wordWrap=True
+        label=(
+            "«Основной рельеф» — отдельная запись. Для его замены выбирай только "
+            "terrainShape. При замене GLB создаётся FBX, исходный GLB сохраняется."
+        ),
+        align="left",
+        height=42,
+        wordWrap=True
     )
     cmds.setParent("..")
     cmds.setParent("..")
 
-    # Optional metadata tools remain available, but are kept out of the main path.
+    # 03 — survey markers; intentionally collapsed until needed.
     cmds.frameLayout(
-        label="Дополнительно · Разметка объектов",
+        WINDOW + "_tree_marker_frame",
+        label="03  ·  TORO SURVEY  ·  МАРКЕРЫ ДЕРЕВЬЕВ",
         collapsable=True,
         collapse=True,
-        marginWidth=9,
-        marginHeight=7,
+        marginWidth=10,
+        marginHeight=8,
         borderStyle="etchedIn"
     )
-    cmds.columnLayout(adjustableColumn=True, rowSpacing=5)
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
     cmds.text(
-        label="Role / Tags сохраняются в scene.json. Collision и Forest blocker настраиваются в Web Editor.",
-        align="left", height=32, wordWrap=True
-    )
-    preset_menu = cmds.optionMenuGrp(
-        WINDOW + "_preset",
-        label="Тип объекта",
-        columnWidth2=(85, 420),
-        changeCommand=on_metadata_preset_changed
-    )
-    menu_parent = preset_menu + "|OptionMenu"
-    cmds.menuItem(parent=menu_parent, label=PRESET_PLACEHOLDER)
-    for preset_name in METADATA_PRESETS:
-        cmds.menuItem(parent=menu_parent, label=preset_name)
-    cmds.optionMenuGrp(WINDOW + "_preset", edit=True, value=preset_default)
-
-    cmds.frameLayout(
-        label="Свои Role / Tags",
-        collapsable=True,
-        collapse=True,
-        marginWidth=6,
-        marginHeight=5,
-        borderStyle="etchedIn"
-    )
-    cmds.columnLayout(adjustableColumn=True, rowSpacing=4)
-    cmds.textFieldGrp(
-        WINDOW + "_custom_role",
-        label="Custom Role",
-        text=_option_string(OPTION_CUSTOM_ROLE, ""),
-        changeCommand=remember_custom_metadata,
-        columnWidth2=(85, 420)
-    )
-    cmds.textFieldGrp(
-        WINDOW + "_extra_tags",
-        label="Extra Tags",
-        text=_option_string(OPTION_EXTRA_TAGS, ""),
-        changeCommand=remember_custom_metadata,
-        columnWidth2=(85, 420)
-    )
-    cmds.setParent("..")
-    cmds.setParent("..")
-
-    cmds.rowLayout(
-        numberOfColumns=2, adjustableColumn=1,
-        columnWidth2=(270, 270)
+        label=(
+            "Выдели полный набор замкнутых NURBS-кружков или QGIS tree-spawn "
+            "Locators. Открытые кривые склонов и обычные Locators игнорируются."
+        ),
+        align="left",
+        height=42,
+        wordWrap=True
     )
     cmds.button(
-        label="ПРИМЕНИТЬ К ВЫДЕЛЕНИЮ",
-        height=32,
-        backgroundColor=(0.24, 0.40, 0.31),
-        command=apply_metadata_to_selection
+        label="ЭКСПОРТИРОВАТЬ ПОЛНЫЙ НАБОР МАРКЕРОВ",
+        height=38,
+        backgroundColor=(0.22, 0.43, 0.64),
+        command=export_tree_marker_positions
     )
-    cmds.button(
-        label="ОЧИСТИТЬ МЕТКИ",
-        height=32,
-        command=clear_metadata_from_selection
+    cmds.text(
+        WINDOW + "_tree_marker_status",
+        label="Набор tree markers ещё не экспортирован.",
+        align="left",
+        height=30,
+        wordWrap=True
+    )
+    cmds.text(
+        label=(
+            "Экспорт заменяет весь предыдущий набор treeMarkers текущим выделением. "
+            "Для Locators сохраняются координаты, для NURBS-кружков — центр и радиус."
+        ),
+        align="left",
+        height=42,
+        wordWrap=True
     )
     cmds.setParent("..")
     cmds.setParent("..")
-
-    on_metadata_preset_changed()
 
     cmds.separator(height=7, style="in")
     cmds.text(
-        label="После экспорта проверь изменения в GitHub Desktop и выполни Commit → Push.",
-        align="left", height=30, wordWrap=True
+        label=(
+            "Exporter записывает изменения в локальный Git working tree. "
+            "Проверь FBX и scene.json в GitHub Desktop, затем выполни Commit → Push."
+        ),
+        align="left",
+        height=38,
+        wordWrap=True
     )
 
     cmds.setParent("..")
@@ -3736,5 +3660,6 @@ def show():
     refresh_git_asset_list()
     refresh_slope_curve_list()
     return WINDOW
+
 
 # Maya Script Editor: execute this file, then call show().
