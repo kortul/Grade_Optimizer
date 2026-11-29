@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE, WeatherSystem, calculateSnowfallVisualIntensity, calculateSnowParticleCount, calculateSnowStreakFactor } from '../weather-system.v13.js';
+import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE, WeatherSystem, calculateSnowfallVisualIntensity, calculateSnowParticleCount, calculateSnowStreakFactor } from '../weather-system.v14.js';
 
 test('light and partly cloudy presets retain volumetric clouds', () => {
   assert.equal(VOLUMETRIC_CLOUD_MIN_COVERAGE, 0.015);
@@ -23,7 +23,7 @@ test('explicitly disabled volumetrics and invalid coverage never activate the cl
   assert.equal(shouldRenderVolumetricClouds(undefined, true), false);
 });
 
-import { selectStageOneEmbankmentShadowGroups } from '../stage-one-shadow-proxies.v1.js';
+import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from '../stage-one-shadow-proxies.v2.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from '../render-performance.v1.js';
 
 test('viewport resizes preserve the active skier resolution cap', () => {
@@ -115,4 +115,54 @@ test('mixed Stage1 material geometry without groups fails closed', () => {
     groups: [], materials: [{ name: 'Slopes' }, { name: 'AngledSlopes' }], elementCount: 1200
   }, material => material.name === 'AngledSlopes' ? 'angled' : 'slopes');
   assert.deepEqual(result, { groups: [], wholeGeometry: false, triangleCount: 0 });
+});
+
+test('Stage1 shadow geometry physically contains only selected embankment triangles', () => {
+  class FakeBufferAttribute {
+    constructor(array, itemSize, normalized = false) {
+      this.array = array;
+      this.itemSize = itemSize;
+      this.normalized = normalized;
+      this.count = array.length / itemSize;
+      this.name = '';
+    }
+  }
+  class FakeBufferGeometry {
+    constructor() {
+      this.attributes = {};
+      this.drawRange = { start: 0, count: Infinity };
+      this.disposed = false;
+    }
+    setAttribute(name, attribute) { this.attributes[name] = attribute; }
+    setDrawRange(start, count) { this.drawRange = { start, count }; }
+    computeBoundingBox() {}
+    computeBoundingSphere() {}
+    computeVertexNormals() {}
+    dispose() { this.disposed = true; }
+  }
+  const THREE = { BufferGeometry: FakeBufferGeometry, BufferAttribute: FakeBufferAttribute };
+  const values = new Float32Array(27);
+  for (let i = 0; i < values.length; i++) values[i] = i;
+  const source = {
+    name: 'MixedStage1',
+    attributes: { position: new FakeBufferAttribute(values, 3) },
+    index: null,
+    morphAttributes: {},
+    groups: []
+  };
+  const selection = selectStageOneEmbankmentShadowGroups({
+    groups: [
+      { start: 0, count: 3, materialIndex: 0 },
+      { start: 3, count: 6, materialIndex: 1 }
+    ],
+    materials: [{ name: 'Slopes' }, { name: 'AngledSlopes' }],
+    elementCount: 9
+  }, material => material.name === 'AngledSlopes' ? 'angled' : 'slopes');
+  const extracted = extractStageOneEmbankmentShadowGeometry(THREE, source, selection);
+  assert.ok(extracted);
+  assert.equal(extracted.index, undefined);
+  assert.equal(extracted.drawRange.count, 6);
+  assert.deepEqual(Array.from(extracted.attributes.position.array), [
+    9,10,11,12,13,14,15,16,17
+  ]);
 });
