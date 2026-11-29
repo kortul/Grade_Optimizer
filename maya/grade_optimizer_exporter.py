@@ -1524,6 +1524,68 @@ def assign_selected_slope_curve_queue(*_):
         )
 
 
+def _slope_curve_name_key(value):
+    """Normalize a Maya DAG path or manifest name for safe name-based matching."""
+    name = str(value or "").rsplit("|", 1)[-1]
+    # Namespaces do not identify a different slope in this workflow; duplicate
+    # short names are detected as ambiguous instead of silently choosing one.
+    name = name.rsplit(":", 1)[-1]
+    return name.strip().casefold()
+
+
+def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
+    """Match selected Maya curves to manifest records by unique short name.
+
+    Returns (matches, errors). Each match is (maya_transform, manifest_index).
+    No fuzzy matching is used: missing or duplicate names abort the whole batch.
+    """
+    records_by_name = {}
+    for index, record in enumerate(existing_curves):
+        candidate_names = (
+            record.get("name"),
+            str(record.get("sourcePath") or "").rsplit("|", 1)[-1]
+        )
+        for candidate in candidate_names:
+            key = _slope_curve_name_key(candidate)
+            if key:
+                records_by_name.setdefault(key, set()).add(index)
+
+    matches = []
+    errors = []
+    selected_names = set()
+    for curve in selected_curves:
+        curve_name = str(curve).rsplit("|", 1)[-1]
+        key = _slope_curve_name_key(curve_name)
+        if not key:
+            errors.append("У выделенной кривой не удалось определить имя: %s" % curve)
+            continue
+        if key in selected_names:
+            errors.append(
+                "В Maya выделено несколько кривых с одинаковым именем: %s." % curve_name
+            )
+            continue
+        selected_names.add(key)
+
+        candidates = sorted(records_by_name.get(key, set()))
+        if not candidates:
+            errors.append(
+                "Для Maya-кривой '%s' не найдена запись в scene.json." % curve_name
+            )
+        elif len(candidates) > 1:
+            ids = ", ".join(
+                str(existing_curves[index].get("id") or index)
+                for index in candidates
+            )
+            errors.append(
+                "Имя '%s' неоднозначно: найдено несколько записей (%s)." %
+                (curve_name, ids)
+            )
+        else:
+            matches.append((curve, candidates[0]))
+
+    return matches, errors
+
+
 def replace_selected_slope_curve(*_):
     target_record = _selected_slope_curve_record()
     if not target_record:
@@ -1638,6 +1700,166 @@ def replace_selected_slope_curve(*_):
             message=str(exc), button=["OK"]
         )
 
+
+
+
+def replace_selected_slope_curves_by_name(*_):
+    """Batch-replace manifest slope curves from selected Maya curves by name."""
+    try:
+        selected_curves = _selected_nurbs_curve_transforms()
+        if not selected_curves:
+            raise RuntimeError(
+                "Выдели новые NURBS-кривые в Maya или всю группу "
+                "Projected_Slope_Curves_GRP."
+            )
+
+        repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        payload = dict(manifest.get("slopeCurves") or {})
+        existing = [
+            dict(item) for item in (payload.get("curves") or [])
+            if isinstance(item, dict)
+        ]
+        matches, match_errors = _match_selected_slope_curves_by_name(
+            selected_curves, existing
+        )
+        if match_errors:
+            details = "\\n".join("- " + item for item in match_errors[:12])
+            if len(match_errors) > 12:
+                details += "\\n- И ещё ошибок: %d" % (len(match_errors) - 12)
+            raise RuntimeError(
+                "Массовая замена отменена. scene.json не изменён.\\n\\n%s" % details
+            )
+        if not matches:
+            raise RuntimeError("Не найдено ни одной кривой для замены по имени.")
+
+        linear_unit = str(
+            cmds.currentUnit(query=True, linear=True) or ""
+        ).strip().lower()
+        meters_per_unit = MAYA_LINEAR_UNIT_TO_METERS.get(linear_unit)
+        if meters_per_unit is None:
+            raise RuntimeError(
+                "Неизвестная линейная единица Maya: " +
+                (linear_unit or "не указана")
+            )
+
+        replacements_by_index = {}
+        report_rows = []
+        reused_count = 0
+        sampled_count = 0
+
+        # Prepare every replacement before writing anything. A geometry or
+        # sampling error therefore cannot leave a half-updated scene.json.
+        for curve, target_index in matches:
+            old_target = existing[target_index]
+            bridge_context = _slope_bridge_context(curve)
+            digest = _slope_curve_digest(
+                curve, bridge_context, linear_unit, meters_per_unit
+            )
+            source_uuids = cmds.ls(curve, uuid=True) or []
+            source_uuid = str(source_uuids[0]) if source_uuids else ""
+            if not source_uuid:
+                raise RuntimeError(
+                    "Не удалось получить UUID Maya-кривой: %s" % curve
+                )
+
+            if (
+                old_target.get("sourceDigest") == digest
+                and isinstance(old_target.get("points"), list)
+            ):
+                points = list(old_target.get("points"))
+                reused_count += 1
+                point_source = "кэш"
+            else:
+                points = _sample_slope_curve_points(curve)
+                sampled_count += 1
+                point_source = "пересэмплирована"
+
+            stable_id = str(
+                old_target.get("id") or _safe_asset_id(curve.rsplit("|", 1)[-1])
+            )
+            replacement = dict(old_target)
+            replacement.update({
+                "id": stable_id,
+                "name": curve.rsplit("|", 1)[-1],
+                "sourcePath": str(curve),
+                "sourceUuid": source_uuid,
+                "sourceDigest": digest,
+                "queue": _normalize_slope_queue(old_target.get("queue")),
+                "points": points
+            })
+            if bridge_context:
+                replacement["workingGroup"] = bridge_context["group"]
+            else:
+                replacement.pop("workingGroup", None)
+
+            replacements_by_index[target_index] = replacement
+            report_rows.append(
+                "%s  →  %s  ·  %s" % (
+                    replacement.get("name") or stable_id,
+                    stable_id,
+                    _slope_queue_label(replacement.get("queue"))
+                )
+            )
+
+        updated_curves = [
+            replacements_by_index.get(index, item)
+            for index, item in enumerate(existing)
+        ]
+        updated_curves.sort(key=lambda item: (
+            str(item.get("name") or "").lower(),
+            str(item.get("sourcePath") or "")
+        ))
+
+        payload.update({
+            "schemaVersion": payload.get("schemaVersion") or "1.0",
+            "source": payload.get("source") or "maya-nurbs-centerlines",
+            "coordinateSystem": payload.get("coordinateSystem") or "project-world",
+            "worldFrame": payload.get("worldFrame") or "maya-working-world",
+            "coordinateFrameVersion": payload.get("coordinateFrameVersion") or 2,
+            "units": payload.get("units") or "meters",
+            "curves": updated_curves
+        })
+        manifest["slopeCurves"] = payload
+        manifest.pop("slopeAnalysis", None)
+        manifest["updatedAt"] = (
+            datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+        )
+        _write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp")
+
+        try:
+            git_info = _inspect_git_worktree(repo)
+            git_result = _git_changes_for_paths(repo, [scene_path])
+            git_report = _format_git_export_report(git_info, git_result)
+        except Exception as git_error:
+            git_report = "Не удалось проверить Git: " + str(git_error)
+
+        refresh_slope_curve_list()
+        preview_rows = report_rows[:18]
+        if len(report_rows) > 18:
+            preview_rows.append("… и ещё %d кривых" % (len(report_rows) - 18))
+        cmds.confirmDialog(
+            title="Grade Optimizer · Массовая замена кривых",
+            message=(
+                "Обновлено записей: %d из %d\\n"
+                "Очереди и ID исходных записей сохранены.\\n"
+                "Геометрия: %d пересэмплировано · %d взято из кэша\\n\\n"
+                "%s\\n\\n%s"
+            ) % (
+                len(matches), len(existing), sampled_count, reused_count,
+                "\\n".join(preview_rows), git_report
+            ),
+            button=["OK"],
+            defaultButton="OK"
+        )
+    except Exception as exc:
+        cmds.warning("[Grade Optimizer] Batch slope curve replacement failed: " + str(exc))
+        cmds.confirmDialog(
+            title="Grade Optimizer · Ошибка массовой замены",
+            message=str(exc),
+            button=["OK"],
+            defaultButton="OK"
+        )
 
 def _selected_closed_nurbs_curve_transforms():
     """Return selected closed / periodic NURBS curves; open slope splines are ignored."""
@@ -3200,8 +3422,18 @@ def show():
     )
     cmds.setParent("..")
     cmds.text(
-        label="Для точечной замены: выбери целевую кривую в этом списке, затем выдели ровно одну новую NURBS-кривую в Maya и нажми «ЗАМЕНИТЬ». ID и очередь целевой записи сохраняются.",
-        align="left", height=42, wordWrap=True
+        label="Для точечной замены: выбери целевую кривую в списке, затем выдели одну новую NURBS-кривую в Maya и нажми «ЗАМЕНИТЬ». ID и очередь сохраняются.",
+        align="left", height=38, wordWrap=True
+    )
+    cmds.button(
+        WINDOW + "_slope_replace_selected_by_name",
+        label="ЗАМЕНИТЬ ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ ПО ИМЕНИ",
+        height=36, backgroundColor=(0.48, 0.30, 0.18),
+        command=replace_selected_slope_curves_by_name
+    )
+    cmds.text(
+        label="Для массовой замены выдели новые projected curves в Maya (можно выбрать всю группу Projected_Slope_Curves_GRP). Каждая кривая сопоставляется с записью scene.json по уникальному имени. При отсутствии или неоднозначности имени вся операция отменяется без частичной записи.",
+        align="left", height=52, wordWrap=True
     )
     cmds.button(
         label="ЭКСПОРТИРОВАТЬ КРИВЫЕ СКЛОНОВ",
