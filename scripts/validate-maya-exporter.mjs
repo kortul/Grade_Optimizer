@@ -36,7 +36,7 @@ assert.ok(maya.includes('def _slope_boundary_label_parts(') && maya.includes('de
 assert.ok(maya.includes('A1_Left') && maya.includes('A1_Right') && maya.toLowerCase().includes('legacy a1 / left / right'), 'Maya exporter documentation must describe combined side names and retain the legacy hierarchy');
 assert.ok(app.includes('const ready=!!centerlineName&&centerMatches.length===1') && app.includes('hasLeft&&hasRight'), 'web optimizer must expose only slopes with one centerline and a complete Left/Right pair');
 
-assert.ok(maya.includes('return "limit"') && maya.includes('curve_fn.form == om2.MFnNurbsCurve.kOpen') && maya.includes('boundary_record["limit"] = limit_record'), 'Maya optimization export must support an optional closed outer Limit curve');
+assert.ok(maya.includes('return None, "limit"') && maya.includes('curve_fn.form == om2.MFnNurbsCurve.kOpen') && maya.includes('boundary_record["limit"] = limit_record'), 'Maya optimization export must support an optional closed outer Limit curve');
 assert.ok(maya.includes('WINDOW + "_slope_optimization_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya exporter must expose a separate slope optimization boundary section');
 assert.ok(maya.includes('manifest["slopeOptimization"]') && maya.includes('"centerlineId": centerline_id') && maya.includes('"centerlineRange": {'), 'Optimization boundaries must reference the unchanged full centerline and store its active station range');
 assert.ok(maya.includes('def _project_slope_boundary_point_to_centerline(') && maya.includes('"startDistanceMeters"') && maya.includes('"endDistanceMeters"'), 'Boundary endpoint stations must be projected onto the full centerline');
