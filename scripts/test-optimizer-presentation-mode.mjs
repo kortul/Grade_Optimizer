@@ -23,7 +23,7 @@ assert.ok(
 
 assert.ok(
   source.includes('syncTreesVisibility();\n  syncSafetyFenceModeVisibility();\n  applySlopeAnalysisLayerVisibility();') &&
-  source.includes('state.optimizeMode=false;\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
+  source.includes('state.optimizeMode=false;\n    restoreStageOneGeometryOpacityOverrides();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
   'entering and leaving optimizer mode must apply and restore the temporary visibility overrides'
 );
 
