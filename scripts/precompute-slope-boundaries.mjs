@@ -6,6 +6,7 @@ import { shareStageOneMaterialsByKind } from '../stage-one-materials.v1.js';
 import {
   buildStageOneSlopeSurfaceLookup,
   buildPisteCenterlineOwnershipIndex,
+  findCenterlineSlopeBoundaries,
   findCenterlineSlopeBoundariesByOwnership
 } from '../safety-fences.v10.js';
 
@@ -274,89 +275,167 @@ for (const target of ['A1', 'B1']) {
     start: points[0], middle: points[Math.floor(points.length / 2)], end: points[points.length - 1]
   }));
 
-  const candidates = [];
-  const diagnostics = [];
-  for (const kind of ['slopes', 'angled']) {
-    const surface = surfaceData.byKind[kind];
-    if (!surface || (!surface.triangleCount && !(surface.large || []).length)) continue;
-    for (const widthLimit of [55, 70, 85, 100]) {
-      const result = await findCenterlineSlopeBoundariesByOwnership(
-        activeCurve, surface, ownershipIndex, {
-          stationSpacing: 3,
-          maxHalfWidth: 64,
-          crossSectionStep: 0.5,
-          maximumCenterOffset: 12,
-          minimumPisteWidthMeters: 4,
-          maximumPisteWidthMeters: widthLimit,
-          tangentWindowMeters: 4.5,
-          maximumWidthJumpMeters: 18,
-          yieldEveryStations: 18
-        }
-      );
-      result.diagnostics.materialKind = kind;
-      result.diagnostics.maximumWidthLimitMeters = widthLimit;
-      if (target === 'A1' && kind === 'slopes' && widthLimit === 85) {
-        const accepted = (result.diagnostics.stationSamples || []).filter(sample => sample.accepted);
-        const jumps = [];
-        for (let i = 1; i < accepted.length; i++) {
-          const prior = accepted[i - 1], current = accepted[i];
-          if (Math.abs(current.widthMeters - prior.widthMeters) > Math.max(18, prior.widthMeters * 0.55)) {
-            jumps.push(current.index);
-          }
-        }
-        const windows = jumps.map(index => ({
-          jumpAt: index,
-          samples: (result.diagnostics.stationSamples || [])
-            .filter(sample => sample.index >= index - 3 && sample.index <= index + 3)
-            .map(sample => ({
-              index: sample.index, distanceMeters: sample.distanceMeters,
-              widthMeters: sample.widthMeters, accepted: sample.accepted,
-              leftPoint: sample.leftPoint, rightPoint: sample.rightPoint
-            }))
-        }));
-        console.log('[Precompute] A1 abrupt width transitions:', JSON.stringify(windows));
-      }
-      diagnostics.push(result.diagnostics);
-      if (result.complete) candidates.push(result);
+  const primarySurface = surfaceData.byKind.slopes;
+  const ownershipResult = await findCenterlineSlopeBoundariesByOwnership(
+    activeCurve, primarySurface, ownershipIndex, {
+      stationSpacing: 3,
+      maxHalfWidth: 64,
+      crossSectionStep: 0.5,
+      maximumCenterOffset: 12,
+      minimumPisteWidthMeters: 8,
+      maximumPisteWidthMeters: 85,
+      tangentWindowMeters: 4.5,
+      maximumWidthJumpMeters: 35,
+      yieldEveryStations: 18
+    }
+  );
+
+  // Some Stage1 mesh components represent a single piste more cleanly than
+  // the complete merged surface. Prefer the longest well-centred component
+  // where it exists; use centreline ownership for the rest of the route.
+  const componentMeshes = [];
+  root.traverseVisible(object => {
+    if (object.isMesh && object.geometry?.attributes?.position?.count >= 3) componentMeshes.push(object);
+  });
+  const componentCandidates = [];
+  for (const mesh of componentMeshes) {
+    const componentData = await buildStageOneSlopeSurfaceLookup(THREE, mesh, {
+      cellSize: 3, yieldEveryTriangles: 10000
+    });
+    const componentSurface = componentData?.byKind?.slopes;
+    if (!componentSurface || (!componentSurface.triangleCount && !(componentSurface.large || []).length)) continue;
+    const result = await findCenterlineSlopeBoundaries(activeCurve, componentSurface, {
+      stationSpacing: 3,
+      maxHalfWidth: 64,
+      crossSectionStep: 0.5,
+      maximumCenterOffset: 18,
+      minimumPisteWidthMeters: 8,
+      maximumPisteWidthMeters: 55,
+      tangentWindowMeters: 4.5,
+      maximumWidthJumpMeters: 1000,
+      yieldEveryStations: 18
+    });
+    const d = result.diagnostics;
+    if ((d.surfaceHitRatio || 0) < 0.25 ||
+        !Number.isFinite(d.meanMeasuredWidthMeters) ||
+        d.meanMeasuredWidthMeters > 55 ||
+        !Number.isFinite(d.maximumMeasuredWidthMeters) ||
+        d.maximumMeasuredWidthMeters > 55) continue;
+    componentCandidates.push({ mesh, result });
+  }
+  componentCandidates.sort((a,b) =>
+    (b.result.diagnostics.surfaceHitRatio || 0) - (a.result.diagnostics.surfaceHitRatio || 0) ||
+    (a.result.diagnostics.meanCenterOffsetMeters ?? Infinity) - (b.result.diagnostics.meanCenterOffsetMeters ?? Infinity)
+  );
+  const preferredComponent = componentCandidates[0] || null;
+  if (preferredComponent) {
+    const d = preferredComponent.result.diagnostics;
+    console.log('[Precompute] ' + target + ' preferred Stage1 mesh:', JSON.stringify({
+      mesh: preferredComponent.mesh.name,
+      coverage: d.surfaceHitRatio,
+      validStations: d.validStations,
+      widthMin: d.minimumMeasuredWidthMeters,
+      widthMean: d.meanMeasuredWidthMeters,
+      widthMax: d.maximumMeasuredWidthMeters,
+      centerOffsetMean: d.meanCenterOffsetMeters
+    }));
+  }
+
+  const baseSamples = ownershipResult.diagnostics.stationSamples || [];
+  const mergedSamples = baseSamples.map(sample => ({ ...sample, source: 'centreline-ownership' }));
+  if (preferredComponent) {
+    const component = preferredComponent.result;
+    const componentDiagnostics = component.diagnostics;
+    const validIndices = componentDiagnostics.validStationIndices || [];
+    for (let pointIndex = 0; pointIndex < validIndices.length; pointIndex++) {
+      const stationIndex = validIndices[pointIndex];
+      const base = mergedSamples[stationIndex];
+      if (!base) continue;
+      const left = component.leftPoints[pointIndex];
+      const right = component.rightPoints[pointIndex];
+      const station = componentDiagnostics.stationSamples?.[stationIndex];
+      if (!left || !right || !station?.accepted) continue;
+      baseSamples[stationIndex] = baseSamples[stationIndex] || {};
+      mergedSamples[stationIndex] = {
+        index: stationIndex,
+        distanceMeters: station.distanceMeters,
+        widthMeters: station.widthMeters,
+        accepted: true,
+        leftPoint: { x: left[0], y: left[1], z: left[2] },
+        rightPoint: { x: right[0], y: right[1], z: right[2] },
+        source: preferredComponent.mesh.name || 'stage1-component'
+      };
     }
   }
-  candidates.sort((a, b) =>
-    (a.diagnostics.maximumWidthLimitMeters || Infinity) - (b.diagnostics.maximumWidthLimitMeters || Infinity) ||
-    (a.diagnostics.meanCenterOffsetMeters ?? Infinity) - (b.diagnostics.meanCenterOffsetMeters ?? Infinity)
+
+  const firstValidIndex = mergedSamples.findIndex(sample =>
+    sample?.accepted && sample.leftPoint && sample.rightPoint &&
+    Number.isFinite(sample.widthMeters) && sample.widthMeters >= 8 && sample.widthMeters <= 85
   );
-  const best = candidates[0];
-  console.log('[Precompute] ' + target + ' ownership diagnostics:', JSON.stringify(
-    diagnostics.map(d => ({
-      materialKind:d.materialKind,
-      maximumWidthLimitMeters:d.maximumWidthLimitMeters,
-      coverage:d.surfaceHitRatio,
-      invalid:d.invalidStations,
-      widthMin:d.minimumMeasuredWidthMeters,
-      widthMean:d.meanMeasuredWidthMeters,
-      widthMax:d.maximumMeasuredWidthMeters,
-      widthJumps:d.suspiciousWidthJumps,
-      ownershipStops:d.ownershipStops,
-      surfaceStops:d.surfaceStops,
-      validRuns:(()=>{
-        const runs=[];
-        for(const index of d.validStationIndices||[]){
-          const previous=runs[runs.length-1];
-          if(previous&&index===previous[1]+1)previous[1]=index;
-          else runs.push([index,index]);
-        }
-        return runs;
-      })()
-    }))
-  ));
+  let lastValidIndex = -1;
+  for (let i = mergedSamples.length - 1; i >= 0; i--) {
+    const sample = mergedSamples[i];
+    if (sample?.accepted && sample.leftPoint && sample.rightPoint &&
+        Number.isFinite(sample.widthMeters) && sample.widthMeters >= 8 && sample.widthMeters <= 85) {
+      lastValidIndex = i;
+      break;
+    }
+  }
+  const interiorMissing = mergedSamples.slice(firstValidIndex, lastValidIndex + 1)
+    .filter(sample => !sample?.accepted || !sample.leftPoint || !sample.rightPoint ||
+      !Number.isFinite(sample.widthMeters) || sample.widthMeters < 8 || sample.widthMeters > 85);
+  const finalSamples = firstValidIndex >= 0 && lastValidIndex >= firstValidIndex
+    ? mergedSamples.slice(firstValidIndex, lastValidIndex + 1) : [];
+  const widths = finalSamples.map(sample => sample.widthMeters);
+  let widthJumps = 0;
+  for (let i = 1; i < widths.length; i++) {
+    if (Math.abs(widths[i] - widths[i - 1]) > Math.max(35, widths[i - 1] * 0.55)) widthJumps++;
+  }
+  const allComplete = finalSamples.length >= 2 && interiorMissing.length === 0 && widthJumps === 0;
+  const best = allComplete ? {
+    complete: true,
+    leftPoints: finalSamples.map(sample => [
+      sample.leftPoint.x, sample.leftPoint.y, sample.leftPoint.z
+    ]),
+    rightPoints: finalSamples.map(sample => [
+      sample.rightPoint.x, sample.rightPoint.y, sample.rightPoint.z
+    ]),
+    diagnostics: {
+      method: 'stage1-centreline-ownership-with-component-override',
+      materialKind: 'slopes',
+      sampledStations: mergedSamples.length,
+      validStations: finalSamples.length,
+      surfaceHitRatio: finalSamples.length / Math.max(1, mergedSamples.length),
+      startStationIndex: firstValidIndex,
+      endStationIndex: lastValidIndex,
+      startDistanceMeters: finalSamples[0].distanceMeters,
+      endDistanceMeters: finalSamples[finalSamples.length - 1].distanceMeters,
+      preferredComponentMesh: preferredComponent?.mesh.name || null,
+      componentOverrideStations: finalSamples.filter(sample => sample.source !== 'centreline-ownership').length,
+      minimumMeasuredWidthMeters: Math.min(...widths),
+      meanMeasuredWidthMeters: widths.reduce((sum,value)=>sum+value,0)/widths.length,
+      maximumMeasuredWidthMeters: Math.max(...widths),
+      widthJumps,
+      ownershipStops: ownershipResult.diagnostics.ownershipStops,
+      surfaceStops: ownershipResult.diagnostics.surfaceStops
+    }
+  } : null;
+  console.log('[Precompute] ' + target + ' final boundary diagnostics:', JSON.stringify({
+    complete: !!best,
+    preferredComponent: preferredComponent?.mesh.name || null,
+    componentCoverage: preferredComponent?.result.diagnostics.surfaceHitRatio || 0,
+    rawOwnershipCoverage: ownershipResult.diagnostics.surfaceHitRatio,
+    rawOwnershipMissing: ownershipResult.diagnostics.invalidStations,
+    startStation: firstValidIndex,
+    endStation: lastValidIndex,
+    internalMissing: interiorMissing.length,
+    widthJumps,
+    widthMin: widths.length ? Math.min(...widths) : null,
+    widthMean: widths.length ? widths.reduce((sum,value)=>sum+value,0)/widths.length : null,
+    widthMax: widths.length ? Math.max(...widths) : null
+  }));
   if (!best?.complete) {
-    const details = diagnostics.map(d =>
-      (d.materialKind || 'unknown') + '≤' + d.maximumWidthLimitMeters + 'm: ' +
-      Math.round((d.surfaceHitRatio || 0) * 100) + '% coverage, missing ' + (d.invalidStations || 0) +
-      ', width jumps ' + (d.suspiciousWidthJumps || 0) +
-      ', ownership stops ' + (d.ownershipStops || 0) +
-      ', mean width ' + (d.meanMeasuredWidthMeters ?? 'n/a')
-    ).join('; ');
-    console.error('[Precompute] ' + target + ' could not be separated reliably: ' + details);
+    console.error('[Precompute] ' + target + ': merged mesh / centreline ownership samples still contain an internal gap or implausible width transition.');
     continue;
   }
   const record = {
@@ -366,14 +445,16 @@ for (const target of ['A1', 'B1']) {
     centerlineId: String(curve.id || curve.name || target),
     centerlineName: String(curve.name || target),
     centerlineRange: {
-      ...range, startFraction, endFraction,
-      startDistanceMeters: startFraction * totalLength,
-      endDistanceMeters: endFraction * totalLength
+      ...range,
+      startFraction: startFraction + best.diagnostics.startDistanceMeters / totalLength,
+      endFraction: startFraction + best.diagnostics.endDistanceMeters / totalLength,
+      startDistanceMeters: startFraction * totalLength + best.diagnostics.startDistanceMeters,
+      endDistanceMeters: startFraction * totalLength + best.diagnostics.endDistanceMeters
     },
     left: { ...(previous?.left || {}), points: best.leftPoints },
     right: { ...(previous?.right || {}), points: best.rightPoints },
     boundaryGeneration: {
-      method: 'precomputed-stage1-centreline-ownership',
+      method: 'precomputed-stage1-centreline-ownership-with-component-override',
       stageOneSource: 'clients/alpine-resort/models/slopes_stage1.fbx',
       materialKind: best.diagnostics.materialKind,
       generatedAt: new Date().toISOString(),
@@ -404,7 +485,7 @@ const output = {
   source: {
     stageOneModel: 'models/slopes_stage1.fbx',
     centerlines: 'scene.json#slopeCurves',
-    generator: 'findCenterlineSlopeBoundariesByOwnership',
+    generator: 'findCenterlineSlopeBoundariesByOwnership+findCenterlineSlopeBoundaries',
     threeRevision: THREE.REVISION
   },
   updatedAt: new Date().toISOString(),
