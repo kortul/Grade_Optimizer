@@ -906,16 +906,29 @@ function reclassifyPrecomputedSlopeCurve(curve){
 
 async function buildSlopeAnalysisFromManifest(manifest){
   const payload=manifest?.slopeCurves;
-  let optimizationData=manifest?.slopeOptimization||null;
-  if(!optimizationData&&currentClientSlug){
+  const manifestOptimization=manifest?.slopeOptimization||null;
+  let optimizationData=manifestOptimization;
+  if(currentClientSlug){
     try{
       const sidecar=await loadJSON('./clients/'+currentClientSlug+'/slope-optimization.json'+bust());
       const validRecords=Array.isArray(sidecar?.slopes)&&sidecar.slopes.every(item=>
         item&&Array.isArray(item.left?.points)&&item.left.points.length>=2&&
         Array.isArray(item.right?.points)&&item.right.points.length>=2
       );
-      if(sidecar?.clientId===currentClientSlug&&validRecords)optimizationData=sidecar;
-      else dbg('Статические границы склонов пропущены: неверный clientId или неполные данные.');
+      if(sidecar?.clientId===currentClientSlug&&validRecords){
+        // The published sidecar is authoritative for precomputed A1/B1, even if
+        // an older scene.json already contains unrelated optimizer records.
+        const merged=new Map();
+        const keyFor=item=>String(item.centerlineName||item.name||item.centerlineId||item.id||'')
+          .trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+        for(const item of (Array.isArray(manifestOptimization?.slopes)?manifestOptimization.slopes:[])){
+          const key=keyFor(item);if(key)merged.set(key,item);
+        }
+        for(const item of sidecar.slopes){
+          const key=keyFor(item);if(key)merged.set(key,item);
+        }
+        optimizationData={...(manifestOptimization||{}),...sidecar,slopes:[...merged.values()]};
+      }else dbg('Статические границы склонов пропущены: неверный clientId или неполные данные.');
     }catch(error){
       if(error?.status!==404)console.warn('Static slope boundary sidecar could not be loaded:',error);
     }
@@ -4903,6 +4916,10 @@ async function loadSlopeList(){
 
 const loadingEl=document.getElementById('loading');
 const sceneLoadingEl=document.getElementById('sceneLoading');
+function setOptimizerLoadingText(message){
+  const text=loadingEl?.querySelector('.txt');
+  if(text)text.textContent=message;
+}
 async function loadOptimizerData(id,isCurrent=()=>true){
     const sharedCurves=Array.isArray(state.slopeCurvesData?.curves)?state.slopeCurvesData.curves:[];
     const requestedKey=slopeOptimizationNameKey(id);
@@ -5309,6 +5326,9 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     if(state.optimizeMode){
       await loadOptimizerData(id,isCurrentLoad);
       if(!isCurrentLoad())return;
+      if(loadSub)loadSub.textContent='Индексируем поверхность рельефа для быстрых выборок высоты';
+      await ensureSlopeOptimizerHeightLookup();
+      if(!isCurrentLoad())return;
     }else{
       state.curves=null;
       document.getElementById('stats').textContent='Презентационный режим. Откройте «Оптимизация», чтобы загрузить инструменты выравнивания.';
@@ -5393,9 +5413,15 @@ function scheduleRebuild(delay=150){
   clearTimeout(timer);
   timer=setTimeout(()=>{
     loadingEl.style.display='flex';
-    setTimeout(()=>{
-      try{rebuild();}catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
-      loadingEl.style.display='none';
+    setOptimizerLoadingText('Подготавливаем быстрый индекс рельефа…');
+    setTimeout(async()=>{
+      try{
+        await ensureSlopeOptimizerHeightLookup();
+        setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        rebuild();
+      }catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
+      finally{loadingEl.style.display='none';}
     },30);
   },delay);
 }
@@ -5413,9 +5439,15 @@ map.forEach(([id,key,vid,fm])=>{
 
 document.getElementById('apply').addEventListener('click',()=>{
   loadingEl.style.display='flex';
-  setTimeout(()=>{
-    try{rebuild();}catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
-    loadingEl.style.display='none';
+  setOptimizerLoadingText('Подготавливаем быстрый индекс рельефа…');
+  setTimeout(async()=>{
+    try{
+      await ensureSlopeOptimizerHeightLookup();
+      setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      rebuild();
+    }catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
+    finally{loadingEl.style.display='none';}
   },30);
 });
 const optimizeCheckbox=document.getElementById('pOptimize');
@@ -5553,9 +5585,13 @@ async function setOptimizerOpen(open) {
   optimizerToggleButton.textContent = open ? 'ЗАКРЫТЬ ОПТИМИЗАЦИЮ' : 'ОПТИМИЗАЦИЯ СКЛОНОВ';
   if(!open || !state.terrain || state.curves) return;
   loadingEl.style.display='flex';
+  setOptimizerLoadingText('Загружаем готовые границы склона…');
   try {
     await loadOptimizerData(state.slope);
-    await new Promise(resolve=>setTimeout(resolve,40));
+    setOptimizerLoadingText('Индексируем 3D-рельеф для быстрых выборок высоты…');
+    await ensureSlopeOptimizerHeightLookup();
+    setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
+    await new Promise(resolve=>requestAnimationFrame(resolve));
     rebuild();
   } catch(e) {
     dbg('ОШИБКА ЗАГРУЗКИ ИНСТРУМЕНТОВ: '+(e?.message||String(e)));
