@@ -410,6 +410,252 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
   };
 }
 
+
+function slopeBoundaryIdentity(curve) {
+  const sources = [curve?.name, curve?.id, curve?.sourcePath].filter(Boolean);
+  for (const source of sources) {
+    const match = String(source).toUpperCase().match(/(?:^|[^A-Z0-9])([ABCGUTH])\\s*[-_\\s]?\\s*0*(\\d{1,2})(?=$|[^A-Z0-9])/);
+    if (match) return match[1] + String(Number(match[2]));
+  }
+  return '';
+}
+
+function resampleCenterlineForOwnership(points, spacing) {
+  const distances = buildHorizontalDistances(points);
+  const total = distances[distances.length - 1] || 0;
+  if (total <= 0) return [];
+  const samples = [];
+  for (let distance = 0; distance < total; distance += spacing) {
+    samples.push(pointAtDistance(points, distances, distance));
+  }
+  samples.push(pointAtDistance(points, distances, total));
+  return samples;
+}
+
+/**
+ * Build a compact spatial index for every named piste centreline. When two
+ * Stage1 piste surfaces touch, this allows each cross-section to stop at the
+ * nearest neighbouring piste centreline instead of swallowing both pistes as
+ * one large connected mesh island.
+ */
+export function buildPisteCenterlineOwnershipIndex(curves, {
+  cellSize = 20,
+  segmentSpacing = 3
+} = {}) {
+  const cells = new Map();
+  const validCurves = [];
+  let segmentCount = 0;
+  const addSegment = segment => {
+    const minX = Math.min(segment.ax, segment.bx), maxX = Math.max(segment.ax, segment.bx);
+    const minZ = Math.min(segment.az, segment.bz), maxZ = Math.max(segment.az, segment.bz);
+    const ix0 = Math.floor(minX / cellSize), ix1 = Math.floor(maxX / cellSize);
+    const iz0 = Math.floor(minZ / cellSize), iz1 = Math.floor(maxZ / cellSize);
+    for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+      const key = ix + ',' + iz;
+      let bucket = cells.get(key);
+      if (!bucket) { bucket = []; cells.set(key, bucket); }
+      bucket.push(segment);
+    }
+    segmentCount++;
+  };
+
+  for (const curve of Array.isArray(curves) ? curves : []) {
+    const label = slopeBoundaryIdentity(curve);
+    const points = normalizeCurvePoints(curve?.points);
+    if (!label || points.length < 2) continue;
+    const sampled = resampleCenterlineForOwnership(points, Math.max(1, segmentSpacing));
+    let segments = 0;
+    for (let i = 1; i < sampled.length; i++) {
+      const a = sampled[i - 1], b = sampled[i];
+      if (Math.hypot(b[0] - a[0], b[2] - a[2]) < 1e-5) continue;
+      addSegment({ label, ax: a[0], az: a[2], bx: b[0], bz: b[2] });
+      segments++;
+    }
+    if (segments) validCurves.push({ label, name: String(curve.name || curve.id || label), segments });
+  }
+  return { cellSize, cells, segmentCount, curves: validCurves };
+}
+
+function findNearestPisteCentreline(index, x, z, maxDistance) {
+  if (!index?.cells?.size) return null;
+  const cellSize = index.cellSize;
+  const cellX = Math.floor(x / cellSize), cellZ = Math.floor(z / cellSize);
+  const reach = Math.ceil(maxDistance / cellSize) + 1;
+  const seen = new Set();
+  let best = null, bestDistanceSquared = maxDistance * maxDistance;
+  for (let iz = cellZ - reach; iz <= cellZ + reach; iz++) {
+    for (let ix = cellX - reach; ix <= cellX + reach; ix++) {
+      const bucket = index.cells.get(ix + ',' + iz);
+      if (!bucket) continue;
+      for (const segment of bucket) {
+        if (seen.has(segment)) continue;
+        seen.add(segment);
+        const dx = segment.bx - segment.ax, dz = segment.bz - segment.az;
+        const lengthSquared = dx * dx + dz * dz;
+        const t = lengthSquared > 1e-9
+          ? Math.max(0, Math.min(1, ((x - segment.ax) * dx + (z - segment.az) * dz) / lengthSquared))
+          : 0;
+        const px = segment.ax + dx * t, pz = segment.az + dz * t;
+        const distanceSquared = (x - px) ** 2 + (z - pz) ** 2;
+        if (distanceSquared < bestDistanceSquared - 0.25) {
+          bestDistanceSquared = distanceSquared;
+          best = { label: segment.label, distance: Math.sqrt(distanceSquared) };
+        } else if (best && Math.abs(distanceSquared - bestDistanceSquared) <= 0.25) {
+          // A tie on the Voronoi seam is resolved by the caller's preference
+          // only at the ownership test; keep deterministic route identity here.
+          if (segment.label < best.label) best = { label: segment.label, distance: Math.sqrt(distanceSquared) };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Trace per-piste boundaries on a merged Stage1 surface using nearest-centreline
+ * ownership. At an adjoining piste, the cross-section stops at the Voronoi
+ * seam; at the outer edge, it stops at the actual Stage1 mesh boundary.
+ */
+export async function findCenterlineSlopeBoundariesByOwnership(curve, surface, ownershipIndex, {
+  stationSpacing = 3,
+  maxHalfWidth = 64,
+  crossSectionStep = 0.5,
+  maximumCenterOffset = 12,
+  minimumPisteWidthMeters = 4,
+  maximumPisteWidthMeters = 70,
+  tangentWindowMeters = 4.5,
+  maximumWidthJumpMeters = 18,
+  yieldEveryStations = 18,
+  yieldControl = yieldFrame
+} = {}) {
+  const target = slopeBoundaryIdentity(curve);
+  const curveName = String(curve?.name || curve?.id || target || 'unnamed centreline');
+  const empty = (reason, diagnostics = {}) => ({
+    complete: false, leftPoints: [], rightPoints: [],
+    diagnostics: { curveName, target, reason, ...diagnostics }
+  });
+  if (!target || !curve || !surface?.cells || !ownershipIndex?.cells) return empty('missing-input');
+  const points = normalizeCurvePoints(curve.points);
+  if (points.length < 2) return empty('invalid-centerline');
+  const distances = buildHorizontalDistances(points);
+  const totalLength = distances[distances.length - 1] || 0;
+  if (!Number.isFinite(totalLength) || totalLength < Math.max(12, stationSpacing * 2)) {
+    return empty('centerline-too-short', { totalLengthMeters: totalLength });
+  }
+
+  const spacing = Math.max(0.75, Number(stationSpacing) || 3);
+  const halfWidth = Math.max(12, Number(maxHalfWidth) || 64);
+  const step = Math.max(0.2, Number(crossSectionStep) || 0.5);
+  const stations = [];
+  for (let distance = 0; distance < totalLength - 1e-6; distance += spacing) stations.push(distance);
+  if (!stations.length || totalLength - stations[stations.length - 1] > 0.35) stations.push(totalLength);
+  else stations[stations.length - 1] = totalLength;
+
+  const leftPoints = [], rightPoints = [], widths = [], centerOffsets = [];
+  const validStationIndices = [], stationSamples = [];
+  let invalidStations = 0, consecutiveGap = 0, longestGapStations = 0;
+  let ownershipStops = 0, surfaceStops = 0, suspiciousWidthJumps = 0;
+  let previousWidth = null, maximumCenterOffsetMeters = 0;
+  let outsideOwnershipSamples = 0;
+
+  for (let stationIndex = 0; stationIndex < stations.length; stationIndex++) {
+    const distance = stations[stationIndex];
+    const center = pointAtDistance(points, distances, distance);
+    const tangent = tangentAt(points, distances, distance, Math.max(3, tangentWindowMeters));
+    const crossSamples = [];
+    let nearestTargetIndex = -1, nearestTargetOffset = Infinity;
+    if (tangent) {
+      const normal = { x: -tangent.z, z: tangent.x };
+      const count = Math.floor(halfWidth * 2 / step);
+      for (let i = 0; i <= count; i++) {
+        const offset = -halfWidth + i * step;
+        const x = center[0] + normal.x * offset;
+        const z = center[2] + normal.z * offset;
+        const y = sampleStageOneSurfaceHeight(surface, x, z);
+        const hit = Number.isFinite(y);
+        const nearest = findNearestPisteCentreline(ownershipIndex, x, z, halfWidth + 4);
+        const belongs = hit && (!nearest || nearest.label === target);
+        crossSamples.push({ offset, x, y, z, hit, belongs, owner: nearest?.label || null });
+        if (belongs && Math.abs(offset) < nearestTargetOffset) {
+          nearestTargetIndex = i;
+          nearestTargetOffset = Math.abs(offset);
+        }
+      }
+    }
+
+    let leftPoint = null, rightPoint = null, width = null;
+    if (nearestTargetIndex >= 0 && nearestTargetOffset <= maximumCenterOffset) {
+      const findRunEdge = direction => {
+        let last = crossSamples[nearestTargetIndex];
+        for (let i = nearestTargetIndex + direction; i >= 0 && i < crossSamples.length; i += direction) {
+          const sample = crossSamples[i];
+          if (!sample.hit) { surfaceStops++; break; }
+          if (!sample.belongs) { ownershipStops++; break; }
+          last = sample;
+        }
+        return last;
+      };
+      const left = findRunEdge(1);
+      const right = findRunEdge(-1);
+      leftPoint = { x: left.x, y: left.y, z: left.z };
+      rightPoint = { x: right.x, y: right.y, z: right.z };
+      width = Math.hypot(left.x - right.x, left.z - right.z);
+    }
+
+    const accepted = !!(leftPoint && rightPoint && Number.isFinite(width) &&
+      width >= minimumPisteWidthMeters && width <= maximumPisteWidthMeters);
+    stationSamples.push({
+      index: stationIndex, distanceMeters: distance,
+      widthMeters: Number.isFinite(width) ? width : null,
+      centerOffsetMeters: Number.isFinite(nearestTargetOffset) ? nearestTargetOffset : null,
+      accepted, leftPoint, rightPoint
+    });
+    if (!accepted) {
+      invalidStations++;
+      consecutiveGap++;
+      longestGapStations = Math.max(longestGapStations, consecutiveGap);
+    } else {
+      consecutiveGap = 0;
+      leftPoints.push([leftPoint.x, leftPoint.y, leftPoint.z]);
+      rightPoints.push([rightPoint.x, rightPoint.y, rightPoint.z]);
+      validStationIndices.push(stationIndex);
+      widths.push(width);
+      centerOffsets.push(nearestTargetOffset);
+      maximumCenterOffsetMeters = Math.max(maximumCenterOffsetMeters, nearestTargetOffset);
+      if (previousWidth !== null &&
+          Math.abs(width - previousWidth) > Math.max(maximumWidthJumpMeters, previousWidth * 0.55)) {
+        suspiciousWidthJumps++;
+      }
+      previousWidth = width;
+    }
+    if ((stationIndex + 1) % Math.max(1, yieldEveryStations) === 0) await yieldControl();
+  }
+
+  const validStations = stations.length - invalidStations;
+  const coverageRatio = stations.length ? validStations / stations.length : 0;
+  const diagnostics = {
+    curveName, target, totalLengthMeters: totalLength, stationSpacingMeters: spacing,
+    sampledStations: stations.length, validStations, invalidStations,
+    surfaceHitRatio: coverageRatio, longestGapStations,
+    minimumMeasuredWidthMeters: widths.length ? Math.min(...widths) : null,
+    maximumMeasuredWidthMeters: widths.length ? Math.max(...widths) : null,
+    meanMeasuredWidthMeters: widths.length ? widths.reduce((sum,value)=>sum+value,0)/widths.length : null,
+    meanCenterOffsetMeters: centerOffsets.length ? centerOffsets.reduce((sum,value)=>sum+value,0)/centerOffsets.length : null,
+    maximumCenterOffsetMeters, ownershipStops, surfaceStops, outsideOwnershipSamples,
+    suspiciousWidthJumps, validStationIndices, stationSamples, materialKind: surface.kind || 'unknown'
+  };
+  const complete = invalidStations === 0 && suspiciousWidthJumps === 0 &&
+    leftPoints.length === stations.length && rightPoints.length === stations.length;
+  return {
+    complete, leftPoints, rightPoints,
+    diagnostics: {
+      ...diagnostics,
+      reason: complete ? 'complete' :
+        (suspiciousWidthJumps ? 'suspicious-width-change' : 'incomplete-cross-sections')
+    }
+  };
+}
+
 function tangentAt(points, distances, distance, radius) {
   const before = pointAtDistance(points, distances, Math.max(0, distance - radius));
   const after = pointAtDistance(points, distances, Math.min(distances[distances.length - 1], distance + radius));
