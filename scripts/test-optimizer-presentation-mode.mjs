@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../app.v255.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../app.v256.js', import.meta.url), 'utf8');
 
 assert.ok(
   source.includes('function syncTreesVisibility()') &&
@@ -16,9 +16,9 @@ assert.ok(
 );
 
 assert.ok(
-  source.includes('root.visible=(overview||rideMode)') &&
-  source.includes("const hidden=state.mode==='skier'"),
-  'slope analysis geometry and CSS2D labels must remain visible in optimizer mode'
+  source.includes('root.visible=(overview||rideMode)&&!state.optimizeMode') &&
+  source.includes("const hidden=state.optimizeMode||state.mode==='skier'"),
+  'slope-analysis geometry and angle/name labels must auto-hide in optimizer mode'
 );
 
 assert.ok(
