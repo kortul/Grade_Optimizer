@@ -295,6 +295,27 @@ for (const target of ['A1', 'B1']) {
       );
       result.diagnostics.materialKind = kind;
       result.diagnostics.maximumWidthLimitMeters = widthLimit;
+      if (target === 'A1' && kind === 'slopes' && widthLimit === 85) {
+        const accepted = (result.diagnostics.stationSamples || []).filter(sample => sample.accepted);
+        const jumps = [];
+        for (let i = 1; i < accepted.length; i++) {
+          const prior = accepted[i - 1], current = accepted[i];
+          if (Math.abs(current.widthMeters - prior.widthMeters) > Math.max(18, prior.widthMeters * 0.55)) {
+            jumps.push(current.index);
+          }
+        }
+        const windows = jumps.map(index => ({
+          jumpAt: index,
+          samples: (result.diagnostics.stationSamples || [])
+            .filter(sample => sample.index >= index - 3 && sample.index <= index + 3)
+            .map(sample => ({
+              index: sample.index, distanceMeters: sample.distanceMeters,
+              widthMeters: sample.widthMeters, accepted: sample.accepted,
+              leftPoint: sample.leftPoint, rightPoint: sample.rightPoint
+            }))
+        }));
+        console.log('[Precompute] A1 abrupt width transitions:', JSON.stringify(windows));
+      }
       diagnostics.push(result.diagnostics);
       if (result.complete) candidates.push(result);
     }
