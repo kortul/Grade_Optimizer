@@ -65,6 +65,9 @@ test('the browser optimizer builds the height index before rebuild and does not 
   assert.ok(terrainSetup.includes('slopeOptimizerHeightLookupRoot===state.terrain'));
   assert.ok(!terrainSetup.includes('const verts=[],tris=[];'));
   assert.ok(app.includes('sampleTerrainHeight(slopeOptimizerHeightLookup,x,z)'));
+  assert.ok(app.includes('async function ensureTerrainHeightLookup(root,options={})'));
+  assert.ok(app.includes('terrainLookup=await ensureTerrainHeightLookup(terrainRoot)'));
+  assert.ok(app.includes('sharedWithSafetyFences:state.safetyFenceTerrainLookupRoot===root'));
   assert.ok(app.includes('const eng=new Engine(P,terrainUp);'));
   const optimizerStart=app.indexOf('async function setOptimizerOpen(open)');
   const optimizerEnd=app.indexOf('optimizerToggleButton.addEventListener',optimizerStart);
