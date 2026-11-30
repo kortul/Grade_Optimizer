@@ -357,9 +357,9 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
         halfWidth, step, maximumCenterOffset, bridgeGapSamples: 0
       });
     }
-    stationSamples.push({index:i,distanceMeters:stations[i],widthMeters:Number.isFinite(width)?width:null,centerOffsetMeters:span?Math.abs(span.centerOffset):null,accepted:!!span&&Number.isFinite(width)&&width>=minimumPisteWidthMeters&&width<=maximumPisteWidthMeters});
     const width = span ? span.maxOffset - span.minOffset : null;
     if (!span || !Number.isFinite(width) ||
+    stationSamples.push({index:i,distanceMeters:stations[i],widthMeters:Number.isFinite(width)?width:null,centerOffsetMeters:span?Math.abs(span.centerOffset):null,accepted:!!span&&Number.isFinite(width)&&width>=minimumPisteWidthMeters&&width<=maximumPisteWidthMeters});
         width < minimumPisteWidthMeters || width > maximumPisteWidthMeters) {
       if (Number.isFinite(width) && width > maximumPisteWidthMeters) rejectedWideCrossSections++;
       invalidStations++;
@@ -386,8 +386,8 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
   const coverageRatio = stations.length ? validStations / stations.length : 0;
   const widthMean = widths.length ? widths.reduce((sum, value) => sum + value, 0) / widths.length : null;
   const centerOffsetMean = centerOffsets.length
-    validStationIndices,
-    stationSamples,
+    ? centerOffsets.reduce((sum, value) => sum + value, 0) / centerOffsets.length : null;
+  const diagnostics = {
   const diagnostics = {
     validStationIndices,
     curveName, totalLengthMeters: totalLength, stationSpacingMeters: spacing,
