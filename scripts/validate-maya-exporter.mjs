@@ -15,7 +15,7 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.9.8"'), 'Maya exporter must be 0.9.7');
+assert.ok(maya.includes('VERSION = "0.9.8"'), 'Maya exporter must be 0.9.8');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
