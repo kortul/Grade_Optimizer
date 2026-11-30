@@ -1,7 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeEarthworkFraction, EXISTING_FILL_TOLERANCE_METERS } from '../optimizer-existing-fill-mask.v1.js';
+import { activeEarthworkFraction, EXISTING_FILL_TOLERANCE_METERS, normalizeStageOneHeightForEarthwork, STAGE_ONE_WEB_RENDER_LIFT_METERS } from '../optimizer-existing-fill-mask.v1.js';
+
+
+test('the 10 cm web-only Stage 1 display lift is removed before the existing-fill comparison',()=>{
+  assert.equal(STAGE_ONE_WEB_RENDER_LIFT_METERS,0.10);
+  const original=100;
+  const webDisplayedStageOne=100.10;
+  const comparable=normalizeStageOneHeightForEarthwork(webDisplayedStageOne);
+  assert.equal(comparable,original);
+  assert.equal(activeEarthworkFraction([comparable],[original]),1);
+});
+
+test('real Stage 1 fill remains excluded after removing the web-only display lift',()=>{
+  const comparable=normalizeStageOneHeightForEarthwork(105.10);
+  assert.equal(comparable,105);
+  assert.equal(activeEarthworkFraction([comparable],[100]),0);
+});
 
 test('a Stage 1 surface fully above Original Terrain is excluded from all earthwork volume',()=>{
   assert.equal(activeEarthworkFraction([112,111,113,109,115],[100,101,102,100,103]),0);
@@ -26,8 +42,10 @@ test('the mask uses a small tolerance to avoid classifying floating point noise 
 });
 
 test('the optimizer applies the mask to both corridor cells and outer-slope ray segments',()=>{
-  const app=readFileSync(new URL('../app.v255.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.v256.js',import.meta.url),'utf8');
   assert.match(app,/sampleStageOneSurfaceHeight/);
+  assert.match(app,/normalizeStageOneHeightForEarthwork\(sampled\)/);
+  assert.match(app,/STAGE_ONE_WEB_RENDER_LIFT_METERS/);
   assert.match(app,/new Engine\(P,terrainUp,slopeOptimizerStageOneSurfaceLookup\)/);
   assert.match(app,/this\.coreEarthworkWeights/);
   assert.match(app,/const v=df\*this\.cellArea\[i\]\[j\]\*weight/);
