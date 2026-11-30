@@ -134,7 +134,7 @@ assert.ok(entrySource.includes('async function loadCanonicalTerrainFbx('), 'cano
 assert.ok(entrySource.includes("'./assets/real-terrain.json'+bust()") && entrySource.includes("'./assets/real-terrain.fbx'+bust()"), 'runtime must load the canonical terrain JSON / FBX pair');
 assert.ok(entrySource.includes("cm:0.01") && entrySource.includes('root.scale.multiplyScalar(metersPerUnit)'), 'Maya centimetres must be converted to runtime metres');
 assert.ok(entrySource.includes('setTerrainSnowMaterial(canonicalTerrain.terrainMesh,canonicalTerrain.metersPerUnit)'), 'snow texture UVs must account for Maya source units');
-assert.ok(entrySource.includes("if(id==='A1')") && entrySource.includes("использую резервный A1.gltf"), 'real terrain must be preferred for the primary slope while preserving A1 fallback');
+assert.ok(entrySource.includes('// Every piste is optimized against the same canonical Original Terrain.') && entrySource.includes('canonicalTerrain=await loadCanonicalTerrainFbx(isCurrentLoad)') && entrySource.includes("loadGLTF('./assets/'+id+'.gltf'+bust())"), 'every slope must use the shared canonical Original Terrain, with its own GLTF only as a fallback');
 assert.ok(entrySource.includes('expectedNames.some(expected=>names.some(name=>name===expected))'), 'FBX loader must resolve terrainShape by its manifest name');
 pass('canonical Maya terrainShape FBX loading, units, UV scale and A1 fallback are present');
 assert.ok(entrySource.includes('function restoreCadBridgeWorkingCoordinates('), 'CAD Bridge working-world restoration helper is missing');
