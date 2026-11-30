@@ -35,7 +35,18 @@ assert.ok(maya.includes('def export_slope_optimization_boundaries(*_):'), 'Maya 
 assert.ok(maya.includes('def _slope_boundary_label_parts(') && maya.includes('def _slope_boundary_identity(') && maya.includes('_slope_boundary_identity(curve)'), 'Maya exporter must resolve SlopeName_Left / SlopeName_Right group and curve names');
 assert.ok(maya.includes('A1_Left') && maya.includes('A1_Right') && maya.toLowerCase().includes('legacy a1 / left / right'), 'Maya exporter documentation must describe combined side names and retain the legacy hierarchy');
 assert.ok(app.includes('const ready=!!centerlineName&&centerMatches.length===1') && app.includes('hasLeft&&hasRight'), 'web optimizer must expose only slopes with one centerline and a complete Left/Right pair');
-assert.ok(app.includes('generateOptimizerSlopeBoundaries')&&app.includes('findCenterlineSlopeBoundaries')&&html.includes('id="generateSlopeBoundaryA1"')&&html.includes('id="generateSlopeBoundaryB1"'),'web app must expose guarded Stage1-derived Left/Right generation for A1 and B1');
+const staticBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json'));
+const staticBoundaryNames = staticBoundaries.slopes.map(item=>item.centerlineName).sort();
+assert.deepEqual(staticBoundaryNames,['A1','B1'],'published static sidecar must contain precomputed A1 and B1 boundaries only');
+assert.ok(staticBoundaries.slopes.every(item=>
+  Array.isArray(item.left?.points)&&item.left.points.length>=2&&
+  Array.isArray(item.right?.points)&&item.right.points.length>=2
+),'static sidecar must contain complete Left / Right coordinates');
+assert.ok(app.includes("'./clients/'+currentClientSlug+'/slope-optimization.json'+bust()")&&
+  app.includes('GO_Precomputed_Slope_Boundaries_')&&
+  !app.includes('generateOptimizerSlopeBoundaries')&&
+  !html.includes('generateSlopeBoundaryA1')&&!html.includes('generateSlopeBoundaryB1'),
+'web optimizer must load and display committed static boundaries without browser-side Stage1 recalculation');
 
 assert.ok(maya.includes('return None, "limit"') && maya.includes('curve_fn.form == om2.MFnNurbsCurve.kOpen') && maya.includes('boundary_record["limit"] = limit_record'), 'Maya optimization export must support an optional closed outer Limit curve');
 assert.ok(maya.includes('WINDOW + "_slope_optimization_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya exporter must expose a separate slope optimization boundary section');
