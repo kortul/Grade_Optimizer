@@ -55,7 +55,8 @@ jobs:
           node scripts/test-stage-one-materials.mjs
           node scripts/test-forest-pbr-materials.mjs
       - name: Check Maya exporter Python syntax
-        run: python -m py_compile maya/grade_optimizer_exporter.py
+        run: |
+          python -m py_compile maya/grade_optimizer_exporter.py
           python scripts/test-maya-slope-boundary-names.py
       - name: Test Maya FBX and GLB replacement inventory
         run: python scripts/test-maya-asset-replacement.py
