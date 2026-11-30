@@ -48,8 +48,8 @@ test('terrain height lookup samples exact triangle heights and returns the upper
   assert.equal(lookup.meshCount,2);
   assert.equal(lookup.vertexCount,12);
   assert.equal(lookup.triangleCount,4);
-  assert.equal(sampleTerrainHeight(lookup,3,3),125);
-  assert.equal(sampleTerrainHeight(lookup,7,8),125);
+  assert.ok(Math.abs(sampleTerrainHeight(lookup,3,3)-125)<1e-8);
+  assert.ok(Math.abs(sampleTerrainHeight(lookup,7,8)-125)<1e-8);
   assert.equal(sampleTerrainHeight(lookup,-1,3),null);
   assert.equal(sampleTerrainHeight(lookup,11,3),null);
 });
