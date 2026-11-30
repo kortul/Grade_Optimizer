@@ -55,7 +55,9 @@ jobs:
           node scripts/test-stage-one-materials.mjs
           node scripts/test-forest-pbr-materials.mjs
       - name: Check Maya exporter Python syntax
-        run: python -m py_compile maya/grade_optimizer_exporter.py
+        run: |
+          python -m py_compile maya/grade_optimizer_exporter.py
+          python scripts/test-maya-slope-boundary-names.py
       - name: Test Maya FBX and GLB replacement inventory
         run: python scripts/test-maya-asset-replacement.py
       - name: Validate Maya exporter integration
@@ -85,6 +87,9 @@ jobs:
           node --input-type=module --check < app.v246.js
           node --input-type=module --check < app.v247.js
           node --input-type=module --check < app.v248.js
+          node --input-type=module --check < app.v249.js
+          node --input-type=module --check < app.v250.js
+          node --input-type=module --check < app.v251.js
           node --input-type=module --check < app.v236.js
           node --input-type=module --check < app.v237.js
           node --input-type=module --check < safety-fences.v1.js
@@ -96,6 +101,7 @@ jobs:
           node --input-type=module --check < safety-fences.v7.js
           node --input-type=module --check < safety-fences.v8.js
           node --input-type=module --check < safety-fences.v9.js
+          node --input-type=module --check < safety-fences.v10.js
           node --input-type=module --check < stage-one-materials.v1.js
           node --input-type=module --check < editor-shared-materials.v1.js
           node --input-type=module --check < stage-one-material-groups.v1.js
@@ -153,6 +159,8 @@ jobs:
         run: node --test scripts/test-safety-fences-v8.mjs
       - name: Test all A/B/C/G/U/T/H piste centerline selection and fence rules
         run: node --test scripts/test-safety-fences-v9.mjs
+      - name: Test Stage1-generated slope optimizer boundaries
+        run: node --test scripts/test-slope-boundary-generator.mjs
       - name: Audit the real H centerline exports
         run: node scripts/inspect-h-slope-curves.mjs
       - name: Audit the original H3 centerline export

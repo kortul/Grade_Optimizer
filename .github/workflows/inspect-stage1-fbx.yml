@@ -12,6 +12,8 @@ on:
       - 'stage-one-materials.v1.js'
       - 'scripts/test-stage-one-material-groups.mjs'
       - 'scripts/test-stage-one-materials.mjs'
+      - 'scripts/precompute-slope-boundaries.mjs'
+      - 'safety-fences.v10.js'
   push:
     branches: [main]
     paths:
@@ -29,6 +31,8 @@ on:
       - 'stage-one-materials.v1.js'
       - 'scripts/test-stage-one-material-groups.mjs'
       - 'scripts/test-stage-one-materials.mjs'
+      - 'scripts/precompute-slope-boundaries.mjs'
+      - 'safety-fences.v10.js'
   workflow_dispatch:
 
 permissions:
@@ -51,6 +55,14 @@ jobs:
         run: npm install --no-save --no-package-lock three@0.160.0
       - name: Parse FBX with the browser's FBXLoader
         run: node .github/scripts/inspect-stage1-fbx.mjs
+      - name: Precompute static A1 and B1 optimizer boundaries from Stage1
+        run: node scripts/precompute-slope-boundaries.mjs
+      - name: Upload precomputed A1 and B1 boundaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpine-resort-slope-optimization
+          path: clients/alpine-resort/slope-optimization.json
+          if-no-files-found: error
       - name: Test Stage1 material-group compaction against the actual FBX
         run: node --test scripts/test-stage-one-material-groups.mjs
       - name: Inspect the exact published Stage1 source and GLB structure

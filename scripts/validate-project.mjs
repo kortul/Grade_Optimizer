@@ -14,6 +14,7 @@ const entry = entryMatch[1].replace(/^\.\//, '');
 const entryPath = entry.split('?')[0];
 assert.match(entryPath, /^app\.v\d+\.js$/, 'index.html must activate a versioned application release');
 const entrySource = read(entryPath).toString('utf8');
+const precomputedSlopeBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json').toString('utf8'));
 assert.ok(entrySource.includes('TERRAIN_SNOW_TILE_METERS=120'), 'terrain snow texture must use a broad 120 m tile');
 assert.ok(entrySource.includes('gradeOptimizerTerrainTexture') && entrySource.includes('low-frequency-albedo-no-bump'), 'source terrain must avoid high-frequency bump mapping');
 assert.ok(entrySource.includes('THREE.LinearMipmapLinearFilter') && entrySource.includes('THREE.LinearFilter'), 'terrain snow albedo must use trilinear minification');
@@ -89,6 +90,17 @@ assert.ok(html.includes(entryPath)&&!html.includes('app.v209.js'),'HTML must act
 pass('fast spatial-index slope-label culling and menu-safe label visibility are present');
 const fenceSelectorSource=read('safety-fences.v9.js').toString('utf8');
 assert.ok(fenceSelectorSource.includes("new Set(['A','B','C','G','U','T','H'])"),'safety-fence selector must include the C piste group');
+assert.deepEqual(precomputedSlopeBoundaries.slopes.map(item=>item.centerlineName).sort(),['A1','B1'],'published optimizer sidecar must contain precomputed A1 and B1 only');
+assert.equal(precomputedSlopeBoundaries.clientId,'alpine-resort','static optimizer sidecar must belong to the alpine-resort client');
+assert.equal(precomputedSlopeBoundaries.units,'meters','static optimizer coordinates must use metres');
+assert.equal(precomputedSlopeBoundaries.coordinateFrame,'project-world','static optimizer coordinates must use the published project world frame');
+assert.ok(precomputedSlopeBoundaries.slopes.every(item=>
+  [...item.left.points,...item.right.points].every(point=>
+    Array.isArray(point)&&point.length===3&&point.every(value=>Number.isFinite(value))
+  )
+),'every precomputed Left / Right coordinate must be a finite project-world XYZ point');
+assert.ok(precomputedSlopeBoundaries.slopes.every(item=>item.left?.points?.length>=200&&item.right?.points?.length>=200&&item.boundaryGeneration?.method==='precomputed-stage1-centreline-ownership-with-component-override'),'A1/B1 static sidecar must contain full measured Left / Right boundary point arrays');
+assert.ok(entrySource.includes("loadJSON('./clients/'+currentClientSlug+'/slope-optimization.json'+bust())")&&entrySource.includes('state.slopeOptimizationData=optimizationData;')&&entrySource.includes('GO_Precomputed_Slope_Boundaries_')&&!entrySource.includes('generateOptimizerSlopeBoundaries'),'main optimizer must load and draw static boundary coordinates without rescanning Stage1 in the browser');
 assert.ok(entrySource.includes('function getSafetyFenceCenterlineRecords()')&&entrySource.includes('selectPisteSafetyFenceCurves')&&entrySource.includes('./safety-fences.v9.js?v=10'),'safety fences must use all A/B/C/G/U/T/H piste centerlines and the Stage1 surface sampler');
 assert.ok(entrySource.includes('isPreferredStageOneSkierSlopeAsset(asset)')&&entrySource.includes('state.safetyFenceAnalysisFootprint=null')&&entrySource.includes('curve.points.length>=2'),'fence source selection must use Stage1 plus valid named A/B/C/G/U/T/H piste centerlines, not arbitrary slope meshes');
 assert.ok(entrySource.includes('schedulePisteSafetyFenceBuild()')&&entrySource.includes('findCenterlineSafetyFencePlacements')&&entrySource.includes("for(const kind of ['slopes','angled'])"),'A/B/C/G/U/T/H piste safety fences must be traced against Stage1 material surfaces');
@@ -763,7 +775,7 @@ pass('browser backup and direct local repository auto-sync are present');
 
 const mayaExporter = read('maya/grade_optimizer_exporter.py').toString('utf8');
 const mayaPlugin = read('maya/plug-ins/grade_optimizer.py').toString('utf8');
-assert.ok(mayaExporter.includes('VERSION = "0.9.8"'), 'Maya scene-asset exporter version must be 0.9.8');
+assert.ok(mayaExporter.includes('VERSION = "0.9.9"'), 'Maya scene-asset exporter version must be 0.9.9');
 assert.ok(mayaExporter.includes('def export_slope_centerlines(*_):') && mayaExporter.includes('def _sample_slope_curve_points(') && mayaExporter.includes('manifest["slopeCurves"]'), 'Maya raw centerline geometry export is missing');
 assert.ok(mayaExporter.includes('def export_slope_optimization_boundaries(*_):') && mayaExporter.includes('manifest["slopeOptimization"]') && mayaExporter.includes('"centerlineId": centerline_id'), 'Maya side-boundary export / full centerline reference is missing');
 assert.ok(mayaExporter.includes('WINDOW + "_slope_optimization_frame"') && mayaExporter.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya slope optimization boundary UI section is missing');
