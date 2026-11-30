@@ -1996,16 +1996,14 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="legend">
 <div><span class="sw" style="background:#598cd9"></span>Насыпь</div><div><span class="sw" style="background:#d17a5c"></span>Выемка</div>
 <div><span class="sw" style="background:#c2c0b8"></span>Нейтральная зона</div><div><span class="sw" style="background:#eaf0f5"></span>Снежный рельеф</div>
-<div class="ctl"><input type="checkbox" id="pLightOn" checked/> <span>Солнце</span><input type="range" id="pLight" min="0" max="3" step="0.1" value="1" style="width:70px"/></div>
-<div class="ctl"><span>Поворот</span><input type="range" id="pSunRot" min="0" max="360" step="5" value="0" style="width:80px"/></div>
-<div class="ctl"><span>Тени</span><input type="range" id="pShadow" min="0" max="2" step="1" value="1" style="width:80px"/></div>
+<div class="ctl"><span>Геометрия Stage 1</span><input type="range" id="stageOneGeometryOpacity" min="0" max="100" step="5" value="30" style="width:80px"/><span id="vStageOneGeometryOpacity">30%</span></div>
 <div class="ctl"><span>Лейблы</span><input type="range" id="pLabelOp" min="0" max="100" step="10" value="100" style="width:80px"/><span id="vLabelOp">100%</span></div></div>
 <button id="homeBtn" title="Домой">⌂</button>
 <button id="measureBtn" title="Включить линейку">📏</button>
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v252.js?v=272"></script>
+<script type="module" src="./app.v253.js?v=273"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
