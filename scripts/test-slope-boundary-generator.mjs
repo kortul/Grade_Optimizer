@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findCenterlineSlopeBoundaries } from '../safety-fences.v10.js';
+import { findCenterlineSlopeBoundaries, buildPisteCenterlineOwnershipIndex, findCenterlineSlopeBoundariesByOwnership } from '../safety-fences.v10.js';
 
 function makeTriangle(a, b, c) {
   const den = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
@@ -82,4 +82,29 @@ test('rejects a centreline that is too short to sample safely',async()=>{
   );
   assert.equal(result.complete,false);
   assert.equal(result.diagnostics.reason,'centerline-too-short');
+});
+
+
+test('splits a continuous merged Stage1 surface at neighbouring piste centreline Voronoi seams',async()=>{
+  const surface=makeRectSurface({minX:-55,maxX:55});
+  const curves=[
+    {name:'A1',id:'a1',points:[[0,0,0],[0,0,60]]},
+    {name:'B1',id:'b1',points:[[30,0,0],[30,0,60]]},
+    {name:'C1',id:'c1',points:[[-30,0,0],[-30,0,60]]}
+  ];
+  const ownership=buildPisteCenterlineOwnershipIndex(curves,{
+    cellSize:20,segmentSpacing:3
+  });
+  const result=await findCenterlineSlopeBoundariesByOwnership(
+    curves[0],surface,ownership,{
+      stationSpacing:3,maxHalfWidth:64,crossSectionStep:0.5,
+      maximumCenterOffset:12,minimumPisteWidthMeters:4,
+      maximumPisteWidthMeters:40,yieldControl:()=>Promise.resolve()
+    }
+  );
+  assert.equal(result.complete,true);
+  assert.equal(result.diagnostics.surfaceHitRatio,1);
+  assert.ok(result.leftPoints.every(point=>Math.abs(point[0]+15)<0.51));
+  assert.ok(result.rightPoints.every(point=>Math.abs(point[0]-15)<0.51));
+  assert.equal(result.diagnostics.ownershipStops>0,true);
 });
