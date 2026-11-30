@@ -42,7 +42,7 @@ test('the mask uses a small tolerance to avoid classifying floating point noise 
 });
 
 test('the optimizer applies the mask to both corridor cells and outer-slope ray segments',()=>{
-  const app=readFileSync(new URL('../app.v257.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.v258.js',import.meta.url),'utf8');
   assert.match(app,/sampleStageOneSurfaceHeight/);
   assert.match(app,/normalizeStageOneHeightForEarthwork\(sampled\)/);
   assert.match(app,/STAGE_ONE_WEB_RENDER_LIFT_METERS/);
