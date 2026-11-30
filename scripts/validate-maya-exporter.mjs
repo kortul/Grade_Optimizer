@@ -15,7 +15,7 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.9.8"'), 'Maya exporter must be 0.9.8');
+assert.ok(maya.includes('VERSION = "0.9.9"'), 'Maya exporter must be 0.9.9');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
@@ -26,11 +26,16 @@ assert.ok(maya.includes('"source_relative_file": source_relative_file') &&
           maya.includes('Исходный GLB останется в папке как резервный файл'),
           'GLB replacement must preserve its source file and report the manifest format switch');
 assert.ok(html.includes('src="./' + entryPath), 'index.html must activate the current app module (an optional cache-busting query is allowed)');
+assert.match(entryPath, /^app\\.v249\\.js$/, 'index.html must publish the slope-pair-aware web app module');
 assert.ok(app.includes('function restoreCadBridgeWorkingCoordinates('), 'browser CAD Bridge restoration helper is missing');
 assert.ok(maya.includes('def _sample_slope_curve_points(') && maya.includes('"points": _sample_slope_curve_points('), 'Maya must export raw sampled NURBS points');
 assert.ok(maya.includes('def _slope_points_cm_to_meters('), 'Maya raw curve export must convert API world centimetres to metres');
 assert.ok(maya.includes('def export_slope_centerlines(*_):'), 'Maya centerline geometry export handler is missing');
 assert.ok(maya.includes('def export_slope_optimization_boundaries(*_):'), 'Maya side-boundary export handler is missing');
+assert.ok(maya.includes('def _slope_boundary_label_parts(') && maya.includes('def _slope_boundary_identity(') && maya.includes('_slope_boundary_identity(curve)'), 'Maya exporter must resolve SlopeName_Left / SlopeName_Right group and curve names');
+assert.ok(maya.includes('A1_Left') && maya.includes('A1_Right') && maya.includes('Legacy A1 / Left / Right'), 'Maya exporter documentation must describe combined side names and retain the legacy hierarchy');
+assert.ok(app.includes('const ready=!!centerlineName&&centerMatches.length===1') && app.includes('hasLeft&&hasRight'), 'web optimizer must expose only slopes with one centerline and a complete Left/Right pair');
+
 assert.ok(maya.includes('return "limit"') && maya.includes('curve_fn.form == om2.MFnNurbsCurve.kOpen') && maya.includes('boundary_record["limit"] = limit_record'), 'Maya optimization export must support an optional closed outer Limit curve');
 assert.ok(maya.includes('WINDOW + "_slope_optimization_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya exporter must expose a separate slope optimization boundary section');
 assert.ok(maya.includes('manifest["slopeOptimization"]') && maya.includes('"centerlineId": centerline_id') && maya.includes('"centerlineRange": {'), 'Optimization boundaries must reference the unchanged full centerline and store its active station range');
@@ -160,6 +165,8 @@ assert.ok(!maya.includes('Дополнительно · Разметка объ�
           !maya.includes('WINDOW + "_preset"') &&
           !maya.includes('def apply_metadata_to_selection('),
           'obsolete object-metadata panel must be removed from the Maya UI');
+console.log('✓ Maya exporter 0.9.9: combined SlopeName_Left / SlopeName_Right naming and legacy hierarchy');
+console.log('✓ Web optimizer: only complete Left / Right pairs linked to one full centerline are selectable');
 console.log('✓ Maya exporter: single and batch slope-curve replacement by unique Maya names');
 console.log('✓ Maya exporter 0.9.8: streamlined UI, queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
 console.log('✓ Toro survey: closed NURBS circles and QGIS point Locators export as project-world tree positions');
