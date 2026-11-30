@@ -4469,7 +4469,7 @@ class Engine{
         cands.push([best.off+sgn*so,best.cross,fill0,cut0]);
         if(cmax>0)cands.push([best.off,best.cross+sgn*sc,fill0,cut0]);
       }
-      for(const [o,c,f,cu] of cands){
+      for(let [o,c,f,cu] of cands){
         o=Math.max(-Roff*1.5,Math.min(Roff*1.5,o));
         c=Math.max(-cmax,Math.min(cmax,c));
         const r=this.evaluate(o,c,f,cu);
