@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../app.v252.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../app.v255.js', import.meta.url), 'utf8');
 
 assert.ok(
   source.includes('function syncTreesVisibility()') &&
@@ -16,9 +16,9 @@ assert.ok(
 );
 
 assert.ok(
-  source.includes('root.visible=(overview||rideMode)&&!state.optimizeMode') &&
-  source.includes("const hidden=state.optimizeMode||state.mode==='skier'"),
-  'slope analysis geometry and its CSS2D angle labels must be hidden in optimizer mode'
+  source.includes('root.visible=(overview||rideMode)') &&
+  source.includes("const hidden=state.mode==='skier'"),
+  'slope analysis geometry and CSS2D labels must remain visible in optimizer mode'
 );
 
 assert.ok(
@@ -28,3 +28,9 @@ assert.ok(
 );
 
 console.log('Optimizer presentation visibility overrides passed.');
+
+assert.ok(
+  source.includes('No Stage 1 Slopes / AngledSlopes surface was indexed; optimizer continues without the existing-fill mask.') &&
+  source.includes(".catch(error=>{\n    console.warn('[Grade Optimizer] Stage 1 existing-fill mask unavailable; optimizer continues without it.',error);\n    return null;"),
+  'a missing or invalid Stage 1 lookup must not stop optimizer geometry and label generation'
+);
