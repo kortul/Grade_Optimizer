@@ -14,6 +14,7 @@ const entry = entryMatch[1].replace(/^\.\//, '');
 const entryPath = entry.split('?')[0];
 assert.match(entryPath, /^app\.v\d+\.js$/, 'index.html must activate a versioned application release');
 const entrySource = read(entryPath).toString('utf8');
+const slopeBoundaryGeneratorSource = read('safety-fences.v10.js').toString('utf8');
 assert.ok(entrySource.includes('TERRAIN_SNOW_TILE_METERS=120'), 'terrain snow texture must use a broad 120 m tile');
 assert.ok(entrySource.includes('gradeOptimizerTerrainTexture') && entrySource.includes('low-frequency-albedo-no-bump'), 'source terrain must avoid high-frequency bump mapping');
 assert.ok(entrySource.includes('THREE.LinearMipmapLinearFilter') && entrySource.includes('THREE.LinearFilter'), 'terrain snow albedo must use trilinear minification');
@@ -89,6 +90,7 @@ assert.ok(html.includes(entryPath)&&!html.includes('app.v209.js'),'HTML must act
 pass('fast spatial-index slope-label culling and menu-safe label visibility are present');
 const fenceSelectorSource=read('safety-fences.v9.js').toString('utf8');
 assert.ok(fenceSelectorSource.includes("new Set(['A','B','C','G','U','T','H'])"),'safety-fence selector must include the C piste group');
+assert.ok(entrySource.includes("from './safety-fences.v10.js?v=1'")&&entrySource.includes('findCenterlineSlopeBoundaries')&&slopeBoundaryGeneratorSource.includes('bridgeGapSamples: 0')&&slopeBoundaryGeneratorSource.includes('suspiciousWidthJumps'),'A1/B1 boundary generation must sample continuous Stage1 edges and reject gaps / abrupt width changes');
 assert.ok(entrySource.includes('function getSafetyFenceCenterlineRecords()')&&entrySource.includes('selectPisteSafetyFenceCurves')&&entrySource.includes('./safety-fences.v9.js?v=10'),'safety fences must use all A/B/C/G/U/T/H piste centerlines and the Stage1 surface sampler');
 assert.ok(entrySource.includes('isPreferredStageOneSkierSlopeAsset(asset)')&&entrySource.includes('state.safetyFenceAnalysisFootprint=null')&&entrySource.includes('curve.points.length>=2'),'fence source selection must use Stage1 plus valid named A/B/C/G/U/T/H piste centerlines, not arbitrary slope meshes');
 assert.ok(entrySource.includes('schedulePisteSafetyFenceBuild()')&&entrySource.includes('findCenterlineSafetyFencePlacements')&&entrySource.includes("for(const kind of ['slopes','angled'])"),'A/B/C/G/U/T/H piste safety fences must be traced against Stage1 material surfaces');
