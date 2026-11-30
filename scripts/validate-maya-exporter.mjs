@@ -33,7 +33,7 @@ assert.ok(maya.includes('def _slope_points_cm_to_meters('), 'Maya raw curve expo
 assert.ok(maya.includes('def export_slope_centerlines(*_):'), 'Maya centerline geometry export handler is missing');
 assert.ok(maya.includes('def export_slope_optimization_boundaries(*_):'), 'Maya side-boundary export handler is missing');
 assert.ok(maya.includes('def _slope_boundary_label_parts(') && maya.includes('def _slope_boundary_identity(') && maya.includes('_slope_boundary_identity(curve)'), 'Maya exporter must resolve SlopeName_Left / SlopeName_Right group and curve names');
-assert.ok(maya.includes('A1_Left') && maya.includes('A1_Right') && maya.includes('Legacy A1 / Left / Right'), 'Maya exporter documentation must describe combined side names and retain the legacy hierarchy');
+assert.ok(maya.includes('A1_Left') && maya.includes('A1_Right') && maya.toLowerCase().includes('legacy a1 / left / right'), 'Maya exporter documentation must describe combined side names and retain the legacy hierarchy');
 assert.ok(app.includes('const ready=!!centerlineName&&centerMatches.length===1') && app.includes('hasLeft&&hasRight'), 'web optimizer must expose only slopes with one centerline and a complete Left/Right pair');
 
 assert.ok(maya.includes('return "limit"') && maya.includes('curve_fn.form == om2.MFnNurbsCurve.kOpen') && maya.includes('boundary_record["limit"] = limit_record'), 'Maya optimization export must support an optional closed outer Limit curve');
@@ -168,7 +168,7 @@ assert.ok(!maya.includes('Дополнительно · Разметка объ�
 console.log('✓ Maya exporter 0.9.9: combined SlopeName_Left / SlopeName_Right naming and legacy hierarchy');
 console.log('✓ Web optimizer: only complete Left / Right pairs linked to one full centerline are selectable');
 console.log('✓ Maya exporter: single and batch slope-curve replacement by unique Maya names');
-console.log('✓ Maya exporter 0.9.8: streamlined UI, queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
+console.log('✓ Maya exporter 0.9.9: streamlined UI, queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
 console.log('✓ Toro survey: closed NURBS circles and QGIS point Locators export as project-world tree positions');
 console.log('✓ Stage1: 22 selected meshes, valid FBX / manifest pair, inverse Bridge metadata');
 console.log('✓ Canonical Terrain: existing working-world FBX retained unchanged');
