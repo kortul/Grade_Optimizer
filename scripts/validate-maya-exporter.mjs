@@ -31,6 +31,7 @@ assert.ok(maya.includes('def _sample_slope_curve_points(') && maya.includes('"po
 assert.ok(maya.includes('def _slope_points_cm_to_meters('), 'Maya raw curve export must convert API world centimetres to metres');
 assert.ok(maya.includes('def export_slope_centerlines(*_):'), 'Maya centerline geometry export handler is missing');
 assert.ok(maya.includes('def export_slope_optimization_boundaries(*_):'), 'Maya side-boundary export handler is missing');
+assert.ok(maya.includes('return "limit"') && maya.includes('curve_fn.form == om2.MFnNurbsCurve.kOpen') && maya.includes('boundary_record["limit"] = limit_record'), 'Maya optimization export must support an optional closed outer Limit curve');
 assert.ok(maya.includes('WINDOW + "_slope_optimization_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya exporter must expose a separate slope optimization boundary section');
 assert.ok(maya.includes('manifest["slopeOptimization"]') && maya.includes('"centerlineId": centerline_id') && maya.includes('"centerlineRange": {'), 'Optimization boundaries must reference the unchanged full centerline and store its active station range');
 assert.ok(maya.includes('def _project_slope_boundary_point_to_centerline(') && maya.includes('"startDistanceMeters"') && maya.includes('"endDistanceMeters"'), 'Boundary endpoint stations must be projected onto the full centerline');
