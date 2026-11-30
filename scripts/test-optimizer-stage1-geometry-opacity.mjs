@@ -24,4 +24,4 @@ assert.match(html, /app\.v255\.js\?v=275/, 'index must load the new active brows
 
 console.log('Stage 1 optimizer geometry opacity passed.');
 
-assert.doesNotMatch(html, /#app\\.optimizer-open #legend/, 'Stage 1 geometry and label controls must remain accessible while optimizer is open');
+assert.doesNotMatch(html, /#app\.optimizer-open #legend/, 'Stage 1 geometry and label controls must remain accessible while optimizer is open');
