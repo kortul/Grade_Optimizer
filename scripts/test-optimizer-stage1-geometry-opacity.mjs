@@ -20,7 +20,7 @@ assert.match(html, /id="vStageOneGeometryOpacity">30%/, 'legend must display its
 for (const id of ['pLightOn', 'pLight', 'pSunRot', 'pShadow']) {
   assert.doesNotMatch(html, new RegExp('id="' + id + '"'), id + ' control must be removed from the optimizer legend');
 }
-assert.match(html, /app\.v255\.js\?v=275/, 'index must load the new active browser module');
+assert.match(html, /app\.v256\.js\?v=276/, 'index must load the new active browser module');
 
 console.log('Stage 1 optimizer geometry opacity passed.');
 
