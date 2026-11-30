@@ -56,6 +56,7 @@ jobs:
           node scripts/test-forest-pbr-materials.mjs
       - name: Check Maya exporter Python syntax
         run: python -m py_compile maya/grade_optimizer_exporter.py
+          python scripts/test-maya-slope-boundary-names.py
       - name: Test Maya FBX and GLB replacement inventory
         run: python scripts/test-maya-asset-replacement.py
       - name: Validate Maya exporter integration
@@ -85,6 +86,7 @@ jobs:
           node --input-type=module --check < app.v246.js
           node --input-type=module --check < app.v247.js
           node --input-type=module --check < app.v248.js
+          node --input-type=module --check < app.v249.js
           node --input-type=module --check < app.v236.js
           node --input-type=module --check < app.v237.js
           node --input-type=module --check < safety-fences.v1.js
