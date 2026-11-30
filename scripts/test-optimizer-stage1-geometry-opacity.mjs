@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../app.v253.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+assert.match(app, /stageOneGeometryOpacity:\s*0\.3/, 'Stage 1 geometry opacity must default to 30%');
+assert.match(app, /function syncStageOneGeometryOpacityOverrides\(\)/, 'optimizer must build isolated material overrides for Stage 1');
+assert.match(app, /phase!=='stage_1'/, 'opacity must target only assets assigned to Stage 1');
+assert.match(app, /material\.opacity=\(Number\.isFinite\(original\.opacity\)\?original\.opacity:1\)\*opacity/, 'opacity must scale each source material opacity');
+assert.match(app, /material\.transparent=opacity<0\.999999\|\|!!original\.transparent/, 'transparent rendering must be enabled below 100%');
+assert.match(app, /material\.depthWrite=opacity<0\.999999\?false:original\.depthWrite/, 'transparent geometry must not write opaque depth');
+assert.match(app, /function restoreStageOneGeometryOpacityOverrides\(\)/, 'original geometry materials must be restorable');
+assert.match(app, /state\.optimizeMode = open;\s*applyStageOneGeometryOpacity\(\);/, 'entering and leaving optimizer mode must apply or restore opacity');
+assert.match(app, /stageOneGeometryOpacityInput\.addEventListener\('input'/, 'the legend slider must update opacity live');
+assert.match(app, /restoreStageOneGeometryOpacityOverrides\(\);\s*syncTreesVisibility\(\);/, 'switching away from overview must also restore original materials');
+
+assert.match(html, /id="stageOneGeometryOpacity"[^>]*value="30"/, 'legend slider must start at 30%');
+assert.match(html, /id="vStageOneGeometryOpacity">30%/, 'legend must display its default opacity');
+for (const id of ['pLightOn', 'pLight', 'pSunRot', 'pShadow']) {
+  assert.doesNotMatch(html, new RegExp('id="' + id + '"'), id + ' control must be removed from the optimizer legend');
+}
+assert.match(html, /app\.v253\.js\?v=273/, 'index must load the new active browser module');
+
+console.log('Stage 1 optimizer geometry opacity passed.');
