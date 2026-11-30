@@ -4051,12 +4051,13 @@ def show():
     )
     cmds.text(
         label=(
-            "Outliner: Slope_Optimization_Boundaries_GRP → A1_Left / A1_Right / B1_Left / B1_Right. "
-            "Каждая группа стороны содержит одну открытую NURBS-кривую. Можно назвать и сам curve transform "
-            "A1_Left. Старая структура A1 → Left / Right тоже поддерживается. Limit при первом тесте не создавай."
+            "Outliner: Slope_Optimization_Boundaries_GRP непосредственно содержит четыре NURBS-кривые "
+            "A1_Left / A1_Right / B1_Left / B1_Right. Отдельные группы для сторон не нужны — имя самой "
+            "кривой задаёт склон и сторону. Старая структура A1 → Left / Right тоже поддерживается. "
+            "Limit при первом тесте не создавай."
         ),
         align="left",
-        height=68,
+        height=74,
         wordWrap=True,
         font="smallPlainLabelFont"
     )
