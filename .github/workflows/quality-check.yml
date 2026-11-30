@@ -92,6 +92,8 @@ jobs:
           node --input-type=module --check < app.v251.js
           node --input-type=module --check < app.v252.js
           node --input-type=module --check < app.v253.js
+          node --input-type=module --check < app.v254.js
+          node --input-type=module --check < optimizer-existing-fill-mask.v1.js
           node --input-type=module --check < app.v236.js
           node --input-type=module --check < app.v237.js
           node --input-type=module --check < safety-fences.v1.js
@@ -169,6 +171,8 @@ jobs:
         run: node --test scripts/test-optimizer-presentation-mode.mjs
       - name: Test Stage 1 geometry opacity in optimizer mode
         run: node --test scripts/test-optimizer-stage1-geometry-opacity.mjs
+      - name: Test optimizer ignores existing Stage 1 fill
+        run: node --test scripts/test-optimizer-existing-fill-mask.mjs
       - name: Audit the real H centerline exports
         run: node scripts/inspect-h-slope-curves.mjs
       - name: Audit the original H3 centerline export

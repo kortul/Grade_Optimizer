@@ -783,10 +783,13 @@ assert.ok(entrySource.includes('function renderSlopeAnalysisOverlays(') && entry
 assert.ok(entrySource.includes('function analyzeSlopeCenterline(') && entrySource.includes('SLOPE_ANALYSIS_INTERVAL_METERS = 20.0'), 'browser-side 20 m centerline analyzer is missing');
 assert.ok(!entrySource.includes('class TriSampler{') && !entrySource.includes('new TriSampler(') &&
   !entrySource.includes('const verts=[],tris=[];') &&
-  entrySource.includes('const eng=new Engine(P,terrainUp);') &&
+  entrySource.includes('const eng=new Engine(P,terrainUp,slopeOptimizerStageOneSurfaceLookup);') &&
   entrySource.includes('sampleTerrainHeight(slopeOptimizerHeightLookup,x,z)') &&
-  entrySource.includes('await ensureSlopeOptimizerHeightLookup()'),
-  'slope optimizer must use its reusable triangle spatial height index instead of copying the full terrain and raycasting every sample');
+  entrySource.includes('sampleStageOneSurfaceHeight(this.stageOneSurface,x,z)') &&
+  entrySource.includes('await ensureSlopeOptimizerHeightLookup()') &&
+  entrySource.includes('await ensureSlopeOptimizerStageOneSurfaceLookup()') &&
+  entrySource.includes('this.coreEarthworkWeights'),
+  'slope optimizer must use reusable Original Terrain and Stage 1 surface indexes instead of copying full geometry and raycasting every sample');
 assert.ok(entrySource.includes('function sliceSlopeCenterlineByFraction(') && entrySource.includes('state.slopeCurvesData?.curves') && entrySource.includes('state.slopeOptimizationData?.slopes'), 'slope optimizer must use shared full centerlines and per-slope exported boundaries from the client manifest');
 assert.ok(entrySource.includes('Every piste is optimized against the same canonical Original Terrain.') && entrySource.includes('canonicalTerrain=await loadCanonicalTerrainFbx(isCurrentLoad)'), 'all slope IDs must load the same canonical Original Terrain');
 assert.ok(entrySource.includes('const appliedOffset=state.optimize===true?best.off:state.off;') && entrySource.includes('eng.design(appliedOffset,appliedCross)'), 'automatic balance optimization must generate the 3D surface using its best offset and crossfall');
