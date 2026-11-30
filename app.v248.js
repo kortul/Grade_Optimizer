@@ -4167,50 +4167,9 @@ function pointInTri(q,a,b,c){
   return !(((d1<0)||(d2<0)||(d3<0))&&((d1>0)||(d2>0)||(d3>0)));
 }
 const unit=v=>{const l=Math.hypot(v[0],v[1]);return l<1e-12?[0,0]:[v[0]/l,v[1]/l];};
-class TriSampler{
-  constructor(verts,tris){
-    const xs=verts.map(v=>v[0]),zs=verts.map(v=>v[2]);
-    this.minx=Math.min(...xs);this.minz=Math.min(...zs);
-    let tot=0,cnt=0;
-    for(const t of tris.slice(0,3000)){
-      const A=verts[t[0]],B=verts[t[1]],C=verts[t[2]];
-      tot+=hyp(p2(A),p2(B))+hyp(p2(B),p2(C))+hyp(p2(C),p2(A));cnt+=3;
-    }
-    this.cell=Math.max(1e-3,2*(tot/Math.max(1,cnt)));
-    this.grid={};this.tri=[];
-    tris.forEach((t,ti)=>{
-      const A=verts[t[0]],B=verts[t[1]],C=verts[t[2]];
-      const den=(B[2]-C[2])*(A[0]-C[0])+(C[0]-B[0])*(A[2]-C[2]);
-      const inv=Math.abs(den)<1e-12?0:1/den;
-      this.tri.push([A[0],A[2],B[0],B[2],C[0],C[2],A[1],B[1],C[1],inv]);
-      if(inv===0)return;
-      const x0=Math.min(A[0],B[0],C[0]),x1=Math.max(A[0],B[0],C[0]);
-      const z0=Math.min(A[2],B[2],C[2]),z1=Math.max(A[2],B[2],C[2]);
-      for(let ix=Math.floor((x0-this.minx)/this.cell);ix<=Math.floor((x1-this.minx)/this.cell);ix++)
-        for(let iz=Math.floor((z0-this.minz)/this.cell);iz<=Math.floor((z1-this.minz)/this.cell);iz++){
-          const k=ix+','+iz;(this.grid[k]=this.grid[k]||[]).push(ti);
-        }
-    });
-  }
-  call(x,z){
-    const key=Math.floor((x-this.minx)/this.cell)+','+Math.floor((z-this.minz)/this.cell);
-    let best=null;
-    for(const ti of (this.grid[key]||[])){
-      const t=this.tri[ti];if(t[9]===0)continue;
-      const l1=((t[3]-t[5])*(x-t[4])+(t[2]-t[4])*(z-t[5]))*t[9];
-      const l2=((t[5]-t[1])*(x-t[4])+(t[0]-t[4])*(z-t[5]))*t[9];
-      const l3=1-l1-l2;
-      if(l1>=-1e-9&&l2>=-1e-9&&l3>=-1e-9){
-        const y=l1*t[6]+l2*t[7]+l3*t[8];
-        if(best===null||y>best)best=y;
-      }
-    }
-    return best;
-  }
-}
 class Engine{
-  constructor(verts,tris,sampler,P){
-    this.V=verts;this.T=tris;this.sampler=sampler;
+  constructor(verts,tris,P){
+    this.V=verts;this.T=tris;
     this._rcHit=0;this._rcMiss=0;this._triHit=0;
     this._cache=new Map();
     this.S=(x,z)=>{
@@ -4575,7 +4534,6 @@ function rebuild(){
     }
   });
   dbg('Terrain: '+verts.length+' вершин, '+tris.length+' треугольников.');
-  const sampler=new TriSampler(verts,tris);
   const cv=state.curves;
   const P={
     spacing:5,core_cols:9,skirt_rings:6,march_step:1.0,min_skirt:2.0,max_skirt:60.0,
@@ -4588,7 +4546,7 @@ function rebuild(){
     fill_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang)),
     cut_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang))
   };
-  const eng=new Engine(verts,tris,sampler,P);
+  const eng=new Engine(verts,tris,P);
   let C=cv.centre.map(p=>[p[0],p[1],p[2]]);
   let L=alignDir(C,cv.left.map(p=>[p[0],p[1],p[2]]));
   let R=alignDir(C,cv.right.map(p=>[p[0],p[1],p[2]]));
