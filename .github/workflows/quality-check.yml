@@ -161,6 +161,8 @@ jobs:
         run: node --test scripts/test-safety-fences-v9.mjs
       - name: Test Stage1-generated slope optimizer boundaries
         run: node --test scripts/test-slope-boundary-generator.mjs
+      - name: Test indexed optimizer terrain-height sampling
+        run: node --test scripts/test-optimizer-terrain-index.mjs
       - name: Audit the real H centerline exports
         run: node scripts/inspect-h-slope-curves.mjs
       - name: Audit the original H3 centerline export
