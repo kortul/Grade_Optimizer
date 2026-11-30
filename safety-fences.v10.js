@@ -358,8 +358,15 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
       });
     }
     const width = span ? span.maxOffset - span.minOffset : null;
+    stationSamples.push({
+      index: i,
+      distanceMeters: stations[i],
+      widthMeters: Number.isFinite(width) ? width : null,
+      centerOffsetMeters: span ? Math.abs(span.centerOffset) : null,
+      accepted: !!span && Number.isFinite(width) &&
+        width >= minimumPisteWidthMeters && width <= maximumPisteWidthMeters
+    });
     if (!span || !Number.isFinite(width) ||
-    stationSamples.push({index:i,distanceMeters:stations[i],widthMeters:Number.isFinite(width)?width:null,centerOffsetMeters:span?Math.abs(span.centerOffset):null,accepted:!!span&&Number.isFinite(width)&&width>=minimumPisteWidthMeters&&width<=maximumPisteWidthMeters});
         width < minimumPisteWidthMeters || width > maximumPisteWidthMeters) {
       if (Number.isFinite(width) && width > maximumPisteWidthMeters) rejectedWideCrossSections++;
       invalidStations++;
@@ -388,8 +395,8 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
   const centerOffsetMean = centerOffsets.length
     ? centerOffsets.reduce((sum, value) => sum + value, 0) / centerOffsets.length : null;
   const diagnostics = {
-  const diagnostics = {
     validStationIndices,
+    stationSamples,
     curveName, totalLengthMeters: totalLength, stationSpacingMeters: spacing,
     sampledStations: stations.length, validStations, invalidStations,
     surfaceHitRatio: coverageRatio, longestGapStations, rejectedWideCrossSections,
