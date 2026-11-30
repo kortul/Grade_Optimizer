@@ -94,6 +94,7 @@ jobs:
           node --input-type=module --check < app.v253.js
           node --input-type=module --check < app.v254.js
           node --input-type=module --check < app.v255.js
+          node --input-type=module --check < app.v256.js
           node --input-type=module --check < optimizer-existing-fill-mask.v1.js
           node --input-type=module --check < app.v236.js
           node --input-type=module --check < app.v237.js
