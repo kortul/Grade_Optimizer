@@ -91,6 +91,14 @@ pass('fast spatial-index slope-label culling and menu-safe label visibility are 
 const fenceSelectorSource=read('safety-fences.v9.js').toString('utf8');
 assert.ok(fenceSelectorSource.includes("new Set(['A','B','C','G','U','T','H'])"),'safety-fence selector must include the C piste group');
 assert.deepEqual(precomputedSlopeBoundaries.slopes.map(item=>item.centerlineName).sort(),['A1','B1'],'published optimizer sidecar must contain precomputed A1 and B1 only');
+assert.equal(precomputedSlopeBoundaries.clientId,'alpine-resort','static optimizer sidecar must belong to the alpine-resort client');
+assert.equal(precomputedSlopeBoundaries.units,'meters','static optimizer coordinates must use metres');
+assert.equal(precomputedSlopeBoundaries.coordinateFrame,'project-world','static optimizer coordinates must use the published project world frame');
+assert.ok(precomputedSlopeBoundaries.slopes.every(item=>
+  [...item.left.points,...item.right.points].every(point=>
+    Array.isArray(point)&&point.length===3&&point.every(value=>Number.isFinite(value))
+  )
+),'every precomputed Left / Right coordinate must be a finite project-world XYZ point');
 assert.ok(precomputedSlopeBoundaries.slopes.every(item=>item.left?.points?.length>=200&&item.right?.points?.length>=200&&item.boundaryGeneration?.method==='precomputed-stage1-centreline-ownership-with-component-override'),'A1/B1 static sidecar must contain full measured Left / Right boundary point arrays');
 assert.ok(entrySource.includes("loadJSON('./clients/'+currentClientSlug+'/slope-optimization.json'+bust())")&&entrySource.includes('state.slopeOptimizationData=optimizationData;')&&entrySource.includes('GO_Precomputed_Slope_Boundaries_')&&!entrySource.includes('generateOptimizerSlopeBoundaries'),'main optimizer must load and draw static boundary coordinates without rescanning Stage1 in the browser');
 assert.ok(entrySource.includes('function getSafetyFenceCenterlineRecords()')&&entrySource.includes('selectPisteSafetyFenceCurves')&&entrySource.includes('./safety-fences.v9.js?v=10'),'safety fences must use all A/B/C/G/U/T/H piste centerlines and the Stage1 surface sampler');
