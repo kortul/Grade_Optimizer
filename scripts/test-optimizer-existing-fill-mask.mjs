@@ -26,7 +26,7 @@ test('the mask uses a small tolerance to avoid classifying floating point noise 
 });
 
 test('the optimizer applies the mask to both corridor cells and outer-slope ray segments',()=>{
-  const app=readFileSync(new URL('../app.v254.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.v255.js',import.meta.url),'utf8');
   assert.match(app,/sampleStageOneSurfaceHeight/);
   assert.match(app,/new Engine\(P,terrainUp,slopeOptimizerStageOneSurfaceLookup\)/);
   assert.match(app,/this\.coreEarthworkWeights/);
