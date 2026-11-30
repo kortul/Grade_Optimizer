@@ -87,7 +87,7 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   importedAssets:[], baseTerrain:null, baseTerrainMats:[], activeTerrainAssetId:null,
   treeAreas:[],treeAreaGroup:null,
   forestEdgeDensity:DEFAULT_FOREST_EDGE_DENSITY,forestEdgeSpriteCount:0,treesVisible:initialTreesVisible,fpsVisible:false,
-  safetyFencesVisible:initialSafetyFencesVisible,safetyFenceGroup:null,safetyFenceCount:0,safetyFenceBuildRevision:0,safetyFenceFootprint:null,safetyFenceAssets:[],safetyFenceAnalysisFootprint:null,safetyFenceAssetStats:[],safetyFenceStatus:'Ожидаю анализ видимых склонов.',safetyFenceTerrainLookup:null,safetyFenceCacheKey:'',safetyFenceBuilding:false,
+  safetyFencesVisible:initialSafetyFencesVisible,safetyFenceGroup:null,safetyFenceCount:0,safetyFenceBuildRevision:0,safetyFenceFootprint:null,safetyFenceAssets:[],safetyFenceAnalysisFootprint:null,safetyFenceAssetStats:[],safetyFenceStatus:'Ожидаю анализ видимых склонов.',safetyFenceTerrainLookup:null,safetyFenceTerrainLookupRoot:null,safetyFenceCacheKey:'',safetyFenceBuilding:false,
   skierSpawns:{},selectedSkierSpawnSlot:'1',skierSpawnGroup:null,
   slopeAnalysisData:null,slopeCurvesData:null,slopeAnalysisGroup:null,
   slopeOptimizationData:null,
@@ -906,16 +906,29 @@ function reclassifyPrecomputedSlopeCurve(curve){
 
 async function buildSlopeAnalysisFromManifest(manifest){
   const payload=manifest?.slopeCurves;
-  let optimizationData=manifest?.slopeOptimization||null;
-  if(!optimizationData&&currentClientSlug){
+  const manifestOptimization=manifest?.slopeOptimization||null;
+  let optimizationData=manifestOptimization;
+  if(currentClientSlug){
     try{
       const sidecar=await loadJSON('./clients/'+currentClientSlug+'/slope-optimization.json'+bust());
       const validRecords=Array.isArray(sidecar?.slopes)&&sidecar.slopes.every(item=>
         item&&Array.isArray(item.left?.points)&&item.left.points.length>=2&&
         Array.isArray(item.right?.points)&&item.right.points.length>=2
       );
-      if(sidecar?.clientId===currentClientSlug&&validRecords)optimizationData=sidecar;
-      else dbg('Статические границы склонов пропущены: неверный clientId или неполные данные.');
+      if(sidecar?.clientId===currentClientSlug&&validRecords){
+        // The published sidecar is authoritative for precomputed A1/B1, even if
+        // an older scene.json already contains unrelated optimizer records.
+        const merged=new Map();
+        const keyFor=item=>String(item.centerlineName||item.name||item.centerlineId||item.id||'')
+          .trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+        for(const item of (Array.isArray(manifestOptimization?.slopes)?manifestOptimization.slopes:[])){
+          const key=keyFor(item);if(key)merged.set(key,item);
+        }
+        for(const item of sidecar.slopes){
+          const key=keyFor(item);if(key)merged.set(key,item);
+        }
+        optimizationData={...(manifestOptimization||{}),...sidecar,slopes:[...merged.values()]};
+      }else dbg('Статические границы склонов пропущены: неверный clientId или неполные данные.');
     }catch(error){
       if(error?.status!==404)console.warn('Static slope boundary sidecar could not be loaded:',error);
     }
@@ -2428,7 +2441,97 @@ function alignDir(ref, pts){
 
 const raycaster=new THREE.Raycaster();
 const down=new THREE.Vector3(0,-1,0);
+let slopeOptimizerHeightLookup=null;
+let slopeOptimizerHeightLookupRoot=null;
+let slopeOptimizerHeightLookupPromise=null;
+let slopeOptimizerHeightLookupPromiseRoot=null;
+let sharedTerrainHeightLookupPromise=null;
+let sharedTerrainHeightLookupPromiseRoot=null;
+async function ensureTerrainHeightLookup(root,options={}){
+  if(!root)return null;
+  if(state.safetyFenceTerrainLookupRoot===root&&state.safetyFenceTerrainLookup){
+    return state.safetyFenceTerrainLookup;
+  }
+  if(sharedTerrainHeightLookupPromiseRoot===root&&sharedTerrainHeightLookupPromise){
+    return sharedTerrainHeightLookupPromise;
+  }
+  const buildPromise=buildTerrainHeightLookup(THREE,root,{
+    cellSize:12,yieldEveryVertices:16000,yieldEveryTriangles:9000,...options
+  }).then(lookup=>{
+    if(!lookup?.triangleCount)throw new Error('В исходном рельефе не найдены треугольники для индекса высот.');
+    if(state.terrain===root||state.baseTerrain===root){
+      state.safetyFenceTerrainLookup=lookup;
+      state.safetyFenceTerrainLookupRoot=root;
+    }
+    return lookup;
+  }).finally(()=>{
+    if(sharedTerrainHeightLookupPromise===buildPromise){
+      sharedTerrainHeightLookupPromise=null;
+      sharedTerrainHeightLookupPromiseRoot=null;
+    }
+  });
+  sharedTerrainHeightLookupPromise=buildPromise;
+  sharedTerrainHeightLookupPromiseRoot=root;
+  return buildPromise;
+}
+async function ensureSlopeOptimizerHeightLookup(){
+  const root=state.terrain;
+  if(!root)throw new Error('Исходный рельеф ещё не загружен.');
+  if(root===slopeOptimizerHeightLookupRoot&&slopeOptimizerHeightLookup)return slopeOptimizerHeightLookup;
+  if(root===slopeOptimizerHeightLookupPromiseRoot&&slopeOptimizerHeightLookupPromise)return slopeOptimizerHeightLookupPromise;
+  const buildPromise=ensureTerrainHeightLookup(root,{
+    cellSize:12,yieldEveryVertices:12000,yieldEveryTriangles:8000
+  }).then(lookup=>{
+    if(state.terrain!==root)throw new Error('Рельеф изменился во время построения индекса. Повтори открытие оптимизатора.');
+    slopeOptimizerHeightLookup=lookup;
+    slopeOptimizerHeightLookupRoot=root;
+    console.info('[Grade Optimizer] Optimizer terrain height index ready:',{
+      meshes:lookup.meshCount,vertices:lookup.vertexCount,triangles:lookup.triangleCount,
+      cells:lookup.cells.size,cellSize:lookup.cellSize,
+      sharedWithSafetyFences:state.safetyFenceTerrainLookupRoot===root
+    });
+    return lookup;
+  }).finally(()=>{
+    if(slopeOptimizerHeightLookupPromise===buildPromise){
+      slopeOptimizerHeightLookupPromise=null;
+      slopeOptimizerHeightLookupPromiseRoot=null;
+    }
+  });
+  slopeOptimizerHeightLookupPromise=buildPromise;
+  slopeOptimizerHeightLookupPromiseRoot=root;
+  return buildPromise;
+}
+function terrainProjectedWinding(root){
+  if(!root)return 1;
+  root.updateWorldMatrix(true,true);
+  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+  let positive=0,negative=0,scanned=0;
+  root.traverseVisible(object=>{
+    if(!object.isMesh||!object.geometry?.attributes?.position||scanned>=12000)return;
+    object.updateWorldMatrix(true,false);
+    const geometry=object.geometry,positions=geometry.attributes.position,index=geometry.index;
+    const count=index?index.count:positions.count;
+    const start=Math.max(0,geometry.drawRange?.start||0);
+    const end=Math.min(count,Number.isFinite(geometry.drawRange?.count)?start+geometry.drawRange.count:count);
+    for(let offset=start;offset+2<end&&scanned<12000;offset+=3){
+      const ia=index?index.getX(offset):offset;
+      const ib=index?index.getX(offset+1):offset+1;
+      const ic=index?index.getX(offset+2):offset+2;
+      a.fromBufferAttribute(positions,ia).applyMatrix4(object.matrixWorld);
+      b.fromBufferAttribute(positions,ib).applyMatrix4(object.matrixWorld);
+      c.fromBufferAttribute(positions,ic).applyMatrix4(object.matrixWorld);
+      const orientation=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z);
+      if(orientation>1e-10)positive++;
+      else if(orientation< -1e-10)negative++;
+      scanned++;
+    }
+  });
+  return positive>=negative?1:-1;
+}
 function terrainY(x,z){
+  if(slopeOptimizerHeightLookup&&state.terrain===slopeOptimizerHeightLookupRoot){
+    return sampleTerrainHeight(slopeOptimizerHeightLookup,x,z);
+  }
   raycaster.set(new THREE.Vector3(x,1e5,z), down);
   const h=raycaster.intersectObject(state.terrain,true);
   return h.length? h[0].point.y : null;
@@ -2942,12 +3045,11 @@ function schedulePisteSafetyFenceBuild(){
 
       let terrainLookup=null;
       if(terrainRoot){
-        terrainLookup=await buildTerrainHeightLookup(THREE,terrainRoot,{
-          cellSize:12,yieldEveryVertices:16000,yieldEveryTriangles:9000
-        });
+        terrainLookup=await ensureTerrainHeightLookup(terrainRoot);
       }
       if(revision!==state.safetyFenceBuildRevision||!state.safetyFencesVisible)return;
       state.safetyFenceTerrainLookup=terrainLookup;
+      state.safetyFenceTerrainLookupRoot=terrainLookup?terrainRoot:null;
       const sampleTerrainY=terrainLookup
         ?(x,z)=>sampleTerrainHeight(terrainLookup,x,z)
         :()=>null;
@@ -3038,7 +3140,7 @@ function schedulePisteSafetyFenceBuild(){
 function clearTestForest() {
   clearSafetyFences();
   state.safetyFenceFootprint=null;
-  state.safetyFenceAssets=[];state.safetyFenceAnalysisFootprint=null;state.safetyFenceAssetStats=[];state.safetyFenceTerrainLookup=null;
+  state.safetyFenceAssets=[];state.safetyFenceAnalysisFootprint=null;state.safetyFenceAssetStats=[];state.safetyFenceTerrainLookup=null;state.safetyFenceTerrainLookupRoot=null;
   state.safetyFenceStatus='Ожидаю анализ видимых склонов.';
   if(state.forestGroup){
     scene.remove(state.forestGroup);
@@ -3143,7 +3245,7 @@ function buildTestForest({reusePlacements=false}={}) {
   state.safetyFenceFootprint=null;
   state.safetyFenceCacheKey='';
   state.safetyFenceAssetStats=[];
-  state.safetyFenceTerrainLookup=null;
+  state.safetyFenceTerrainLookup=null;state.safetyFenceTerrainLookupRoot=null;
   state.safetyFenceCount=0;
   state.safetyFenceBuilding=false;
   state.safetyFenceStatus=centrelineCurves.length
@@ -4183,9 +4285,8 @@ function pointInTri(q,a,b,c){
 }
 const unit=v=>{const l=Math.hypot(v[0],v[1]);return l<1e-12?[0,0]:[v[0]/l,v[1]/l];};
 class Engine{
-  constructor(verts,tris,P){
-    this.V=verts;this.T=tris;
-    this._rcHit=0;this._rcMiss=0;this._triHit=0;
+  constructor(P,up=1){
+    this._rcHit=0;this._rcMiss=0;
     this._cache=new Map();
     this.S=(x,z)=>{
       const key=Math.round(x*100)+'_'+Math.round(z*100);
@@ -4198,25 +4299,10 @@ class Engine{
       this._rcHit++;
       return v;
     };
-    this.P=P;this.nV=verts.length;
+    this.P=P;
     this.step=P.march_step;
-    let pos=0,neg=0;this.edgeFaces={};
-    tris.forEach((t,f)=>{
-      const A=verts[t[0]],B=verts[t[1]],C=verts[t[2]];
-      const cy=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]);
-      if(cy>0)pos++;else if(cy<0)neg++;
-      for(const e of [[t[0],t[1]],[t[1],t[2]],[t[2],t[0]]]){
-        const key=e[0]<e[1]?e[0]+','+e[1]:e[1]+','+e[0];
-        (this.edgeFaces[key]=this.edgeFaces[key]||[]).push(f);
-      }
-    });
-    this.up=pos>=neg?1:-1;
-    let area=0;
-    tris.forEach(t=>{
-      const A=verts[t[0]],B=verts[t[1]],C=verts[t[2]];
-      area+=Math.abs((B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]))*0.5;
-    });
-    this.area0=area;
+    // The projected winding is sampled from the mesh. The old edge adjacency map was never used.
+    this.up=up;
   }
   prepare(centre,left,right){
     const P=this.P,n=centre.length;
@@ -4531,24 +4617,12 @@ function rebuild(){
   const tg=new THREE.Group();state.terrainLabelsGroup=tg;scene.add(tg);
   applyDesignLook();applyTerrainLook();
 
-  const verts=[],tris=[];
   state.terrain.updateMatrixWorld(true);
-  state.terrain.traverse(o=>{
-    if(o.isMesh&&o.geometry){
-      const geo=o.geometry,pos=geo.attributes.position,vBase=verts.length,v=new THREE.Vector3();
-      for(let i=0;i<pos.count;i++){
-        v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
-        verts.push([v.x,v.y,v.z]);
-      }
-      const index=geo.index;
-      if(index){
-        for(let i=0;i<index.count;i+=3)tris.push([vBase+index.getX(i),vBase+index.getX(i+1),vBase+index.getX(i+2)]);
-      } else {
-        for(let i=0;i<pos.count;i+=3)tris.push([vBase+i,vBase+i+1,vBase+i+2]);
-      }
-    }
-  });
-  dbg('Terrain: '+verts.length+' вершин, '+tris.length+' треугольников.');
+  const terrainUp=terrainProjectedWinding(state.terrain);
+  const heightLookup=slopeOptimizerHeightLookupRoot===state.terrain?slopeOptimizerHeightLookup:null;
+  if(!heightLookup)throw new Error('Для оптимизатора не построен пространственный индекс высот рельефа.');
+  dbg('Terrain sampler: '+heightLookup.vertexCount+' вершин, '+heightLookup.triangleCount+
+    ' треугольников · spatial grid '+heightLookup.cells.size+' ячеек · '+heightLookup.cellSize+' м.');
   const cv=state.curves;
   const P={
     spacing:5,core_cols:9,skirt_rings:6,march_step:1.0,min_skirt:2.0,max_skirt:60.0,
@@ -4561,7 +4635,7 @@ function rebuild(){
     fill_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang)),
     cut_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang))
   };
-  const eng=new Engine(verts,tris,P);
+  const eng=new Engine(P,terrainUp);
   let C=cv.centre.map(p=>[p[0],p[1],p[2]]);
   let L=alignDir(C,cv.left.map(p=>[p[0],p[1],p[2]]));
   let R=alignDir(C,cv.right.map(p=>[p[0],p[1],p[2]]));
@@ -4590,10 +4664,11 @@ function rebuild(){
     if(pts.length<2||count<2)return pts.slice();
     const segs=[];let total=0;
     for(let i=1;i<pts.length;i++){const d=dist3(pts[i],pts[i-1]);segs.push(d);total+=d;}
-    const out=[];
+    const out=[];let acc=0,i=0;
+    // Targets increase monotonically, so advance one shared segment cursor.
+    // Resetting this scan for every station made dense centerlines quadratic.
     for(let k=0;k<count;k++){
       const target=total*k/(count-1);
-      let acc=0,i=0;
       while(i<segs.length-1&&acc+segs[i]<target){acc+=segs[i];i++;}
       const t=segs[i]>0?(target-acc)/segs[i]:0;
       const a=pts[i],b=pts[i+1];
@@ -4870,6 +4945,10 @@ async function loadSlopeList(){
 
 const loadingEl=document.getElementById('loading');
 const sceneLoadingEl=document.getElementById('sceneLoading');
+function setOptimizerLoadingText(message){
+  const text=loadingEl?.querySelector('.txt');
+  if(text)text.textContent=message;
+}
 async function loadOptimizerData(id,isCurrent=()=>true){
     const sharedCurves=Array.isArray(state.slopeCurvesData?.curves)?state.slopeCurvesData.curves:[];
     const requestedKey=slopeOptimizationNameKey(id);
@@ -5276,6 +5355,9 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     if(state.optimizeMode){
       await loadOptimizerData(id,isCurrentLoad);
       if(!isCurrentLoad())return;
+      if(loadSub)loadSub.textContent='Индексируем поверхность рельефа для быстрых выборок высоты';
+      await ensureSlopeOptimizerHeightLookup();
+      if(!isCurrentLoad())return;
     }else{
       state.curves=null;
       document.getElementById('stats').textContent='Презентационный режим. Откройте «Оптимизация», чтобы загрузить инструменты выравнивания.';
@@ -5360,9 +5442,15 @@ function scheduleRebuild(delay=150){
   clearTimeout(timer);
   timer=setTimeout(()=>{
     loadingEl.style.display='flex';
-    setTimeout(()=>{
-      try{rebuild();}catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
-      loadingEl.style.display='none';
+    setOptimizerLoadingText('Подготавливаем быстрый индекс рельефа…');
+    setTimeout(async()=>{
+      try{
+        await ensureSlopeOptimizerHeightLookup();
+        setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        rebuild();
+      }catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
+      finally{loadingEl.style.display='none';}
     },30);
   },delay);
 }
@@ -5380,9 +5468,15 @@ map.forEach(([id,key,vid,fm])=>{
 
 document.getElementById('apply').addEventListener('click',()=>{
   loadingEl.style.display='flex';
-  setTimeout(()=>{
-    try{rebuild();}catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
-    loadingEl.style.display='none';
+  setOptimizerLoadingText('Подготавливаем быстрый индекс рельефа…');
+  setTimeout(async()=>{
+    try{
+      await ensureSlopeOptimizerHeightLookup();
+      setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      rebuild();
+    }catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
+    finally{loadingEl.style.display='none';}
   },30);
 });
 const optimizeCheckbox=document.getElementById('pOptimize');
@@ -5520,9 +5614,13 @@ async function setOptimizerOpen(open) {
   optimizerToggleButton.textContent = open ? 'ЗАКРЫТЬ ОПТИМИЗАЦИЮ' : 'ОПТИМИЗАЦИЯ СКЛОНОВ';
   if(!open || !state.terrain || state.curves) return;
   loadingEl.style.display='flex';
+  setOptimizerLoadingText('Загружаем готовые границы склона…');
   try {
     await loadOptimizerData(state.slope);
-    await new Promise(resolve=>setTimeout(resolve,40));
+    setOptimizerLoadingText('Индексируем 3D-рельеф для быстрых выборок высоты…');
+    await ensureSlopeOptimizerHeightLookup();
+    setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
+    await new Promise(resolve=>requestAnimationFrame(resolve));
     rebuild();
   } catch(e) {
     dbg('ОШИБКА ЗАГРУЗКИ ИНСТРУМЕНТОВ: '+(e?.message||String(e)));
