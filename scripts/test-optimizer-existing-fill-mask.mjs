@@ -12,7 +12,7 @@ test('a Stage 1 surface below or level with Original Terrain remains eligible fo
 });
 
 test('only the portion already raised by Stage 1 is removed from the sampled area',()=>{
-  assert.equal(activeEarthworkFraction([112,111,null,99,104],[100,100,100,100,100]),0.6);
+  assert.equal(activeEarthworkFraction([112,111,null,99,104],[100,100,100,100,100]),0.4);
 });
 
 test('missing Stage 1 samples do not erase calculations outside the Stage 1 mesh footprint',()=>{
