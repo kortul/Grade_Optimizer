@@ -15,7 +15,7 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.9.7"'), 'Maya exporter must be 0.9.7');
+assert.ok(maya.includes('VERSION = "0.9.8"'), 'Maya exporter must be 0.9.7');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
@@ -30,6 +30,11 @@ assert.ok(app.includes('function restoreCadBridgeWorkingCoordinates('), 'browser
 assert.ok(maya.includes('def _sample_slope_curve_points(') && maya.includes('"points": _sample_slope_curve_points('), 'Maya must export raw sampled NURBS points');
 assert.ok(maya.includes('def _slope_points_cm_to_meters('), 'Maya raw curve export must convert API world centimetres to metres');
 assert.ok(maya.includes('def export_slope_centerlines(*_):'), 'Maya centerline geometry export handler is missing');
+assert.ok(maya.includes('def export_slope_optimization_boundaries(*_):'), 'Maya side-boundary export handler is missing');
+assert.ok(maya.includes('WINDOW + "_slope_optimization_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya exporter must expose a separate slope optimization boundary section');
+assert.ok(maya.includes('manifest["slopeOptimization"]') && maya.includes('"centerlineId": centerline_id') && maya.includes('"centerlineRange": {'), 'Optimization boundaries must reference the unchanged full centerline and store its active station range');
+assert.ok(maya.includes('def _project_slope_boundary_point_to_centerline(') && maya.includes('"startDistanceMeters"') && maya.includes('"endDistanceMeters"'), 'Boundary endpoint stations must be projected onto the full centerline');
+assert.ok(maya.includes('state.slopeOptimizationData=manifest?.slopeOptimization||null;') && maya.includes('slopeOptimization:state.slopeOptimizationData||undefined'), 'Browser project loading and autosave must preserve exported optimization boundaries');
 assert.ok(maya.includes('def _slope_curve_digest(') && maya.includes('sourceDigest'), 'Maya curve export must cache raw geometry by curve fingerprint');
 
 assert.ok(maya.includes('01  ·  ЦЕНТРАЛЬНЫЕ ЛИНИИ СКЛОНОВ') && maya.includes('ЭКСПОРТИРОВАТЬ / СИНХРОНИЗИРОВАТЬ КРИВЫЕ'), 'Maya exporter UI must expose raw centerline geometry export');
@@ -155,7 +160,7 @@ assert.ok(!maya.includes('Дополнительно · Разметка объ�
           !maya.includes('def apply_metadata_to_selection('),
           'obsolete object-metadata panel must be removed from the Maya UI');
 console.log('✓ Maya exporter: single and batch slope-curve replacement by unique Maya names');
-console.log('✓ Maya exporter 0.9.7: streamlined UI, queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
+console.log('✓ Maya exporter 0.9.8: streamlined UI, queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
 console.log('✓ Toro survey: closed NURBS circles and QGIS point Locators export as project-world tree positions');
 console.log('✓ Stage1: 22 selected meshes, valid FBX / manifest pair, inverse Bridge metadata');
 console.log('✓ Canonical Terrain: existing working-world FBX retained unchanged');
