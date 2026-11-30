@@ -2670,14 +2670,14 @@ def export_slope_optimization_boundaries(*_):
             "Центральные линии в slopeCurves не изменялись и не обрезались.",
             "В slopeOptimization сохранены ссылки centerlineId и диапазоны по полной центральной линии.",
             "",
-            "\\n".join(report_rows),
+            "\n".join(report_rows),
         ]
         if warnings:
-            message_lines.extend(["", "ПРЕДУПРЕЖДЕНИЯ:", "\\n".join(warnings)])
+            message_lines.extend(["", "ПРЕДУПРЕЖДЕНИЯ:", "\n".join(warnings)])
         message_lines.extend(["", git_report])
         cmds.confirmDialog(
             title="Grade Optimizer · Границы оптимизации",
-            message="\\n".join(message_lines),
+            message="\n".join(message_lines),
             button=["OK"],
             defaultButton="OK"
         )
