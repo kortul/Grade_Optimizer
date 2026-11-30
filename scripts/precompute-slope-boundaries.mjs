@@ -265,6 +265,54 @@ for (const target of ['A1', 'B1']) {
     start: points[0], middle: points[Math.floor(points.length / 2)], end: points[points.length - 1]
   }));
 
+  const componentDiagnostics = [];
+  const componentMeshes = [];
+  root.traverseVisible(object => {
+    if (object.isMesh && object.geometry?.attributes?.position?.count >= 3) componentMeshes.push(object);
+  });
+  for (const mesh of componentMeshes) {
+    const componentData = await buildStageOneSlopeSurfaceLookup(THREE, mesh, {
+      cellSize: 3, yieldEveryTriangles: 10000
+    });
+    if (!componentData) continue;
+    for (const kind of ['slopes', 'angled']) {
+      const componentSurface = componentData.byKind[kind];
+      if (!componentSurface || (!componentSurface.triangleCount && !(componentSurface.large || []).length)) continue;
+      for (const widthLimit of [55, 75, 95, 120]) {
+        const componentResult = await findCenterlineSlopeBoundaries(activeCurve, componentSurface, {
+          stationSpacing: 3,
+          maxHalfWidth: 64,
+          crossSectionStep: 0.5,
+          maximumCenterOffset: 18,
+          minimumPisteWidthMeters: 4,
+          maximumPisteWidthMeters: widthLimit,
+          tangentWindowMeters: 4.5,
+          yieldEveryStations: 18
+        });
+        componentDiagnostics.push({
+          mesh: mesh.name || '(unnamed)',
+          materialKind: kind,
+          maximumWidthLimitMeters: widthLimit,
+          complete: componentResult.complete,
+          coverage: componentResult.diagnostics.surfaceHitRatio,
+          invalid: componentResult.diagnostics.invalidStations,
+          wide: componentResult.diagnostics.rejectedWideCrossSections,
+          widthJumps: componentResult.diagnostics.suspiciousWidthJumps,
+          widthMean: componentResult.diagnostics.meanMeasuredWidthMeters,
+          widthMin: componentResult.diagnostics.minimumMeasuredWidthMeters,
+          widthMax: componentResult.diagnostics.maximumMeasuredWidthMeters,
+          centerOffsetMean: componentResult.diagnostics.meanCenterOffsetMeters
+        });
+      }
+    }
+  }
+  componentDiagnostics.sort((a, b) =>
+    Number(b.complete) - Number(a.complete) ||
+    (b.coverage || 0) - (a.coverage || 0) ||
+    (a.widthMean ?? Infinity) - (b.widthMean ?? Infinity)
+  );
+  console.log('[Precompute] ' + target + ' component mesh candidates:', JSON.stringify(componentDiagnostics.slice(0, 60)));
+
   const candidates = [];
   const diagnostics = [];
   for (const kind of ['slopes', 'angled']) {
