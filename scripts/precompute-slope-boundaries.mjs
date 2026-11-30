@@ -301,7 +301,8 @@ for (const target of ['A1', 'B1']) {
           widthMean: componentResult.diagnostics.meanMeasuredWidthMeters,
           widthMin: componentResult.diagnostics.minimumMeasuredWidthMeters,
           widthMax: componentResult.diagnostics.maximumMeasuredWidthMeters,
-          centerOffsetMean: componentResult.diagnostics.meanCenterOffsetMeters
+          centerOffsetMean: componentResult.diagnostics.meanCenterOffsetMeters,
+          validStationIndices: componentResult.diagnostics.validStationIndices || []
         });
       }
     }
@@ -311,7 +312,23 @@ for (const target of ['A1', 'B1']) {
     (b.coverage || 0) - (a.coverage || 0) ||
     (a.widthMean ?? Infinity) - (b.widthMean ?? Infinity)
   );
-  console.log('[Precompute] ' + target + ' component mesh candidates:', JSON.stringify(componentDiagnostics.slice(0, 60)));
+  const stationRanges = indices => {
+    const sorted = [...indices].sort((a,b)=>a-b);
+    const ranges = [];
+    for (const index of sorted) {
+      const previous = ranges[ranges.length - 1];
+      if (previous && index === previous[1] + 1) previous[1] = index;
+      else ranges.push([index,index]);
+    }
+    return ranges.map(([start,end]) => [start,end]);
+  };
+  console.log('[Precompute] ' + target + ' component mesh candidates:', JSON.stringify(
+    componentDiagnostics.slice(0, 12).map(item => ({
+      ...item,
+      validRuns: stationRanges(item.validStationIndices),
+      validStationIndices: undefined
+    }))
+  ));
 
   const candidates = [];
   const diagnostics = [];
