@@ -2295,9 +2295,10 @@ def _slope_boundary_side(curve):
         return "left"
     if key in ("right", "rightboundary", "boundaryright"):
         return "right"
+    if key in ("limit", "outerlimit", "transitionlimit", "limitboundary"):
+        return "limit"
     raise RuntimeError(
-        "В паре границ допустимы только кривые Left и Right "
-        "(можно Left_Boundary / Right_Boundary). Получено: %s" % leaf
+        "Допустимы кривые Left, Right и необязательная внешняя Limit. Получено: %s" % leaf
     )
 
 
@@ -2355,9 +2356,14 @@ def _slope_optimization_curve_record(curve, side, cached_record,
     selection = om2.MSelectionList()
     selection.add(shape)
     curve_fn = om2.MFnNurbsCurve(selection.getDagPath(0))
-    if curve_fn.form != om2.MFnNurbsCurve.kOpen:
+    if side == "limit" and curve_fn.form == om2.MFnNurbsCurve.kOpen:
         raise RuntimeError(
-            "%s должна быть открытой NURBS-кривой, а не замкнутой: %s"
+            "Limit должна быть замкнутой NURBS-кривой: %s"
+            % curve.rsplit("|", 1)[-1]
+        )
+    if side in ("left", "right") and curve_fn.form != om2.MFnNurbsCurve.kOpen:
+        raise RuntimeError(
+            "%s должна быть открытой NURBS-кривой: %s"
             % (side.capitalize(), curve.rsplit("|", 1)[-1])
         )
 
@@ -2428,19 +2434,17 @@ def refresh_slope_optimization_status(*_):
 
 def export_slope_optimization_boundaries(*_):
     """
-    Export selected per-slope Left/Right NURBS boundaries into slopeOptimization.
+    Export per-slope Left/Right corridor edges and an optional closed outer Limit.
 
     Expected Outliner hierarchy:
         Slope_Optimization_Boundaries_GRP
             A1
                 Left
                 Right
-            A2
-                Left
-                Right
+                Limit
 
-    The group name must match an existing centerline name. Centerline data is
-    referenced by ID and remains untouched in manifest.slopeCurves.
+    Left / Right are required. Limit is optional and clips outward transition rays.
+    The group name matches an existing full centerline; that centerline is never copied.
     """
     try:
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
@@ -2507,10 +2511,10 @@ def export_slope_optimization_boundaries(*_):
         ):
             group_name = group_record["name"]
             side_curves = group_record["curves"]
-            if set(side_curves.keys()) != {"left", "right"}:
+            if not {"left", "right"}.issubset(set(side_curves.keys())):
                 present = ", ".join(sorted(side_curves.keys())) or "нет"
                 raise RuntimeError(
-                    "Группа %s неполная: нужны обе кривые Left и Right. Сейчас: %s."
+                    "Группа %s неполная: обязательны Left и Right; Limit необязательна. Сейчас: %s."
                     % (group_name, present)
                 )
 
@@ -2557,6 +2561,21 @@ def export_slope_optimization_boundaries(*_):
                     reused_curves += 1
                 else:
                     exported_points += len(record.get("points") or [])
+
+            # A closed Limit is optional. Preserve an earlier one when only
+            # the Left / Right edges are selected during a later refresh.
+            limit_record = old_record.get("limit") if isinstance(old_record.get("limit"), dict) else None
+            if "limit" in side_curves:
+                limit_record, reused = _slope_optimization_curve_record(
+                    side_curves["limit"], "limit", limit_record,
+                    linear_unit, meters_per_unit
+                )
+                if len(limit_record.get("points") or []) < 4:
+                    raise RuntimeError("Limit для %s должна содержать минимум четыре точки." % group_name)
+                if reused:
+                    reused_curves += 1
+                else:
+                    exported_points += len(limit_record.get("points") or [])
 
             left_points = side_records["left"]["points"]
             right_points = side_records["right"]["points"]
@@ -2627,6 +2646,8 @@ def export_slope_optimization_boundaries(*_):
                 "left": side_records["left"],
                 "right": side_records["right"]
             }
+            if limit_record is not None:
+                boundary_record["limit"] = limit_record
             updated_by_centerline[centerline_id] = boundary_record
             report_rows.append(
                 "%s  ·  %.1f–%.1f м по центральной линии"
@@ -3941,7 +3962,7 @@ def show():
     cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
     cmds.text(
         label=(
-            "Экспортируй боковые границы для каждого склона отдельной парой. "
+            "Экспортируй Left / Right для каждого склона. Внешняя Limit — дополнительная и необязательная. "
             "Имя группы склона должно совпадать с именем его центральной линии."
         ),
         align="left",
@@ -3950,8 +3971,8 @@ def show():
     )
     cmds.text(
         label=(
-            "Outliner: Slope_Optimization_Boundaries_GRP → A1 → Left / Right. "
-            "В каждой группе склона нужны ровно две открытые NURBS-кривые: Left и Right. "
+            "Outliner: Slope_Optimization_Boundaries_GRP → A1 → Left / Right (Limit — опционально). "
+            "Left и Right — две открытые NURBS-кривые. Limit — необязательная замкнутая NURBS-кривая. "
             "Можно выделить корневую группу или одну/несколько групп склонов."
         ),
         align="left",
@@ -3977,7 +3998,7 @@ def show():
         label=(
             "Центральные линии не копируются и не обрезаются: экспорт записывает "
             "centerlineId и рассчитанный диапазон по исходной полной линии. "
-            "Если обе боковые кривые направлены против центральной, их точки будут "
+            "Без Limit движок ограничивает переходные лучи параметром max_skirt. Если обе боковые кривые направлены против центральной, их точки будут "
             "автоматически развёрнуты; если направления разные — экспорт остановится."
         ),
         align="left",
