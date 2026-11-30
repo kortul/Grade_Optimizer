@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.9.7"
+VERSION = "0.9.8"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -390,6 +390,8 @@ def remember_export_settings(*_):
             refresh_git_asset_list()
         if cmds.control(WINDOW + "_slope_curve_tree", exists=True):
             refresh_slope_curve_list()
+        if cmds.control(WINDOW + "_slope_optimization_status", exists=True):
+            refresh_slope_optimization_status()
     except Exception:
         pass
 
@@ -2280,6 +2282,417 @@ def export_slope_centerlines(*_):
         )
 
 
+
+# ============================================================================
+# SLOPE OPTIMIZATION BOUNDARIES — separate from the shared centerline set
+# ============================================================================
+
+def _slope_boundary_side(curve):
+    """Resolve a boundary curve named Left / Right (optionally with Boundary suffix)."""
+    leaf = str(curve).rsplit("|", 1)[-1].rsplit(":", 1)[-1]
+    key = re.sub(r"[^a-z0-9]", "", leaf.lower())
+    if key in ("left", "leftboundary", "boundaryleft"):
+        return "left"
+    if key in ("right", "rightboundary", "boundaryright"):
+        return "right"
+    raise RuntimeError(
+        "В паре границ допустимы только кривые Left и Right "
+        "(можно Left_Boundary / Right_Boundary). Получено: %s" % leaf
+    )
+
+
+def _project_slope_boundary_point_to_centerline(point, center_points):
+    """
+    Project a boundary endpoint onto the full centerline polyline.
+
+    Returns normalized position and distance along the original centerline.
+    The centerline itself is never trimmed or re-exported.
+    """
+    if not isinstance(center_points, list) or len(center_points) < 2:
+        raise RuntimeError("У центральной линии должно быть минимум две точки.")
+
+    px, py, pz = [float(value) for value in point[:3]]
+    total_length = 0.0
+    best_distance_sq = float("inf")
+    best_distance_along = 0.0
+    accumulated = 0.0
+
+    for index in range(len(center_points) - 1):
+        a = [float(value) for value in center_points[index][:3]]
+        b = [float(value) for value in center_points[index + 1][:3]]
+        vx, vy, vz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        length_sq = vx * vx + vy * vy + vz * vz
+        segment_length = math.sqrt(length_sq)
+        if segment_length <= 1e-10:
+            continue
+
+        total_length += segment_length
+        t = (
+            (px - a[0]) * vx + (py - a[1]) * vy + (pz - a[2]) * vz
+        ) / length_sq
+        t = max(0.0, min(1.0, t))
+        qx, qy, qz = a[0] + vx * t, a[1] + vy * t, a[2] + vz * t
+        dx, dy, dz = px - qx, py - qy, pz - qz
+        distance_sq = dx * dx + dy * dy + dz * dz
+        if distance_sq < best_distance_sq:
+            best_distance_sq = distance_sq
+            best_distance_along = accumulated + segment_length * t
+        accumulated += segment_length
+
+    if total_length <= 1e-8:
+        raise RuntimeError("Центральная линия имеет нулевую длину.")
+    return {
+        "fraction": max(0.0, min(1.0, best_distance_along / total_length)),
+        "distanceMeters": best_distance_along,
+        "offsetMeters": math.sqrt(best_distance_sq)
+    }
+
+
+def _slope_optimization_curve_record(curve, side, cached_record,
+                                     linear_unit, meters_per_unit):
+    """Sample one open boundary curve, reusing its previous points when unchanged."""
+    shape = _slope_curve_shape(curve)
+    selection = om2.MSelectionList()
+    selection.add(shape)
+    curve_fn = om2.MFnNurbsCurve(selection.getDagPath(0))
+    if curve_fn.form != om2.MFnNurbsCurve.kOpen:
+        raise RuntimeError(
+            "%s должна быть открытой NURBS-кривой, а не замкнутой: %s"
+            % (side.capitalize(), curve.rsplit("|", 1)[-1])
+        )
+
+    bridge_context = _slope_bridge_context(curve)
+    digest = _slope_curve_digest(curve, bridge_context, linear_unit, meters_per_unit)
+    source_uuids = cmds.ls(curve, uuid=True) or []
+    source_uuid = str(source_uuids[0]) if source_uuids else ""
+
+    if (
+        cached_record
+        and cached_record.get("sourceDigest") == digest
+        and isinstance(cached_record.get("points"), list)
+        and len(cached_record.get("points")) >= 2
+    ):
+        points = list(cached_record["points"])
+        reused = True
+    else:
+        points = _sample_slope_curve_points(curve)
+        reused = False
+
+    record = {
+        "name": curve.rsplit("|", 1)[-1],
+        "sourcePath": str(curve),
+        "sourceUuid": source_uuid,
+        "sourceDigest": digest,
+        "points": points
+    }
+    if bridge_context:
+        record["workingGroup"] = bridge_context["group"]
+    return record, reused
+
+
+def refresh_slope_optimization_status(*_):
+    """Show how many optimization boundary pairs are already stored in scene.json."""
+    control = WINDOW + "_slope_optimization_status"
+    if not cmds.control(control, exists=True):
+        return
+    try:
+        repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        if not os.path.isdir(repo):
+            raise RuntimeError("Укажи существующий локальный Git-репозиторий.")
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        payload = manifest.get("slopeOptimization") or {}
+        slopes = [
+            item for item in (payload.get("slopes") or [])
+            if isinstance(item, dict)
+        ]
+        center_payload = manifest.get("slopeCurves") or {}
+        centerlines = {
+            str(item.get("id") or "")
+            for item in (center_payload.get("curves") or [])
+            if isinstance(item, dict)
+        }
+        linked = sum(
+            1 for item in slopes
+            if str(item.get("centerlineId") or "") in centerlines
+        )
+        cmds.text(
+            control, edit=True,
+            label=(
+                "Git: clients/%s/scene.json  ·  Пар границ: %d  ·  "
+                "Ссылок на существующие центральные линии: %d"
+            ) % (client_slug, len(slopes), linked)
+        )
+    except Exception as exc:
+        cmds.text(control, edit=True, label="Не удалось прочитать границы оптимизации: " + str(exc))
+
+
+def export_slope_optimization_boundaries(*_):
+    """
+    Export selected per-slope Left/Right NURBS boundaries into slopeOptimization.
+
+    Expected Outliner hierarchy:
+        Slope_Optimization_Boundaries_GRP
+            A1
+                Left
+                Right
+            A2
+                Left
+                Right
+
+    The group name must match an existing centerline name. Centerline data is
+    referenced by ID and remains untouched in manifest.slopeCurves.
+    """
+    try:
+        repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        git_info = _inspect_git_worktree(repo)
+        selected_curves = _selected_nurbs_curve_transforms()
+        if not selected_curves:
+            raise RuntimeError(
+                "Выдели Slope_Optimization_Boundaries_GRP, группу одного склона "
+                "или одну/несколько пар Left / Right."
+            )
+
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        center_payload = manifest.get("slopeCurves") or {}
+        centerlines = [
+            dict(item) for item in (center_payload.get("curves") or [])
+            if isinstance(item, dict) and isinstance(item.get("points"), list)
+        ]
+        if not centerlines:
+            raise RuntimeError(
+                "В scene.json ещё нет slopeCurves. Сначала экспортируй общий набор центральных линий."
+            )
+
+        grouped = {}
+        for curve in selected_curves:
+            parents = cmds.listRelatives(curve, parent=True, fullPath=True) or []
+            if not parents:
+                raise RuntimeError("У NURBS-кривой нет родительской группы: " + str(curve))
+            parent = parents[0]
+            side = _slope_boundary_side(curve)
+            group_record = grouped.setdefault(parent, {
+                "name": parent.rsplit("|", 1)[-1],
+                "curves": {}
+            })
+            if side in group_record["curves"]:
+                raise RuntimeError(
+                    "В группе %s найдено больше одной кривой %s."
+                    % (group_record["name"], side)
+                )
+            group_record["curves"][side] = curve
+
+        existing_payload = dict(manifest.get("slopeOptimization") or {})
+        existing_slopes = [
+            dict(item) for item in (existing_payload.get("slopes") or [])
+            if isinstance(item, dict)
+        ]
+        updated_by_centerline = {
+            str(item.get("centerlineId") or item.get("id") or ""): item
+            for item in existing_slopes
+            if item.get("centerlineId") or item.get("id")
+        }
+
+        linear_unit = str(cmds.currentUnit(query=True, linear=True) or "").strip().lower()
+        meters_per_unit = MAYA_LINEAR_UNIT_TO_METERS.get(linear_unit)
+        if meters_per_unit is None:
+            raise RuntimeError("Неизвестная линейная единица Maya: " + (linear_unit or "не указана"))
+
+        report_rows = []
+        exported_points = 0
+        reused_curves = 0
+        warnings = []
+
+        for parent_path, group_record in sorted(
+            grouped.items(), key=lambda item: item[1]["name"].casefold()
+        ):
+            group_name = group_record["name"]
+            side_curves = group_record["curves"]
+            if set(side_curves.keys()) != {"left", "right"}:
+                present = ", ".join(sorted(side_curves.keys())) or "нет"
+                raise RuntimeError(
+                    "Группа %s неполная: нужны обе кривые Left и Right. Сейчас: %s."
+                    % (group_name, present)
+                )
+
+            group_key = _slope_curve_name_key(group_name)
+            matches = []
+            for centerline in centerlines:
+                if (
+                    _slope_curve_name_key(centerline.get("name")) == group_key
+                    or _slope_curve_name_key(centerline.get("id")) == group_key
+                ):
+                    matches.append(centerline)
+            if len(matches) != 1:
+                if not matches:
+                    raise RuntimeError(
+                        "Для группы %s не найдена центральная линия в slopeCurves. "
+                        "Имя группы должно совпадать с именем центральной линии."
+                        % group_name
+                    )
+                raise RuntimeError(
+                    "Имя группы %s соответствует нескольким центральным линиям. "
+                    "Переименуй центральные линии так, чтобы имена были уникальны."
+                    % group_name
+                )
+
+            centerline = matches[0]
+            centerline_id = str(centerline.get("id") or "")
+            centerline_name = str(centerline.get("name") or group_name)
+            center_points = centerline.get("points") or []
+            if len(center_points) < 2 or not centerline_id:
+                raise RuntimeError(
+                    "У центральной линии %s отсутствует ID или точки." % centerline_name
+                )
+
+            old_record = updated_by_centerline.get(centerline_id) or {}
+            side_records = {}
+            for side in ("left", "right"):
+                curve = side_curves[side]
+                cached_side = old_record.get(side) if isinstance(old_record.get(side), dict) else None
+                record, reused = _slope_optimization_curve_record(
+                    curve, side, cached_side, linear_unit, meters_per_unit
+                )
+                side_records[side] = record
+                if reused:
+                    reused_curves += 1
+                else:
+                    exported_points += len(record.get("points") or [])
+
+            left_points = side_records["left"]["points"]
+            right_points = side_records["right"]["points"]
+            left_start = _project_slope_boundary_point_to_centerline(left_points[0], center_points)
+            left_end = _project_slope_boundary_point_to_centerline(left_points[-1], center_points)
+            right_start = _project_slope_boundary_point_to_centerline(right_points[0], center_points)
+            right_end = _project_slope_boundary_point_to_centerline(right_points[-1], center_points)
+
+            left_direction = left_end["fraction"] - left_start["fraction"]
+            right_direction = right_end["fraction"] - right_start["fraction"]
+            if abs(left_direction) < 1e-5 or abs(right_direction) < 1e-5:
+                raise RuntimeError(
+                    "Не удалось определить продольное направление границ %s. "
+                    "Проверь их длину и расположение относительно центра."
+                    % group_name
+                )
+            if left_direction * right_direction < 0:
+                raise RuntimeError(
+                    "Кривые Left и Right в группе %s направлены в противоположные стороны. "
+                    "Разверни одну из них в Maya."
+                    % group_name
+                )
+
+            # If both source curves run opposite to the centerline, normalize
+            # both exported point arrays so station 0 → 1 follows the centerline.
+            if left_direction < 0 and right_direction < 0:
+                side_records["left"]["points"] = list(reversed(left_points))
+                side_records["right"]["points"] = list(reversed(right_points))
+                left_points = side_records["left"]["points"]
+                right_points = side_records["right"]["points"]
+                left_start = _project_slope_boundary_point_to_centerline(left_points[0], center_points)
+                left_end = _project_slope_boundary_point_to_centerline(left_points[-1], center_points)
+                right_start = _project_slope_boundary_point_to_centerline(right_points[0], center_points)
+                right_end = _project_slope_boundary_point_to_centerline(right_points[-1], center_points)
+
+            centerline_length = _polyline_length_meters(center_points)
+            start_fraction = (left_start["fraction"] + right_start["fraction"]) * 0.5
+            end_fraction = (left_end["fraction"] + right_end["fraction"]) * 0.5
+            if end_fraction - start_fraction < 1e-5:
+                raise RuntimeError(
+                    "Продольный диапазон границ %s не совпадает с направлением центральной линии."
+                    % group_name
+                )
+
+            start_delta = abs(left_start["distanceMeters"] - right_start["distanceMeters"])
+            end_delta = abs(left_end["distanceMeters"] - right_end["distanceMeters"])
+            if max(start_delta, end_delta) > max(25.0, centerline_length * 0.05):
+                warnings.append(
+                    "%s: концы Left/Right смещены вдоль центральной линии до %.1f м."
+                    % (group_name, max(start_delta, end_delta))
+                )
+
+            boundary_record = {
+                "id": centerline_id,
+                "name": centerline_name,
+                "centerlineId": centerline_id,
+                "centerlineName": centerline_name,
+                "centerlineRange": {
+                    "startFraction": round(start_fraction, 6),
+                    "endFraction": round(end_fraction, 6),
+                    "startDistanceMeters": round(start_fraction * centerline_length, 3),
+                    "endDistanceMeters": round(end_fraction * centerline_length, 3),
+                    "leftStartFraction": round(left_start["fraction"], 6),
+                    "rightStartFraction": round(right_start["fraction"], 6),
+                    "leftEndFraction": round(left_end["fraction"], 6),
+                    "rightEndFraction": round(right_end["fraction"], 6)
+                },
+                "left": side_records["left"],
+                "right": side_records["right"]
+            }
+            updated_by_centerline[centerline_id] = boundary_record
+            report_rows.append(
+                "%s  ·  %.1f–%.1f м по центральной линии"
+                % (
+                    centerline_name,
+                    start_fraction * centerline_length,
+                    end_fraction * centerline_length
+                )
+            )
+
+        ordered_slopes = sorted(
+            updated_by_centerline.values(),
+            key=lambda item: (
+                str(item.get("name") or item.get("centerlineName") or "").casefold(),
+                str(item.get("centerlineId") or item.get("id") or "")
+            )
+        )
+        existing_payload.update({
+            "schemaVersion": "1.0",
+            "source": "maya-nurbs-slope-optimization-boundaries",
+            "coordinateSystem": "project-world",
+            "worldFrame": "maya-working-world",
+            "coordinateFrameVersion": 2,
+            "units": "meters",
+            "slopes": ordered_slopes
+        })
+        manifest["slopeOptimization"] = existing_payload
+        manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+        _write_scene_manifest_atomic(scene_path, manifest, ".slope-optimization.tmp")
+
+        git_result = _git_changes_for_paths(repo, [scene_path])
+        git_report = _format_git_export_report(git_info, git_result)
+        refresh_slope_optimization_status()
+        message_lines = [
+            "Границы оптимизации экспортированы в clients/%s/scene.json." % client_slug,
+            "",
+            "Обновлено пар: %d" % len(report_rows),
+            "Новых / пересэмплированных точек: %d" % exported_points,
+            "Кривых взято из кэша: %d" % reused_curves,
+            "",
+            "Центральные линии в slopeCurves не изменялись и не обрезались.",
+            "В slopeOptimization сохранены ссылки centerlineId и диапазоны по полной центральной линии.",
+            "",
+            "\\n".join(report_rows),
+        ]
+        if warnings:
+            message_lines.extend(["", "ПРЕДУПРЕЖДЕНИЯ:", "\\n".join(warnings)])
+        message_lines.extend(["", git_report])
+        cmds.confirmDialog(
+            title="Grade Optimizer · Границы оптимизации",
+            message="\\n".join(message_lines),
+            button=["OK"],
+            defaultButton="OK"
+        )
+        print("[Grade Optimizer] " + " | ".join(message_lines))
+    except Exception as exc:
+        cmds.warning("[Grade Optimizer] Slope optimization boundary export failed: " + str(exc))
+        cmds.confirmDialog(
+            title="Grade Optimizer · Ошибка экспорта границ",
+            message=str(exc),
+            button=["OK"],
+            defaultButton="OK"
+        )
+
+
+
 def browse_repo(*_):
     result = cmds.fileDialog2(fileMode=3, caption="Выбери корень локального репозитория Grade Optimizer")
     if result:
@@ -3515,10 +3928,69 @@ def show():
     cmds.setParent("..")
     cmds.setParent("..")
 
-    # 02 — scene assets: new export and replacement share one compact workflow.
+    # 02 — optimization boundaries; separate from the shared centerline set.
+    cmds.frameLayout(
+        WINDOW + "_slope_optimization_frame",
+        label="02  ·  ГРАНИЦЫ ОПТИМИЗАЦИИ СКЛОНОВ",
+        collapsable=True,
+        collapse=False,
+        marginWidth=10,
+        marginHeight=9,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
+    cmds.text(
+        label=(
+            "Экспортируй боковые границы для каждого склона отдельной парой. "
+            "Имя группы склона должно совпадать с именем его центральной линии."
+        ),
+        align="left",
+        height=38,
+        wordWrap=True
+    )
+    cmds.text(
+        label=(
+            "Outliner: Slope_Optimization_Boundaries_GRP → A1 → Left / Right. "
+            "В каждой группе склона нужны ровно две открытые NURBS-кривые: Left и Right. "
+            "Можно выделить корневую группу или одну/несколько групп склонов."
+        ),
+        align="left",
+        height=58,
+        wordWrap=True,
+        font="smallPlainLabelFont"
+    )
+    cmds.button(
+        WINDOW + "_slope_optimization_export",
+        label="ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ",
+        height=40,
+        backgroundColor=(0.22, 0.43, 0.64),
+        command=export_slope_optimization_boundaries
+    )
+    cmds.text(
+        WINDOW + "_slope_optimization_status",
+        label="Границы оптимизации ещё не экспортированы.",
+        align="left",
+        height=30,
+        wordWrap=True
+    )
+    cmds.text(
+        label=(
+            "Центральные линии не копируются и не обрезаются: экспорт записывает "
+            "centerlineId и рассчитанный диапазон по исходной полной линии. "
+            "Если обе боковые кривые направлены против центральной, их точки будут "
+            "автоматически развёрнуты; если направления разные — экспорт остановится."
+        ),
+        align="left",
+        height=58,
+        wordWrap=True
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+    # 03 — scene assets: new export and replacement share one compact workflow.
     cmds.frameLayout(
         WINDOW + "_asset_frame",
-        label="02  ·  МОДЕЛИ СЦЕНЫ  ·  FBX / GLB",
+        label="03  ·  МОДЕЛИ СЦЕНЫ  ·  FBX / GLB",
         collapsable=True,
         collapse=False,
         marginWidth=10,
@@ -3600,7 +4072,7 @@ def show():
     # 03 — survey markers; intentionally collapsed until needed.
     cmds.frameLayout(
         WINDOW + "_tree_marker_frame",
-        label="03  ·  TORO SURVEY  ·  МАРКЕРЫ ДЕРЕВЬЕВ",
+        label="04  ·  TORO SURVEY  ·  МАРКЕРЫ ДЕРЕВЬЕВ",
         collapsable=True,
         collapse=True,
         marginWidth=10,
@@ -3659,6 +4131,7 @@ def show():
     remember_export_settings()
     refresh_git_asset_list()
     refresh_slope_curve_list()
+    refresh_slope_optimization_status()
     return WINDOW
 
 
