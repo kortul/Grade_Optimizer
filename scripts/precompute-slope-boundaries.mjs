@@ -253,36 +253,54 @@ for (const target of ['A1', 'B1']) {
   workingPoints.push(sampleAt(endFraction));
   const activeCurve = { ...curve, points: workingPoints };
 
+  const centerlineBounds = {
+    minX: Math.min(...points.map(point => point[0])),
+    maxX: Math.max(...points.map(point => point[0])),
+    minZ: Math.min(...points.map(point => point[2])),
+    maxZ: Math.max(...points.map(point => point[2]))
+  };
+  console.log('[Precompute] ' + target + ' centreline:', JSON.stringify({
+    name: curve.name, id: curve.id, pointCount: curve.points.length,
+    totalLengthMeters: totalLength, bounds: centerlineBounds,
+    start: points[0], middle: points[Math.floor(points.length / 2)], end: points[points.length - 1]
+  }));
+
   const candidates = [];
+  const diagnostics = [];
   for (const kind of ['slopes', 'angled']) {
     const surface = surfaceData.byKind[kind];
     if (!surface || (!surface.triangleCount && !(surface.large || []).length)) continue;
-    const result = await findCenterlineSlopeBoundaries(activeCurve, surface, {
-      stationSpacing: 3,
-      maxHalfWidth: 64,
-      crossSectionStep: 0.5,
-      maximumCenterOffset: 12,
-      minimumPisteWidthMeters: 4,
-      maximumPisteWidthMeters: 55,
-      tangentWindowMeters: 4.5,
-      yieldEveryStations: 18
-    });
-    result.diagnostics.materialKind = kind;
-    candidates.push(result);
+    for (const widthLimit of [55, 75, 95, 120]) {
+      const result = await findCenterlineSlopeBoundaries(activeCurve, surface, {
+        stationSpacing: 3,
+        maxHalfWidth: 64,
+        crossSectionStep: 0.5,
+        maximumCenterOffset: 18,
+        minimumPisteWidthMeters: 4,
+        maximumPisteWidthMeters: widthLimit,
+        tangentWindowMeters: 4.5,
+        yieldEveryStations: 18
+      });
+      result.diagnostics.materialKind = kind;
+      result.diagnostics.maximumWidthLimitMeters = widthLimit;
+      diagnostics.push(result.diagnostics);
+      if (result.complete) candidates.push(result);
+    }
   }
+  console.log('[Precompute] ' + target + ' width diagnostics:', JSON.stringify(diagnostics));
   candidates.sort((a, b) =>
-    (b.diagnostics.surfaceHitRatio || 0) - (a.diagnostics.surfaceHitRatio || 0) ||
+    (a.diagnostics.maximumWidthLimitMeters || Infinity) - (b.diagnostics.maximumWidthLimitMeters || Infinity) ||
     (a.diagnostics.meanCenterOffsetMeters ?? Infinity) - (b.diagnostics.meanCenterOffsetMeters ?? Infinity)
   );
   const best = candidates[0];
   if (!best?.complete) {
-    const details = candidates.map(candidate => {
-      const d = candidate.diagnostics;
-      return (d.materialKind || 'unknown') + ': coverage ' +
-        Math.round((d.surfaceHitRatio || 0) * 100) + '%, missing ' + (d.invalidStations || 0) +
-        ', wide ' + (d.rejectedWideCrossSections || 0) + ', width jumps ' + (d.suspiciousWidthJumps || 0);
-    }).join('; ');
-    throw new Error(target + ': boundary precompute refused because the surface is not continuous / unambiguous. ' + details);
+    const details = diagnostics.map(d =>
+      (d.materialKind || 'unknown') + '≤' + d.maximumWidthLimitMeters + 'm: ' +
+      Math.round((d.surfaceHitRatio || 0) * 100) + '% coverage, missing ' + (d.invalidStations || 0) +
+      ', wide ' + (d.rejectedWideCrossSections || 0) + ', width jumps ' + (d.suspiciousWidthJumps || 0) +
+      ', mean width ' + (d.meanMeasuredWidthMeters ?? 'n/a')
+    ).join('; ');
+    throw new Error(target + ': no complete cross-section set on Stage1. ' + details);
   }
   const record = {
     ...(previous || {}),
