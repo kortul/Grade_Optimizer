@@ -2291,7 +2291,7 @@ def _slope_boundary_label_parts(value):
     """Parse either a plain side label or a combined SlopeName_Left/Right label."""
     leaf = str(value or "").rsplit("|", 1)[-1].rsplit(":", 1)[-1].strip()
     match = re.match(
-        r"^(.+?)[_\\-\\s]+(left|right|limit)(?:[_\\-\\s]+boundary)?(?:[_\\-\\s]+grp)?$",
+        r"^(.+?)[-_\\s]+(left|right|limit)(?:[-_\\s]+boundary)?(?:[-_\\s]+grp)?$",
         leaf,
         re.IGNORECASE
     )
