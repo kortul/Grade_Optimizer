@@ -1,5 +1,21 @@
 export const EXISTING_FILL_TOLERANCE_METERS = 0.05;
 
+// Stage 1 is intentionally lifted by 10 cm in the web scene to prevent
+// z-fighting. This is a presentation-only offset and must be removed before
+// comparing Stage 1 with Original Terrain for earthwork accounting.
+export const STAGE_ONE_WEB_RENDER_LIFT_METERS = 0.10;
+
+export function normalizeStageOneHeightForEarthwork(
+  stageOneWorldHeight,
+  renderLiftMeters = STAGE_ONE_WEB_RENDER_LIFT_METERS
+) {
+  if (!Number.isFinite(stageOneWorldHeight)) return null;
+  const safeLift = Number.isFinite(Number(renderLiftMeters))
+    ? Number(renderLiftMeters)
+    : STAGE_ONE_WEB_RENDER_LIFT_METERS;
+  return stageOneWorldHeight - safeLift;
+}
+
 /**
  * Return the fraction of a sampled earthwork area that still requires work.
  * A Stage 1 point higher than Original Terrain is existing fill and contributes
