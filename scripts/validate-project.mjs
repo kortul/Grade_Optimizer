@@ -763,7 +763,7 @@ pass('browser backup and direct local repository auto-sync are present');
 
 const mayaExporter = read('maya/grade_optimizer_exporter.py').toString('utf8');
 const mayaPlugin = read('maya/plug-ins/grade_optimizer.py').toString('utf8');
-assert.ok(mayaExporter.includes('VERSION = "0.9.8"'), 'Maya scene-asset exporter version must be 0.9.8');
+assert.ok(mayaExporter.includes('VERSION = "0.9.9"'), 'Maya scene-asset exporter version must be 0.9.9');
 assert.ok(mayaExporter.includes('def export_slope_centerlines(*_):') && mayaExporter.includes('def _sample_slope_curve_points(') && mayaExporter.includes('manifest["slopeCurves"]'), 'Maya raw centerline geometry export is missing');
 assert.ok(mayaExporter.includes('def export_slope_optimization_boundaries(*_):') && mayaExporter.includes('manifest["slopeOptimization"]') && mayaExporter.includes('"centerlineId": centerline_id'), 'Maya side-boundary export / full centerline reference is missing');
 assert.ok(mayaExporter.includes('WINDOW + "_slope_optimization_frame"') && mayaExporter.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya slope optimization boundary UI section is missing');
