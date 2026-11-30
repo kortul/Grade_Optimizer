@@ -763,8 +763,10 @@ pass('browser backup and direct local repository auto-sync are present');
 
 const mayaExporter = read('maya/grade_optimizer_exporter.py').toString('utf8');
 const mayaPlugin = read('maya/plug-ins/grade_optimizer.py').toString('utf8');
-assert.ok(mayaExporter.includes('VERSION = "0.9.7"'), 'Maya scene-asset exporter version must be 0.9.7');
+assert.ok(mayaExporter.includes('VERSION = "0.9.8"'), 'Maya scene-asset exporter version must be 0.9.8');
 assert.ok(mayaExporter.includes('def export_slope_centerlines(*_):') && mayaExporter.includes('def _sample_slope_curve_points(') && mayaExporter.includes('manifest["slopeCurves"]'), 'Maya raw centerline geometry export is missing');
+assert.ok(mayaExporter.includes('def export_slope_optimization_boundaries(*_):') && mayaExporter.includes('manifest["slopeOptimization"]') && mayaExporter.includes('"centerlineId": centerline_id'), 'Maya side-boundary export / full centerline reference is missing');
+assert.ok(mayaExporter.includes('WINDOW + "_slope_optimization_frame"') && mayaExporter.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya slope optimization boundary UI section is missing');
 assert.ok(entrySource.includes('function renderSlopeAnalysisOverlays(') && entrySource.includes('function applySlopeAnalysisLayerVisibility('), 'overview slope-analysis overlay renderer / layer visibility is missing');
 assert.ok(entrySource.includes('function analyzeSlopeCenterline(') && entrySource.includes('SLOPE_ANALYSIS_INTERVAL_METERS = 20.0'), 'browser-side 20 m centerline analyzer is missing');
 assert.ok(entrySource.includes('Math.atan2(vertical,horizontal)') && entrySource.includes('SLOPE_ANALYSIS_ANGLE_LIMITS'), 'browser-side section grade calculation / difficulty thresholds are missing');
@@ -785,6 +787,7 @@ assert.ok(html.includes('font-size:15px') && html.includes('id="slopeLayerAngleD
 assert.ok(entrySource.includes('const clampSlopeDistance=(value,fallback=790)=>') && entrySource.includes('clampSlopeDistance(savedSlopeLayerSettings?.angleDistanceMeters,790)') && entrySource.includes('Math.max(0,Math.min(1500,Number(state.slopeAnalysisAngleMaxDistanceMeters)||0))'), 'camera distance clamp must preserve saved settings, default to 790 m and allow the full 1500 m range');
 assert.ok(entrySource.includes('const SLOPE_ANALYSIS_LINE_WIDTH_PX = 4.54;') && entrySource.includes('green: 0x0b733a') && entrySource.includes('blue: 0x286bd6') && entrySource.includes('red: 0xe54848') && entrySource.includes('black: 0x2a2e34'), 'difficulty lines must use the current 4.54 px width and separate muted shades');
 assert.ok(entrySource.includes('slopeAnalysis:state.slopeAnalysisData||undefined') && entrySource.includes('slopeCurves:state.slopeCurvesData||undefined'), 'derived analysis and raw Maya centerlines must survive client manifest autosave');
+assert.ok(entrySource.includes('state.slopeOptimizationData=manifest?.slopeOptimization||null;') && entrySource.includes('slopeOptimization:state.slopeOptimizationData||undefined'), 'slope optimization boundaries must survive client manifest load and autosave');
 assert.ok(html.includes('id="slopeLayersToggle"') && html.includes('id="slopeLayer_angles"') && html.includes('id="slopeLayer_difficulty"') && html.includes('id="slopeLayer_names"'), 'three slope-analysis layer controls are missing');
 assert.ok(entrySource.includes('object.visible=layerVisible')&&entrySource.includes("object.element.style.display=layerVisible?'':'none'"),'slope-name CSS2D labels must hide and reappear with their layer checkbox');
 assert.ok(entrySource.includes('function syncSlopeLayersPanelPosition()')&&entrySource.includes('const visible=!!open;')&&entrySource.includes('new ResizeObserver(syncSlopeLayersPanelPosition)'),'slope layer panel must remain available in every mode and position itself below the responsive toolbar');
