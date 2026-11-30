@@ -414,7 +414,7 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
 function slopeBoundaryIdentity(curve) {
   const sources = [curve?.name, curve?.id, curve?.sourcePath].filter(Boolean);
   for (const source of sources) {
-    const match = String(source).toUpperCase().match(/(?:^|[^A-Z0-9])([ABCGUTH])\s*[-_\s]?\s*0*(\\d{1,2})(?=$|[^A-Z0-9])/);
+    const match = String(source).toUpperCase().match(/(?:^|[^A-Z0-9])([ABCGUTH])\s*[-_\s]?\s*0*(\d{1,2})(?=$|[^A-Z0-9])/);
     if (match) return match[1] + String(Number(match[2]));
   }
   return '';
