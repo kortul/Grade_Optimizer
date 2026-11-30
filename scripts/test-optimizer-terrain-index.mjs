@@ -69,6 +69,12 @@ test('the browser optimizer builds the height index before rebuild and does not 
   assert.ok(app.includes('terrainLookup=await ensureTerrainHeightLookup(terrainRoot)'));
   assert.ok(app.includes('sharedWithSafetyFences:state.safetyFenceTerrainLookupRoot===root'));
   assert.ok(app.includes('const eng=new Engine(P,terrainUp);'));
+  const resampleStart=app.indexOf('function resampleByLength3(pts,count){');
+  const resampleEnd=app.indexOf('if(cv.centre_stations',resampleStart);
+  const resampler=app.slice(resampleStart,resampleEnd);
+  assert.ok(resampler.includes('const out=[];let acc=0,i=0;'));
+  const stationLoop=resampler.slice(resampler.indexOf('for(let k=0;k<count;k++)'));
+  assert.ok(!stationLoop.includes('let acc=0,i=0;'),'resampling must not restart its segment scan for every station');
   const optimizerStart=app.indexOf('async function setOptimizerOpen(open)');
   const optimizerEnd=app.indexOf('optimizerToggleButton.addEventListener',optimizerStart);
   const optimizerOpen=app.slice(optimizerStart,optimizerEnd);
