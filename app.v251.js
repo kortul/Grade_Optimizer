@@ -4664,10 +4664,11 @@ function rebuild(){
     if(pts.length<2||count<2)return pts.slice();
     const segs=[];let total=0;
     for(let i=1;i<pts.length;i++){const d=dist3(pts[i],pts[i-1]);segs.push(d);total+=d;}
-    const out=[];
+    const out=[];let acc=0,i=0;
+    // Targets increase monotonically, so advance one shared segment cursor.
+    // Resetting this scan for every station made dense centerlines quadratic.
     for(let k=0;k<count;k++){
       const target=total*k/(count-1);
-      let acc=0,i=0;
       while(i<segs.length-1&&acc+segs[i]<target){acc+=segs[i];i++;}
       const t=segs[i]>0?(target-acc)/segs[i]:0;
       const a=pts[i],b=pts[i+1];
