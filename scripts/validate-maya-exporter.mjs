@@ -34,7 +34,7 @@ assert.ok(maya.includes('def export_slope_optimization_boundaries(*_):'), 'Maya 
 assert.ok(maya.includes('WINDOW + "_slope_optimization_frame"') && maya.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya exporter must expose a separate slope optimization boundary section');
 assert.ok(maya.includes('manifest["slopeOptimization"]') && maya.includes('"centerlineId": centerline_id') && maya.includes('"centerlineRange": {'), 'Optimization boundaries must reference the unchanged full centerline and store its active station range');
 assert.ok(maya.includes('def _project_slope_boundary_point_to_centerline(') && maya.includes('"startDistanceMeters"') && maya.includes('"endDistanceMeters"'), 'Boundary endpoint stations must be projected onto the full centerline');
-assert.ok(maya.includes('state.slopeOptimizationData=manifest?.slopeOptimization||null;') && maya.includes('slopeOptimization:state.slopeOptimizationData||undefined'), 'Browser project loading and autosave must preserve exported optimization boundaries');
+assert.ok(app.includes('state.slopeOptimizationData=manifest?.slopeOptimization||null;') && app.includes('slopeOptimization:state.slopeOptimizationData||undefined'), 'Browser project loading and autosave must preserve exported optimization boundaries');
 assert.ok(maya.includes('def _slope_curve_digest(') && maya.includes('sourceDigest'), 'Maya curve export must cache raw geometry by curve fingerprint');
 
 assert.ok(maya.includes('01  ·  ЦЕНТРАЛЬНЫЕ ЛИНИИ СКЛОНОВ') && maya.includes('ЭКСПОРТИРОВАТЬ / СИНХРОНИЗИРОВАТЬ КРИВЫЕ'), 'Maya exporter UI must expose raw centerline geometry export');
