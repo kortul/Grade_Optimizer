@@ -5,7 +5,8 @@ import { compactStageOneMaterialGroups } from '../stage-one-material-groups.v1.j
 import { shareStageOneMaterialsByKind } from '../stage-one-materials.v1.js';
 import {
   buildStageOneSlopeSurfaceLookup,
-  findCenterlineSlopeBoundaries
+  buildPisteCenterlineOwnershipIndex,
+  findCenterlineSlopeBoundariesByOwnership
 } from '../safety-fences.v10.js';
 
 const projectId = 'alpine-resort';
@@ -216,6 +217,14 @@ const surfaceData = await buildStageOneSlopeSurfaceLookup(THREE, root, {
 if (!surfaceData) throw new Error('Stage1 triangle spatial index could not be built.');
 console.log('[Precompute] Surface index:', JSON.stringify(surfaceData.stats));
 
+const ownershipIndex = buildPisteCenterlineOwnershipIndex(
+  manifest.slopeCurves?.curves || [], { cellSize: 20, segmentSpacing: 3 }
+);
+console.log('[Precompute] Piste centreline ownership index:', JSON.stringify({
+  segmentCount: ownershipIndex.segmentCount,
+  curves: ownershipIndex.curves
+}));
+
 const outputRecords = [];
 const summaries = [];
 for (const target of ['A1', 'B1']) {
@@ -265,107 +274,69 @@ for (const target of ['A1', 'B1']) {
     start: points[0], middle: points[Math.floor(points.length / 2)], end: points[points.length - 1]
   }));
 
-  const componentDiagnostics = [];
-  const componentMeshes = [];
-  root.traverseVisible(object => {
-    if (object.isMesh && object.geometry?.attributes?.position?.count >= 3) componentMeshes.push(object);
-  });
-  for (const mesh of componentMeshes) {
-    const componentData = await buildStageOneSlopeSurfaceLookup(THREE, mesh, {
-      cellSize: 3, yieldEveryTriangles: 10000
-    });
-    if (!componentData) continue;
-    for (const kind of ['slopes', 'angled']) {
-      const componentSurface = componentData.byKind[kind];
-      if (!componentSurface || (!componentSurface.triangleCount && !(componentSurface.large || []).length)) continue;
-      for (const widthLimit of [55, 75, 95, 120]) {
-        const componentResult = await findCenterlineSlopeBoundaries(activeCurve, componentSurface, {
-          stationSpacing: 3,
-          maxHalfWidth: 64,
-          crossSectionStep: 0.5,
-          maximumCenterOffset: 18,
-          minimumPisteWidthMeters: 4,
-          maximumPisteWidthMeters: widthLimit,
-          tangentWindowMeters: 4.5,
-          yieldEveryStations: 18
-        });
-        componentDiagnostics.push({
-          mesh: mesh.name || '(unnamed)',
-          materialKind: kind,
-          maximumWidthLimitMeters: widthLimit,
-          complete: componentResult.complete,
-          coverage: componentResult.diagnostics.surfaceHitRatio,
-          invalid: componentResult.diagnostics.invalidStations,
-          wide: componentResult.diagnostics.rejectedWideCrossSections,
-          widthJumps: componentResult.diagnostics.suspiciousWidthJumps,
-          widthMean: componentResult.diagnostics.meanMeasuredWidthMeters,
-          widthMin: componentResult.diagnostics.minimumMeasuredWidthMeters,
-          widthMax: componentResult.diagnostics.maximumMeasuredWidthMeters,
-          centerOffsetMean: componentResult.diagnostics.meanCenterOffsetMeters,
-          validStationIndices: componentResult.diagnostics.validStationIndices || []
-        });
-      }
-    }
-  }
-  componentDiagnostics.sort((a, b) =>
-    Number(b.complete) - Number(a.complete) ||
-    (b.coverage || 0) - (a.coverage || 0) ||
-    (a.widthMean ?? Infinity) - (b.widthMean ?? Infinity)
-  );
-  const stationRanges = indices => {
-    const sorted = [...indices].sort((a,b)=>a-b);
-    const ranges = [];
-    for (const index of sorted) {
-      const previous = ranges[ranges.length - 1];
-      if (previous && index === previous[1] + 1) previous[1] = index;
-      else ranges.push([index,index]);
-    }
-    return ranges.map(([start,end]) => [start,end]);
-  };
-  console.log('[Precompute] ' + target + ' component mesh candidates:', JSON.stringify(
-    componentDiagnostics.slice(0, 12).map(item => ({
-      ...item,
-      validRuns: stationRanges(item.validStationIndices),
-      validStationIndices: undefined
-    }))
-  ));
-
   const candidates = [];
   const diagnostics = [];
   for (const kind of ['slopes', 'angled']) {
     const surface = surfaceData.byKind[kind];
     if (!surface || (!surface.triangleCount && !(surface.large || []).length)) continue;
-    for (const widthLimit of [55, 75, 95, 120]) {
-      const result = await findCenterlineSlopeBoundaries(activeCurve, surface, {
-        stationSpacing: 3,
-        maxHalfWidth: 64,
-        crossSectionStep: 0.5,
-        maximumCenterOffset: 18,
-        minimumPisteWidthMeters: 4,
-        maximumPisteWidthMeters: widthLimit,
-        tangentWindowMeters: 4.5,
-        yieldEveryStations: 18
-      });
+    for (const widthLimit of [55, 70, 85, 100]) {
+      const result = await findCenterlineSlopeBoundariesByOwnership(
+        activeCurve, surface, ownershipIndex, {
+          stationSpacing: 3,
+          maxHalfWidth: 64,
+          crossSectionStep: 0.5,
+          maximumCenterOffset: 12,
+          minimumPisteWidthMeters: 4,
+          maximumPisteWidthMeters: widthLimit,
+          tangentWindowMeters: 4.5,
+          maximumWidthJumpMeters: 18,
+          yieldEveryStations: 18
+        }
+      );
       result.diagnostics.materialKind = kind;
       result.diagnostics.maximumWidthLimitMeters = widthLimit;
       diagnostics.push(result.diagnostics);
       if (result.complete) candidates.push(result);
     }
   }
-  console.log('[Precompute] ' + target + ' width diagnostics:', JSON.stringify(diagnostics));
   candidates.sort((a, b) =>
     (a.diagnostics.maximumWidthLimitMeters || Infinity) - (b.diagnostics.maximumWidthLimitMeters || Infinity) ||
     (a.diagnostics.meanCenterOffsetMeters ?? Infinity) - (b.diagnostics.meanCenterOffsetMeters ?? Infinity)
   );
   const best = candidates[0];
+  console.log('[Precompute] ' + target + ' ownership diagnostics:', JSON.stringify(
+    diagnostics.map(d => ({
+      materialKind:d.materialKind,
+      maximumWidthLimitMeters:d.maximumWidthLimitMeters,
+      coverage:d.surfaceHitRatio,
+      invalid:d.invalidStations,
+      widthMin:d.minimumMeasuredWidthMeters,
+      widthMean:d.meanMeasuredWidthMeters,
+      widthMax:d.maximumMeasuredWidthMeters,
+      widthJumps:d.suspiciousWidthJumps,
+      ownershipStops:d.ownershipStops,
+      surfaceStops:d.surfaceStops,
+      validRuns:(()=>{
+        const runs=[];
+        for(const index of d.validStationIndices||[]){
+          const previous=runs[runs.length-1];
+          if(previous&&index===previous[1]+1)previous[1]=index;
+          else runs.push([index,index]);
+        }
+        return runs;
+      })()
+    }))
+  ));
   if (!best?.complete) {
     const details = diagnostics.map(d =>
       (d.materialKind || 'unknown') + '≤' + d.maximumWidthLimitMeters + 'm: ' +
       Math.round((d.surfaceHitRatio || 0) * 100) + '% coverage, missing ' + (d.invalidStations || 0) +
-      ', wide ' + (d.rejectedWideCrossSections || 0) + ', width jumps ' + (d.suspiciousWidthJumps || 0) +
+      ', width jumps ' + (d.suspiciousWidthJumps || 0) +
+      ', ownership stops ' + (d.ownershipStops || 0) +
       ', mean width ' + (d.meanMeasuredWidthMeters ?? 'n/a')
     ).join('; ');
-    throw new Error(target + ': no complete cross-section set on Stage1. ' + details);
+    console.error('[Precompute] ' + target + ' could not be separated reliably: ' + details);
+    continue;
   }
   const record = {
     ...(previous || {}),
@@ -381,7 +352,7 @@ for (const target of ['A1', 'B1']) {
     left: { ...(previous?.left || {}), points: best.leftPoints },
     right: { ...(previous?.right || {}), points: best.rightPoints },
     boundaryGeneration: {
-      method: 'precomputed-stage1-cross-section',
+      method: 'precomputed-stage1-centreline-ownership',
       stageOneSource: 'clients/alpine-resort/models/slopes_stage1.fbx',
       materialKind: best.diagnostics.materialKind,
       generatedAt: new Date().toISOString(),
@@ -402,6 +373,8 @@ for (const target of ['A1', 'B1']) {
   console.log('[Precompute] ' + target + ': ' + JSON.stringify(summaries[summaries.length - 1]));
 }
 
+if (outputRecords.length !== 2) throw new Error('Precompute requires both A1 and B1 to pass geometry validation; generated ' + outputRecords.map(item=>item.centerlineName).join(', ')+'.');
+
 const output = {
   schemaVersion: '1.0',
   clientId: projectId,
@@ -410,7 +383,7 @@ const output = {
   source: {
     stageOneModel: 'models/slopes_stage1.fbx',
     centerlines: 'scene.json#slopeCurves',
-    generator: 'findCenterlineSlopeBoundaries',
+    generator: 'findCenterlineSlopeBoundariesByOwnership',
     threeRevision: THREE.REVISION
   },
   updatedAt: new Date().toISOString(),
