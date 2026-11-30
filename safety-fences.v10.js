@@ -341,7 +341,7 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
   if (!stations.length || totalLength - stations[stations.length - 1] > 0.35) stations.push(totalLength);
   else stations[stations.length - 1] = totalLength;
 
-  const leftPoints = [], rightPoints = [], widths = [], centerOffsets = [];
+  const leftPoints = [], rightPoints = [], widths = [], centerOffsets = [], validStationIndices = [];
   let invalidStations = 0, consecutiveGap = 0, longestGapStations = 0;
   let rejectedWideCrossSections = 0, suspiciousWidthJumps = 0;
   let previousWidth = null, maximumCenterOffsetMeters = 0;
@@ -365,6 +365,7 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
       longestGapStations = Math.max(longestGapStations, consecutiveGap);
     } else {
       consecutiveGap = 0;
+      validStationIndices.push(i);
       leftPoints.push([span.maxEdge.x, span.maxEdge.y, span.maxEdge.z]);
       rightPoints.push([span.minEdge.x, span.minEdge.y, span.minEdge.z]);
       widths.push(width);
@@ -385,6 +386,7 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
   const centerOffsetMean = centerOffsets.length
     ? centerOffsets.reduce((sum, value) => sum + value, 0) / centerOffsets.length : null;
   const diagnostics = {
+    validStationIndices,
     curveName, totalLengthMeters: totalLength, stationSpacingMeters: spacing,
     sampledStations: stations.length, validStations, invalidStations,
     surfaceHitRatio: coverageRatio, longestGapStations, rejectedWideCrossSections,
