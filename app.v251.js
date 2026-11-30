@@ -87,7 +87,7 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   importedAssets:[], baseTerrain:null, baseTerrainMats:[], activeTerrainAssetId:null,
   treeAreas:[],treeAreaGroup:null,
   forestEdgeDensity:DEFAULT_FOREST_EDGE_DENSITY,forestEdgeSpriteCount:0,treesVisible:initialTreesVisible,fpsVisible:false,
-  safetyFencesVisible:initialSafetyFencesVisible,safetyFenceGroup:null,safetyFenceCount:0,safetyFenceBuildRevision:0,safetyFenceFootprint:null,safetyFenceAssets:[],safetyFenceAnalysisFootprint:null,safetyFenceAssetStats:[],safetyFenceStatus:'Ожидаю анализ видимых склонов.',safetyFenceTerrainLookup:null,safetyFenceCacheKey:'',safetyFenceBuilding:false,
+  safetyFencesVisible:initialSafetyFencesVisible,safetyFenceGroup:null,safetyFenceCount:0,safetyFenceBuildRevision:0,safetyFenceFootprint:null,safetyFenceAssets:[],safetyFenceAnalysisFootprint:null,safetyFenceAssetStats:[],safetyFenceStatus:'Ожидаю анализ видимых склонов.',safetyFenceTerrainLookup:null,safetyFenceTerrainLookupRoot:null,safetyFenceCacheKey:'',safetyFenceBuilding:false,
   skierSpawns:{},selectedSkierSpawnSlot:'1',skierSpawnGroup:null,
   slopeAnalysisData:null,slopeCurvesData:null,slopeAnalysisGroup:null,
   slopeOptimizationData:null,
@@ -2445,21 +2445,50 @@ let slopeOptimizerHeightLookup=null;
 let slopeOptimizerHeightLookupRoot=null;
 let slopeOptimizerHeightLookupPromise=null;
 let slopeOptimizerHeightLookupPromiseRoot=null;
+let sharedTerrainHeightLookupPromise=null;
+let sharedTerrainHeightLookupPromiseRoot=null;
+async function ensureTerrainHeightLookup(root,options={}){
+  if(!root)return null;
+  if(state.safetyFenceTerrainLookupRoot===root&&state.safetyFenceTerrainLookup){
+    return state.safetyFenceTerrainLookup;
+  }
+  if(sharedTerrainHeightLookupPromiseRoot===root&&sharedTerrainHeightLookupPromise){
+    return sharedTerrainHeightLookupPromise;
+  }
+  const buildPromise=buildTerrainHeightLookup(THREE,root,{
+    cellSize:12,yieldEveryVertices:16000,yieldEveryTriangles:9000,...options
+  }).then(lookup=>{
+    if(!lookup?.triangleCount)throw new Error('В исходном рельефе не найдены треугольники для индекса высот.');
+    if(state.terrain===root||state.baseTerrain===root){
+      state.safetyFenceTerrainLookup=lookup;
+      state.safetyFenceTerrainLookupRoot=root;
+    }
+    return lookup;
+  }).finally(()=>{
+    if(sharedTerrainHeightLookupPromise===buildPromise){
+      sharedTerrainHeightLookupPromise=null;
+      sharedTerrainHeightLookupPromiseRoot=null;
+    }
+  });
+  sharedTerrainHeightLookupPromise=buildPromise;
+  sharedTerrainHeightLookupPromiseRoot=root;
+  return buildPromise;
+}
 async function ensureSlopeOptimizerHeightLookup(){
   const root=state.terrain;
   if(!root)throw new Error('Исходный рельеф ещё не загружен.');
   if(root===slopeOptimizerHeightLookupRoot&&slopeOptimizerHeightLookup)return slopeOptimizerHeightLookup;
   if(root===slopeOptimizerHeightLookupPromiseRoot&&slopeOptimizerHeightLookupPromise)return slopeOptimizerHeightLookupPromise;
-  const buildPromise=buildTerrainHeightLookup(THREE,root,{
+  const buildPromise=ensureTerrainHeightLookup(root,{
     cellSize:12,yieldEveryVertices:12000,yieldEveryTriangles:8000
   }).then(lookup=>{
     if(state.terrain!==root)throw new Error('Рельеф изменился во время построения индекса. Повтори открытие оптимизатора.');
-    if(!lookup?.triangleCount)throw new Error('В исходном рельефе не найдены треугольники для индекса высот.');
     slopeOptimizerHeightLookup=lookup;
     slopeOptimizerHeightLookupRoot=root;
     console.info('[Grade Optimizer] Optimizer terrain height index ready:',{
       meshes:lookup.meshCount,vertices:lookup.vertexCount,triangles:lookup.triangleCount,
-      cells:lookup.cells.size,cellSize:lookup.cellSize
+      cells:lookup.cells.size,cellSize:lookup.cellSize,
+      sharedWithSafetyFences:state.safetyFenceTerrainLookupRoot===root
     });
     return lookup;
   }).finally(()=>{
@@ -3016,12 +3045,11 @@ function schedulePisteSafetyFenceBuild(){
 
       let terrainLookup=null;
       if(terrainRoot){
-        terrainLookup=await buildTerrainHeightLookup(THREE,terrainRoot,{
-          cellSize:12,yieldEveryVertices:16000,yieldEveryTriangles:9000
-        });
+        terrainLookup=await ensureTerrainHeightLookup(terrainRoot);
       }
       if(revision!==state.safetyFenceBuildRevision||!state.safetyFencesVisible)return;
       state.safetyFenceTerrainLookup=terrainLookup;
+      state.safetyFenceTerrainLookupRoot=terrainLookup?terrainRoot:null;
       const sampleTerrainY=terrainLookup
         ?(x,z)=>sampleTerrainHeight(terrainLookup,x,z)
         :()=>null;
@@ -3112,7 +3140,7 @@ function schedulePisteSafetyFenceBuild(){
 function clearTestForest() {
   clearSafetyFences();
   state.safetyFenceFootprint=null;
-  state.safetyFenceAssets=[];state.safetyFenceAnalysisFootprint=null;state.safetyFenceAssetStats=[];state.safetyFenceTerrainLookup=null;
+  state.safetyFenceAssets=[];state.safetyFenceAnalysisFootprint=null;state.safetyFenceAssetStats=[];state.safetyFenceTerrainLookup=null;state.safetyFenceTerrainLookupRoot=null;
   state.safetyFenceStatus='Ожидаю анализ видимых склонов.';
   if(state.forestGroup){
     scene.remove(state.forestGroup);
@@ -3217,7 +3245,7 @@ function buildTestForest({reusePlacements=false}={}) {
   state.safetyFenceFootprint=null;
   state.safetyFenceCacheKey='';
   state.safetyFenceAssetStats=[];
-  state.safetyFenceTerrainLookup=null;
+  state.safetyFenceTerrainLookup=null;state.safetyFenceTerrainLookupRoot=null;
   state.safetyFenceCount=0;
   state.safetyFenceBuilding=false;
   state.safetyFenceStatus=centrelineCurves.length
