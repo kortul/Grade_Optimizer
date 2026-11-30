@@ -90,6 +90,7 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   safetyFencesVisible:initialSafetyFencesVisible,safetyFenceGroup:null,safetyFenceCount:0,safetyFenceBuildRevision:0,safetyFenceFootprint:null,safetyFenceAssets:[],safetyFenceAnalysisFootprint:null,safetyFenceAssetStats:[],safetyFenceStatus:'Ожидаю анализ видимых склонов.',safetyFenceTerrainLookup:null,safetyFenceCacheKey:'',safetyFenceBuilding:false,
   skierSpawns:{},selectedSkierSpawnSlot:'1',skierSpawnGroup:null,
   slopeAnalysisData:null,slopeCurvesData:null,slopeAnalysisGroup:null,
+  slopeOptimizationData:null,
   slopeAnalysisLineMaterials:[],
   slopeAnalysisQueues:{
     queue1:savedSlopeLayerSettings?.queues?.queue1!==false,
@@ -904,6 +905,7 @@ function reclassifyPrecomputedSlopeCurve(curve){
 
 async function buildSlopeAnalysisFromManifest(manifest){
   const payload=manifest?.slopeCurves;
+  state.slopeOptimizationData=manifest?.slopeOptimization||null;
   const rawCurves=Array.isArray(payload?.curves)?payload.curves:[];
   rebuildPisteCenterlineSpatialIndex(rawCurves);
   if(!rawCurves.length){
@@ -6895,6 +6897,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
   if(previousSlug!==slug){state.treeAreas=[];state.forestEdgeDensity=DEFAULT_FOREST_EDGE_DENSITY;state.forestEdgeSpriteCount=0;forestPlacementCache=null;renderTreeAreaOverlays();updateTreeAreaPanel();syncForestEdgeDensityControl();}
   if(previousSlug!==slug){state.treeAreas=[];forestPlacementCache=null;renderTreeAreaOverlays();}
   state.slopeCurvesData=null;
+  state.slopeOptimizationData=null;
   rebuildPisteCenterlineSpatialIndex([]);
   renderSlopeAnalysisOverlays(null);
   currentClientSlug=slug;
@@ -7241,7 +7244,7 @@ async function collectClientManifest(slug){
     };
   });
   const editorSettings=await collectProjectEditorSettings();
-  return {schemaVersion:'1.0',clientId:slug,updatedAt:new Date().toISOString(),assets,editorSettings,overviewCameras:normalizeOverviewCameraMap(state.savedOverviewCameras),treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeDensity:normalizeForestEdgeDensity(state.forestEdgeDensity),skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),slopeAnalysis:state.slopeAnalysisData||undefined,slopeCurves:state.slopeCurvesData||undefined};
+  return {schemaVersion:'1.0',clientId:slug,updatedAt:new Date().toISOString(),assets,editorSettings,overviewCameras:normalizeOverviewCameraMap(state.savedOverviewCameras),treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeDensity:normalizeForestEdgeDensity(state.forestEdgeDensity),skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),slopeAnalysis:state.slopeAnalysisData||undefined,slopeCurves:state.slopeCurvesData||undefined,slopeOptimization:state.slopeOptimizationData||undefined};
 }
 
 async function exportAssetForClientPublish(asset){
