@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../app.v261.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../app.v267.js', import.meta.url), 'utf8');
 
 assert.ok(
   source.includes('function syncTreesVisibility()') &&
@@ -23,7 +23,7 @@ assert.ok(
 
 assert.ok(
   source.includes('syncTreesVisibility();\n  syncSafetyFenceModeVisibility();\n  applySlopeAnalysisLayerVisibility();') &&
-  source.includes('state.optimizeMode=false;\n    restoreStageOneGeometryOpacityOverrides();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
+  source.includes('state.optimizeMode=false;\n    restoreStageOneGeometryOpacityOverrides();\n    applyTerrainLook();\n    applyDesignLook();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
   'entering and leaving optimizer mode must apply and restore the temporary visibility overrides'
 );
 
@@ -34,3 +34,26 @@ assert.ok(
   source.includes(".catch(error=>{\n    console.warn('[Grade Optimizer] Stage 1 existing-fill mask unavailable; optimizer continues without it.',error);\n    return null;"),
   'a missing or invalid Stage 1 lookup must not stop optimizer geometry and label generation'
 );
+
+
+assert.ok(
+  source.includes('const effectiveOpacity=state.optimizeMode') &&
+  source.includes(':1;') &&
+  source.includes('material.opacity=effectiveOpacity'),
+  'Original Terrain must be fully opaque outside optimizer mode'
+);
+assert.ok(
+  source.includes('state.terrainLabelsGroup.visible=state.optimizeMode&&state.terrainLabelsVisible') &&
+  source.includes('state.designGroup.visible=state.optimizeMode&&state.designVisible') &&
+  source.includes('state.labelsGroup.visible=state.optimizeMode&&state.labelsVisible'),
+  'alignment labels, original soil elevations/slopes, new slope and segment grid must be optimizer-only'
+);
+const optimizerToggleStart=source.indexOf('async function setOptimizerOpen(open)');
+const optimizerToggleEnd=source.indexOf('optimizerToggleButton.addEventListener',optimizerToggleStart);
+const optimizerToggleSource=source.slice(optimizerToggleStart,optimizerToggleEnd);
+assert.ok(
+  optimizerToggleSource.includes('applyTerrainLook();') &&
+  optimizerToggleSource.includes('applyDesignLook();'),
+  'opening and closing the optimizer must immediately refresh its mode-scoped layers'
+);
+console.log('Optimizer-only terrain opacity and overlay visibility passed.');
