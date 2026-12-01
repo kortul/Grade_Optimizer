@@ -101,7 +101,7 @@ Extend the existing Grade Optimizer Maya Exporter (maya/grade_optimizer_exporter
 4. The exporter validates that branch ranges and current chair distribution reproduce Maya's authoritative chair counts before it writes anything. The current production report resolves to 26 / 28 / 32 / 28 (114 total).
 5. The three FBX files and client `scene.json` are staged as temporary files and replaced with rollback backups. Existing non-lift assets and manifest records are preserved.
 
-The top-level manifest schema now defines `skiLifts` and the `templateOnly` flag. The exporter reports Git changes but does not Commit / Push automatically. The browser's scene loader reads this block and uses the shared models for station clones and InstancedMesh support / chair batches.
+The top-level manifest schema now defines `skiLifts` and the `templateOnly` flag. The exporter reports Git changes but does not Commit / Push automatically. The browser's scene loader reads this block and uses the shared models for station clones and InstancedMesh support / chair batches. For Station, the exporter also records the source root node name and Maya unit scale; the browser resolves that node in the imported FBX hierarchy and computes each placement from its actual loaded matrix, preserving the template's pivot and root scale.
 
 Draft data shape (subject to the real diagnostic report):
 
