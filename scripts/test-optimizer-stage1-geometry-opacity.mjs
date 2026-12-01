@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../app.v270.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+assert.match(app, /stageOneGeometryOpacity:\s*0/, 'Queue 1 geometry opacity must default to 0%');
+assert.match(app, /function syncStageOneGeometryOpacityOverrides\(\)/, 'optimizer must build isolated material overrides for Stage 1');
+assert.match(app, /phase!=='stage_1'/, 'opacity must target only assets assigned to Stage 1');
+assert.match(app, /material\.opacity=\(Number\.isFinite\(original\.opacity\)\?original\.opacity:1\)\*opacity/, 'opacity must scale each source material opacity');
+assert.match(app, /material\.transparent=opacity<0\.999999\|\|!!original\.transparent/, 'transparent rendering must be enabled below 100%');
+assert.match(app, /material\.depthWrite=opacity<0\.999999\?false:original\.depthWrite/, 'transparent geometry must not write opaque depth');
+assert.match(app, /function restoreStageOneGeometryOpacityOverrides\(\)/, 'original geometry materials must be restorable');
+assert.match(app, /state\.optimizeMode = open;\s*syncStageOneShadowCasterOverrides\(\);\s*syncSlopeBoundaryPreviewVisibility\(\);\s*weatherSystem\.setCloudsVisible\(!open\);\s*weatherSystem\.setVolumetricsVisible\(!open\);\s*updateDaylight\(state\.dayTime\);\s*applyStageOneGeometryOpacity\(\);/, 'optimizer entry/exit must apply temporary weather overrides and restore opacity');
+assert.match(app, /stageOneGeometryOpacityInput\.addEventListener\('input'/, 'the legend slider must update opacity live');
+assert.match(app, /restoreStageOneGeometryOpacityOverrides\(\);\s*applyTerrainLook\(\);\s*applyDesignLook\(\);\s*syncTreesVisibility\(\);/, 'switching away from optimizer mode must restore materials and the overview presentation');
+
+assert.match(html, /id="stageOneGeometryOpacity"[^>]*value="0"/, 'legend slider must start at 0%');
+assert.match(html, /id="vStageOneGeometryOpacity">0%/, 'legend must display its default opacity of 0%');
+assert.match(html, /Геометрия Очередь 1/, 'Stage 1 legend row must use the Queue 1 label');
+for (const id of ['pLightOn', 'pLight', 'pSunRot', 'pShadow']) {
+  assert.doesNotMatch(html, new RegExp('id="' + id + '"'), id + ' control must be removed from the optimizer legend');
+}
+assert.match(html, /app\.v270\.js\?v=290/, 'index must load the new active browser module');
+
+console.log('Stage 1 optimizer geometry opacity passed.');
+
+assert.match(html, /#app\.optimizer-open #legend \.optimizer-legend-display\{display:block\}/, 'optimizer legend must expose its display toggles while Stage 1 geometry controls remain available');

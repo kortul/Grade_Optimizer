@@ -4167,50 +4167,9 @@ function pointInTri(q,a,b,c){
   return !(((d1<0)||(d2<0)||(d3<0))&&((d1>0)||(d2>0)||(d3>0)));
 }
 const unit=v=>{const l=Math.hypot(v[0],v[1]);return l<1e-12?[0,0]:[v[0]/l,v[1]/l];};
-class TriSampler{
-  constructor(verts,tris){
-    const xs=verts.map(v=>v[0]),zs=verts.map(v=>v[2]);
-    this.minx=Math.min(...xs);this.minz=Math.min(...zs);
-    let tot=0,cnt=0;
-    for(const t of tris.slice(0,3000)){
-      const A=verts[t[0]],B=verts[t[1]],C=verts[t[2]];
-      tot+=hyp(p2(A),p2(B))+hyp(p2(B),p2(C))+hyp(p2(C),p2(A));cnt+=3;
-    }
-    this.cell=Math.max(1e-3,2*(tot/Math.max(1,cnt)));
-    this.grid={};this.tri=[];
-    tris.forEach((t,ti)=>{
-      const A=verts[t[0]],B=verts[t[1]],C=verts[t[2]];
-      const den=(B[2]-C[2])*(A[0]-C[0])+(C[0]-B[0])*(A[2]-C[2]);
-      const inv=Math.abs(den)<1e-12?0:1/den;
-      this.tri.push([A[0],A[2],B[0],B[2],C[0],C[2],A[1],B[1],C[1],inv]);
-      if(inv===0)return;
-      const x0=Math.min(A[0],B[0],C[0]),x1=Math.max(A[0],B[0],C[0]);
-      const z0=Math.min(A[2],B[2],C[2]),z1=Math.max(A[2],B[2],C[2]);
-      for(let ix=Math.floor((x0-this.minx)/this.cell);ix<=Math.floor((x1-this.minx)/this.cell);ix++)
-        for(let iz=Math.floor((z0-this.minz)/this.cell);iz<=Math.floor((z1-this.minz)/this.cell);iz++){
-          const k=ix+','+iz;(this.grid[k]=this.grid[k]||[]).push(ti);
-        }
-    });
-  }
-  call(x,z){
-    const key=Math.floor((x-this.minx)/this.cell)+','+Math.floor((z-this.minz)/this.cell);
-    let best=null;
-    for(const ti of (this.grid[key]||[])){
-      const t=this.tri[ti];if(t[9]===0)continue;
-      const l1=((t[3]-t[5])*(x-t[4])+(t[2]-t[4])*(z-t[5]))*t[9];
-      const l2=((t[5]-t[1])*(x-t[4])+(t[0]-t[4])*(z-t[5]))*t[9];
-      const l3=1-l1-l2;
-      if(l1>=-1e-9&&l2>=-1e-9&&l3>=-1e-9){
-        const y=l1*t[6]+l2*t[7]+l3*t[8];
-        if(best===null||y>best)best=y;
-      }
-    }
-    return best;
-  }
-}
 class Engine{
-  constructor(verts,tris,sampler,P){
-    this.V=verts;this.T=tris;this.sampler=sampler;
+  constructor(verts,tris,P){
+    this.V=verts;this.T=tris;
     this._rcHit=0;this._rcMiss=0;this._triHit=0;
     this._cache=new Map();
     this.S=(x,z)=>{
@@ -4510,7 +4469,7 @@ class Engine{
         cands.push([best.off+sgn*so,best.cross,fill0,cut0]);
         if(cmax>0)cands.push([best.off,best.cross+sgn*sc,fill0,cut0]);
       }
-      for(const [o,c,f,cu] of cands){
+      for(let [o,c,f,cu] of cands){
         o=Math.max(-Roff*1.5,Math.min(Roff*1.5,o));
         c=Math.max(-cmax,Math.min(cmax,c));
         const r=this.evaluate(o,c,f,cu);
@@ -4575,7 +4534,6 @@ function rebuild(){
     }
   });
   dbg('Terrain: '+verts.length+' вершин, '+tris.length+' треугольников.');
-  const sampler=new TriSampler(verts,tris);
   const cv=state.curves;
   const P={
     spacing:5,core_cols:9,skirt_rings:6,march_step:1.0,min_skirt:2.0,max_skirt:60.0,
@@ -4588,7 +4546,7 @@ function rebuild(){
     fill_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang)),
     cut_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang))
   };
-  const eng=new Engine(verts,tris,sampler,P);
+  const eng=new Engine(verts,tris,P);
   let C=cv.centre.map(p=>[p[0],p[1],p[2]]);
   let L=alignDir(C,cv.left.map(p=>[p[0],p[1],p[2]]));
   let R=alignDir(C,cv.right.map(p=>[p[0],p[1],p[2]]));
@@ -4647,7 +4605,21 @@ function rebuild(){
   eng.makeRays(limitPoly);
   dbg('Лучей: '+eng.rays.length);
   const best=state.optimize===true?eng.optimize():eng.evaluate(state.off,state.cross/100,P.fill_n,P.cut_n);
-  const {Z,zl}=eng.design(state.off,state.cross/100);
+  const appliedOffset=state.optimize===true?best.off:state.off;
+  const appliedCross=state.optimize===true?best.cross:state.cross/100;
+  if(state.optimize===true){
+    state.off=best.off;
+    state.cross=best.cross*100;
+    const offsetInput=document.getElementById('pOff');
+    const crossInput=document.getElementById('pCross');
+    const offsetValue=document.getElementById('vOff');
+    const crossValue=document.getElementById('vCross');
+    if(offsetInput)offsetInput.value=String(state.off);
+    if(crossInput)crossInput.value=String(state.cross);
+    if(offsetValue)offsetValue.textContent=String(state.off);
+    if(crossValue)crossValue.textContent=state.cross.toFixed(3);
+  }
+  const {Z,zl}=eng.design(appliedOffset,appliedCross);
   const {d,zout}=eng.solveRays(zl,P.fill_n,P.cut_n);
   const n=eng.n,m=eng.m,S=P.skirt_rings;
 
@@ -4782,12 +4754,60 @@ function rebuild(){
     'Баланс: <b>'+(best.bal>=0?'+':'')+f(best.bal)+'</b> м³';
 }
 
+function slopeOptimizationNameKey(value){
+  return String(value||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+}
+function sliceSlopeCenterlineByFraction(points,startFraction,endFraction){
+  if(!Array.isArray(points)||points.length<2)throw new Error('В общей центральной линии должно быть минимум две точки.');
+  const start=Math.max(0,Math.min(1,Number(startFraction)));
+  const end=Math.max(0,Math.min(1,Number(endFraction)));
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end-start<1e-6){
+    throw new Error('У границ склона некорректный диапазон по общей центральной линии.');
+  }
+  const source=points.map(point=>[Number(point[0]),Number(point[1]),Number(point[2])]);
+  const distances=[0];
+  for(let i=1;i<source.length;i++){
+    const a=source[i-1],b=source[i];
+    distances.push(distances[i-1]+Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]));
+  }
+  const total=distances[distances.length-1];
+  if(!Number.isFinite(total)||total<=1e-6)throw new Error('Общая центральная линия имеет нулевую длину.');
+  const sampleAt=target=>{
+    const distance=target*total;
+    let lo=1,hi=distances.length-1;
+    while(lo<hi){
+      const mid=(lo+hi)>>1;
+      if(distances[mid]<distance)lo=mid+1;else hi=mid;
+    }
+    const index=Math.max(1,lo),a=source[index-1],b=source[index];
+    const span=distances[index]-distances[index-1];
+    const t=span>1e-9?(distance-distances[index-1])/span:0;
+    return a.map((value,axis)=>value+(b[axis]-value)*t);
+  };
+  const startDistance=start*total,endDistance=end*total;
+  const result=[sampleAt(start)];
+  for(let i=1;i<source.length-1;i++){
+    if(distances[i]>startDistance+1e-7&&distances[i]<endDistance-1e-7)result.push(source[i].slice());
+  }
+  result.push(sampleAt(end));
+  return result;
+}
+
 async function loadSlopeList(){
   let names=['A1'];
-  try{
-    const m=await loadJSON('./assets/slopes.json'+bust());
-    if(Array.isArray(m)&&m.length)names=m.map(String);
-  }catch(e){dbg('slopes.json не найден — использую A1');}
+  const manifestSlopes=Array.isArray(state.slopeOptimizationData?.slopes)
+    ?state.slopeOptimizationData.slopes.filter(item=>item&&typeof item==='object')
+    :[];
+  if(manifestSlopes.length){
+    names=manifestSlopes.map(item=>String(item.centerlineName||item.name||item.centerlineId||item.id||'').trim()).filter(Boolean);
+  }else{
+    try{
+      const m=await loadJSON('./assets/slopes.json'+bust());
+      if(Array.isArray(m)&&m.length)names=m.map(String);
+    }catch(e){dbg('slopes.json не найден — использую A1');}
+  }
+  names=[...new Set(names)];
+  if(!names.includes(state.slope))state.slope=names[0]||'A1';
   const list=document.getElementById('slopeList');
   list.innerHTML='';
   names.forEach(n=>{
@@ -4806,10 +4826,59 @@ async function loadSlopeList(){
 const loadingEl=document.getElementById('loading');
 const sceneLoadingEl=document.getElementById('sceneLoading');
 async function loadOptimizerData(id,isCurrent=()=>true){
+    const sharedCurves=Array.isArray(state.slopeCurvesData?.curves)?state.slopeCurvesData.curves:[];
+    const requestedKey=slopeOptimizationNameKey(id);
+    const centerMatches=sharedCurves.filter(curve=>
+      String(curve.id||'')===String(id)||
+      String(curve.name||'')===String(id)||
+      slopeOptimizationNameKey(curve.id)===requestedKey||
+      slopeOptimizationNameKey(curve.name)===requestedKey
+    );
+    if(centerMatches.length>1)throw new Error('Имя «'+id+'» соответствует нескольким центральным линиям.');
+    const centerline=centerMatches[0]||null;
+    const boundaryRecords=Array.isArray(state.slopeOptimizationData?.slopes)
+      ?state.slopeOptimizationData.slopes:[];
+    const boundaryMatches=centerline?boundaryRecords.filter(item=>
+      String(item.centerlineId||item.id||'')===String(centerline.id||'')||
+      slopeOptimizationNameKey(item.centerlineName||item.name)===slopeOptimizationNameKey(centerline.name)
+    ):[];
+    if(centerline&&boundaryMatches.length>1)throw new Error('Для центральной линии «'+id+'» найдено несколько наборов границ.');
+    const boundaries=boundaryMatches[0]||null;
+    if(centerline&&boundaries){
+      const range=boundaries.centerlineRange||{};
+      const centre=sliceSlopeCenterlineByFraction(
+        centerline.points,range.startFraction,range.endFraction
+      );
+      const left=boundaries.left?.points;
+      const right=boundaries.right?.points;
+      if(!Array.isArray(left)||left.length<2||!Array.isArray(right)||right.length<2){
+        throw new Error('Для '+id+' отсутствует полная пара открытых границ Left / Right.');
+      }
+      const limit=Array.isArray(boundaries.limit?.points)&&boundaries.limit.points.length>=4
+        ?boundaries.limit.points:null;
+      state.curves={centre,left,right,limit:limit||undefined};
+      if(!isCurrent())return;
+      dbg(
+        'Геометрия '+id+' загружена из общей сцены: полная центральная линия '+centerline.points.length+
+        ' точек, рабочий диапазон '+centre.length+' точек, Left '+left.length+', Right '+right.length+
+        (limit?' · Limit '+limit.length:' · без Limit, действует max_skirt')+'.'
+      );
+      const mayaEl=document.getElementById('mayaLabels');
+      mayaEl.textContent=
+        'Центральная линия: '+String(centerline.name||id)+' (общая, полная).\\n'+
+        'Рабочий диапазон: '+Number(range.startDistanceMeters||0).toFixed(1)+'–'+
+        Number(range.endDistanceMeters||0).toFixed(1)+' м.\\n'+
+        'Left / Right: '+left.length+' / '+right.length+' точек.\\n'+
+        'Внешняя Limit: '+(limit?'экспортирована':'не задана — переходы ограничены max_skirt')+'.';
+      return;
+    }
+    if(centerline&&!boundaries){
+      throw new Error('Для '+id+' найдена центральная линия, но ещё не экспортированы Left / Right.');
+    }
     const cv=await loadJSON('./assets/'+id+'.curves.json'+bust());
     if(!isCurrent())return;
     state.curves=cv;
-    dbg('Кривые загружены: centre '+(cv.centre||[]).length+', left '+(cv.left||[]).length+', right '+(cv.right||[]).length);
+    dbg('Загружены legacy-кривые: centre '+(cv.centre||[]).length+', left '+(cv.left||[]).length+', right '+(cv.right||[]).length);
     const mayaEl=document.getElementById('mayaLabels');
     mayaEl.textContent='Загрузка подписей Maya…';
     let mayaLoaded=false;
@@ -5056,13 +5125,12 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
   try{
     let root=null;
     let canonicalTerrain=null;
-    if(id==='A1'){
-      try{
-        canonicalTerrain=await loadCanonicalTerrainFbx(isCurrentLoad);
-      }catch(realTerrainError){
-        if(!isCurrentLoad())return;
-        dbg('Maya terrainShape недоступен — использую резервный A1.gltf: '+(realTerrainError?.message||realTerrainError));
-      }
+    // Every piste is optimized against the same canonical Original Terrain.
+    try{
+      canonicalTerrain=await loadCanonicalTerrainFbx(isCurrentLoad);
+    }catch(realTerrainError){
+      if(!isCurrentLoad())return;
+      dbg('Канонический Original Terrain недоступен — использую резервную модель склона '+id+'.gltf: '+(realTerrainError?.message||realTerrainError));
     }
     if(!isCurrentLoad())return;
     if(canonicalTerrain){
@@ -5234,6 +5302,13 @@ document.getElementById('apply').addEventListener('click',()=>{
     loadingEl.style.display='none';
   },30);
 });
+const optimizeCheckbox=document.getElementById('pOptimize');
+if(optimizeCheckbox){
+  optimizeCheckbox.checked=state.optimize===true;
+  optimizeCheckbox.addEventListener('change',()=>{
+    state.optimize=optimizeCheckbox.checked;
+  });
+}
 
 document.getElementById('pTerrain').addEventListener('change',e=>{
   state.terrainVisible=e.target.checked;applyTerrainLook();
@@ -5303,6 +5378,9 @@ document.getElementById('reset').addEventListener('click',()=>{
   localStorage.removeItem('ssgo_default_preset');
   const d={pAng:35,pProf:0,pCut:5,pOff:-0.75,pCross:0.264,pUsable:90,pEarth:0.03,pMaxFill:0,pOffR:3,pCrossMax:3};
   for(const k in d){const e=document.getElementById(k);if(e){e.value=d[k];e.dispatchEvent(new Event('input'));}}
+  state.optimize=false;
+  const optimizeCheckbox=document.getElementById('pOptimize');
+  if(optimizeCheckbox)optimizeCheckbox.checked=false;
 });
 
 
@@ -6963,6 +7041,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     const manifest=useBrowserBackup?localBackup.manifest:remoteManifest;
     const backupBuffers=useBrowserBackup?localBackup.assetBuffers:null;
     await buildSlopeAnalysisFromManifest(manifest);
+    await loadSlopeList();
     state.treeAreas=normalizeTreeAreas(manifest.treeAreas);
     state.forestEdgeDensity=normalizeForestEdgeDensity(manifest.forestEdgeDensity??DEFAULT_FOREST_EDGE_DENSITY);
     syncForestEdgeDensityControl();

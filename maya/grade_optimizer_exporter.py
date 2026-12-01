@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.9.8"
+VERSION = "0.9.9"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -2287,18 +2287,89 @@ def export_slope_centerlines(*_):
 # SLOPE OPTIMIZATION BOUNDARIES — separate from the shared centerline set
 # ============================================================================
 
-def _slope_boundary_side(curve):
-    """Resolve a boundary curve named Left / Right (optionally with Boundary suffix)."""
-    leaf = str(curve).rsplit("|", 1)[-1].rsplit(":", 1)[-1]
-    key = re.sub(r"[^a-z0-9]", "", leaf.lower())
-    if key in ("left", "leftboundary", "boundaryleft"):
-        return "left"
-    if key in ("right", "rightboundary", "boundaryright"):
-        return "right"
-    raise RuntimeError(
-        "В паре границ допустимы только кривые Left и Right "
-        "(можно Left_Boundary / Right_Boundary). Получено: %s" % leaf
+def _slope_boundary_label_parts(value):
+    """Parse either a plain side label or a combined SlopeName_Left/Right label."""
+    leaf = str(value or "").rsplit("|", 1)[-1].rsplit(":", 1)[-1].strip()
+    match = re.match(
+        r"^(.+?)[-_\s]+(left|right|limit)(?:[-_\s]+boundary)?(?:[-_\s]+grp)?$",
+        leaf,
+        re.IGNORECASE
     )
+    if match:
+        slope_name = match.group(1).strip(" _-")
+        side = match.group(2).lower()
+        return (slope_name or None), side
+
+    key = re.sub(r"[^a-z0-9]", "", leaf.lower())
+    if key in ("left", "leftboundary", "boundaryleft", "leftgrp"):
+        return None, "left"
+    if key in ("right", "rightboundary", "boundaryright", "rightgrp"):
+        return None, "right"
+    if key in ("limit", "outerlimit", "transitionlimit", "limitboundary", "limitgrp"):
+        return None, "limit"
+    return None, None
+
+
+def _is_slope_boundary_root_label(value):
+    """Ignore the shared boundary root and Maya working-scene wrappers as slope names."""
+    key = re.sub(r"[^a-z0-9]", "", str(value or "").rsplit(":", 1)[-1].lower())
+    return (
+        key in ("slopeoptimizationboundaries", "slopeoptimizationboundariesgrp")
+        or key.startswith("mayaworkingscene")
+    )
+
+
+def _slope_boundary_identity(curve):
+    """
+    Resolve (slope_name, side) from either supported Maya hierarchy.
+
+    New:    Slope_Optimization_Boundaries_GRP / A1_Left / curveShape
+    Also:   Slope_Optimization_Boundaries_GRP / A1_Left
+    Legacy: Slope_Optimization_Boundaries_GRP / A1 / Left
+
+    A combined SlopeName_Side label may be on the curve transform itself or
+    on any enclosing side group. Legacy bare Left/Right curves inherit the
+    nearest non-root slope group name.
+    """
+    parts = [part for part in str(curve or "").split("|") if part]
+    if not parts:
+        raise RuntimeError("Не удалось определить DAG path границы: %s" % curve)
+
+    slope_name, side = _slope_boundary_label_parts(parts[-1])
+    if slope_name and side:
+        return slope_name, side
+
+    ancestors = parts[:-1]
+    # Prefer an explicit combined label such as A1_Left on the curve's group.
+    for label in reversed(ancestors):
+        candidate_name, candidate_side = _slope_boundary_label_parts(label)
+        if candidate_name and candidate_side:
+            if side and side != candidate_side:
+                raise RuntimeError(
+                    "Имя кривой %s противоречит группе %s: стороны %s / %s."
+                    % (parts[-1], label, side, candidate_side)
+                )
+            return candidate_name, candidate_side
+
+    if side:
+        # Legacy layout: A1 / Left. Ignore the shared root and Maya wrapper.
+        slope_groups = [
+            label for label in ancestors
+            if not _is_slope_boundary_root_label(label)
+        ]
+        if slope_groups:
+            return slope_groups[0].rsplit(":", 1)[-1], side
+
+    raise RuntimeError(
+        "Не удалось определить склон и сторону для %s. Используй имя группы "
+        "A1_Left / A1_Right (или старую структуру A1 / Left / Right)."
+        % parts[-1]
+    )
+
+
+def _slope_boundary_side(curve):
+    """Backward-compatible side-only helper."""
+    return _slope_boundary_identity(curve)[1]
 
 
 def _project_slope_boundary_point_to_centerline(point, center_points):
@@ -2355,9 +2426,14 @@ def _slope_optimization_curve_record(curve, side, cached_record,
     selection = om2.MSelectionList()
     selection.add(shape)
     curve_fn = om2.MFnNurbsCurve(selection.getDagPath(0))
-    if curve_fn.form != om2.MFnNurbsCurve.kOpen:
+    if side == "limit" and curve_fn.form == om2.MFnNurbsCurve.kOpen:
         raise RuntimeError(
-            "%s должна быть открытой NURBS-кривой, а не замкнутой: %s"
+            "Limit должна быть замкнутой NURBS-кривой: %s"
+            % curve.rsplit("|", 1)[-1]
+        )
+    if side in ("left", "right") and curve_fn.form != om2.MFnNurbsCurve.kOpen:
+        raise RuntimeError(
+            "%s должна быть открытой NURBS-кривой: %s"
             % (side.capitalize(), curve.rsplit("|", 1)[-1])
         )
 
@@ -2428,19 +2504,24 @@ def refresh_slope_optimization_status(*_):
 
 def export_slope_optimization_boundaries(*_):
     """
-    Export selected per-slope Left/Right NURBS boundaries into slopeOptimization.
+    Export per-slope Left/Right corridor edges and an optional closed outer Limit.
 
-    Expected Outliner hierarchy:
+    Preferred Outliner hierarchy:
         Slope_Optimization_Boundaries_GRP
-            A1
-                Left
-                Right
-            A2
-                Left
-                Right
+            A1_Left
+                curveShape
+            A1_Right
+                curveShape
+            B1_Left
+                curveShape
+            B1_Right
+                curveShape
 
-    The group name must match an existing centerline name. Centerline data is
-    referenced by ID and remains untouched in manifest.slopeCurves.
+    A boundary may also be a curve transform named A1_Left / A1_Right.
+    The legacy A1 / Left / Right hierarchy remains supported.
+    Left / Right are required. Limit is optional and clips outward transition rays.
+    The slope prefix (A1 / B1) matches an existing full centerline; that
+    centerline is never copied.
     """
     try:
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
@@ -2465,21 +2546,24 @@ def export_slope_optimization_boundaries(*_):
 
         grouped = {}
         for curve in selected_curves:
-            parents = cmds.listRelatives(curve, parent=True, fullPath=True) or []
-            if not parents:
-                raise RuntimeError("У NURBS-кривой нет родительской группы: " + str(curve))
-            parent = parents[0]
-            side = _slope_boundary_side(curve)
-            group_record = grouped.setdefault(parent, {
-                "name": parent.rsplit("|", 1)[-1],
-                "curves": {}
+            slope_name, side = _slope_boundary_identity(curve)
+            group_record = grouped.setdefault(slope_name, {
+                "name": slope_name,
+                "curves": {},
+                "sourcePaths": []
             })
             if side in group_record["curves"]:
                 raise RuntimeError(
-                    "В группе %s найдено больше одной кривой %s."
-                    % (group_record["name"], side)
+                    "Для склона %s найдено больше одной кривой %s: %s и %s."
+                    % (
+                        slope_name,
+                        side,
+                        group_record["curves"][side],
+                        curve
+                    )
                 )
             group_record["curves"][side] = curve
+            group_record["sourcePaths"].append(str(curve))
 
         existing_payload = dict(manifest.get("slopeOptimization") or {})
         existing_slopes = [
@@ -2507,10 +2591,10 @@ def export_slope_optimization_boundaries(*_):
         ):
             group_name = group_record["name"]
             side_curves = group_record["curves"]
-            if set(side_curves.keys()) != {"left", "right"}:
+            if not {"left", "right"}.issubset(set(side_curves.keys())):
                 present = ", ".join(sorted(side_curves.keys())) or "нет"
                 raise RuntimeError(
-                    "Группа %s неполная: нужны обе кривые Left и Right. Сейчас: %s."
+                    "Группа %s неполная: обязательны Left и Right; Limit необязательна. Сейчас: %s."
                     % (group_name, present)
                 )
 
@@ -2557,6 +2641,21 @@ def export_slope_optimization_boundaries(*_):
                     reused_curves += 1
                 else:
                     exported_points += len(record.get("points") or [])
+
+            # A closed Limit is optional. Preserve an earlier one when only
+            # the Left / Right edges are selected during a later refresh.
+            limit_record = old_record.get("limit") if isinstance(old_record.get("limit"), dict) else None
+            if "limit" in side_curves:
+                limit_record, reused = _slope_optimization_curve_record(
+                    side_curves["limit"], "limit", limit_record,
+                    linear_unit, meters_per_unit
+                )
+                if len(limit_record.get("points") or []) < 4:
+                    raise RuntimeError("Limit для %s должна содержать минимум четыре точки." % group_name)
+                if reused:
+                    reused_curves += 1
+                else:
+                    exported_points += len(limit_record.get("points") or [])
 
             left_points = side_records["left"]["points"]
             right_points = side_records["right"]["points"]
@@ -2627,6 +2726,8 @@ def export_slope_optimization_boundaries(*_):
                 "left": side_records["left"],
                 "right": side_records["right"]
             }
+            if limit_record is not None:
+                boundary_record["limit"] = limit_record
             updated_by_centerline[centerline_id] = boundary_record
             report_rows.append(
                 "%s  ·  %.1f–%.1f м по центральной линии"
@@ -3941,21 +4042,22 @@ def show():
     cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
     cmds.text(
         label=(
-            "Экспортируй боковые границы для каждого склона отдельной парой. "
-            "Имя группы склона должно совпадать с именем его центральной линии."
+            "Экспортируй две открытые границы для каждого склона. Название стороны содержит имя склона: "
+            "A1_Left / A1_Right. Внешняя Limit — дополнительная и необязательная."
         ),
         align="left",
-        height=38,
+        height=42,
         wordWrap=True
     )
     cmds.text(
         label=(
-            "Outliner: Slope_Optimization_Boundaries_GRP → A1 → Left / Right. "
-            "В каждой группе склона нужны ровно две открытые NURBS-кривые: Left и Right. "
-            "Можно выделить корневую группу или одну/несколько групп склонов."
+            "Outliner: Slope_Optimization_Boundaries_GRP непосредственно содержит четыре NURBS-кривые "
+            "A1_Left / A1_Right / B1_Left / B1_Right. Отдельные группы для сторон не нужны — имя самой "
+            "кривой задаёт склон и сторону. Старая структура A1 → Left / Right тоже поддерживается. "
+            "Limit при первом тесте не создавай."
         ),
         align="left",
-        height=58,
+        height=74,
         wordWrap=True,
         font="smallPlainLabelFont"
     )
@@ -3977,7 +4079,7 @@ def show():
         label=(
             "Центральные линии не копируются и не обрезаются: экспорт записывает "
             "centerlineId и рассчитанный диапазон по исходной полной линии. "
-            "Если обе боковые кривые направлены против центральной, их точки будут "
+            "Без Limit движок ограничивает переходные лучи параметром max_skirt. Если обе боковые кривые направлены против центральной, их точки будут "
             "автоматически развёрнуты; если направления разные — экспорт остановится."
         ),
         align="left",

@@ -14,6 +14,7 @@ const entry = entryMatch[1].replace(/^\.\//, '');
 const entryPath = entry.split('?')[0];
 assert.match(entryPath, /^app\.v\d+\.js$/, 'index.html must activate a versioned application release');
 const entrySource = read(entryPath).toString('utf8');
+const precomputedSlopeBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json').toString('utf8'));
 assert.ok(entrySource.includes('TERRAIN_SNOW_TILE_METERS=120'), 'terrain snow texture must use a broad 120 m tile');
 assert.ok(entrySource.includes('gradeOptimizerTerrainTexture') && entrySource.includes('low-frequency-albedo-no-bump'), 'source terrain must avoid high-frequency bump mapping');
 assert.ok(entrySource.includes('THREE.LinearMipmapLinearFilter') && entrySource.includes('THREE.LinearFilter'), 'terrain snow albedo must use trilinear minification');
@@ -36,18 +37,20 @@ pass('Stage1 source FBX selection and geometry-group compaction are present');
 const renderPerformanceSource=read('render-performance.v1.js').toString('utf8');
 assert.ok(renderPerformanceSource.includes('performanceProfileActive ? profileMaximum : maximum')&&renderPerformanceSource.includes('frameIntervalsMs.length < 5'),'render performance helpers must cap skier resolution and reject undersampled rolling FPS');
 pass('skier viewport-resolution cap, rolling FPS sampling and scene draw diagnostics are present');
-const weatherV8Source=read('weather-system.v14.js').toString('utf8');
+const weatherActiveSource=read('weather-system.v16.js').toString('utf8');
 assert.ok(existsSync(resolve(root,'assets/cloud-atlas.v1.svg')),'AI cloud atlas asset is missing');
-assert.ok(weatherV8Source.includes('cloud-atlas.v1.svg')&&weatherV8Source.includes('cloudMaterials'),'AI cloud atlas is not used');
-assert.ok(weatherV8Source.includes('CLOUD_VOLUME_FRAGMENT_SHADER')&&weatherV8Source.includes('GROUND_FOG_FRAGMENT_SHADER')&&weatherV8Source.includes('setSceneReady(ready)'),'volumetric cloud/fog shaders are missing');
-assert.ok(weatherV8Source.includes('VOLUMETRIC_CLOUD_MIN_COVERAGE = 0.015')&&weatherV8Source.includes('shouldRenderVolumetricClouds(coverage, enabled = true)')&&weatherV8Source.includes('value > VOLUMETRIC_CLOUD_MIN_COVERAGE'),'light and partial cloud cover must retain the original volumetric cloud shader');
-assert.ok(weatherV8Source.includes('material.opacity=volumetrics?0.12+coverage*0.12:0.50+coverage*0.30')&&weatherV8Source.includes('this.sceneReady&&volumetrics&&coverage>0.015'),'cloud sprites and volumetric activation must match the original weather behavior');
-assert.ok(!weatherV8Source.includes('sin(dot(p, vec2(127.1, 311.7)))')&&!weatherV8Source.includes('for (int i = 0; i < 14; i++)'),'volumetric shaders must avoid expensive trigonometric hashes and 14-step fog loops');
-assert.ok(weatherV8Source.includes('shadowDensity')&&weatherV8Source.includes('uRayStrength'),'volumetric god-ray scattering or cloud self-shadowing is missing');
-assert.ok(weatherV8Source.includes('shadowA=mix(broad,detail,0.32)')&&weatherV8Source.includes('shadowB=mix(detail,erosion,0.46)')&&!weatherV8Source.includes('float shadowA=noise2('),'cloud self-shading must reuse existing noise samples and avoid two redundant procedural-noise lookups');
-assert.ok(weatherV8Source.includes('this.sunGlow.scale.set(1760, 1760, 1)')&&weatherV8Source.includes('this.sunGlow.scale.setScalar(1640+twilight*1240+(1-sunStrength)*160)'),'sun disc sprite must be exactly twice its previous size');
-assert.ok(weatherV8Source.includes('createNightSky()')&&weatherV8Source.includes('GO_StarField')&&weatherV8Source.includes('GO_Moon')&&weatherV8Source.includes('GO_WorldSkyDome')&&weatherV8Source.includes('new THREE.SphereGeometry(16000, 48, 32)')&&weatherV8Source.includes('this.skyTexture.mapping = THREE.UVMapping')&&weatherV8Source.includes('this.scene.add(this.moon)')&&weatherV8Source.includes('this.scene.add(this.stars)')&&weatherV8Source.includes('this.moon.position.copy(this.cameraPosition).addScaledVector(this.moonDirection,9180)'),'night sky must be a world-oriented sky shell with a time-driven world-space moon and star field');
-assert.ok(entrySource.includes('./weather-system.v14.js')&&entrySource.includes('setVolumetrics')&&entrySource.includes('weatherSystem.setSceneReady(false)')&&entrySource.includes('weatherSystem.setSceneReady(!!state.root)'),'app must import the volumetric weather system');
+assert.ok(weatherActiveSource.includes('cloud-atlas.v1.svg')&&weatherActiveSource.includes('cloudMaterials'),'AI cloud atlas is not used');
+assert.ok(weatherActiveSource.includes('CLOUD_VOLUME_FRAGMENT_SHADER')&&weatherActiveSource.includes('GROUND_FOG_FRAGMENT_SHADER')&&weatherActiveSource.includes('setSceneReady(ready)'),'volumetric cloud/fog shaders are missing');
+assert.ok(weatherActiveSource.includes('VOLUMETRIC_CLOUD_MIN_COVERAGE = 0.015')&&weatherActiveSource.includes('shouldRenderVolumetricClouds(coverage, enabled = true)')&&weatherActiveSource.includes('value > VOLUMETRIC_CLOUD_MIN_COVERAGE'),'light and partial cloud cover must retain the original volumetric cloud shader');
+assert.ok(weatherActiveSource.includes('material.opacity=volumetrics?0.12+coverage*0.12:0.50+coverage*0.30')&&weatherActiveSource.includes('this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&volumetrics&&coverage>0.015'),'cloud sprites and volumetric activation must match the original weather behavior');
+assert.ok(!weatherActiveSource.includes('sin(dot(p, vec2(127.1, 311.7)))')&&!weatherActiveSource.includes('for (int i = 0; i < 14; i++)'),'volumetric shaders must avoid expensive trigonometric hashes and 14-step fog loops');
+assert.ok(weatherActiveSource.includes('shadowDensity')&&weatherActiveSource.includes('uRayStrength'),'volumetric god-ray scattering or cloud self-shadowing is missing');
+assert.ok(weatherActiveSource.includes('shadowA=mix(broad,detail,0.32)')&&weatherActiveSource.includes('shadowB=mix(detail,erosion,0.46)')&&!weatherActiveSource.includes('float shadowA=noise2('),'cloud self-shading must reuse existing noise samples and avoid two redundant procedural-noise lookups');
+assert.ok(weatherActiveSource.includes('this.cloudsVisible = true')&&weatherActiveSource.includes('setCloudsVisible(visible)'), 'temporary cloud visibility override must be provided without resetting stored weather settings');
+assert.ok(weatherActiveSource.includes('setVolumetricsVisible(visible)')&&entrySource.includes('weatherSystem.setVolumetricsVisible(!open)'), 'optimizer must temporarily hide and restore volumetric effects without mutating weather settings');
+assert.ok(weatherActiveSource.includes('this.sunGlow.scale.set(1760, 1760, 1)')&&weatherActiveSource.includes('this.sunGlow.scale.setScalar(1640+twilight*1240+(1-sunStrength)*160)'),'sun disc sprite must be exactly twice its previous size');
+assert.ok(weatherActiveSource.includes('createNightSky()')&&weatherActiveSource.includes('GO_StarField')&&weatherActiveSource.includes('GO_Moon')&&weatherActiveSource.includes('GO_WorldSkyDome')&&weatherActiveSource.includes('new THREE.SphereGeometry(16000, 48, 32)')&&weatherActiveSource.includes('this.skyTexture.mapping = THREE.UVMapping')&&weatherActiveSource.includes('this.scene.add(this.moon)')&&weatherActiveSource.includes('this.scene.add(this.stars)')&&weatherActiveSource.includes('this.moon.position.copy(this.cameraPosition).addScaledVector(this.moonDirection,9180)'),'night sky must be a world-oriented sky shell with a time-driven world-space moon and star field');
+assert.ok(entrySource.includes('./weather-system.v16.js')&&entrySource.includes('setVolumetrics')&&entrySource.includes('weatherSystem.setSceneReady(false)')&&entrySource.includes('weatherSystem.setSceneReady(!!state.root)'),'app must import the volumetric weather system');
 assert.ok(html.includes('id="weatherVolumetrics"')&&html.includes('id="sceneVolumetrics"'),'volumetric toggle UI is missing');
 assert.ok(html.includes('id="timeOfDay" type="range" min="0" max="24"'),'time slider must span 24 hours');
 pass('AI cloud atlas, volume shaders, god rays, stars, moon, 24h time and toggle UI are present');
@@ -79,7 +82,7 @@ pass('startup camera/workspace readiness barrier and menu-aware slope-label visi
 assert.ok(entrySource.includes("labelRenderer.domElement.className='slope-label-renderer'"),'CSS2D slope labels must use a dedicated renderer class');
 assert.ok(!entrySource.includes('slopeAnalysisOcclusionRaycaster')&&!entrySource.includes('function updateSlopeAnalysisLabelOcclusion('),'slope-label update must not raycast every visible CSS2D label against full terrain meshes');
 assert.ok(entrySource.includes('function updateSlopeAnalysisAngleLabelVisibility(force=false){')&&entrySource.includes('forEachSlopeAngleSpatialCandidate(slopeAnalysisAngleLabelIndex'),'angle labels must retain the spatial-index distance culling from the fast v198 path');
-assert.ok(!entrySource.includes('const SLOPE_LABEL_MENU_CLASSES=')&&entrySource.includes("const hidden=state.mode==='skier'||appRoot.classList.contains('skier-mode')")&&entrySource.includes('queueMicrotask(syncSlopeAnalysisLabelRendererVisibility)'),'opening menus must not globally hide slope labels; skier mode still hides them');
+assert.ok(!entrySource.includes('const SLOPE_LABEL_MENU_CLASSES=')&&entrySource.includes("const hidden=state.optimizeMode||state.mode==='skier'||appRoot.classList.contains('skier-mode')")&&entrySource.includes('root.visible=(overview||rideMode)&&!state.optimizeMode')&&entrySource.includes('queueMicrotask(syncSlopeAnalysisLabelRendererVisibility)'),'optimizer and skier modes must auto-hide slope analysis geometry and CSS2D angle/name labels');
 assert.ok(!entrySource.includes("labelRenderer.domElement.style.display='';")&&!entrySource.includes("labelRenderer.domElement.style.display='none';"),'mode changes must not bypass centralized label-layer visibility');
 assert.ok(html.includes('#view > .slope-label-renderer{z-index:4;pointer-events:none}')&&html.includes('#app.skier-mode #view > .slope-label-renderer{display:none!important}'),'CSS2D labels must stay below menus and hide only in skier mode');
 for(const menuClass of ['optimizer-open','editor-open','weather-open','slope-layers-open','material-library-open']){
@@ -89,6 +92,17 @@ assert.ok(html.includes(entryPath)&&!html.includes('app.v209.js'),'HTML must act
 pass('fast spatial-index slope-label culling and menu-safe label visibility are present');
 const fenceSelectorSource=read('safety-fences.v9.js').toString('utf8');
 assert.ok(fenceSelectorSource.includes("new Set(['A','B','C','G','U','T','H'])"),'safety-fence selector must include the C piste group');
+assert.deepEqual(precomputedSlopeBoundaries.slopes.map(item=>item.centerlineName).sort(),['A1','B1'],'published optimizer sidecar must contain precomputed A1 and B1 only');
+assert.equal(precomputedSlopeBoundaries.clientId,'alpine-resort','static optimizer sidecar must belong to the alpine-resort client');
+assert.equal(precomputedSlopeBoundaries.units,'meters','static optimizer coordinates must use metres');
+assert.equal(precomputedSlopeBoundaries.coordinateFrame,'project-world','static optimizer coordinates must use the published project world frame');
+assert.ok(precomputedSlopeBoundaries.slopes.every(item=>
+  [...item.left.points,...item.right.points].every(point=>
+    Array.isArray(point)&&point.length===3&&point.every(value=>Number.isFinite(value))
+  )
+),'every precomputed Left / Right coordinate must be a finite project-world XYZ point');
+assert.ok(precomputedSlopeBoundaries.slopes.every(item=>item.left?.points?.length>=200&&item.right?.points?.length>=200&&item.boundaryGeneration?.method==='precomputed-stage1-centreline-ownership-with-component-override'),'A1/B1 static sidecar must contain full measured Left / Right boundary point arrays');
+assert.ok(entrySource.includes("loadJSON('./clients/'+currentClientSlug+'/slope-optimization.json'+bust())")&&entrySource.includes('state.slopeOptimizationData=optimizationData;')&&entrySource.includes('GO_Precomputed_Slope_Boundaries_')&&!entrySource.includes('generateOptimizerSlopeBoundaries'),'main optimizer must load and draw static boundary coordinates without rescanning Stage1 in the browser');
 assert.ok(entrySource.includes('function getSafetyFenceCenterlineRecords()')&&entrySource.includes('selectPisteSafetyFenceCurves')&&entrySource.includes('./safety-fences.v9.js?v=10'),'safety fences must use all A/B/C/G/U/T/H piste centerlines and the Stage1 surface sampler');
 assert.ok(entrySource.includes('isPreferredStageOneSkierSlopeAsset(asset)')&&entrySource.includes('state.safetyFenceAnalysisFootprint=null')&&entrySource.includes('curve.points.length>=2'),'fence source selection must use Stage1 plus valid named A/B/C/G/U/T/H piste centerlines, not arbitrary slope meshes');
 assert.ok(entrySource.includes('schedulePisteSafetyFenceBuild()')&&entrySource.includes('findCenterlineSafetyFencePlacements')&&entrySource.includes("for(const kind of ['slopes','angled'])"),'A/B/C/G/U/T/H piste safety fences must be traced against Stage1 material surfaces');
@@ -134,7 +148,7 @@ assert.ok(entrySource.includes('async function loadCanonicalTerrainFbx('), 'cano
 assert.ok(entrySource.includes("'./assets/real-terrain.json'+bust()") && entrySource.includes("'./assets/real-terrain.fbx'+bust()"), 'runtime must load the canonical terrain JSON / FBX pair');
 assert.ok(entrySource.includes("cm:0.01") && entrySource.includes('root.scale.multiplyScalar(metersPerUnit)'), 'Maya centimetres must be converted to runtime metres');
 assert.ok(entrySource.includes('setTerrainSnowMaterial(canonicalTerrain.terrainMesh,canonicalTerrain.metersPerUnit)'), 'snow texture UVs must account for Maya source units');
-assert.ok(entrySource.includes("if(id==='A1')") && entrySource.includes("использую резервный A1.gltf"), 'real terrain must be preferred for the primary slope while preserving A1 fallback');
+assert.ok(entrySource.includes('// Every piste is optimized against the same canonical Original Terrain.') && entrySource.includes('canonicalTerrain=await loadCanonicalTerrainFbx(isCurrentLoad)') && entrySource.includes("loadGLTF('./assets/'+id+'.gltf'+bust())"), 'every slope must use the shared canonical Original Terrain, with its own GLTF only as a fallback');
 assert.ok(entrySource.includes('expectedNames.some(expected=>names.some(name=>name===expected))'), 'FBX loader must resolve terrainShape by its manifest name');
 pass('canonical Maya terrainShape FBX loading, units, UV scale and A1 fallback are present');
 assert.ok(entrySource.includes('function restoreCadBridgeWorkingCoordinates('), 'CAD Bridge working-world restoration helper is missing');
@@ -279,7 +293,7 @@ pass('all static DOM lookups resolve (' + new Set(staticDomRefs).size + ')');
 
 const localImports = [...entrySource.matchAll(/from\s+["'](\.[^"']+)["']/g)]
   .map(m => m[1].split(/[?#]/, 1)[0]);
-assert.ok(entrySource.includes('weather-system.v14.js'), 'active app must use the optimised atmospheric weather engine');
+assert.ok(entrySource.includes('weather-system.v16.js'), 'active app must use the optimised atmospheric weather engine');
 const mayaExporterSource = read('maya/grade_optimizer_exporter.py').toString('utf8');
 assert.ok(mayaExporterSource.includes('def _inspect_git_worktree(repo):')&&mayaExporterSource.includes('"--show-toplevel"'), 'Maya exporter must verify the selected Git working tree');
 assert.ok(
@@ -305,7 +319,7 @@ assert.ok(entrySource.includes("const FORCE_REMOTE_PROJECT=WORKSPACE_QUERY.get('
 assert.ok(entrySource.includes('if(!FORCE_REMOTE_PROJECT)') && entrySource.includes('Локальный черновик браузера оставлен без изменений.'), 'forced GitHub load must preserve unsynced browser backup');
 assert.ok(entrySource.includes('const geometryBounds=new THREE.Box3().setFromObject(root)') && entrySource.includes('if(!visibleMeshCount)'), 'FBX loader must validate actual nonempty and visible geometry');
 pass('published project bypass and imported FBX geometry diagnostics are present');
-const weatherSource = read('weather-system.v14.js').toString('utf8');
+const weatherSource = read('weather-system.v16.js').toString('utf8');
 assert.ok(weatherSource.includes("this.cameraWeatherRig = new THREE.Group()"), 'weather camera-follow scene root missing');
 assert.ok(weatherSource.includes('this.scene.add(this.cameraWeatherRig)'), 'camera-follow weather layer must belong to the renderable scene graph');
 assert.ok(weatherSource.includes('this.cameraWeatherRig.add(this.snow)')&&weatherSource.includes('this.cameraWeatherRig.add(this.streaks)'), 'snow and wind streaks must be children of the renderable camera-follow root');
@@ -318,7 +332,7 @@ for (const preset of ['clear','light','snow','blizzard']) {
   assert.ok(html.includes('data-weather-preset="' + preset + '"'), 'weather preset button missing from UI: ' + preset);
 }
 assert.equal((html.match(/data-weather-preset=/g)||[]).length,4,'Weather UI must expose exactly four presets');
-assert.ok(html.includes('id="weatherSunIntensity"')&&entrySource.includes('weatherSunIntensityInput.addEventListener')&&entrySource.includes('sunPower:sunEnabled?sunIntensityScale:0'), 'weather tab must control the solar disk and direct sunlight');
+assert.ok(html.includes('id="weatherSunIntensity"')&&entrySource.includes('weatherSunIntensityInput.addEventListener')&&entrySource.includes('sunPower:effectiveSunEnabled?effectiveSunIntensityScale:0'), 'weather tab must control the solar disk and direct sunlight');
 assert.ok(entrySource.includes('function applyModeWeatherDefault(){')&&!entrySource.includes("snowfall:mode==='overview'?0:0.16"), 'switching modes must preserve selected weather');
 assert.ok(entrySource.includes('weatherPresetButtons.forEach(button =>')&&entrySource.includes('applyWeatherPreset(button.dataset.weatherPreset)'), 'weather preset buttons must apply the selected runtime preset');
 assert.ok(weatherSource.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"), 'ground fog must default to OFF');
@@ -763,12 +777,27 @@ pass('browser backup and direct local repository auto-sync are present');
 
 const mayaExporter = read('maya/grade_optimizer_exporter.py').toString('utf8');
 const mayaPlugin = read('maya/plug-ins/grade_optimizer.py').toString('utf8');
-assert.ok(mayaExporter.includes('VERSION = "0.9.8"'), 'Maya scene-asset exporter version must be 0.9.8');
+assert.ok(mayaExporter.includes('VERSION = "0.9.9"'), 'Maya scene-asset exporter version must be 0.9.9');
 assert.ok(mayaExporter.includes('def export_slope_centerlines(*_):') && mayaExporter.includes('def _sample_slope_curve_points(') && mayaExporter.includes('manifest["slopeCurves"]'), 'Maya raw centerline geometry export is missing');
 assert.ok(mayaExporter.includes('def export_slope_optimization_boundaries(*_):') && mayaExporter.includes('manifest["slopeOptimization"]') && mayaExporter.includes('"centerlineId": centerline_id'), 'Maya side-boundary export / full centerline reference is missing');
 assert.ok(mayaExporter.includes('WINDOW + "_slope_optimization_frame"') && mayaExporter.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya slope optimization boundary UI section is missing');
 assert.ok(entrySource.includes('function renderSlopeAnalysisOverlays(') && entrySource.includes('function applySlopeAnalysisLayerVisibility('), 'overview slope-analysis overlay renderer / layer visibility is missing');
 assert.ok(entrySource.includes('function analyzeSlopeCenterline(') && entrySource.includes('SLOPE_ANALYSIS_INTERVAL_METERS = 20.0'), 'browser-side 20 m centerline analyzer is missing');
+assert.ok(!entrySource.includes('class TriSampler{') && !entrySource.includes('new TriSampler(') &&
+  !entrySource.includes('const verts=[],tris=[];') &&
+  entrySource.includes('const eng=new Engine(P,terrainUp,slopeOptimizerStageOneSurfaceLookup);') &&
+  entrySource.includes('sampleTerrainHeight(slopeOptimizerHeightLookup,x,z)') &&
+  entrySource.includes('sampleStageOneLookupHeight(') &&
+  entrySource.includes('this.stageOneSurface,x,z,sampleStageOneSurfaceHeight') &&
+  entrySource.includes('await ensureSlopeOptimizerHeightLookup()') &&
+  entrySource.includes('await ensureSlopeOptimizerStageOneSurfaceLookup()') &&
+  entrySource.includes('this.coreEarthworkWeights'),
+  'slope optimizer must use reusable Original Terrain and Stage 1 surface indexes instead of copying full geometry and raycasting every sample');
+assert.ok(entrySource.includes('function sliceSlopeCenterlineByFraction(') && entrySource.includes('state.slopeCurvesData?.curves') && entrySource.includes('state.slopeOptimizationData?.slopes'), 'slope optimizer must use shared full centerlines and per-slope exported boundaries from the client manifest');
+assert.ok(entrySource.includes('Every piste is optimized against the same canonical Original Terrain.') && entrySource.includes('canonicalTerrain=await loadCanonicalTerrainFbx(isCurrentLoad)'), 'all slope IDs must load the same canonical Original Terrain');
+assert.ok(entrySource.includes('const appliedOffset=state.optimize===true?best.off:state.off;') && entrySource.includes('eng.design(appliedOffset,appliedCross)'), 'automatic balance optimization must generate the 3D surface using its best offset and crossfall');
+assert.ok(entrySource.includes('for(let [o,c,f,cu] of cands){') && !entrySource.includes('for(const [o,c,f,cu] of cands){'), 'optimizer refinement candidates must use mutable bindings for clamped offset and crossfall values');
+assert.ok(entrySource.includes("getElementById('pOptimize')") && html.includes('id="pOptimize"'), 'optimizer automatic balance control must be connected to the engine');
 assert.ok(entrySource.includes('Math.atan2(vertical,horizontal)') && entrySource.includes('SLOPE_ANALYSIS_ANGLE_LIMITS'), 'browser-side section grade calculation / difficulty thresholds are missing');
 assert.ok(entrySource.includes('function classifySlopeAnalysisRoute(') && entrySource.includes('harderShare<=SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT+1e-9') && entrySource.includes('const SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT = 20.0;'), 'browser-side route classification must sum all harder-category shares against the 20% upgrade allowance');
 assert.ok(entrySource.includes('indexedDB.open(\'grade-optimizer-slope-analysis\',1)') && entrySource.includes('curve.sourceDigest'), 'unchanged curve analysis must be cached persistently by Maya geometry digest');
@@ -787,7 +816,7 @@ assert.ok(html.includes('font-size:15px') && html.includes('id="slopeLayerAngleD
 assert.ok(entrySource.includes('const clampSlopeDistance=(value,fallback=790)=>') && entrySource.includes('clampSlopeDistance(savedSlopeLayerSettings?.angleDistanceMeters,790)') && entrySource.includes('Math.max(0,Math.min(1500,Number(state.slopeAnalysisAngleMaxDistanceMeters)||0))'), 'camera distance clamp must preserve saved settings, default to 790 m and allow the full 1500 m range');
 assert.ok(entrySource.includes('const SLOPE_ANALYSIS_LINE_WIDTH_PX = 4.54;') && entrySource.includes('green: 0x0b733a') && entrySource.includes('blue: 0x286bd6') && entrySource.includes('red: 0xe54848') && entrySource.includes('black: 0x2a2e34'), 'difficulty lines must use the current 4.54 px width and separate muted shades');
 assert.ok(entrySource.includes('slopeAnalysis:state.slopeAnalysisData||undefined') && entrySource.includes('slopeCurves:state.slopeCurvesData||undefined'), 'derived analysis and raw Maya centerlines must survive client manifest autosave');
-assert.ok(entrySource.includes('state.slopeOptimizationData=manifest?.slopeOptimization||null;') && entrySource.includes('slopeOptimization:state.slopeOptimizationData||undefined'), 'slope optimization boundaries must survive client manifest load and autosave');
+assert.ok(entrySource.includes('manifest?.slopeOptimization||null')&&entrySource.includes('state.slopeOptimizationData=optimizationData;')&&entrySource.includes('slopeOptimization:state.slopeOptimizationData||undefined'),'slope optimization boundaries must survive either manifest or static-sidecar load and client autosave');
 assert.ok(html.includes('id="slopeLayersToggle"') && html.includes('id="slopeLayer_angles"') && html.includes('id="slopeLayer_difficulty"') && html.includes('id="slopeLayer_names"'), 'three slope-analysis layer controls are missing');
 assert.ok(entrySource.includes('object.visible=layerVisible')&&entrySource.includes("object.element.style.display=layerVisible?'':'none'"),'slope-name CSS2D labels must hide and reappear with their layer checkbox');
 assert.ok(entrySource.includes('function syncSlopeLayersPanelPosition()')&&entrySource.includes('const visible=!!open;')&&entrySource.includes('new ResizeObserver(syncSlopeLayersPanelPosition)'),'slope layer panel must remain available in every mode and position itself below the responsive toolbar');
@@ -1097,13 +1126,13 @@ pass('scene manifest parses');
 
 // Atmospheric release v7 regression checks.
 
-assert.ok(weatherV8Source.includes('aColor')&&weatherV8Source.includes('GO_StarField'),'night sky must include the updated star field');
-assert.ok(weatherV8Source.includes('azimuthDelta>0.045')&&weatherV8Source.includes('globalCompositeOperation=\'screen\''),'sky must include wrapped, directional atmospheric scattering');
-assert.ok(weatherV8Source.includes('cloudFbm')&&weatherV8Source.includes('cirrusLayer')&&weatherV8Source.includes('for(int i=0;i<6;i++)'),'cloud shader must retain layered detail with the reduced integration sample count');
+assert.ok(weatherActiveSource.includes('aColor')&&weatherActiveSource.includes('GO_StarField'),'night sky must include the updated star field');
+assert.ok(weatherActiveSource.includes('azimuthDelta>0.045')&&weatherActiveSource.includes('globalCompositeOperation=\'screen\''),'sky must include wrapped, directional atmospheric scattering');
+assert.ok(weatherActiveSource.includes('cloudFbm')&&weatherActiveSource.includes('cirrusLayer')&&weatherActiveSource.includes('for(int i=0;i<6;i++)'),'cloud shader must retain layered detail with the reduced integration sample count');
 pass('v7 sky atmosphere, cloud layers and night-sky regression checks');
 
-assert.ok(weatherV8Source.includes('InstancedBufferGeometry')&&weatherV8Source.includes('uFallSpeed')&&weatherV8Source.includes('uLateralSpeed'),'snow particle motion must be vertex-shader driven');
-assert.ok(!weatherV8Source.includes('this.snow.instanceMatrix.needsUpdate'),'snow must not upload per-instance matrices every frame');
+assert.ok(weatherActiveSource.includes('InstancedBufferGeometry')&&weatherActiveSource.includes('uFallSpeed')&&weatherActiveSource.includes('uLateralSpeed'),'snow particle motion must be vertex-shader driven');
+assert.ok(!weatherActiveSource.includes('this.snow.instanceMatrix.needsUpdate'),'snow must not upload per-instance matrices every frame');
 pass('GPU-animated snowfall regression checks');
 
 // Isolated WebGPU atmosphere lab: keep the production renderer entrypoint untouched.
@@ -1419,7 +1448,7 @@ assert.ok(multiplayerClientSource.includes('const MAX_VISIBLE_MARKERS = 40')&&mu
 assert.ok(multiplayerClientSource.includes('applyMarkerSnapshot(inputMarkers,ackOwnerId=')&&multiplayerClientSource.includes('pendingMarkerChanges')&&multiplayerClientSource.includes('this.markerSyncPending=false')&&!multiplayerClientSource.includes('for(const marker of this.ownedMarkers.values())this.upsertMarker'),'server snapshots must be authoritative and stale cached flags must not be replayed');
 assert.ok(multiplayerClientSource.includes("t:'marker-sync',revision,markers")&&multiplayerClientSource.includes('clearOwnedMarkers()')&&multiplayerClientSource.includes('removeOwnedMarker(id)')&&multiplayerClientSource.includes("t:'marker-clear'"),'shared flag add/remove/clear must be versioned and synchronized');
 assert.ok(multiplayerClientSource.includes('publishMeasurement(points,id)')&&multiplayerClientSource.includes('flushMeasurementSync()')&&multiplayerClientSource.includes("msg.t==='measure-ack'")&&multiplayerClientSource.includes('measurementClearPending'),'shared ruler measurement must retry on reconnect and clear with a server acknowledgement');
-assert.ok(multiplayerClientSource.includes('const SEND_INTERVAL_MS = 33')&&multiplayerClientSource.includes('MAX_OUTGOING_BUFFERED_BYTES')&&multiplayerClientSource.includes('socket.bufferedAmount')&&multiplayerClientSource.includes('droppedQueuedStates'),'client movement transport must run at 30 Hz and drop stale queued frames under backpressure');
+assert.ok(multiplayerClientSource.includes('const SEND_INTERVAL_MS = 40')&&multiplayerClientSource.includes('MAX_OUTGOING_BUFFERED_BYTES')&&multiplayerClientSource.includes('socket.bufferedAmount')&&multiplayerClientSource.includes('droppedQueuedStates'),'client movement transport must run at 25 Hz and drop stale queued frames under backpressure');
 assert.ok(multiplayerClientSource.includes('remote.lastSequence')&&multiplayerClientSource.includes('lastSequence:0'),'out-of-order state snapshots must not overwrite newer remote movement');
 assert.ok(multiplayerClientSource.includes('sprite.scale.set(6.5,1.44,1)'),'remote player nameplate must be twice its previous size');
 assert.ok(multiplayerClientSource.includes('root.scale.setScalar(7)'),'double-click shared flags must render at seven times their previous size');

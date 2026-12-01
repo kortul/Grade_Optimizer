@@ -21,7 +21,7 @@ input[type=number]{width:100%;padding:6px;border:1px solid #444;border-radius:4p
 .val{float:right;color:#7fd;font-weight:bold}
 button{width:100%;padding:12px;margin-top:8px;border:0;border-radius:6px;background:#2ea36a;color:#fff;font-size:15px;font-weight:bold;cursor:pointer}
 button.secondary{background:#3a3a44}
-#stats{font-size:13px;line-height:1.7}#debug,#mayaLabels,#labels{font-size:11px;line-height:1.5;color:#aab;white-space:pre-wrap;font-family:monospace;max-height:220px;overflow-y:auto}
+#stats{font-size:13px;line-height:1.7}#stats .stats-section+.stats-section{margin-top:10px;padding-top:9px;border-top:1px solid rgba(190,213,235,.14)}#debug,#mayaLabels,#labels{font-size:11px;line-height:1.5;color:#aab;white-space:pre-wrap;font-family:monospace;max-height:220px;overflow-y:auto}
 .slope-btn{display:block;width:100%;margin:4px 0;padding:10px;background:#2e2e38;color:#eee;border:1px solid #444;border-radius:6px;cursor:pointer;text-align:left;font-size:14px}
 .slope-btn.active{background:#2ea36a;border-color:#2ea36a}.chk{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px}
 .hint{font-size:11px;color:#889;margin-top:6px}details{background:#26262e;border-radius:8px;padding:10px 12px;margin-bottom:12px}
@@ -195,7 +195,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 #sceneBar{position:absolute;z-index:20;left:60px;right:14px;top:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px;pointer-events:none}
 #sceneBar .sceneMode{min-width:0;max-width:100%;flex-wrap:wrap}
 #sceneBar .dayCycle{justify-self:end;white-space:nowrap;min-width:max-content}
-#app.optimizer-open #legend,#app.editor-open #legend{display:none}
+#app.editor-open #legend{display:none}
 #sceneEditorPanel{z-index:14;top:72px;bottom:12px;width:min(420px,calc(100% - 24px))}
 #sceneEditorPanel select{min-width:0}
 #sceneEditorPanel .editor-row>div,#sceneEditorPanel .editor-split>div{min-width:0}
@@ -233,7 +233,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 #sceneEditorPanel{left:auto;right:12px;width:min(390px,calc(100% - 24px))}
 #app.editor-open #sceneEditorPanel{display:block}
 #app.skier-mode #sceneHierarchyPanel,#app.skier-mode #sceneEditorPanel{display:none}
-#app.editor-open #legend,#app.optimizer-open #legend{display:none}
+#app.editor-open #legend{display:none}
 .hierarchy-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 1px 9px;border-bottom:1px solid rgba(255,255,255,.1)}
 .hierarchy-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .hierarchy-title strong{font-size:12px;letter-spacing:1.2px;color:#c9dced}
@@ -720,7 +720,22 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 
 /* v0.83 — top-right scene controls belong only to slope optimization */
 #legend{display:none!important}
-#app.optimizer-open:not(.editor-open):not(.skier-mode):not(.drone-mode) #legend{display:flex!important}
+#app.optimizer-open:not(.editor-open):not(.skier-mode):not(.drone-mode) #legend{display:flex!important;flex-direction:column;align-items:stretch;width:min(340px,calc(100vw - 24px));gap:2px}
+#legend .ctl{justify-content:space-between;min-width:0;white-space:nowrap}
+#legend .ctl span:first-child{min-width:0;flex:1}
+#legend .ctl input[type=range]{flex:0 0 86px;min-width:72px;accent-color:#7fc8ed}
+#legend .ctl span:last-child{width:34px;text-align:right;font-variant-numeric:tabular-nums}
+#legend{max-height:min(78vh,680px);overflow-y:auto;overscroll-behavior:contain}
+#legend .optimizer-legend-display{display:none;margin-top:7px;padding-top:8px;border-top:1px solid rgba(190,213,235,.16);pointer-events:auto}
+#app.optimizer-open #legend .optimizer-legend-display{display:block}
+#legend .optimizer-legend-heading{margin:0 0 5px;color:#a8c3d9;font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+#legend .legend-check{display:flex;align-items:flex-start;gap:7px;margin:6px 0;line-height:1.35;white-space:normal;cursor:pointer;pointer-events:auto}
+#legend .legend-check input[type=checkbox]{flex:0 0 auto;margin:2px 0 0;accent-color:#65c99b;pointer-events:auto}
+#legend .legend-check span{flex:1;min-width:0}
+#legend .sun-rotation-control input[type=range]{flex:1 1 112px;width:auto;min-width:88px}
+#legend .optimizer-legend-sun-strength{display:flex;justify-content:space-between;gap:10px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(190,213,235,.10);color:#a8c3d9;font-size:11px}
+#legend .optimizer-legend-sun-strength strong{color:#f4d28b;font-variant-numeric:tabular-nums}
+@media(max-width:620px){#legend{max-height:calc(100vh - 196px)}}
 /* v0.88 — aerodynamic tuck camera and peripheral snow-wind streaks */
 #skiWindFx{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .24s ease}
 #app.skier-mode.tuck-mode #skiWindFx{opacity:var(--ski-wind-opacity,.28)}
@@ -1083,27 +1098,27 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   .skier-spawn-instructions{font-size:9px}
 }
 </style>
+
 </head>
 <body>
 <div id="app"><div id="panel">
 <h1>Оптимизация по общему балансу грунта</h1>
 <div class="group"><h2>Склон</h2><div id="slopeList"></div></div>
+<div class="group"><h2>Расчёт</h2><div id="stats">Загрузка…</div></div>
 <div class="group"><h2>Основные настройки</h2>
-<label>Сглаживание центрального профиля <span class="val" id="vProf">0</span></label><input type="range" id="pProf" min="0" max="10" step="1" value="0"/>
+<label>Сглаживание центрального профиля <span class="val" id="vProf">1</span></label><input type="range" id="pProf" min="0" max="10" step="1" value="1"/>
 <label>Угол откоса, ° <span class="val" id="vAng">35°</span></label><input type="range" id="pAng" min="5" max="60" step="0.5" value="35"/>
-<label>Макс. глубина срезки, м <span class="val" id="vCut">5.0</span></label><input type="range" id="pCut" min="0" max="10" step="0.5" value="5"/>
+<label>Макс. глубина срезки, м <span class="val" id="vCut">8.0</span></label><input type="range" id="pCut" min="0" max="10" step="0.5" value="8"/>
 <button id="apply">ПРИМЕНИТЬ</button>
 <div class="hint">Настройки применяются только после нажатия «ПРИМЕНИТЬ».</div></div>
 <div class="group"><h2>Отображение</h2>
 <div class="chk"><input type="checkbox" id="pTerrain" checked/> <span>Показать оригинальную почву</span></div>
-<label>Прозрачность почвы <span class="val" id="vTerrOp">100%</span></label><input type="range" id="pTerrOp" min="10" max="100" step="5" value="100"/>
 <div class="chk"><input type="checkbox" id="pDesign" checked/> <span>Показать новый склон</span></div>
 <div class="chk"><input type="checkbox" id="pLabels" checked/> <span>Показать подписи уклонов / высот</span></div>
 <div class="chk"><input type="checkbox" id="pTerrainLabels" checked/> <span>Оригинальные высоты почвы</span></div>
 <div class="chk"><input type="checkbox" id="pTerrainSlopes"/> <span>Оригинальные уклоны оси</span></div>
 <div class="chk"><input type="checkbox" id="pGrid" checked/> <span>Сетка сегментов</span></div>
-<div class="hint">Линейка — кнопка справа внизу: 2 клика = расстояние, угол, Δh и высоты точек. Новое измерение стирает предыдущее.</div></div>
-<div class="group"><h2>Расчёт</h2><div id="stats">Загрузка…</div></div>
+</div>
 <details><summary>Advanced</summary>
 <label>Offset — вертикальный сдвиг профиля, м <span class="val" id="vOff">-0.75</span></label><input type="number" id="pOff" step="0.05" value="-0.75"/>
 <label>Crossfall, % <span class="val" id="vCross">0.264</span></label><input type="number" id="pCross" step="0.001" value="0.264"/>
@@ -1112,7 +1127,8 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <label>Макс. объём насыпи, м³ (0 = без лимита) <span class="val" id="vMaxFill">0</span></label><input type="number" id="pMaxFill" min="0" step="100" value="0"/>
 <label>Диапазон offset для оптимизации, ± м <span class="val" id="vOffR">3</span></label><input type="number" id="pOffR" min="0" step="0.5" value="3"/>
 <label>Макс. crossfall для оптимизации, ± % <span class="val" id="vCrossMax">3</span></label><input type="number" id="pCrossMax" min="0" step="0.1" value="3"/>
-<div class="hint">Offset в Maya — вертикальный сдвиг проектного профиля. Crossfall вводится в процентах и пересчитывается в долю внутри движка.</div></details>
+<div class="chk"><input type="checkbox" id="pOptimize"/> <span>Автоподбор Offset и Crossfall по общему балансу грунта</span></div>
+<div class="hint">Offset в Maya — вертикальный сдвиг проектного профиля. Crossfall вводится в процентах и пересчитывается в долю внутри движка. При автоподборе геометрия строится по найденным оптимальным значениям.</div></details>
 <details><summary>Подписи веба</summary><div id="labels">-</div></details>
 <details><summary>Подписи Maya</summary><div id="mayaLabels">Нет данных.</div></details>
 <details><summary>Debug</summary><div id="debug">-</div></details>
@@ -1993,16 +2009,26 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="legend">
 <div><span class="sw" style="background:#598cd9"></span>Насыпь</div><div><span class="sw" style="background:#d17a5c"></span>Выемка</div>
 <div><span class="sw" style="background:#c2c0b8"></span>Нейтральная зона</div><div><span class="sw" style="background:#eaf0f5"></span>Снежный рельеф</div>
-<div class="ctl"><input type="checkbox" id="pLightOn" checked/> <span>Солнце</span><input type="range" id="pLight" min="0" max="3" step="0.1" value="1" style="width:70px"/></div>
-<div class="ctl"><span>Поворот</span><input type="range" id="pSunRot" min="0" max="360" step="5" value="0" style="width:80px"/></div>
-<div class="ctl"><span>Тени</span><input type="range" id="pShadow" min="0" max="2" step="1" value="1" style="width:80px"/></div>
-<div class="ctl"><span>Лейблы</span><input type="range" id="pLabelOp" min="0" max="100" step="10" value="100" style="width:80px"/><span id="vLabelOp">100%</span></div></div>
+<div class="ctl"><span>Оригинальная почва</span><input type="range" id="pTerrOp" min="10" max="100" step="5" value="10" style="width:80px"/><span id="vTerrOp">10%</span></div>
+<div class="ctl"><span>Лейблы</span><input type="range" id="pLabelOp" min="0" max="100" step="5" value="5" style="width:80px"/><span id="vLabelOp">5%</span></div>
+<div class="ctl"><span>Геометрия Очередь 1</span><input type="range" id="stageOneGeometryOpacity" min="0" max="100" step="5" value="0" style="width:80px"/><span id="vStageOneGeometryOpacity">0%</span></div>
+<div class="optimizer-legend-display" aria-label="Отображение">
+<div class="optimizer-legend-heading">Отображение</div>
+<label class="legend-check" for="legendPTerrain"><input type="checkbox" id="legendPTerrain" checked/> <span>Показать оригинальную почву</span></label>
+<label class="legend-check" for="legendPDesign"><input type="checkbox" id="legendPDesign" checked/> <span>Показать новый склон</span></label>
+<label class="legend-check" for="legendPLabels"><input type="checkbox" id="legendPLabels" checked/> <span>Показать подписи уклонов / высот</span></label>
+<label class="legend-check" for="legendPTerrainLabels"><input type="checkbox" id="legendPTerrainLabels" checked/> <span>Оригинальные высоты почвы</span></label>
+<label class="legend-check" for="legendPTerrainSlopes"><input type="checkbox" id="legendPTerrainSlopes"/> <span>Оригинальные уклоны оси</span></label>
+<label class="legend-check" for="legendPGrid"><input type="checkbox" id="legendPGrid" checked/> <span>Сетка сегментов</span></label>
+<div class="ctl sun-rotation-control"><span>Поворот солнца</span><input type="range" id="optimizerSunRotation" min="0" max="360" step="1" value="0" aria-label="Поворот солнца"/><span id="vOptimizerSunRotation">0°</span></div>
+<div class="optimizer-legend-sun-strength"><span>Сила солнца</span><strong>250%</strong></div>
+</div></div>
 <button id="homeBtn" title="Домой">⌂</button>
 <button id="measureBtn" title="Включить линейку">📏</button>
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v248.js?v=264"></script>
+<script type="module" src="./app.v270.js?v=290"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2064,7 +2090,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v248.js?v=263"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v270.js?v=290"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">
