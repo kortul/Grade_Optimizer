@@ -4719,7 +4719,8 @@ class Engine{
       const sampledDistance=(T.length-1)*this.step;
       let dcl=Math.min(sampledDistance,clamp[ray.k]);
       if(Number.isFinite(ray.endCapDistance)){
-        ray.endCapClamped=ray.endCapDistance<=1e-6||ray.endCapDistance<dcl-1e-6;
+        ray.endCapClamped=ray.endCapDistance<=sampledDistance+1e-6&&
+          ray.endCapDistance<=clamp[ray.k]+1e-6;
         dcl=Math.min(dcl,ray.endCapDistance);
       }else ray.endCapClamped=false;
       ray.dclamp=dcl;
