@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../app.v268.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../app.v269.js', import.meta.url), 'utf8');
 
 assert.ok(
   source.includes('function syncTreesVisibility()') &&
@@ -23,7 +23,7 @@ assert.ok(
 
 assert.ok(
   source.includes('syncTreesVisibility();\n  syncSafetyFenceModeVisibility();\n  applySlopeAnalysisLayerVisibility();') &&
-  source.includes('state.optimizeMode=false;\n    restoreStageOneGeometryOpacityOverrides();\n    applyTerrainLook();\n    applyDesignLook();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
+  source.includes('state.optimizeMode=false;\n    syncSlopeBoundaryPreviewVisibility();\n    restoreStageOneGeometryOpacityOverrides();\n    applyTerrainLook();\n    applyDesignLook();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
   'entering and leaving optimizer mode must apply and restore the temporary visibility overrides'
 );
 
@@ -39,8 +39,26 @@ assert.ok(
 assert.ok(
   source.includes('const effectiveOpacity=state.optimizeMode') &&
   source.includes(':1;') &&
-  source.includes('material.opacity=effectiveOpacity'),
-  'Original Terrain must be fully opaque outside optimizer mode'
+  source.includes('material.opacity=effectiveOpacity') &&
+  source.includes('material.transparent=transparent') &&
+  source.includes('material.depthWrite=!transparent') &&
+  source.includes('material.blending=THREE.NormalBlending') &&
+  source.includes('material.side=THREE.DoubleSide') &&
+  source.includes('material.alphaTest=0'),
+  'Original Terrain must be fully opaque, depth-writing and double-sided outside optimizer mode'
+);
+assert.ok(
+  source.includes('state.terrainVisible=overviewSnapshot.terrainVisible') &&
+  source.includes('applyTerrainLook();\n}\nfunction applySkierPresentation()') &&
+  source.includes('applyTerrainLook();\n  // Skier physics always needs its ground'),
+  'Overview restore and Skier entry must both reassert the opaque terrain presentation'
+);
+assert.ok(
+  source.includes('function syncSlopeBoundaryPreviewVisibility()') &&
+  source.includes("state.slopeBoundaryPreviewGroup.visible=state.optimizeMode&&state.mode==='overview'") &&
+  source.includes("group.visible=state.optimizeMode&&state.mode==='overview'") &&
+  source.includes('syncSlopeBoundaryPreviewVisibility();'),
+  'Left / Right preview curves must be visible only in optimizer mode'
 );
 assert.ok(
   source.includes('state.terrainLabelsGroup.visible=state.optimizeMode&&state.terrainLabelsVisible') &&

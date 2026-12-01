@@ -1329,7 +1329,8 @@ function updateDaylight(hours = state.dayTime) {
   const weatherLighting=weatherSystem.getLighting();
   // Keep the real time-of-day and sun direction in the optimizer. Only sky/fog
   // colors are darkened; the sun itself is temporarily boosted to 250%.
-  const optimizerSkyDarkening=optimizerPresentation?0.28:1;
+  const optimizerSkyDarkening=optimizerPresentation?0.10:1;
+  const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight;
   weatherSystem.drawSky({
     top:top.clone().multiplyScalar(optimizerSkyDarkening),
     horizon:horizon.clone().multiplyScalar(optimizerSkyDarkening),
@@ -1339,7 +1340,7 @@ function updateDaylight(hours = state.dayTime) {
     sunStrength:daylight,
     sunPower:effectiveSunEnabled?effectiveSunIntensityScale:0,
     sunVisible:effectiveSunEnabled&&effectiveSunIntensityScale>0,
-    twilight
+    twilight:effectiveSkyTwilight
   });
   sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
   sun.target.position.copy(lightingCenter);
@@ -3638,14 +3639,31 @@ function clearGroup(g){
 }
 
 function applyTerrainLook(){
-  // The Original Terrain opacity slider belongs to the optimizer only.
-  // Outside optimizer mode, the terrain is always fully opaque.
+  // Outside optimizer mode Original Terrain is an opaque, depth-writing surface.
+  // Reset render-state flags that the Scene Editor or opacity slider may have changed.
   const effectiveOpacity=state.optimizeMode
     ?THREE.MathUtils.clamp(Number(state.terrainOpacity)||0,0,1)
     :1;
+  const transparent=state.optimizeMode&&effectiveOpacity<0.999999;
   state.terrainMats.forEach(material=>{
+    if(!material)return;
+    const programStateChanged=
+      material.transparent!==transparent||
+      material.side!==THREE.DoubleSide||
+      material.blending!==THREE.NormalBlending||
+      material.alphaTest!==0||
+      ('alphaHash' in material&&material.alphaHash)||
+      ('alphaToCoverage' in material&&material.alphaToCoverage);
     material.opacity=effectiveOpacity;
-    material.transparent=effectiveOpacity<1;
+    material.transparent=transparent;
+    material.depthWrite=!transparent;
+    material.side=THREE.DoubleSide;
+    material.blending=THREE.NormalBlending;
+    material.alphaTest=0;
+    if('alphaHash' in material)material.alphaHash=false;
+    if('alphaToCoverage' in material)material.alphaToCoverage=false;
+    material.colorWrite=true;
+    if(programStateChanged)material.needsUpdate=true;
   });
   if(state.terrain)state.terrain.visible=state.terrainVisible;
   // Original terrain elevations and axis-grade labels are optimizer overlays.
@@ -5419,6 +5437,11 @@ function clearSlopeBoundaryPreview() {
   state.slopeBoundaryPreviewGroup = null;
 }
 
+function syncSlopeBoundaryPreviewVisibility(){
+  if(!state.slopeBoundaryPreviewGroup)return;
+  state.slopeBoundaryPreviewGroup.visible=state.optimizeMode&&state.mode==='overview';
+}
+
 function renderSlopeBoundaryPreview(slopeName, leftPoints, rightPoints) {
   clearSlopeBoundaryPreview();
   if (!Array.isArray(leftPoints) || leftPoints.length < 2 ||
@@ -5440,6 +5463,7 @@ function renderSlopeBoundaryPreview(slopeName, leftPoints, rightPoints) {
   };
   addLine(leftPoints, 0x36d9ff, slopeName + '_Left_Precomputed');
   addLine(rightPoints, 0xffbd55, slopeName + '_Right_Precomputed');
+  group.visible=state.optimizeMode&&state.mode==='overview';
   scene.add(group);
   state.slopeBoundaryPreviewGroup = group;
 }
@@ -6158,6 +6182,7 @@ async function setOptimizerOpen(open) {
     }
   }
   state.optimizeMode = open;
+  syncSlopeBoundaryPreviewVisibility();
   weatherSystem.setCloudsVisible(!open);
   weatherSystem.setVolumetricsVisible(!open);
   updateDaylight(state.dayTime);
@@ -9472,15 +9497,19 @@ function restoreSkierPerformanceProfile(){
 function restoreOverviewPresentation(){
   restoreSkierPerformanceProfile();
   if(!overviewSnapshot)return;
+  state.terrainVisible=overviewSnapshot.terrainVisible;
   if(state.terrain)state.terrain.visible=overviewSnapshot.terrainVisible;
   (overviewSnapshot.materials||[]).forEach(([m,opacity,transparent])=>{m.opacity=opacity;m.transparent=transparent;});
   (overviewSnapshot.groups||[]).forEach(([group,visible])=>{group.visible=visible;});
+  // Reassert the opaque terrain state after restoring a potentially stale snapshot.
+  applyTerrainLook();
 }
 function applySkierPresentation(){
   captureOverviewSnapshot();
   (overviewSnapshot.groups||[]).forEach(([group])=>{group.visible=false;});
+  applyTerrainLook();
+  // Skier physics always needs its ground, even if the Overview layer was hidden.
   if(state.terrain)state.terrain.visible=true;
-  (overviewSnapshot.materials||[]).forEach(([m])=>{m.opacity=1;m.transparent=false;});
   applySkierPerformanceProfile();
 }
 function updateModeSwitcher(){
@@ -9690,6 +9719,7 @@ async function setSceneMode(mode){
       editorToggleButton.setAttribute('aria-expanded','false');if(editorSelectionHelper)editorSelectionHelper.visible=false;
     }
     appRoot.classList.remove('optimizer-open');optimizerToggleButton.classList.remove('active');state.optimizeMode=false;
+    syncSlopeBoundaryPreviewVisibility();
     restoreStageOneGeometryOpacityOverrides();
     applyTerrainLook();
     applyDesignLook();
@@ -9809,6 +9839,9 @@ async function setSceneMode(mode){
   }
 
   state.mode=mode;
+  syncSlopeBoundaryPreviewVisibility();
+  applyTerrainLook();
+  if(mode==='skier'&&state.terrain)state.terrain.visible=true;
   if(previousMode!==mode&&(mode==='skier'||mode==='drone'))autoExpandTutorialOnModeEntry(mode);
   applySlopeAnalysisLayerVisibility();
   syncSlopeAnalysisLabelRendererVisibility();

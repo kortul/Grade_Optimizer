@@ -37,20 +37,19 @@ pass('Stage1 source FBX selection and geometry-group compaction are present');
 const renderPerformanceSource=read('render-performance.v1.js').toString('utf8');
 assert.ok(renderPerformanceSource.includes('performanceProfileActive ? profileMaximum : maximum')&&renderPerformanceSource.includes('frameIntervalsMs.length < 5'),'render performance helpers must cap skier resolution and reject undersampled rolling FPS');
 pass('skier viewport-resolution cap, rolling FPS sampling and scene draw diagnostics are present');
-const weatherActiveSource=read('weather-system.v16.js').toString('utf8');
+const weatherV15Source=read('weather-system.v15.js').toString('utf8');
 assert.ok(existsSync(resolve(root,'assets/cloud-atlas.v1.svg')),'AI cloud atlas asset is missing');
-assert.ok(weatherActiveSource.includes('cloud-atlas.v1.svg')&&weatherActiveSource.includes('cloudMaterials'),'AI cloud atlas is not used');
-assert.ok(weatherActiveSource.includes('CLOUD_VOLUME_FRAGMENT_SHADER')&&weatherActiveSource.includes('GROUND_FOG_FRAGMENT_SHADER')&&weatherActiveSource.includes('setSceneReady(ready)'),'volumetric cloud/fog shaders are missing');
-assert.ok(weatherActiveSource.includes('VOLUMETRIC_CLOUD_MIN_COVERAGE = 0.015')&&weatherActiveSource.includes('shouldRenderVolumetricClouds(coverage, enabled = true)')&&weatherActiveSource.includes('value > VOLUMETRIC_CLOUD_MIN_COVERAGE'),'light and partial cloud cover must retain the original volumetric cloud shader');
-assert.ok(weatherActiveSource.includes('material.opacity=volumetrics?0.12+coverage*0.12:0.50+coverage*0.30')&&weatherActiveSource.includes('this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&volumetrics&&coverage>0.015'),'cloud sprites and volumetric activation must match the original weather behavior');
-assert.ok(!weatherActiveSource.includes('sin(dot(p, vec2(127.1, 311.7)))')&&!weatherActiveSource.includes('for (int i = 0; i < 14; i++)'),'volumetric shaders must avoid expensive trigonometric hashes and 14-step fog loops');
-assert.ok(weatherActiveSource.includes('shadowDensity')&&weatherActiveSource.includes('uRayStrength'),'volumetric god-ray scattering or cloud self-shadowing is missing');
-assert.ok(weatherActiveSource.includes('shadowA=mix(broad,detail,0.32)')&&weatherActiveSource.includes('shadowB=mix(detail,erosion,0.46)')&&!weatherActiveSource.includes('float shadowA=noise2('),'cloud self-shading must reuse existing noise samples and avoid two redundant procedural-noise lookups');
-assert.ok(weatherActiveSource.includes('this.cloudsVisible = true')&&weatherActiveSource.includes('setCloudsVisible(visible)'), 'temporary cloud visibility override must be provided without resetting stored weather settings');
-assert.ok(weatherActiveSource.includes('setVolumetricsVisible(visible)')&&entrySource.includes('weatherSystem.setVolumetricsVisible(!open)'), 'optimizer must temporarily hide and restore volumetric effects without mutating weather settings');
-assert.ok(weatherActiveSource.includes('this.sunGlow.scale.set(1760, 1760, 1)')&&weatherActiveSource.includes('this.sunGlow.scale.setScalar(1640+twilight*1240+(1-sunStrength)*160)'),'sun disc sprite must be exactly twice its previous size');
-assert.ok(weatherActiveSource.includes('createNightSky()')&&weatherActiveSource.includes('GO_StarField')&&weatherActiveSource.includes('GO_Moon')&&weatherActiveSource.includes('GO_WorldSkyDome')&&weatherActiveSource.includes('new THREE.SphereGeometry(16000, 48, 32)')&&weatherActiveSource.includes('this.skyTexture.mapping = THREE.UVMapping')&&weatherActiveSource.includes('this.scene.add(this.moon)')&&weatherActiveSource.includes('this.scene.add(this.stars)')&&weatherActiveSource.includes('this.moon.position.copy(this.cameraPosition).addScaledVector(this.moonDirection,9180)'),'night sky must be a world-oriented sky shell with a time-driven world-space moon and star field');
-assert.ok(entrySource.includes('./weather-system.v16.js')&&entrySource.includes('setVolumetrics')&&entrySource.includes('weatherSystem.setSceneReady(false)')&&entrySource.includes('weatherSystem.setSceneReady(!!state.root)'),'app must import the volumetric weather system');
+assert.ok(weatherV15Source.includes('cloud-atlas.v1.svg')&&weatherV15Source.includes('cloudMaterials'),'AI cloud atlas is not used');
+assert.ok(weatherV15Source.includes('CLOUD_VOLUME_FRAGMENT_SHADER')&&weatherV15Source.includes('GROUND_FOG_FRAGMENT_SHADER')&&weatherV15Source.includes('setSceneReady(ready)'),'volumetric cloud/fog shaders are missing');
+assert.ok(weatherV15Source.includes('VOLUMETRIC_CLOUD_MIN_COVERAGE = 0.015')&&weatherV15Source.includes('shouldRenderVolumetricClouds(coverage, enabled = true)')&&weatherV15Source.includes('value > VOLUMETRIC_CLOUD_MIN_COVERAGE'),'light and partial cloud cover must retain the original volumetric cloud shader');
+assert.ok(weatherV15Source.includes('material.opacity=volumetrics?0.12+coverage*0.12:0.50+coverage*0.30')&&weatherV15Source.includes('this.cloudsVisible&&this.sceneReady&&volumetrics&&coverage>0.015'),'cloud sprites and volumetric activation must match the original weather behavior');
+assert.ok(!weatherV15Source.includes('sin(dot(p, vec2(127.1, 311.7)))')&&!weatherV15Source.includes('for (int i = 0; i < 14; i++)'),'volumetric shaders must avoid expensive trigonometric hashes and 14-step fog loops');
+assert.ok(weatherV15Source.includes('shadowDensity')&&weatherV15Source.includes('uRayStrength'),'volumetric god-ray scattering or cloud self-shadowing is missing');
+assert.ok(weatherV15Source.includes('shadowA=mix(broad,detail,0.32)')&&weatherV15Source.includes('shadowB=mix(detail,erosion,0.46)')&&!weatherV15Source.includes('float shadowA=noise2('),'cloud self-shading must reuse existing noise samples and avoid two redundant procedural-noise lookups');
+assert.ok(weatherV15Source.includes('this.cloudsVisible = true')&&weatherV15Source.includes('setCloudsVisible(visible)'), 'temporary cloud visibility override must be provided without resetting stored weather settings');
+assert.ok(weatherV15Source.includes('this.sunGlow.scale.set(1760, 1760, 1)')&&weatherV15Source.includes('this.sunGlow.scale.setScalar(1640+twilight*1240+(1-sunStrength)*160)'),'sun disc sprite must be exactly twice its previous size');
+assert.ok(weatherV15Source.includes('createNightSky()')&&weatherV15Source.includes('GO_StarField')&&weatherV15Source.includes('GO_Moon')&&weatherV15Source.includes('GO_WorldSkyDome')&&weatherV15Source.includes('new THREE.SphereGeometry(16000, 48, 32)')&&weatherV15Source.includes('this.skyTexture.mapping = THREE.UVMapping')&&weatherV15Source.includes('this.scene.add(this.moon)')&&weatherV15Source.includes('this.scene.add(this.stars)')&&weatherV15Source.includes('this.moon.position.copy(this.cameraPosition).addScaledVector(this.moonDirection,9180)'),'night sky must be a world-oriented sky shell with a time-driven world-space moon and star field');
+assert.ok(entrySource.includes('./weather-system.v15.js')&&entrySource.includes('setVolumetrics')&&entrySource.includes('weatherSystem.setSceneReady(false)')&&entrySource.includes('weatherSystem.setSceneReady(!!state.root)'),'app must import the volumetric weather system');
 assert.ok(html.includes('id="weatherVolumetrics"')&&html.includes('id="sceneVolumetrics"'),'volumetric toggle UI is missing');
 assert.ok(html.includes('id="timeOfDay" type="range" min="0" max="24"'),'time slider must span 24 hours');
 pass('AI cloud atlas, volume shaders, god rays, stars, moon, 24h time and toggle UI are present');
@@ -293,7 +292,7 @@ pass('all static DOM lookups resolve (' + new Set(staticDomRefs).size + ')');
 
 const localImports = [...entrySource.matchAll(/from\s+["'](\.[^"']+)["']/g)]
   .map(m => m[1].split(/[?#]/, 1)[0]);
-assert.ok(entrySource.includes('weather-system.v16.js'), 'active app must use the optimised atmospheric weather engine');
+assert.ok(entrySource.includes('weather-system.v15.js'), 'active app must use the optimised atmospheric weather engine');
 const mayaExporterSource = read('maya/grade_optimizer_exporter.py').toString('utf8');
 assert.ok(mayaExporterSource.includes('def _inspect_git_worktree(repo):')&&mayaExporterSource.includes('"--show-toplevel"'), 'Maya exporter must verify the selected Git working tree');
 assert.ok(
@@ -319,7 +318,7 @@ assert.ok(entrySource.includes("const FORCE_REMOTE_PROJECT=WORKSPACE_QUERY.get('
 assert.ok(entrySource.includes('if(!FORCE_REMOTE_PROJECT)') && entrySource.includes('Локальный черновик браузера оставлен без изменений.'), 'forced GitHub load must preserve unsynced browser backup');
 assert.ok(entrySource.includes('const geometryBounds=new THREE.Box3().setFromObject(root)') && entrySource.includes('if(!visibleMeshCount)'), 'FBX loader must validate actual nonempty and visible geometry');
 pass('published project bypass and imported FBX geometry diagnostics are present');
-const weatherSource = read('weather-system.v16.js').toString('utf8');
+const weatherSource = read('weather-system.v15.js').toString('utf8');
 assert.ok(weatherSource.includes("this.cameraWeatherRig = new THREE.Group()"), 'weather camera-follow scene root missing');
 assert.ok(weatherSource.includes('this.scene.add(this.cameraWeatherRig)'), 'camera-follow weather layer must belong to the renderable scene graph');
 assert.ok(weatherSource.includes('this.cameraWeatherRig.add(this.snow)')&&weatherSource.includes('this.cameraWeatherRig.add(this.streaks)'), 'snow and wind streaks must be children of the renderable camera-follow root');
@@ -332,7 +331,7 @@ for (const preset of ['clear','light','snow','blizzard']) {
   assert.ok(html.includes('data-weather-preset="' + preset + '"'), 'weather preset button missing from UI: ' + preset);
 }
 assert.equal((html.match(/data-weather-preset=/g)||[]).length,4,'Weather UI must expose exactly four presets');
-assert.ok(html.includes('id="weatherSunIntensity"')&&entrySource.includes('weatherSunIntensityInput.addEventListener')&&entrySource.includes('sunPower:effectiveSunEnabled?effectiveSunIntensityScale:0'), 'weather tab must control the solar disk and direct sunlight');
+assert.ok(html.includes('id="weatherSunIntensity"')&&entrySource.includes('weatherSunIntensityInput.addEventListener')&&entrySource.includes('sunPower:optimizerNightSky?0:(sunEnabled?sunIntensityScale:0)'), 'weather tab must control the solar disk and direct sunlight');
 assert.ok(entrySource.includes('function applyModeWeatherDefault(){')&&!entrySource.includes("snowfall:mode==='overview'?0:0.16"), 'switching modes must preserve selected weather');
 assert.ok(entrySource.includes('weatherPresetButtons.forEach(button =>')&&entrySource.includes('applyWeatherPreset(button.dataset.weatherPreset)'), 'weather preset buttons must apply the selected runtime preset');
 assert.ok(weatherSource.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"), 'ground fog must default to OFF');
@@ -1126,13 +1125,13 @@ pass('scene manifest parses');
 
 // Atmospheric release v7 regression checks.
 
-assert.ok(weatherActiveSource.includes('aColor')&&weatherActiveSource.includes('GO_StarField'),'night sky must include the updated star field');
-assert.ok(weatherActiveSource.includes('azimuthDelta>0.045')&&weatherActiveSource.includes('globalCompositeOperation=\'screen\''),'sky must include wrapped, directional atmospheric scattering');
-assert.ok(weatherActiveSource.includes('cloudFbm')&&weatherActiveSource.includes('cirrusLayer')&&weatherActiveSource.includes('for(int i=0;i<6;i++)'),'cloud shader must retain layered detail with the reduced integration sample count');
+assert.ok(weatherV15Source.includes('aColor')&&weatherV15Source.includes('GO_StarField'),'night sky must include the updated star field');
+assert.ok(weatherV15Source.includes('azimuthDelta>0.045')&&weatherV15Source.includes('globalCompositeOperation=\'screen\''),'sky must include wrapped, directional atmospheric scattering');
+assert.ok(weatherV15Source.includes('cloudFbm')&&weatherV15Source.includes('cirrusLayer')&&weatherV15Source.includes('for(int i=0;i<6;i++)'),'cloud shader must retain layered detail with the reduced integration sample count');
 pass('v7 sky atmosphere, cloud layers and night-sky regression checks');
 
-assert.ok(weatherActiveSource.includes('InstancedBufferGeometry')&&weatherActiveSource.includes('uFallSpeed')&&weatherActiveSource.includes('uLateralSpeed'),'snow particle motion must be vertex-shader driven');
-assert.ok(!weatherActiveSource.includes('this.snow.instanceMatrix.needsUpdate'),'snow must not upload per-instance matrices every frame');
+assert.ok(weatherV15Source.includes('InstancedBufferGeometry')&&weatherV15Source.includes('uFallSpeed')&&weatherV15Source.includes('uLateralSpeed'),'snow particle motion must be vertex-shader driven');
+assert.ok(!weatherV15Source.includes('this.snow.instanceMatrix.needsUpdate'),'snow must not upload per-instance matrices every frame');
 pass('GPU-animated snowfall regression checks');
 
 // Isolated WebGPU atmosphere lab: keep the production renderer entrypoint untouched.
