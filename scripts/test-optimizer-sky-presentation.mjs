@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const app = readFileSync(new URL('../app.v268.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v269.js', import.meta.url), 'utf8');
 const weather = readFileSync(new URL('../weather-system.v16.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
 assert.ok(app.includes("import { WeatherSystem } from './weather-system.v16.js';"));
 assert.equal((app.match(/camera\.far=Math\.max\(camera\.far\|\|0,20000,distance\+radius\*20\)/g)||[]).length,2);
 assert.match(weather, /this\.skyDomeGeometry = new THREE\.SphereGeometry\(16000/);
-assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.28:1'));
+assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.10:1'));
+assert.ok(app.includes('const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight'));
+assert.ok(app.includes('twilight:effectiveSkyTwilight'));
 assert.ok(app.includes('const effectiveSunIntensityScale=optimizerPresentation?2.5:sunIntensityScale'));
 assert.ok(app.includes('const effectiveSunRotation=optimizerPresentation?state.optimizerSunRotation:sunAzimuthOffset'));
 assert.ok(app.includes('sunDirection:sunDir'));
@@ -35,6 +37,6 @@ assert.doesNotMatch(weather.slice(cloudStart,volumeStart),/applyWeather\(|this\.
 const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
 assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
-assert.match(html, /app\.v268\.js\?v=288/);
+assert.match(html, /app\.v269\.js\?v=289/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
 console.log('Optimizer dark daytime sky, 250% sun and temporary cloud / volumetric overrides passed.');
