@@ -5,6 +5,13 @@ const weather = readFileSync(new URL('../weather-system.v17.js', import.meta.url
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
 assert.ok(app.includes("import { WeatherSystem } from './weather-system.v17.js';"));
+assert.ok(weather.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"),
+  'fresh-install weather defaults must be light cloud cover with volumetric effects enabled');
+assert.ok(html.includes('id="weatherVolumetrics" type="checkbox" checked'),
+  'volumetric effects must be enabled in the default weather UI');
+assert.ok(html.includes('data-weather-preset="light"'),
+  'light cloud cover must remain the default weather preset');
+
 assert.ok(app.includes('atmosphereStrength:optimizerPresentation?0:1'));
 assert.match(weather,/atmosphereStrength=1/);
 assert.match(weather,/const hazeAlpha=\(0\.025\+sunStrength\*0\.025\+twilight\*0\.075\)\*atmosphere/);
