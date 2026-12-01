@@ -1,9 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeEarthworkFraction, EXISTING_FILL_TOLERANCE_METERS, normalizeStageOneHeightForEarthwork, resolveOptimizerGroundHeight, STAGE_ONE_WEB_RENDER_LIFT_METERS } from '../optimizer-existing-fill-mask.v1.js';
+import { activeEarthworkFraction, EXISTING_FILL_TOLERANCE_METERS, normalizeStageOneHeightForEarthwork, resolveOptimizerGroundHeight, sampleStageOneLookupHeight, STAGE_ONE_WEB_RENDER_LIFT_METERS } from '../optimizer-existing-fill-mask.v1.js';
 
 
+
+test('samples Stage 1 builder output through its Slopes and AngledSlopes indexes',()=>{
+  const slopes={cells:new Map()},angled={cells:new Map()};
+  const visited=[];
+  const lookup={byKind:{slopes,angled},stats:{triangleCount:123}};
+  const height=sampleStageOneLookupHeight(lookup,12,34,(surface,x,z)=>{
+    assert.equal(x,12);
+    assert.equal(z,34);
+    visited.push(surface);
+    if(surface===slopes)return 104.25;
+    if(surface===angled)return 107.5;
+    return null;
+  });
+  assert.deepEqual(visited,[slopes,angled]);
+  assert.equal(height,107.5,'highest indexed Stage 1 surface must be returned');
+});
+
+test('Stage 1 lookup sampling returns null when neither material index contains a hit',()=>{
+  const lookup={byKind:{slopes:{cells:new Map()},angled:{cells:new Map()}},stats:{triangleCount:0}};
+  assert.equal(sampleStageOneLookupHeight(lookup,0,0,()=>null),null);
+});
+
+test('low-level Stage 1 spatial indexes remain supported directly',()=>{
+  const index={cells:new Map()};
+  assert.equal(sampleStageOneLookupHeight(index,1,2,()=>99),99);
+});
 
 test('the existing Stage 1 top surface becomes the optimizer working ground, not the terrain underneath it',()=>{
   const original=100;
@@ -60,6 +86,7 @@ test('the mask uses a small tolerance to avoid classifying floating point noise 
 test('the optimizer applies the mask to both corridor cells and outer-slope ray segments',()=>{
   const app=readFileSync(new URL('../app.v261.js',import.meta.url),'utf8');
   assert.match(app,/sampleStageOneSurfaceHeight/);
+  assert.match(app,/sampleStageOneLookupHeight\(/);
   assert.match(app,/normalizeStageOneHeightForEarthwork\(sampled\)/);
   assert.match(app,/STAGE_ONE_WEB_RENDER_LIFT_METERS/);
   assert.match(app,/new Engine\(P,terrainUp,slopeOptimizerStageOneSurfaceLookup\)/);
