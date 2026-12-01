@@ -334,7 +334,25 @@ for (const target of targetSlopes) {
     (b.result.diagnostics.surfaceHitRatio || 0) - (a.result.diagnostics.surfaceHitRatio || 0) ||
     (a.result.diagnostics.meanCenterOffsetMeters ?? Infinity) - (b.result.diagnostics.meanCenterOffsetMeters ?? Infinity)
   );
-  const preferredComponent = componentCandidates[0] || null;
+  // H5's only high-coverage single-mesh candidate is labelled Stage2 and
+  // introduces an abrupt width transition. Keep H5 on the Stage1 ownership
+  // surface until that candidate can be reconciled with the Stage1 corridor.
+  const preferredComponent = target === 'H5' ? null : (componentCandidates[0] || null);
+  const rawOwnershipWidths = (ownershipResult.diagnostics.stationSamples || [])
+    .filter(sample => sample?.accepted && Number.isFinite(sample.widthMeters))
+    .map(sample => sample.widthMeters);
+  let rawOwnershipWidthJumps = 0;
+  for (let i = 1; i < rawOwnershipWidths.length; i++) {
+    if (Math.abs(rawOwnershipWidths[i] - rawOwnershipWidths[i - 1]) >
+        Math.max(35, rawOwnershipWidths[i - 1] * 0.55)) rawOwnershipWidthJumps++;
+  }
+  console.log('[Precompute] ' + target + ' raw ownership width diagnostics:', JSON.stringify({
+    validStations: rawOwnershipWidths.length,
+    minimumWidth: rawOwnershipWidths.length ? Math.min(...rawOwnershipWidths) : null,
+    meanWidth: rawOwnershipWidths.length ? rawOwnershipWidths.reduce((sum,value)=>sum+value,0)/rawOwnershipWidths.length : null,
+    maximumWidth: rawOwnershipWidths.length ? Math.max(...rawOwnershipWidths) : null,
+    widthJumps: rawOwnershipWidthJumps
+  }));
   if (preferredComponent) {
     const d = preferredComponent.result.diagnostics;
     console.log('[Precompute] ' + target + ' preferred Stage1 mesh:', JSON.stringify({
