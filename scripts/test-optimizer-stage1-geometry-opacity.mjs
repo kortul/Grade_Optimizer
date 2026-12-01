@@ -13,7 +13,7 @@ assert.match(app, /material\.depthWrite=opacity<0\.999999\?false:original\.depth
 assert.match(app, /function restoreStageOneGeometryOpacityOverrides\(\)/, 'original geometry materials must be restorable');
 assert.match(app, /state\.optimizeMode = open;\s*weatherSystem\.setCloudsVisible\(!open\);\s*updateDaylight\(state\.dayTime\);\s*applyStageOneGeometryOpacity\(\);/, 'entering and leaving optimizer mode must apply or restore opacity');
 assert.match(app, /stageOneGeometryOpacityInput\.addEventListener\('input'/, 'the legend slider must update opacity live');
-assert.match(app, /restoreStageOneGeometryOpacityOverrides\(\);\s*syncTreesVisibility\(\);/, 'switching away from overview must also restore original materials');
+assert.match(app, /restoreStageOneGeometryOpacityOverrides\(\);\s*applyTerrainLook\(\);\s*applyDesignLook\(\);\s*syncTreesVisibility\(\);/, 'switching away from optimizer mode must restore materials and the overview presentation');
 
 assert.match(html, /id="stageOneGeometryOpacity"[^>]*value="0"/, 'legend slider must start at 0%');
 assert.match(html, /id="vStageOneGeometryOpacity">0%/, 'legend must display its default opacity of 0%');
@@ -21,7 +21,7 @@ assert.match(html, /Геометрия Очередь 1/, 'Stage 1 legend row mu
 for (const id of ['pLightOn', 'pLight', 'pSunRot', 'pShadow']) {
   assert.doesNotMatch(html, new RegExp('id="' + id + '"'), id + ' control must be removed from the optimizer legend');
 }
-assert.match(html, /app\.v266\.js\?v=286/, 'index must load the new active browser module');
+assert.match(html, /app\.v267\.js\?v=287/, 'index must load the new active browser module');
 
 console.log('Stage 1 optimizer geometry opacity passed.');
 
