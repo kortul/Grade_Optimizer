@@ -115,12 +115,14 @@ jobs:
           node --input-type=module --check < app.v273.js
           node --input-type=module --check < app.v274.js
           node --input-type=module --check < app.v275.js
+          node --input-type=module --check < app.v276.js
           node --input-type=module --check < weather-system.v15.js
           node --input-type=module --check < weather-system.v16.js
           node --input-type=module --check < weather-system.v17.js
           node --input-type=module --check < optimizer-zone-geometry.v1.js
           node --input-type=module --check < optimizer-existing-fill-mask.v1.js
           node --input-type=module --check < optimizer-soil-balance.v1.js
+          node --input-type=module --check < optimizer-earthwork-volumes.v1.js
           node --input-type=module --check < app.v236.js
           node --input-type=module --check < app.v237.js
           node --input-type=module --check < safety-fences.v1.js
@@ -212,6 +214,8 @@ jobs:
         run: node --test scripts/test-optimizer-stop-before-stage1-ramp.mjs
       - name: Test soil-balance auto-pick objective and retained earthwork
         run: node --test scripts/test-optimizer-soil-balance-objective.mjs
+      - name: Test split cut/fill integration and existing-fill clipping
+        run: node --test scripts/test-optimizer-earthwork-volumes.mjs
       - name: Test geometric cut / neutral / fill zone boundaries
         run: node --test scripts/test-optimizer-zone-geometry.mjs
       - name: Test optimizer legend, default display and calculation UI
