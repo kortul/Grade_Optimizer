@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../app.v266.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-assert.match(app, /stageOneGeometryOpacity:\s*0/, 'Stage 1 geometry opacity must default to 5%');
+assert.match(app, /stageOneGeometryOpacity:\s*0/, 'Queue 1 geometry opacity must default to 0%');
 assert.match(app, /function syncStageOneGeometryOpacityOverrides\(\)/, 'optimizer must build isolated material overrides for Stage 1');
 assert.match(app, /phase!=='stage_1'/, 'opacity must target only assets assigned to Stage 1');
 assert.match(app, /material\.opacity=\(Number\.isFinite\(original\.opacity\)\?original\.opacity:1\)\*opacity/, 'opacity must scale each source material opacity');
