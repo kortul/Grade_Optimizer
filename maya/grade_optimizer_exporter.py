@@ -4305,8 +4305,15 @@ def export_ski_lifts(*_):
                     pass
 
         changed_paths = [record["final"] for record in export_records] + [scene_path]
-        git_result = _git_changes_for_paths(repo, changed_paths)
-        git_report = _format_git_export_report(git_info, git_result)
+        try:
+            git_result = _git_changes_for_paths(repo, changed_paths)
+            git_report = _format_git_export_report(git_info, git_result)
+        except Exception as git_error:
+            git_report = (
+                "Файлы уже записаны, но Git не смог проверить изменения: %s\\n"
+                "Открой GitHub Desktop для папки: %s"
+                % (git_error, git_info["root"])
+            )
         size_summary = "\n".join(
             "%s · %.1f MiB" % (record["assetId"], record["size"] / float(1024 * 1024))
             for record in export_records
