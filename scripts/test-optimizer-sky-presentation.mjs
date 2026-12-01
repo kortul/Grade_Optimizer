@@ -8,8 +8,8 @@ const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', 
 
 assert.match(app, /import \{ WeatherSystem \} from '\.\/weather-system\.v15\.js'/,
   'active app must use the weather module with temporary cloud visibility');
-assert.match(app, /camera\.far=Math\.max\(camera\.far\|\|0,20000,distance\+radius\*20\)/,
-  'camera framing must never clip the 16 km sky dome');
+assert.equal((app.match(/camera\.far=Math\.max\(camera\.far\|\|0,20000,distance\+radius\*20\)/g)||[]).length,2,
+  'both piste and editor camera framing must preserve the 16 km sky dome');
 assert.match(weather, /this\.skyDomeGeometry = new THREE\.SphereGeometry\(16000/,
   'the test must track the actual 16 km sky dome radius');
 assert.match(app, /const optimizerNightSky=state\.optimizeMode/,
