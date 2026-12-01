@@ -331,7 +331,7 @@ for (const preset of ['clear','light','snow','blizzard']) {
   assert.ok(html.includes('data-weather-preset="' + preset + '"'), 'weather preset button missing from UI: ' + preset);
 }
 assert.equal((html.match(/data-weather-preset=/g)||[]).length,4,'Weather UI must expose exactly four presets');
-assert.ok(html.includes('id="weatherSunIntensity"')&&entrySource.includes('weatherSunIntensityInput.addEventListener')&&entrySource.includes('sunPower:sunEnabled?sunIntensityScale:0'), 'weather tab must control the solar disk and direct sunlight');
+assert.ok(html.includes('id="weatherSunIntensity"')&&entrySource.includes('weatherSunIntensityInput.addEventListener')&&entrySource.includes('sunPower:optimizerNightSky?0:(sunEnabled?sunIntensityScale:0)'), 'weather tab must control the solar disk and direct sunlight');
 assert.ok(entrySource.includes('function applyModeWeatherDefault(){')&&!entrySource.includes("snowfall:mode==='overview'?0:0.16"), 'switching modes must preserve selected weather');
 assert.ok(entrySource.includes('weatherPresetButtons.forEach(button =>')&&entrySource.includes('applyWeatherPreset(button.dataset.weatherPreset)'), 'weather preset buttons must apply the selected runtime preset');
 assert.ok(weatherSource.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"), 'ground fog must default to OFF');
