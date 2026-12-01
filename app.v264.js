@@ -5710,6 +5710,7 @@ async function switchSlopeWithoutReload(id){
     if(!isCurrentLoad())return;
     await new Promise(resolve=>requestAnimationFrame(resolve));
     rebuild();
+    focusCameraOnSelectedSlope();
     if(!optimizerHasRenderedGeometry()){
       throw new Error('Расчёт завершился без треугольников проектной геометрии.');
     }
@@ -6105,7 +6106,10 @@ async function setOptimizerOpen(open) {
   // Loaded boundaries are not proof that the 3D result exists. A previous
   // failed rebuild can leave state.curves populated and an empty designGroup.
   // Retry that build on the next optimizer open instead of returning early.
-  if(state.curves&&optimizerHasRenderedGeometry())return;
+  if(state.curves&&optimizerHasRenderedGeometry()){
+    focusCameraOnSelectedSlope();
+    return;
+  }
   loadingEl.style.display='flex';
   setOptimizerLoadingText(state.curves
     ?'Восстанавливаем отсутствующую геометрию оптимизации…'
