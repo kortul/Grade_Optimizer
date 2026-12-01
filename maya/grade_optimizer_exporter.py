@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.9.9"
+VERSION = "0.10.0"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -26,6 +26,7 @@ MAYA_LINEAR_UNIT_TO_METERS = {
 
 # The Git working-copy path is remembered between Script Editor / Shelf launches.
 OPTION_REPO = "gradeOptimizerRepoPath"
+OPTION_LIFT_DIAGNOSTICS = "gradeOptimizerLiftDiagnosticsPath"
 GIT_ASSET_ITEMS = []
 GIT_ASSET_TREE_MAP = {}
 SLOPE_CURVE_TREE_MAP = {}
@@ -3794,6 +3795,587 @@ def _export_scene(replace_asset_id=None):
         except Exception:
             pass
 
+
+# ============================================================================
+# SKI LIFTS — export reusable templates + exact route data from Builder JSON
+# ============================================================================
+
+LIFT_TEMPLATE_ASSETS = (
+    ("station", "lift_station", "Lift Station Template"),
+    ("support", "lift_support", "Lift Support Template"),
+    ("chair", "lift_chair", "Lift Chair Template")
+)
+
+
+def browse_lift_diagnostics(*_):
+    result = cmds.fileDialog2(
+        fileMode=1,
+        caption="Выбери JSON из GO DIAGNOSTICS · Lift Station Builder",
+        fileFilter="JSON files (*.json)"
+    ) or []
+    if not result:
+        return
+    path = safe_path(result[0])
+    if cmds.control(WINDOW + "_lift_diagnostics", exists=True):
+        cmds.textFieldButtonGrp(WINDOW + "_lift_diagnostics", edit=True, text=path)
+    _remember_option(OPTION_LIFT_DIAGNOSTICS, path)
+    refresh_lift_diagnostics_status()
+
+
+def remember_lift_diagnostics_path(*_):
+    try:
+        path = cmds.textFieldButtonGrp(WINDOW + "_lift_diagnostics", query=True, text=True).strip()
+        _remember_option(OPTION_LIFT_DIAGNOSTICS, path)
+        refresh_lift_diagnostics_status()
+    except Exception:
+        pass
+
+
+def _read_lift_diagnostics(path):
+    if not path or not os.path.isfile(path):
+        raise RuntimeError("Выбери существующий JSON, сохранённый кнопкой ANALYZE LIFTS · SAVE JSON REPORT.")
+    with open(path, "r", encoding="utf-8") as stream:
+        report = json.load(stream)
+    if not isinstance(report, dict) or int(report.get("reportSchemaVersion", 0)) != 1:
+        raise RuntimeError("Неизвестная версия формата Lift Diagnostics JSON.")
+    source_tool = report.get("sourceTool") or {}
+    if str(source_tool.get("name") or "") != "Maya Toolkit Lift Station Builder":
+        raise RuntimeError("Файл не распознан как отчёт Lift Station Builder.")
+    summary = report.get("summary") or {}
+    if summary.get("status") != "READY":
+        raise RuntimeError(
+            "Lift Diagnostics не имеет статус READY. Ошибки: %s · предупреждения: %s."
+            % (summary.get("errorCount", "?"), summary.get("warningCount", "?"))
+        )
+    pairs = report.get("pairs")
+    if not isinstance(pairs, list) or not pairs:
+        raise RuntimeError("В JSON не найдены маршруты подъёмников.")
+    if len(pairs) != int(summary.get("completePairCount", -1)):
+        raise RuntimeError("Число полных пар не совпадает с массивом pairs.")
+    templates = report.get("templates") or {}
+    for key, asset_id, _label in LIFT_TEMPLATE_ASSETS:
+        template = templates.get(key) or {}
+        if not template.get("exists") or not template.get("path"):
+            raise RuntimeError("В отчёте отсутствует готовый шаблон: " + key)
+        if not template.get("transform", {}).get("worldMatrixMeters"):
+            raise RuntimeError("У шаблона %s отсутствует worldMatrixMeters." % key)
+    current_scene = cmds.file(query=True, sceneName=True) or ""
+    report_scene = str((report.get("scene") or {}).get("path") or "")
+    if current_scene and report_scene:
+        if os.path.basename(current_scene).lower() != os.path.basename(report_scene).lower():
+            raise RuntimeError(
+                "Диагностический JSON создан из другой Maya-сцены.\n\n"
+                "Текущая: %s\nВ отчёте: %s"
+                % (os.path.basename(current_scene), os.path.basename(report_scene))
+            )
+    return report
+
+
+def _resolve_lift_template_node(template):
+    path = str(template.get("path") or "")
+    if path and cmds.objExists(path):
+        return (cmds.ls(path, long=True) or [path])[0]
+    wanted_uuid = str(template.get("uuid") or "")
+    if wanted_uuid:
+        for candidate in cmds.ls(type="transform", long=True) or []:
+            try:
+                values = cmds.ls(candidate, uuid=True) or []
+                if values and str(values[0]) == wanted_uuid:
+                    return candidate
+            except Exception:
+                continue
+    raise RuntimeError(
+        "Не удалось найти Maya template root: %s\nUUID: %s"
+        % (path or "(нет DAG path)", wanted_uuid or "(нет UUID)")
+    )
+
+
+def _lift_transform_local_point(matrix, local_position, local_units):
+    """Transform a template-local point into project metres using Maya's reported matrix."""
+    if not isinstance(matrix, list) or len(matrix) != 16:
+        raise RuntimeError("Некорректная матрица станции в диагностическом JSON.")
+    unit = str(local_units or "cm").lower()
+    factor = MAYA_LINEAR_UNIT_TO_METERS.get(unit)
+    if factor is None:
+        raise RuntimeError("Неизвестная единица локальных guide points: " + unit)
+    x, y, z = [float(value) * factor for value in local_position]
+    m = [float(value) for value in matrix]
+    # The diagnostic stores Maya's xform matrix with translation already in metres.
+    # Its linear part acts on local positions converted from their declared local units.
+    return [
+        x * m[0] + y * m[4] + z * m[8] + m[12],
+        x * m[1] + y * m[5] + z * m[9] + m[13],
+        x * m[2] + y * m[6] + z * m[10] + m[14]
+    ]
+
+
+def _lift_cumulative_lengths(points):
+    if not isinstance(points, list) or len(points) < 2:
+        raise RuntimeError("У финального троса меньше двух точек.")
+    cumulative = [0.0]
+    for index in range(1, len(points)):
+        a = points[index - 1]
+        b = points[index]
+        distance = math.sqrt(sum((float(b[axis]) - float(a[axis])) ** 2 for axis in range(3)))
+        cumulative.append(cumulative[-1] + distance)
+    if cumulative[-1] <= 1.0e-6:
+        raise RuntimeError("Длина финального троса равна нулю.")
+    return cumulative
+
+
+def _lift_nearest_sample(points, target):
+    best_index = -1
+    best_distance_sq = None
+    for index, point in enumerate(points):
+        distance_sq = sum((float(point[axis]) - float(target[axis])) ** 2 for axis in range(3))
+        if best_distance_sq is None or distance_sq < best_distance_sq:
+            best_index = index
+            best_distance_sq = distance_sq
+    if best_index < 0:
+        raise RuntimeError("Не удалось сопоставить станционный guide с Cable Curve.")
+    return best_index, math.sqrt(best_distance_sq)
+
+
+def _lift_expected_chair_count(branch_length, settings):
+    offset = float(settings.get("end_offset_m", 15.0))
+    phase = float(settings.get("phase_m", 0.0))
+    first = offset + phase
+    last = float(branch_length) - offset
+    if last < first - 1.0e-6:
+        return 0
+    if str(settings.get("mode") or "spacing") == "count":
+        return max(1, min(500, int(settings.get("count", 24))))
+    spacing = float(settings.get("spacing_m", 45.0))
+    if spacing <= 1.0e-8:
+        raise RuntimeError("Chair spacing должен быть больше нуля.")
+    return max(0, int(math.floor((last - first + 1.0e-6) / spacing)) + 1)
+
+
+def _build_ski_lifts_manifest(report):
+    pairs = report.get("pairs") or []
+    source_templates = report.get("templates") or {}
+    settings_source = report.get("settings") or {}
+    scene_unit = str((report.get("scene") or {}).get("linearUnit") or "cm").lower()
+    if scene_unit not in MAYA_LINEAR_UNIT_TO_METERS:
+        raise RuntimeError("Неизвестная единица измерения Maya в отчёте: " + scene_unit)
+
+    first_distribution = None
+    routes = []
+    total_chairs = 0
+    for pair in pairs:
+        pair_name = str(pair.get("displayName") or ("Lift " + str(pair.get("id"))))
+        distribution = dict(pair.get("chairDistribution") or {})
+        if not distribution:
+            raise RuntimeError("У %s отсутствуют настройки распределения кресел." % pair_name)
+        normalized_distribution = {
+            "mode": "count" if distribution.get("mode") == "count" else "spacing",
+            "count": int(distribution.get("count", 24)),
+            "spacing_m": float(distribution.get("spacing_m", 45.0)),
+            "end_offset_m": float(distribution.get("end_offset_m", 15.0)),
+            "phase_m": float(distribution.get("phase_m", 0.0))
+        }
+        if first_distribution is None:
+            first_distribution = normalized_distribution
+        elif normalized_distribution != first_distribution:
+            raise RuntimeError(
+                "У маршрутов сохранены разные настройки кресел. Сначала приведи их к общему режиму "
+                "в Maya; экспортёр пока использует общую настройку для всего набора."
+            )
+
+        cable = pair.get("cable") or {}
+        curves = cable.get("curves") or []
+        if len(curves) != 1 or not curves[0].get("pointsMeters"):
+            raise RuntimeError("У %s не найден единственный финальный Cable Curve." % pair_name)
+        curve = curves[0]
+        points = curve["pointsMeters"]
+        cumulative = _lift_cumulative_lengths(points)
+        endpoint_gap = math.dist(points[0], points[-1])
+        if endpoint_gap > 0.01:
+            raise RuntimeError("%s: финальный трос не замкнут (разрыв %.3f м)." % (pair_name, endpoint_gap))
+
+        nearest = {}
+        for side in ("lower", "upper"):
+            station = pair.get(side) or {}
+            guides = station.get("stationCableGuides") or {}
+            matrix = (station.get("stationTransform") or {}).get("worldMatrixMeters")
+            if not matrix:
+                raise RuntimeError("%s: нет матрицы %s station." % (pair_name, side))
+            for guide_name in ("entry", "exit"):
+                guide = guides.get(guide_name) or {}
+                position = guide.get("position")
+                if not isinstance(position, list) or len(position) != 3:
+                    raise RuntimeError("%s: нет %s %s cable guide." % (pair_name, side, guide_name))
+                world_point = _lift_transform_local_point(matrix, position, guide.get("localUnits"))
+                index, error = _lift_nearest_sample(points, world_point)
+                # Pair 1 lower terminal retains a 3.18 m pivot offset in the diagnostic;
+                # the nearest cable sample is still the correct endpoint of its guide span.
+                if error > 5.0:
+                    raise RuntimeError(
+                        "%s: %s %s cable guide отстоит от Cable Curve на %.2f м; экспорт остановлен."
+                        % (pair_name, side, guide_name, error)
+                    )
+                nearest[side + "_" + guide_name] = {
+                    "index": index, "distance": cumulative[index], "errorMeters": error
+                }
+
+        lower_entry = nearest["lower_entry"]
+        upper_exit = nearest["upper_exit"]
+        upper_entry = nearest["upper_entry"]
+        lower_exit = nearest["lower_exit"]
+        indices = [
+            lower_entry["index"], upper_exit["index"],
+            upper_entry["index"], lower_exit["index"]
+        ]
+        if not (indices[0] < indices[1] < indices[2] < indices[3]):
+            raise RuntimeError(
+                "%s: порядок station cable guides не совпадает с замкнутым Cable Curve: %s."
+                % (pair_name, indices)
+            )
+        branch_ranges = [
+            {
+                "id": "lower_to_upper",
+                "startDistanceMeters": lower_entry["distance"],
+                "endDistanceMeters": upper_exit["distance"],
+                "lengthMeters": upper_exit["distance"] - lower_entry["distance"]
+            },
+            {
+                "id": "upper_to_lower",
+                "startDistanceMeters": upper_entry["distance"],
+                "endDistanceMeters": lower_exit["distance"],
+                "lengthMeters": lower_exit["distance"] - upper_entry["distance"]
+            }
+        ]
+        expected_chairs = sum(
+            _lift_expected_chair_count(item["lengthMeters"], normalized_distribution)
+            for item in branch_ranges
+        )
+        outputs = pair.get("chairOutputs") or []
+        reported_chairs = sum(int(item.get("chairInstanceCount", 0)) for item in outputs)
+        if not outputs or any(item.get("countSource") != "lsbChairInstanceCount" for item in outputs):
+            raise RuntimeError("%s: нет подтверждённого chairInstanceCount из Builder 1.5.38+." % pair_name)
+        if expected_chairs != reported_chairs:
+            raise RuntimeError(
+                "%s: расчёт по ветвям даёт %d кресел, а Maya сообщает %d. Экспорт остановлен."
+                % (pair_name, expected_chairs, reported_chairs)
+            )
+        total_chairs += reported_chairs
+
+        stations = {}
+        for side in ("lower", "upper"):
+            record = pair[side]
+            stations[side] = {
+                "houseMirrored": bool(record.get("houseMirrored", False)),
+                "worldMatrixMeters": list(record["stationTransform"]["worldMatrixMeters"]),
+                "stationRoot": record.get("stationRoot", "")
+            }
+        supports = pair.get("supports") or {}
+        regular = []
+        station_lead = []
+        for record in supports.get("regular") or []:
+            transform = (record.get("transform") or {}).get("worldMatrixMeters")
+            if transform and len(transform) == 16:
+                regular.append({
+                    "distanceMeters": float(record.get("distanceMeters", 0.0)),
+                    "worldMatrixMeters": list(transform)
+                })
+        for record in supports.get("stationLead") or []:
+            transform = (record.get("transform") or {}).get("worldMatrixMeters")
+            if transform and len(transform) == 16:
+                station_lead.append({
+                    "side": str(record.get("side") or ""),
+                    "distanceMeters": float(record.get("distanceMeters", 0.0)),
+                    "worldMatrixMeters": list(transform),
+                    "usesRegularSupportModel": bool(record.get("usesRegularSupportModel", False))
+                })
+
+        routes.append({
+            "id": "lift_pair_%03d" % int(pair.get("id")),
+            "pairId": int(pair.get("id")),
+            "name": pair_name,
+            "visible": True,
+            "terrainProfileId": pair.get("terrainProfileId"),
+            "stations": stations,
+            "supports": {"regular": regular, "stationLead": station_lead},
+            "cable": {
+                "pointsMeters": [[float(v) for v in point] for point in points],
+                "lengthMeters": float(curve.get("lengthMeters", cumulative[-1])),
+                "closed": True,
+                "branchRanges": branch_ranges
+            },
+            "chairCountAtExport": reported_chairs,
+            "chairDistributionAtExport": normalized_distribution
+        })
+
+    templates = {}
+    for key, asset_id, label in LIFT_TEMPLATE_ASSETS:
+        source = source_templates[key]
+        templates[key] = {
+            "assetId": asset_id,
+            "displayName": label,
+            "transform": dict(source.get("transform") or {}),
+            "anchors": dict(source.get("anchors") or {})
+        }
+    templates["station"]["houseScaleX"] = float(settings_source.get("stationHouseTemplateScaleX", 1.0) or 1.0)
+
+    return {
+        "schemaVersion": "1.0",
+        "source": "maya-toolkit-lift-station-builder",
+        "sourceToolVersion": str((report.get("sourceTool") or {}).get("version") or ""),
+        "sourceScene": str((report.get("scene") or {}).get("path") or ""),
+        "generatedAtUtc": str(report.get("generatedAtUtc") or ""),
+        "units": "meters",
+        "coordinateSystem": dict((report.get("scene") or {}).get("coordinateSystem") or {}),
+        "templates": templates,
+        "settings": {
+            "visible": True,
+            "speedKmh": 18.0,
+            "distributionMode": first_distribution["mode"],
+            "spacingMeters": first_distribution["spacing_m"],
+            "countPerBranch": first_distribution["count"],
+            "endOffsetMeters": first_distribution["end_offset_m"],
+            "phaseMeters": first_distribution["phase_m"]
+        },
+        "routes": routes,
+        "diagnostics": {
+            "status": "READY",
+            "pairCount": len(routes),
+            "chairCount": total_chairs,
+            "regularSupportCount": sum(len(route["supports"]["regular"]) for route in routes),
+            "stationLeadSupportCount": sum(len(route["supports"]["stationLead"]) for route in routes)
+        }
+    }
+
+
+def _export_lift_template_fbx(node, destination):
+    components = collect_meshes(selection_only=True, selection_roots=[node])
+    if not components:
+        raise RuntimeError("В Lift template не найдены mesh-объекты: " + node)
+    overrides = []
+    try:
+        enable_fbx()
+        set_option("FBXExportFileVersion -v FBX202000;")
+        set_option("FBXExportSmoothingGroups -v true;")
+        set_option("FBXExportHardEdges -v false;")
+        set_option("FBXExportTangents -v true;")
+        set_option("FBXExportMaterials -v true;")
+        set_option("FBXExportTextures -v true;")
+        set_option("FBXExportEmbeddedTextures -v true;")
+        set_option("FBXExportCameras -v false;")
+        set_option("FBXExportLights -v false;")
+        overrides = prepare_fbx_compatible_materials(components)
+        cmds.select(node, replace=True)
+        selected = cmds.ls(selection=True, long=True) or []
+        if node not in selected:
+            raise RuntimeError("Не удалось восстановить выделение Lift template перед FBXExport: " + node)
+        path = safe_path(destination).replace('"', '\\"')
+        mel.eval('FBXExport -f "' + path + '" -s;')
+    finally:
+        if overrides:
+            restore_fbx_compatible_materials(overrides)
+    if not os.path.isfile(destination) or os.path.getsize(destination) < 1024:
+        raise RuntimeError("Maya не создала корректный FBX Lift template: " + destination)
+    return os.path.getsize(destination), len(components)
+
+
+def export_ski_lifts(*_):
+    repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+    diagnostics_path = cmds.textFieldButtonGrp(WINDOW + "_lift_diagnostics", query=True, text=True).strip()
+    remember_export_settings()
+    _remember_option(OPTION_LIFT_DIAGNOSTICS, diagnostics_path)
+    previous_selection = cmds.ls(selection=True, long=True) or []
+    temporary_paths = []
+    backup_paths = []
+    try:
+        if not os.path.isdir(repo) or not os.path.isfile(os.path.join(repo, "index.html")):
+            raise RuntimeError("Укажи локальный корень Grade_Optimizer в блоке ПРОЕКТ И GIT.")
+        git_info = _inspect_git_worktree(repo)
+        report = _read_lift_diagnostics(diagnostics_path)
+        lift_payload = _build_ski_lifts_manifest(report)
+        client_slug, scene_path, manifest, assets = _read_client_scene(repo)
+        client_dir = os.path.dirname(scene_path)
+        model_dir = os.path.join(client_dir, "models")
+        if not os.path.isdir(model_dir):
+            os.makedirs(model_dir)
+
+        meters_per_unit = MAYA_LINEAR_UNIT_TO_METERS.get(
+            str(cmds.currentUnit(query=True, linear=True) or "").lower()
+        )
+        if meters_per_unit is None:
+            raise RuntimeError("Неизвестная единица измерения текущей Maya-сцены.")
+
+        export_records = []
+        for key, asset_id, label in LIFT_TEMPLATE_ASSETS:
+            template = (report.get("templates") or {}).get(key) or {}
+            node = _resolve_lift_template_node(template)
+            temporary_model = os.path.join(model_dir, asset_id + ".exporting.fbx")
+            final_model = os.path.join(model_dir, asset_id + ".fbx")
+            temporary_paths.append(temporary_model)
+            if os.path.isfile(temporary_model):
+                os.remove(temporary_model)
+            model_size, mesh_count = _export_lift_template_fbx(node, temporary_model)
+            entry = {
+                "id": asset_id,
+                "name": label,
+                "file": "models/" + asset_id + ".fbx",
+                "category": "lift",
+                "phase": "always",
+                "visible": False,
+                "collision": False,
+                "forestBlocker": False,
+                "activeTerrain": False,
+                "templateOnly": True,
+                "transform": {
+                    "position": [0.0, 0.0, 0.0],
+                    "rotation": [0.0, 0.0, 0.0],
+                    "scale": [meters_per_unit, meters_per_unit, meters_per_unit]
+                },
+                "nodeVisibility": [],
+                "nodeMetadata": [],
+                "mayaExport": {
+                    "pluginVersion": VERSION,
+                    "sourceScene": cmds.file(query=True, sceneName=True, shortName=True) or "",
+                    "mayaVersion": cmds.about(version=True),
+                    "linearUnit": cmds.currentUnit(query=True, linear=True),
+                    "metersPerUnit": meters_per_unit,
+                    "templateRole": key,
+                    "templatePath": node,
+                    "templateUuid": str(template.get("uuid") or ""),
+                    "meshComponentCount": mesh_count,
+                    "modelSizeBytes": model_size
+                }
+            }
+            export_records.append({
+                "assetId": asset_id,
+                "label": label,
+                "node": node,
+                "temporary": temporary_model,
+                "final": final_model,
+                "size": model_size,
+                "entry": entry
+            })
+
+        retained_assets = [
+            item for item in assets
+            if not (isinstance(item, dict) and str(item.get("id") or "") in
+                    {record["assetId"] for record in export_records})
+        ]
+        manifest["assets"] = retained_assets + [record["entry"] for record in export_records]
+        manifest["skiLifts"] = lift_payload
+        manifest["schemaVersion"] = manifest.get("schemaVersion") or "1.0"
+        manifest["clientId"] = client_slug
+        manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+
+        temporary_manifest = scene_path + ".ski-lifts.exporting.tmp"
+        temporary_paths.append(temporary_manifest)
+        with open(temporary_manifest, "w", encoding="utf-8") as stream:
+            json.dump(manifest, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+
+        # Commit model files and the manifest as one recoverable replacement set.
+        transaction_files = [(record["temporary"], record["final"]) for record in export_records]
+        transaction_files.append((temporary_manifest, scene_path))
+        try:
+            for _temporary, final_path in transaction_files:
+                backup = final_path + ".ski-lifts-backup"
+                if os.path.isfile(backup):
+                    os.remove(backup)
+                if os.path.isfile(final_path):
+                    shutil.copy2(final_path, backup)
+                backup_paths.append((backup, final_path, os.path.isfile(backup)))
+            for temporary, final_path in transaction_files:
+                os.replace(temporary, final_path)
+        except Exception:
+            for backup, final_path, had_backup in reversed(backup_paths):
+                if had_backup and os.path.isfile(backup):
+                    os.replace(backup, final_path)
+                elif os.path.isfile(final_path):
+                    try:
+                        os.remove(final_path)
+                    except Exception:
+                        pass
+            raise
+        finally:
+            for backup, _final_path, _had_backup in backup_paths:
+                try:
+                    if os.path.isfile(backup):
+                        os.remove(backup)
+                except Exception:
+                    pass
+
+        changed_paths = [record["final"] for record in export_records] + [scene_path]
+        git_result = _git_changes_for_paths(repo, changed_paths)
+        git_report = _format_git_export_report(git_info, git_result)
+        size_summary = "\n".join(
+            "%s · %.1f MiB" % (record["assetId"], record["size"] / float(1024 * 1024))
+            for record in export_records
+        )
+        message = (
+            "Подъёмники экспортированы в clients/%s.\n\n"
+            "Маршрутов: %d · кресел по диагностике: %d · обычных опор: %d · станционных опор: %d\n\n"
+            "%s\n\nscene.json обновлён атомарно вместе с тремя FBX.\n\nПРОВЕРКА GIT:\n%s"
+        ) % (
+            client_slug,
+            lift_payload["diagnostics"]["pairCount"],
+            lift_payload["diagnostics"]["chairCount"],
+            lift_payload["diagnostics"]["regularSupportCount"],
+            lift_payload["diagnostics"]["stationLeadSupportCount"],
+            size_summary,
+            git_report
+        )
+        if cmds.control(WINDOW + "_lift_status", exists=True):
+            cmds.text(WINDOW + "_lift_status", edit=True, label="ГОТОВО · %d маршрута · %d кресел" % (
+                lift_payload["diagnostics"]["pairCount"], lift_payload["diagnostics"]["chairCount"]
+            ))
+        cmds.confirmDialog(title="Grade Optimizer · Ski Lifts export complete", message=message, button=["OK"])
+        print("[Grade Optimizer] " + message.replace("\n", " | "))
+    except Exception as exc:
+        for temporary in temporary_paths:
+            try:
+                if os.path.isfile(temporary):
+                    os.remove(temporary)
+            except Exception:
+                pass
+        if cmds.control(WINDOW + "_lift_status", exists=True):
+            cmds.text(WINDOW + "_lift_status", edit=True, label="ОШИБКА · " + str(exc).split("\n")[0])
+        cmds.warning("[Grade Optimizer] Ski lift export failed: " + str(exc))
+        cmds.confirmDialog(title="Grade Optimizer · Ski Lifts export failed", message=str(exc), button=["OK"])
+    finally:
+        try:
+            if previous_selection:
+                valid = [node for node in previous_selection if cmds.objExists(node)]
+                if valid:
+                    cmds.select(valid, replace=True)
+                else:
+                    cmds.select(clear=True)
+            else:
+                cmds.select(clear=True)
+        except Exception:
+            pass
+
+
+def refresh_lift_diagnostics_status(*_):
+    control = WINDOW + "_lift_status"
+    if not cmds.control(control, exists=True):
+        return
+    try:
+        path = cmds.textFieldButtonGrp(WINDOW + "_lift_diagnostics", query=True, text=True).strip()
+        if not path:
+            cmds.text(control, edit=True, label="Сначала выбери JSON из GO DIAGNOSTICS.")
+            return
+        report = _read_lift_diagnostics(path)
+        payload = _build_ski_lifts_manifest(report)
+        diagnostics = payload["diagnostics"]
+        cmds.text(
+            control, edit=True,
+            label="READY · %d маршрута · %d кресел · %d опор"
+            % (diagnostics["pairCount"], diagnostics["chairCount"],
+               diagnostics["regularSupportCount"] + diagnostics["stationLeadSupportCount"])
+        )
+    except Exception as exc:
+        cmds.text(control, edit=True, label="Проверка JSON: " + str(exc).split("\n")[0])
+
+
+
 def show():
     """Open the streamlined Maya exporter focused on the three active workflows."""
     if cmds.window(WINDOW, exists=True):
@@ -4216,6 +4798,62 @@ def show():
     cmds.setParent("..")
     cmds.setParent("..")
 
+    # 05 — ski lift templates and route data.
+    cmds.frameLayout(
+        WINDOW + "_ski_lifts_frame",
+        label="05  ·  SKI LIFTS  ·  ПОДЪЁМНИКИ",
+        collapsable=True,
+        collapse=False,
+        marginWidth=10,
+        marginHeight=9,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
+    cmds.text(
+        label=(
+            "Выбери JSON из GO DIAGNOSTICS (Lift Station Builder 1.5.38+). "
+            "Exporter автоматически найдёт три template roots, выгрузит общие FBX "
+            "и запишет маршруты, матрицы, опоры, House flags и ветви троса в skiLifts."
+        ),
+        align="left",
+        height=54,
+        wordWrap=True
+    )
+    cmds.textFieldButtonGrp(
+        WINDOW + "_lift_diagnostics",
+        label="Diagnostics JSON",
+        text=_option_string(OPTION_LIFT_DIAGNOSTICS, ""),
+        buttonLabel="ВЫБРАТЬ…",
+        buttonCommand=browse_lift_diagnostics,
+        changeCommand=remember_lift_diagnostics_path,
+        columnWidth3=(120, 430, 90)
+    )
+    cmds.text(
+        WINDOW + "_lift_status",
+        label="Сначала выбери JSON из GO DIAGNOSTICS.",
+        align="left",
+        height=30,
+        wordWrap=True
+    )
+    cmds.button(
+        WINDOW + "_lift_export",
+        label="ЭКСПОРТИРОВАТЬ ПОДЪЁМНИКИ В GRADE OPTIMIZER",
+        height=42,
+        backgroundColor=(0.20, 0.45, 0.32),
+        command=export_ski_lifts
+    )
+    cmds.text(
+        label=(
+            "Создаёт lift_station.fbx, lift_support.fbx, lift_chair.fbx и обновляет "
+            "clients/<slug>/scene.json. Повторный экспорт заменяет только эти три шаблона и skiLifts."
+        ),
+        align="left",
+        height=42,
+        wordWrap=True
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
+
     cmds.separator(height=7, style="in")
     cmds.text(
         label=(
@@ -4234,6 +4872,7 @@ def show():
     refresh_git_asset_list()
     refresh_slope_curve_list()
     refresh_slope_optimization_status()
+    refresh_lift_diagnostics_status()
     return WINDOW
 
 
