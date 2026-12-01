@@ -785,7 +785,8 @@ assert.ok(!entrySource.includes('class TriSampler{') && !entrySource.includes('n
   !entrySource.includes('const verts=[],tris=[];') &&
   entrySource.includes('const eng=new Engine(P,terrainUp,slopeOptimizerStageOneSurfaceLookup);') &&
   entrySource.includes('sampleTerrainHeight(slopeOptimizerHeightLookup,x,z)') &&
-  entrySource.includes('sampleStageOneSurfaceHeight(this.stageOneSurface,x,z)') &&
+  entrySource.includes('sampleStageOneLookupHeight(') &&
+  entrySource.includes('this.stageOneSurface,x,z,sampleStageOneSurfaceHeight') &&
   entrySource.includes('await ensureSlopeOptimizerHeightLookup()') &&
   entrySource.includes('await ensureSlopeOptimizerStageOneSurfaceLookup()') &&
   entrySource.includes('this.coreEarthworkWeights'),
