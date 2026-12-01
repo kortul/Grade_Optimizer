@@ -14,13 +14,13 @@ assert.match(app, /function selectSlope\(id\)/, 'all slope buttons must use one 
 assert.match(app, /state\.root&&state\.canonicalTerrainLoaded&&state\.optimizeMode/, 'fast switching is allowed only when shared terrain is already loaded');
 assert.match(app, /async function switchSlopeWithoutReload\(id\)/, 'slope data must be switched without rebuilding the base scene');
 assert.match(app, /await loadOptimizerData\(id,isCurrentLoad\)/, 'fast switching must load only the selected slope data');
-assert.match(fastSwitch, /rebuild\(\);[\s\S]*?focusCameraOnSelectedSlope\(\)/, 'the fast switch must frame the selected piste after rebuilding it');
 assert.match(app, /b\.addEventListener\('click',\(\)=>selectSlope\(n\)\)/, 'slope selector must not call full scene loading directly');
 
 const fastSwitchStart = app.indexOf('async function switchSlopeWithoutReload(id)');
 const fastSwitchEnd = app.indexOf('\n}\n', fastSwitchStart);
 assert.ok(fastSwitchStart >= 0 && fastSwitchEnd > fastSwitchStart, 'fast switch function must be present');
 const fastSwitch = app.slice(fastSwitchStart, fastSwitchEnd);
+assert.match(fastSwitch, /rebuild\(\);[\s\S]*?focusCameraOnSelectedSlope\(\)/, 'the fast switch must frame the selected piste after rebuilding it');
 assert.doesNotMatch(fastSwitch, /loadCanonicalTerrainFbx|scene\.remove\(state\.root\)|sceneLoadingEl\.style\.display/,
   'fast switching must keep the existing terrain scene and avoid the full-scene loading cover');
 
