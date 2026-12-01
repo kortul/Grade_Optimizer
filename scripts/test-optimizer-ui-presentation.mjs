@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v267.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v268.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('visual defaults are 10% Original Terrain, 5% labels and 0% Queue 1 geometry', () => {
@@ -28,6 +28,29 @@ test('all visibility opacity sliders are grouped in the optimizer legend', () =>
   const display = html.slice(html.indexOf('<h2>Отображение</h2>'), html.indexOf('<details><summary>Advanced</summary>'));
   assert.doesNotMatch(display, /type="range"/);
   assert.doesNotMatch(display, /id="pTerrOp"/);
+});
+
+test('optimizer display switches and sun rotation are mirrored in the legend', () => {
+  const start = html.indexOf('<div id="legend">');
+  const end = html.indexOf('<button id="homeBtn"', start);
+  const legend = html.slice(start, end);
+  assert.ok(legend.includes('class="optimizer-legend-display"'));
+  assert.ok(legend.includes('Отображение'));
+  for (const id of ['legendPTerrain','legendPDesign','legendPLabels','legendPTerrainLabels','legendPTerrainSlopes','legendPGrid']) {
+    assert.ok(legend.includes('id="' + id + '"'), id + ' must exist in the legend');
+  }
+  for (const label of ['Показать оригинальную почву','Показать новый склон','Показать подписи уклонов / высот','Оригинальные высоты почвы','Оригинальные уклоны оси','Сетка сегментов']) {
+    assert.ok(legend.includes(label), label + ' must be shown in the legend');
+  }
+  assert.match(legend, /id="optimizerSunRotation"[^>]*min="0"[^>]*max="360"/);
+  assert.ok(legend.includes('Сила солнца</span><strong>250%</strong>'));
+  assert.ok(html.includes('#app.optimizer-open #legend .optimizer-legend-display{display:block}'));
+  for (const [panel,mirror] of [
+    ['pTerrain','legendPTerrain'],['pDesign','legendPDesign'],['pLabels','legendPLabels'],
+    ['pTerrainLabels','legendPTerrainLabels'],['pTerrainSlopes','legendPTerrainSlopes'],['pGrid','legendPGrid']
+  ]) {
+    assert.ok(app.includes("['" + panel + "','" + mirror + "']"), panel + ' must be synchronized with the legend');
+  }
 });
 
 test('calculation results are placed immediately after slope selection', () => {
@@ -71,8 +94,8 @@ test('segment grid is drawn above translucent Original Terrain in cut zones', ()
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v267\.js\?v=287/);
-  assert.match(html, /src="\.\/app\.v267\.js\?v=287"/);
+  assert.match(html, /app\.v268\.js\?v=288/);
+  assert.match(html, /src="\.\/app\.v268\.js\?v=288"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');

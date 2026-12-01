@@ -1,47 +1,40 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-
-const app = readFileSync(new URL('../app.v267.js', import.meta.url), 'utf8');
-const weather = readFileSync(new URL('../weather-system.v15.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v268.js', import.meta.url), 'utf8');
+const weather = readFileSync(new URL('../weather-system.v16.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
-
-assert.match(app, /import \{ WeatherSystem \} from '\.\/weather-system\.v15\.js'/,
-  'active app must use the weather module with temporary cloud visibility');
-assert.equal((app.match(/camera\.far=Math\.max\(camera\.far\|\|0,20000,distance\+radius\*20\)/g)||[]).length,2,
-  'both piste and editor camera framing must preserve the 16 km sky dome');
-assert.match(weather, /this\.skyDomeGeometry = new THREE\.SphereGeometry\(16000/,
-  'the test must track the actual 16 km sky dome radius');
-assert.match(app, /const optimizerNightSky=state\.optimizeMode/,
-  'optimizer must use its intentionally dark night-sky presentation');
-assert.match(app, /sunDirection:optimizerNightSky\?optimizerNightSkyDirection:sunDir/,
-  'optimizer night sky must show stars and a visible moon direction');
-assert.match(app, /sunVisible:!optimizerNightSky&&sunEnabled/,
-  'optimizer night presentation must not draw the daytime sun');
-assert.match(app, /weatherSystem\.setCloudsVisible\(!open\);/,
-  'optimizer entry/exit must hide and restore clouds without mutating weather values');
-
-assert.match(weather, /this\.cloudsVisible = true/,
-  'cloud visibility must default to the normal weather presentation');
-assert.match(weather, /setCloudsVisible\(visible\)/,
-  'weather system must expose a temporary cloud visibility API');
-assert.match(weather, /this\.clouds\.forEach\(\(cloud,index\) => \{\s*cloud\.sprite\.visible = this\.cloudsVisible && index < active;/,
-  'temporary override must hide individual cloud sprites');
-assert.match(weather, /this\.cloudVolume\.visible=this\.cloudsVisible&&this\.sceneReady&&volumetrics&&coverage>0\.015/,
-  'temporary override must hide volumetric clouds during weather updates');
-assert.match(weather, /this\.cloudsVisible && this\.sceneReady && this\.params\.volumetrics/,
-  'scene-ready updates must respect the temporary cloud override');
-
-const methodStart=weather.indexOf('  setCloudsVisible(visible) {');
-const methodEnd=weather.indexOf('\n  setCustom(values)',methodStart);
-assert.ok(methodStart>=0&&methodEnd>methodStart,'temporary cloud API must be implemented');
-const method=weather.slice(methodStart,methodEnd);
-assert.match(method,/this\.params\.clouds/, 'cloud visibility override must not reset weather coverage');
-assert.doesNotMatch(method,/applyWeather\(|this\.params\s*=/,
-  "show/hide override must not mutate or persist the user’s saved weather settings");
-
-assert.match(html,/app\.v267\.js\?v=287/, 'index must activate the new sky module');
-assert.match(workflow,/node scripts\/test-optimizer-sky-presentation\.mjs/,
-  'sky presentation regression test must run in CI');
-
-console.log('Optimizer sky framing, night presentation and temporary cloud visibility passed.');
+assert.ok(app.includes("import { WeatherSystem } from './weather-system.v16.js';"));
+assert.equal((app.match(/camera\.far=Math\.max\(camera\.far\|\|0,20000,distance\+radius\*20\)/g)||[]).length,2);
+assert.match(weather, /this\.skyDomeGeometry = new THREE\.SphereGeometry\(16000/);
+assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.28:1'));
+assert.ok(app.includes('const effectiveSunIntensityScale=optimizerPresentation?2.5:sunIntensityScale'));
+assert.ok(app.includes('const effectiveSunRotation=optimizerPresentation?state.optimizerSunRotation:sunAzimuthOffset'));
+assert.ok(app.includes('sunDirection:sunDir'));
+assert.ok(app.includes('sunStrength:daylight'));
+assert.ok(app.includes('sunPower:effectiveSunEnabled?effectiveSunIntensityScale:0'));
+assert.ok(app.includes('sun.intensity=effectiveSunEnabled?daylight*effectiveSunIntensityScale*weatherLighting.direct:0'));
+assert.doesNotMatch(app, /optimizerNightSky|optimizerNightSkyDirection/);
+assert.ok(app.includes('scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon)'));
+assert.ok(app.includes('weatherSystem.setCloudsVisible(!open);'));
+assert.ok(app.includes('weatherSystem.setVolumetricsVisible(!open);'));
+assert.ok(app.includes("optimizerSunRotationInput.addEventListener('input'"));
+assert.match(html, /id="optimizerSunRotation"[^>]*min="0"[^>]*max="360"/);
+assert.ok(weather.includes('this.cloudsVisible = true'));
+assert.ok(weather.includes('this.volumetricsVisible = true'));
+assert.ok(weather.includes('setCloudsVisible(visible)'));
+assert.ok(weather.includes('setVolumetricsVisible(visible)'));
+assert.ok(weather.includes('this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&volumetrics&&coverage>0.015'));
+assert.ok(weather.includes('this.volumetricsVisible&&this.sceneReady&&this.params.groundFog&&volumetrics'));
+assert.ok(weather.includes('const visibleCloudCoverage=this.cloudsVisible?this.params.clouds:0'));
+assert.ok(weather.includes('direct: this.THREE.MathUtils.clamp(1 - visibleCloudCoverage * 0.56'));
+const cloudStart=weather.indexOf('  setCloudsVisible(visible) {');
+const volumeStart=weather.indexOf('  setVolumetricsVisible(visible) {',cloudStart);
+assert.ok(cloudStart>=0&&volumeStart>cloudStart);
+assert.doesNotMatch(weather.slice(cloudStart,volumeStart),/applyWeather\(|this\.params\s*=/);
+const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
+assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
+assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
+assert.match(html, /app\.v268\.js\?v=288/);
+assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
+console.log('Optimizer dark daytime sky, 250% sun and temporary cloud / volumetric overrides passed.');
