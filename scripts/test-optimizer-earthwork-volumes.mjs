@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {integrateTriangleEarthwork,integrateMaskedSegmentEarthwork} from '../optimizer-earthwork-volumes.v1.js';
+import {integrateTriangleEarthwork,integrateMaskedSegmentEarthwork,integrateEarthworkQuad} from '../optimizer-earthwork-volumes.v2.js';
 const triangle=(vertices,options)=>integrateTriangleEarthwork(vertices,options);
 const close=(actual,expected,tolerance=1e-9)=>assert.ok(Math.abs(actual-expected)<=tolerance,'expected '+actual+' to equal '+expected);
 
@@ -69,4 +69,38 @@ test('a ray strip with an existing-fill boundary and cut/fill crossing preserves
 test('invalid inputs return zero without NaN propagation',()=>{
   assert.deepEqual(triangle([]),{cut:0,fill:0});
   assert.deepEqual(integrateMaskedSegmentEarthwork(null,null,1),{cut:0,fill:0});
+});
+
+
+test('a 5m by 10m skirt quad integrates its real 50m² footprint',()=>{
+  const vertices=[
+    {x:0,z:0,designHeight:2,originalHeight:0},
+    {x:5,z:0,designHeight:2,originalHeight:0},
+    {x:5,z:10,designHeight:2,originalHeight:0},
+    {x:0,z:10,designHeight:2,originalHeight:0}
+  ];
+  const r=integrateEarthworkQuad(vertices);
+  close(r.cut,0);close(r.fill,100);
+});
+
+test('a skirt quad crossing the original surface counts cut and fill separately',()=>{
+  const vertices=[
+    {x:0,z:0,designHeight:-2,originalHeight:0},
+    {x:5,z:0,designHeight:2,originalHeight:0},
+    {x:5,z:10,designHeight:2,originalHeight:0},
+    {x:0,z:10,designHeight:-2,originalHeight:0}
+  ];
+  const r=integrateEarthworkQuad(vertices);
+  close(r.cut,25);close(r.fill,25);
+});
+
+test('a skirt quad clips the existing Stage 1 half before integrating volume',()=>{
+  const vertices=[
+    {x:0,z:0,designHeight:2,originalHeight:0,stageOneHeight:1},
+    {x:5,z:0,designHeight:2,originalHeight:0,stageOneHeight:-1},
+    {x:5,z:10,designHeight:2,originalHeight:0,stageOneHeight:-1},
+    {x:0,z:10,designHeight:2,originalHeight:0,stageOneHeight:1}
+  ];
+  const r=integrateEarthworkQuad(vertices,{tolerance:0});
+  close(r.cut,0);close(r.fill,50);
 });
