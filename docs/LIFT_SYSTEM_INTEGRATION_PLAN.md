@@ -1,6 +1,6 @@
 # Grade Optimizer — Ski Lift Integration Plan
 
-Status: **Phase 0 diagnostics confirmed on the production Maya scene on 2026-12-01 with Lift Station Builder 1.5.38: READY (4 pairs, 0 errors, 0 warnings). The corrected report confirms 114 chair instances (26 / 28 / 32 / 28).**
+Status: **Phase 0 diagnostics confirmed READY on the production Maya scene (Builder 1.5.38). First integration code is committed: Maya Exporter 0.10.0, browser app v283 and ski-lifts.v1.js. The exporter and web runtime are connected in code; actual Maya FBX export and browser matrix / pivot round-trip are still pending.**
 
 ## Goal
 
@@ -83,7 +83,7 @@ Each cable is a degree-1 sampled route. Maya reports the NURBS form as open, but
 
 **Chair-count validation complete:** Lift Station Builder 1.5.38 writes the authoritative `lsbChairInstanceCount` value into the report. Use the confirmed route counts above for the initial browser performance budget.
 
-This report validates the four route records, House state and cable/support structure sufficiently to proceed with exporter design, but does not yet validate FBX round-tripping or browser matrix conversion.
+This report validates the four route records, House state and cable/support structure. The route branch reconstruction was checked against the report: the saved 45 m spacing and 15 m end offset reproduce the authoritative chair counts 26 / 28 / 32 / 28. This does not validate FBX round-tripping or browser matrix conversion.
 
 ## 3. Geometry policy — no reduction yet
 
@@ -93,15 +93,15 @@ Use the diagnostic's polygon / triangle counts as the baseline, export the curre
 
 ## 4. Export pipeline
 
-Extend the existing Grade Optimizer Maya Exporter (maya/grade_optimizer_exporter.py) with a dedicated Ski Lifts section. Do not create a second general-purpose exporter.
+Extend the existing Grade Optimizer Maya Exporter (maya/grade_optimizer_exporter.py); do not create a second general-purpose exporter. **Implemented in Exporter 0.10.0**:
 
-After the diagnostic report is reviewed:
+1. The new **05 · SKI LIFTS** section reads the saved GO DIAGNOSTICS JSON and requires a READY report, all three template roots and authoritative `lsbChairInstanceCount` metadata.
+2. It exports reusable `lift_station.fbx`, `lift_support.fbx` and `lift_chair.fbx` models into `clients/<slug>/models/`. Their scene asset entries are marked `templateOnly` and hidden from the normal Web Editor asset list.
+3. It writes one `skiLifts.routes[]` record per station pair: lower / upper world matrices and independent House flags, regular and station-lead support placements, final cable points, exact two-branch distance ranges, chair count at export and saved distribution settings.
+4. The exporter validates that branch ranges and current chair distribution reproduce Maya's authoritative chair counts before it writes anything. The current production report resolves to 26 / 28 / 32 / 28 (114 total).
+5. The three FBX files and client `scene.json` are staged as temporary files and replaced with rollback backups. Existing non-lift assets and manifest records are preserved.
 
-1. Export the reusable Station, Support and Chair templates using the existing clients/<slug>/models/ FBX workflow.
-2. Add a versioned lifts data block to the client scene.json and extend scene-manifest.schema.json accordingly. The current schema has strict top-level properties and does not yet define a lift block.
-3. Store one route record per pair: stable pair ID/name, Stage/Profile reference, LOWER / UPPER station transforms and independent House flags, regular support placements, station-lead placements, sampled cable points and chair distribution settings.
-4. Convert all world positions, distances and curve samples to metres at export time. Keep a declared coordinate-system convention and verify Maya Y-up against the Grade Optimizer's world axes.
-5. Write exports and manifest changes safely: validate required files/data first, write temporary outputs, then replace the target manifest only after the asset exports succeed. Do not leave a partially updated client scene on failure.
+The top-level manifest schema now defines `skiLifts` and the `templateOnly` flag. The exporter reports Git changes but does not Commit / Push automatically. The browser's scene loader reads this block and uses the shared models for station clones and InstancedMesh support / chair batches.
 
 Draft data shape (subject to the real diagnostic report):
 
@@ -144,18 +144,20 @@ Draft data shape (subject to the real diagnostic report):
 }
 ~~~
 
-The field names / exact transform representation are provisional until the Phase 0 report is reviewed. Preserve the Builder's actual saved chair distribution settings; do not silently replace them with an unrelated default. The current Lift Station Builder default spacing is 12 m, while the earlier Grade Optimizer concept used 45 m. The Maya scene's saved settings win for each exported route; keep 45 m only as a Grade Optimizer fallback for older manifests that have no chair distribution data.
+The exported field names and matrix representation are now defined in `scene-manifest.schema.json`. The exporter preserves the Maya scene's saved distribution (currently 45 m interval, 15 m end offset, 0 m phase). The web panel may override it after loading; the values are saved back into `skiLifts.settings` in the same client `scene.json`. The count control is explicitly **per branch**, matching Lift Station Builder semantics.
 
-## 5. Browser implementation sequence
+## 5. Browser implementation — first code pass committed
 
-1. Load one exported route and render its LOWER / UPPER stations.
-2. Render the two support placement roles from the shared Support model.
-3. Render the cable from sampled route points.
-4. Apply each station's houseMirrored flag to its House child only.
-5. Place chairs procedurally along the closed cable route using the saved distribution configuration.
-6. Add independent route visibility, speed and phase controls.
-7. Expand to the four Stage 1 routes and validate orientations, station transitions, support alignment, cable continuity and motion.
-8. Profile performance. Add LOD / optimized export variants only if measurements show that they are needed.
+The browser integration is present in `app.v283.js` and `ski-lifts.v1.js`:
+
+1. Client scene loading imports the three hidden template-only assets, then loads `manifest.skiLifts` into `SkiLiftSystem`.
+2. The cable is built from the sampled closed route polyline. The exporter preserves two branch distance ranges so chair placement uses the same branch/end-offset logic as Maya.
+3. Lower / upper station hierarchies are cloned per route; House is mirrored independently per station. Support placements are built from the shared Support template with InstancedMesh.
+4. Chairs are InstancedMesh batches and move continuously around the closed cable. The panel provides master visibility, per-route visibility, speed, interval / count-per-branch mode, end offset and phase.
+5. Panel settings update `state.skiLiftsData` and are included in the same client manifest autosave / publish flow.
+6. `SkiLiftSystem.diagnostics()` is exposed through the application diagnostics bridge for the first runtime check.
+
+**Remaining validation:** run the new Maya export locally, Push the client manifest and three FBX files, open the published project and inspect one route before enabling the other three. Verify station scale / pivot, House side, support base placement, cable continuity, chair orientation and direction of travel. Then profile frame rate, draw calls and GPU memory. Add LOD / optimized geometry only if measurements require it.
 
 For repeated chairs and regular supports, use Three.js InstancedMesh with shared geometry and materials. Station terminals can initially remain ordinary hierarchical scene objects. Generate the cable from the route points; a separate polygon cable asset is not required for the first version. Defer textures until material/color rendering is validated.
 
