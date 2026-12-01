@@ -128,10 +128,10 @@ test('Scene Editor gear requires the correct PIN before opening and can be close
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v280\.js\?v=301/);
+  assert.match(html, /app\.v281\.js\?v=301/);
   assert.match(app, /optimize:true/, 'soil-balance auto-pick must be enabled by default');
   assert.match(html, /id="pOptimize" checked/, 'auto-pick checkbox must start checked');
-  assert.match(html, /src="\.\/app\.v280\.js\?v=301"/);
+  assert.match(html, /src="\.\/app\.v281\.js\?v=301"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
