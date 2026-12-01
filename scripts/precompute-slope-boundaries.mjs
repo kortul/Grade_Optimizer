@@ -228,7 +228,8 @@ console.log('[Precompute] Piste centreline ownership index:', JSON.stringify({
 
 const outputRecords = [];
 const summaries = [];
-for (const target of ['A1', 'B1']) {
+const targetSlopes = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'B1', 'B2', 'B3'];
+for (const target of targetSlopes) {
   const curve = centerlineFor(target);
   const previous = existingRecord(curve);
   const range = previous?.centerlineRange || {};
@@ -475,7 +476,7 @@ for (const target of ['A1', 'B1']) {
   console.log('[Precompute] ' + target + ': ' + JSON.stringify(summaries[summaries.length - 1]));
 }
 
-if (outputRecords.length !== 2) throw new Error('Precompute requires both A1 and B1 to pass geometry validation; generated ' + outputRecords.map(item=>item.centerlineName).join(', ')+'.');
+if (outputRecords.length !== targetSlopes.length) throw new Error('Precompute requires all A/B pistes (' + targetSlopes.join(', ') + ') to pass geometry validation; generated ' + outputRecords.map(item=>item.centerlineName).join(', ')+'.');
 
 const output = {
   schemaVersion: '1.0',
