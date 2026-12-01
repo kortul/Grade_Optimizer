@@ -11,7 +11,7 @@ assert.match(app, /material\.opacity=\(Number\.isFinite\(original\.opacity\)\?or
 assert.match(app, /material\.transparent=opacity<0\.999999\|\|!!original\.transparent/, 'transparent rendering must be enabled below 100%');
 assert.match(app, /material\.depthWrite=opacity<0\.999999\?false:original\.depthWrite/, 'transparent geometry must not write opaque depth');
 assert.match(app, /function restoreStageOneGeometryOpacityOverrides\(\)/, 'original geometry materials must be restorable');
-assert.match(app, /state\.optimizeMode = open;\s*applyStageOneGeometryOpacity\(\);/, 'entering and leaving optimizer mode must apply or restore opacity');
+assert.match(app, /state\.optimizeMode = open;\s*weatherSystem\.setCloudsVisible\(!open\);\s*updateDaylight\(state\.dayTime\);\s*applyStageOneGeometryOpacity\(\);/, 'entering and leaving optimizer mode must apply or restore opacity');
 assert.match(app, /stageOneGeometryOpacityInput\.addEventListener\('input'/, 'the legend slider must update opacity live');
 assert.match(app, /restoreStageOneGeometryOpacityOverrides\(\);\s*syncTreesVisibility\(\);/, 'switching away from overview must also restore original materials');
 
