@@ -101,6 +101,43 @@ export function findFirstExistingFillStation(
 
 
 /**
+ * Compare both possible scan directions and select the one with the longest
+ * uninterrupted unbuilt corridor before existing Stage 1 fill. A null fill
+ * station means the complete sampled route remains available.
+ */
+export function resolveExistingFillScanDirection(raisedFractions, options = {}) {
+  const values = Array.isArray(raisedFractions) ? raisedFractions : [];
+  if (!values.length) {
+    return {
+      reverse: false,
+      firstFillStation: null,
+      forwardFirstFillStation: null,
+      reverseFirstFillStation: null,
+      forwardClearStations: 0,
+      reverseClearStations: 0
+    };
+  }
+  const forwardFirstFillStation = findFirstExistingFillStation(values, options);
+  const reverseFirstFillStation = findFirstExistingFillStation(values.slice().reverse(), options);
+  const forwardClearStations = forwardFirstFillStation === null
+    ? values.length
+    : forwardFirstFillStation;
+  const reverseClearStations = reverseFirstFillStation === null
+    ? values.length
+    : reverseFirstFillStation;
+  const reverse = reverseClearStations > forwardClearStations;
+  return {
+    reverse,
+    firstFillStation: reverse ? reverseFirstFillStation : forwardFirstFillStation,
+    forwardFirstFillStation,
+    reverseFirstFillStation,
+    forwardClearStations,
+    reverseClearStations
+  };
+}
+
+
+/**
  * Sample the complete result returned by buildStageOneSlopeSurfaceLookup().
  * That builder returns { byKind: { slopes, angled }, stats }, while the low-level
  * triangle sampler expects one individual spatial index ({ cells, large }).
