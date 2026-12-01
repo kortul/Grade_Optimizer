@@ -66,3 +66,35 @@ export function resolveOptimizerGroundHeight(
   }
   return originalTerrainHeight;
 }
+
+
+/**
+ * Find the first persistent station where existing Stage 1 fill occupies a
+ * meaningful part of the optimizer cross-section. Fractions are measured
+ * across left / quarter / centre / quarter / right probes. Requiring two
+ * consecutive stations rejects isolated triangle-edge and sampling noise.
+ */
+export function findFirstExistingFillStation(
+  raisedFractions,
+  { minimumRaisedFraction = 0.2, consecutiveStations = 2 } = {}
+) {
+  const values = Array.isArray(raisedFractions) ? raisedFractions : [];
+  const minimum = Number.isFinite(Number(minimumRaisedFraction))
+    ? Math.max(0, Math.min(1, Number(minimumRaisedFraction)))
+    : 0.2;
+  const runLength = Math.max(1, Math.floor(Number(consecutiveStations) || 2));
+  let runStart = -1;
+  let run = 0;
+  for (let index = 0; index < values.length; index++) {
+    const raised = Number.isFinite(values[index]) && values[index] >= minimum;
+    if (!raised) {
+      runStart = -1;
+      run = 0;
+      continue;
+    }
+    if (run === 0) runStart = index;
+    run++;
+    if (run >= runLength) return runStart;
+  }
+  return null;
+}
