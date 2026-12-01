@@ -1933,6 +1933,10 @@ function updateOpticsControls() {
   syncWeatherSunIntensityControl();
   updateDaylight(state.dayTime);
 }
+if(weatherSunIntensityInput){
+  // The mode defines sun intensity; keep a listener only to reassert the locked display.
+  weatherSunIntensityInput.addEventListener('input',()=>syncEffectiveSunIntensityControls());
+}
 function applyOpticsSettings({persist=true,markDirty=true}={}) {
   updateOpticsControls();
   if(persist)persistOpticsSettings();
