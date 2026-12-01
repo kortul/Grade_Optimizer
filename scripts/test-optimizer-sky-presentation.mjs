@@ -14,6 +14,7 @@ assert.ok(app.includes('const effectiveSunIntensityScale=optimizerPresentation?2
 assert.ok(app.includes('function getEffectiveSunIntensityPercent(){return state.optimizeMode?250:100;}'));
 assert.ok(app.includes('function syncEffectiveSunIntensityControls()'));
 assert.ok(app.includes('input.disabled=true;'));
+assert.ok(app.includes("weatherSunIntensityInput.addEventListener('input',()=>syncEffectiveSunIntensityControls())"));
 assert.doesNotMatch(app,/sunIntensityScale/);
 assert.match(html,/id="weatherSunIntensity"[^>]*disabled/);
 assert.match(html,/id="sceneSunIntensity"[^>]*disabled/);
