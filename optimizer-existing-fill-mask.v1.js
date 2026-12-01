@@ -86,7 +86,7 @@ export function findFirstExistingFillStation(
   let runStart = -1;
   let run = 0;
   for (let index = 0; index < values.length; index++) {
-    const raised = Number.isFinite(values[index]) && values[index] >= minimum;
+    const raised = Number.isFinite(values[index]) && values[index] + 1e-9 >= minimum;
     if (!raised) {
       runStart = -1;
       run = 0;
