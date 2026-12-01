@@ -6193,7 +6193,8 @@ function focusSceneObject(target){
   const direction=new THREE.Vector3(1,0.68,1).normalize();
   camera.position.copy(center).addScaledVector(direction,distance);
   camera.near=0.5;
-  camera.far=Math.max(10000,distance+radius*20);
+  // Preserve the 16 km world sky dome when framing editor assets as well.
+  camera.far=Math.max(camera.far||0,20000,distance+radius*20);
   camera.updateProjectionMatrix();
   controls.target.copy(center);
   controls.update();
