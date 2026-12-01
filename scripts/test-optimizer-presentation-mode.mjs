@@ -51,14 +51,14 @@ assert.ok(
   source.includes('state.terrainVisible=overviewSnapshot.terrainVisible') &&
   source.includes('applyTerrainLook();\n}\nfunction applySkierPresentation()') &&
   source.includes('applyTerrainLook();\n  // Skier physics always needs its ground'),
-  'Overview restore and Skier entry must both reassert the opaque terrain presentation'
+  'Overview restore and Skier entry must reassert opaque terrain'
 );
 assert.ok(
   source.includes('function syncSlopeBoundaryPreviewVisibility()') &&
   source.includes("state.slopeBoundaryPreviewGroup.visible=state.optimizeMode&&state.mode==='overview'") &&
   source.includes("group.visible=state.optimizeMode&&state.mode==='overview'") &&
   source.includes('syncSlopeBoundaryPreviewVisibility();'),
-  'Left / Right preview curves must be visible only in optimizer mode'
+  'Left / Right preview curves must only be visible in optimizer mode'
 );
 assert.ok(
   source.includes('state.terrainLabelsGroup.visible=state.optimizeMode&&state.terrainLabelsVisible') &&
