@@ -6,7 +6,7 @@ import {
   resolveOptimizerGroundHeight
 } from '../optimizer-existing-fill-mask.v1.js';
 
-const app=readFileSync(new URL('../app.v259.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../app.v260.js',import.meta.url),'utf8');
 
 test('optimizer working ground follows the normalized Stage 1 surface above existing terrain',()=>{
   const original=100;
