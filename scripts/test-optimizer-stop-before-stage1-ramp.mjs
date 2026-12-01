@@ -9,6 +9,10 @@ test('finds the first station of a sustained Stage 1 fill transition',()=>{
   assert.equal(findFirstExistingFillStation([0,0,0.2,0.4,0.8,1]),2);
 });
 
+test('treats one of five filled probes as 20 percent despite floating-point rounding',()=>{
+  assert.equal(findFirstExistingFillStation([0.19999999999999996,0.2]),0);
+});
+
 test('ignores a single isolated filled cross-section before the real embankment',()=>{
   assert.equal(findFirstExistingFillStation([0,0.4,0,0.2,0.6,0.8]),3);
 });
