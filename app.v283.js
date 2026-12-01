@@ -8094,7 +8094,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       if(!root)throw new Error('Модель без сцены: '+item.name);
       if(/\.fbx$/i.test(sourcePath))restoreCadBridgeWorkingCoordinates(root,item.mayaExport,item.name||item.id);
       captureEditorNodeVisibilityDefaults(root);
-      root.name=item.name||root.name||'Project model';
+      root.name=item.templateOnly?(root.name||item.name||'Lift template'):(item.name||root.name||'Project model');
       applyClientAssetTransform(root,item.transform||{});
       applyEditorNodeVisibility(root,item.nodeVisibility||[]);
       applyEditorNodeMetadata(root,item.nodeMetadata||[]);
