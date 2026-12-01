@@ -43,3 +43,26 @@ export function activeEarthworkFraction(stageOneHeights, originalTerrainHeights,
 
   return activeSamples / sampleCount;
 }
+
+
+/**
+ * Resolve the surface the optimizer should treat as the current ground.
+ * Where Stage 1 is materially above Original Terrain, the Stage 1 surface is
+ * the real ground for profile design and outer-slope ray sampling. The caller
+ * must pass Stage 1 height after removing the web-only render lift.
+ */
+export function resolveOptimizerGroundHeight(
+  originalTerrainHeight,
+  normalizedStageOneHeight,
+  tolerance = EXISTING_FILL_TOLERANCE_METERS
+) {
+  if (!Number.isFinite(originalTerrainHeight)) return null;
+  const safeTolerance = Number.isFinite(Number(tolerance))
+    ? Math.max(0, Number(tolerance))
+    : EXISTING_FILL_TOLERANCE_METERS;
+  if (Number.isFinite(normalizedStageOneHeight) &&
+      normalizedStageOneHeight > originalTerrainHeight + safeTolerance) {
+    return normalizedStageOneHeight;
+  }
+  return originalTerrainHeight;
+}
