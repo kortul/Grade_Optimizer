@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v264.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v265.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 assert.match(app, /stageOneGeometryOpacity:\s*0\.05/, 'Stage 1 geometry opacity must default to 5%');
@@ -20,7 +20,7 @@ assert.match(html, /id="vStageOneGeometryOpacity">5%/, 'legend must display its 
 for (const id of ['pLightOn', 'pLight', 'pSunRot', 'pShadow']) {
   assert.doesNotMatch(html, new RegExp('id="' + id + '"'), id + ' control must be removed from the optimizer legend');
 }
-assert.match(html, /app\.v264\.js\?v=284/, 'index must load the new active browser module');
+assert.match(html, /app\.v265\.js\?v=285/, 'index must load the new active browser module');
 
 console.log('Stage 1 optimizer geometry opacity passed.');
 
