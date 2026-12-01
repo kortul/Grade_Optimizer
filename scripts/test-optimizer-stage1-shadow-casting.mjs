@@ -19,8 +19,8 @@ test('optimizer entry, exit and view-mode transitions restore original shadow st
   const start = app.indexOf('async function setOptimizerOpen(open)');
   const end = app.indexOf('optimizerToggleButton.addEventListener', start);
   const toggle = app.slice(start, end);
-  assert.match(toggle, /state\.optimizeMode = open;\s*syncStageOneShadowCasterOverrides\(\)/);
-  assert.match(app, /state\.optimizeMode=false;\s*syncStageOneShadowCasterOverrides\(\);\s*syncSlopeBoundaryPreviewVisibility\(\)/);
+  assert.match(toggle, /state\.optimizeMode = open;\s*syncEffectiveSunIntensityControls\(\);\s*syncStageOneShadowCasterOverrides\(\)/);
+  assert.match(app, /state\.optimizeMode=false;\s*syncEffectiveSunIntensityControls\(\);\s*updateDaylight\(state\.dayTime\);\s*syncStageOneShadowCasterOverrides\(\);\s*syncSlopeBoundaryPreviewVisibility\(\)/);
 });
 
 test('newly loaded Stage 1 assets receive the active optimizer override', () => {
