@@ -37,7 +37,7 @@ assert.ok(maya.includes('A1_Left') && maya.includes('A1_Right') && maya.toLowerC
 assert.ok(app.includes('const ready=!!centerlineName&&centerMatches.length===1') && app.includes('hasLeft&&hasRight'), 'web optimizer must expose only slopes with one centerline and a complete Left/Right pair');
 const staticBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json'));
 const staticBoundaryNames = staticBoundaries.slopes.map(item=>item.centerlineName).sort();
-assert.deepEqual(staticBoundaryNames,['A1','A2','A3','A4','A5','A6','B1','B2','B3','H1','H2','H3','H4','H5'],'published static sidecar must contain all A1-A6, B1-B3 and H1-H5 boundaries');
+assert.deepEqual(staticBoundaryNames,['A1','A2','A3','A4','A5','A6','B1','B2','B3','G1','G2','G3','G4','H1','H2','H3','H4','H5'],'published static sidecar must contain all A1-A6, B1-B3, G1-G4 and H1-H5 boundaries');
 assert.ok(staticBoundaries.slopes.every(item=>
   Array.isArray(item.left?.points)&&item.left.points.length>=2&&
   Array.isArray(item.right?.points)&&item.right.points.length>=2
