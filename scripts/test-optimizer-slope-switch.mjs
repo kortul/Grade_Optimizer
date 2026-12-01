@@ -14,7 +14,7 @@ assert.match(app, /function selectSlope\(id\)/, 'all slope buttons must use one 
 assert.match(app, /state\.root&&state\.canonicalTerrainLoaded&&state\.optimizeMode/, 'fast switching is allowed only when shared terrain is already loaded');
 assert.match(app, /async function switchSlopeWithoutReload\(id\)/, 'slope data must be switched without rebuilding the base scene');
 assert.match(app, /await loadOptimizerData\(id,isCurrentLoad\)/, 'fast switching must load only the selected slope data');
-assert.match(app, /rebuild\(\);\s*if\(!optimizerHasRenderedGeometry\(\)\)/, 'the optimizer output must be rebuilt for the selected piste');
+assert.match(fastSwitch, /rebuild\(\);[\s\S]*?focusCameraOnSelectedSlope\(\)/, 'the fast switch must frame the selected piste after rebuilding it');
 assert.match(app, /b\.addEventListener\('click',\(\)=>selectSlope\(n\)\)/, 'slope selector must not call full scene loading directly');
 
 const fastSwitchStart = app.indexOf('async function switchSlopeWithoutReload(id)');
@@ -28,7 +28,7 @@ assert.match(app, /restoreSavedOverviewCameraForCurrentSlope\(\);\s*focusCameraO
   'even a full fallback load must finish by centering on the selected slope');
 assert.match(html, /app\.v264\.js\?v=284/, 'index must activate the new browser module');
 assert.match(app, /if\(state\.curves&&optimizerHasRenderedGeometry\(\)\)\{\s*focusCameraOnSelectedSlope\(\);\s*return;/, 'opening an already-built optimizer must still frame the selected slope');
-assert.match(app, /rebuild\(\);\s*focusCameraOnSelectedSlope\(\);\s*if\(!optimizerHasRenderedGeometry\(\)\)/, 'first optimizer build must center the selected slope');
+assert.match(app, /setOptimizerLoadingText\('Оптимизация склона — идёт расчёт…'\);\s*await new Promise\(resolve=>requestAnimationFrame\(resolve\)\);\s*rebuild\(\);\s*focusCameraOnSelectedSlope\(\);/, 'first optimizer build must center the selected slope');
 assert.match(workflow, /node scripts\/test-optimizer-slope-switch\.mjs/, 'slope switching regression test must run in CI');
 
 console.log('In-place slope switching and selected-slope camera framing passed.');
