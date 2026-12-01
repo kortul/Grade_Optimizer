@@ -41,15 +41,18 @@ test('uniform values produce one complete polygon in the correct zone', () => {
 
 test('crossing edges are straight interpolated segments at the requested thresholds', () => {
   const regions = splitTriangleByScalarBands(triangle, [-1, 1, 1], [-0.1, 0.1]);
-  for (const region of regions) {
-    for (let i = 0; i < region.values.length; i++) {
-      const value = region.values[i];
-      assert.ok(value <= -0.1 + 1e-10 || value >= -0.1 - 1e-10);
-      assert.ok(value <= 0.1 + 1e-10 || value >= 0.1 - 1e-10);
-    }
-  }
-  assert.ok(regions.flatMap(region => region.values).some(value => Math.abs(value + 0.1) < 1e-10));
-  assert.ok(regions.flatMap(region => region.values).some(value => Math.abs(value - 0.1) < 1e-10));
+  const cut = regions.find(region => region.zone === 'cut');
+  const neutral = regions.find(region => region.zone === 'neutral');
+  const fill = regions.find(region => region.zone === 'fill');
+  assert.ok(cut.values.every(value => value <= -0.1 + 1e-10));
+  assert.ok(neutral.values.every(value => value >= -0.1 - 1e-10 && value <= 0.1 + 1e-10));
+  assert.ok(fill.values.every(value => value >= 0.1 - 1e-10));
+  const cutBoundary = cut.points.filter((point, i) => Math.abs(cut.values[i] + 0.1) < 1e-10)
+    .map(point => point.slice(0, 2))
+    .sort((a, b) => a[0] - b[0]);
+  assert.equal(cutBoundary.length, 2);
+  assert.ok(Math.abs(cutBoundary[0][0]) < 1e-10 && Math.abs(cutBoundary[0][1] - 0.9) < 1e-10);
+  assert.ok(Math.abs(cutBoundary[1][0] - 0.9) < 1e-10 && Math.abs(cutBoundary[1][1]) < 1e-10);
 });
 
 test('invalid input is rejected without emitting malformed geometry', () => {
