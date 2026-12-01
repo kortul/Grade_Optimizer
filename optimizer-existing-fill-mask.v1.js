@@ -98,3 +98,32 @@ export function findFirstExistingFillStation(
   }
   return null;
 }
+
+
+/**
+ * Sample the complete result returned by buildStageOneSlopeSurfaceLookup().
+ * That builder returns { byKind: { slopes, angled }, stats }, while the low-level
+ * triangle sampler expects one individual spatial index ({ cells, large }).
+ * Sample both semantic surfaces and use the highest world-space height.
+ * A bare low-level index is also accepted for backwards compatibility.
+ */
+export function sampleStageOneLookupHeight(
+  lookup,
+  x,
+  z,
+  sampleSurfaceHeight
+) {
+  if (!lookup || typeof sampleSurfaceHeight !== 'function') return null;
+  const surfaces = lookup.byKind
+    ? [lookup.byKind.slopes, lookup.byKind.angled]
+    : [lookup];
+  let highest = null;
+  for (const surface of surfaces) {
+    if (!surface?.cells) continue;
+    const height = sampleSurfaceHeight(surface, x, z);
+    if (Number.isFinite(height) && (highest === null || height > highest)) {
+      highest = height;
+    }
+  }
+  return highest;
+}
