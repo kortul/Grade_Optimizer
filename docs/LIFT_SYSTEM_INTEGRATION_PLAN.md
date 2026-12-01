@@ -113,7 +113,7 @@ Draft data shape (subject to the real diagnostic report):
 }
 ~~~
 
-The field names / exact transform representation are provisional until the Phase 0 report is reviewed. Preserve the Builder's actual saved chair distribution settings; do not silently replace them with an unrelated default.
+The field names / exact transform representation are provisional until the Phase 0 report is reviewed. Preserve the Builder's actual saved chair distribution settings; do not silently replace them with an unrelated default. The current Lift Station Builder default spacing is 12 m, while the earlier Grade Optimizer concept used 45 m. The Maya scene's saved settings win for each exported route; keep 45 m only as a Grade Optimizer fallback for older manifests that have no chair distribution data.
 
 ## 5. Browser implementation sequence
 
