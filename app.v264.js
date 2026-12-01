@@ -5710,7 +5710,6 @@ async function switchSlopeWithoutReload(id){
     if(!isCurrentLoad())return;
     await new Promise(resolve=>requestAnimationFrame(resolve));
     rebuild();
-    focusCameraOnSelectedSlope();
     if(!optimizerHasRenderedGeometry()){
       throw new Error('Расчёт завершился без треугольников проектной геометрии.');
     }
@@ -6123,6 +6122,7 @@ async function setOptimizerOpen(open) {
     setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
     await new Promise(resolve=>requestAnimationFrame(resolve));
     rebuild();
+    focusCameraOnSelectedSlope();
     if(!optimizerHasRenderedGeometry()){
       throw new Error('Расчёт завершился без треугольников проектной геометрии. Открой раздел Debug и проверь диагностику границ и Terrain.');
     }
