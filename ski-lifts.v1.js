@@ -186,7 +186,7 @@ export class SkiLiftSystem {
       record.group.add(wrapper);
       const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
       clone.traverse(node => {
-        if (String(node.name || '').toLowerCase() === 'house') {
+        if (String(node.name || '').split(':').pop().toLowerCase() === 'house') {
           const sign = item.houseMirrored ? -Math.sign(templateHouseScaleX) : Math.sign(templateHouseScaleX);
           node.scale.x = sign * Math.abs(node.scale.x || 1);
           node.updateMatrix();
@@ -280,6 +280,7 @@ export class SkiLiftSystem {
     this.root.visible = this.settings.visible;
     if (shouldRebuild) this._rebuildAllChairs();
     this._syncPanelValues();
+    this._setStatus(this._statusText());
     if (persist) this._notifyChange();
   }
   setRouteVisible(routeId, visible) {
