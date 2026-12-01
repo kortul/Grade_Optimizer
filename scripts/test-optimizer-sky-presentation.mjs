@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v265.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v266.js', import.meta.url), 'utf8');
 const weather = readFileSync(new URL('../weather-system.v15.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
@@ -40,7 +40,7 @@ assert.match(method,/this\.params\.clouds/, 'cloud visibility override must not 
 assert.doesNotMatch(method,/applyWeather\(|this\.params\s*=/,
   "show/hide override must not mutate or persist the user’s saved weather settings");
 
-assert.match(html,/app\.v265\.js\?v=285/, 'index must activate the new sky module');
+assert.match(html,/app\.v266\.js\?v=286/, 'index must activate the new sky module');
 assert.match(workflow,/node scripts\/test-optimizer-sky-presentation\.mjs/,
   'sky presentation regression test must run in CI');
 

@@ -2,15 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v265.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v266.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-test('visual defaults are 20% Original Terrain, 5% labels and 5% Stage 1', () => {
-  assert.match(app, /labelOpacity:0\.05, stageOneGeometryOpacity:0\.05/);
-  assert.match(app, /terrainVisible:true, terrainOpacity:0\.2/);
-  assert.match(html, /id="pTerrOp"[^>]*value="20"/);
+test('visual defaults are 10% Original Terrain, 5% labels and 0% Queue 1 geometry', () => {
+  assert.match(app, /labelOpacity:0\.05, stageOneGeometryOpacity:0/);
+  assert.match(app, /terrainVisible:true, terrainOpacity:0\.1/);
+  assert.match(html, /id="pTerrOp"[^>]*value="10"/);
   assert.match(html, /id="pLabelOp"[^>]*value="5"/);
-  assert.match(html, /id="stageOneGeometryOpacity"[^>]*value="5"/);
+  assert.match(html, /id="stageOneGeometryOpacity"[^>]*value="0"/);
+  assert.match(html, /id="vTerrOp">10%/);
+  assert.match(html, /id="vLabelOp">5%/);
+  assert.match(html, /id="vStageOneGeometryOpacity">0%/);
 });
 
 test('all visibility opacity sliders are grouped in the optimizer legend', () => {
@@ -20,6 +23,8 @@ test('all visibility opacity sliders are grouped in the optimizer legend', () =>
   assert.match(legend, /id="pTerrOp"/);
   assert.match(legend, /id="pLabelOp"/);
   assert.match(legend, /id="stageOneGeometryOpacity"/);
+  assert.match(legend, /Геометрия Очередь 1/);
+  assert.doesNotMatch(legend, /Геометрия Stage 1/);
   const display = html.slice(html.indexOf('<h2>Отображение</h2>'), html.indexOf('<details><summary>Advanced</summary>'));
   assert.doesNotMatch(display, /type="range"/);
   assert.doesNotMatch(display, /id="pTerrOp"/);
@@ -30,9 +35,14 @@ test('calculation results are placed immediately after slope selection', () => {
   const statsIndex = html.indexOf('<div id="stats">');
   const settingsIndex = html.indexOf('<h2>Основные настройки</h2>');
   assert.ok(slopeIndex >= 0 && statsIndex > slopeIndex && statsIndex < settingsIndex);
-  for (const label of ['Угол откоса:', 'Срезано:', 'Пригодно к использованию:', 'Насыпано:', 'Требуется привезти:', 'Останется вывезти:', 'Баланс:']) {
-    assert.ok(app.includes(label), 'missing calculation line: ' + label);
-  }
+  const calculationStart = app.indexOf("document.getElementById('stats').innerHTML=");
+  const calculationEnd = app.indexOf("\n}", calculationStart);
+  const calculation = app.slice(calculationStart, calculationEnd);
+  const expectedOrder = ['Срезано:', 'Пригодно к использованию:', 'Насыпано:', 'Требуется привезти:', 'Останется вывезти:', 'Баланс:', 'Угол откоса:'];
+  const positions = expectedOrder.map(label => calculation.indexOf(label));
+  assert.ok(positions.every(position => position >= 0), 'all calculation lines must be present');
+  assert.deepEqual(positions, [...positions].sort((a,b)=>a-b), 'calculation lines must follow the requested order');
+  assert.equal((calculation.match(/class="stats-section"/g)||[]).length, 3, 'calculation must have three separated visual sections');
   assert.doesNotMatch(html, /Границы Left \/ Right/);
   assert.doesNotMatch(html, /A1 и B1 предварительно рассчитаны/);
 });
@@ -61,8 +71,8 @@ test('segment grid is drawn above translucent Original Terrain in cut zones', ()
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v265\.js\?v=285/);
-  assert.match(html, /src="\.\/app\.v265\.js\?v=285"/);
+  assert.match(html, /app\.v266\.js\?v=286/);
+  assert.match(html, /src="\.\/app\.v266\.js\?v=286"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
