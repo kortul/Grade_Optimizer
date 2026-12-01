@@ -1133,12 +1133,12 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <label>Offset — вертикальный сдвиг профиля, м <span class="val" id="vOff">-0.75</span></label><input type="number" id="pOff" step="0.05" value="-0.75"/>
 <label>Crossfall, % <span class="val" id="vCross">0.264</span></label><input type="number" id="pCross" step="0.001" value="0.264"/>
 <label>Пригодно к использованию из выемки, % <span class="val" id="vUsable">90</span></label><input type="number" id="pUsable" min="10" max="100" step="1" value="90"/>
-<label>Вес земляных работ earthwork_w <span class="val" id="vEarth">0.03</span></label><input type="number" id="pEarth" min="0" max="1" step="0.001" value="0.03"/>
+<label>Вес объёма работ (вторичный критерий) earthwork_w <span class="val" id="vEarth">0.03</span></label><input type="number" id="pEarth" min="0" max="1" step="0.001" value="0.03"/>
 <label>Макс. объём насыпи, м³ (0 = без лимита) <span class="val" id="vMaxFill">0</span></label><input type="number" id="pMaxFill" min="0" step="100" value="0"/>
 <label>Диапазон offset для оптимизации, ± м <span class="val" id="vOffR">3</span></label><input type="number" id="pOffR" min="0" step="0.5" value="3"/>
 <label>Макс. crossfall для оптимизации, ± % <span class="val" id="vCrossMax">3</span></label><input type="number" id="pCrossMax" min="0" step="0.1" value="3"/>
 <div class="chk"><input type="checkbox" id="pOptimize" checked/> <span>Автоподбор Offset и Crossfall по общему балансу грунта</span></div>
-<div class="hint">Offset в Maya — вертикальный сдвиг проектного профиля. Crossfall вводится в процентах и пересчитывается в долю внутри движка. При автоподборе геометрия строится по найденным оптимальным значениям.</div></details>
+<div class="hint">Offset в Maya — вертикальный сдвиг проектного профиля. Crossfall вводится в процентах и пересчитывается в долю внутри движка. При автоподборе ручные значения сохраняются как исходный ориентир: общий объём выемки и насыпи не может стать меньше 70% ручного расчёта (если он больше 1 м³). Баланс грунта — главная цель, объём работ учитывается только как вторичный критерий.</div></details>
 <details><summary>Подписи веба</summary><div id="labels">-</div></details>
 <details><summary>Подписи Maya</summary><div id="mayaLabels">Нет данных.</div></details>
 <details><summary>Debug</summary><div id="debug">-</div></details>
@@ -2038,7 +2038,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v274.js?v=294"></script>
+<script type="module" src="./app.v275.js?v=295"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2100,7 +2100,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v274.js?v=294"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v275.js?v=295"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">
