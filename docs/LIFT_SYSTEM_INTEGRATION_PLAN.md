@@ -1,71 +1,141 @@
 # Grade Optimizer — Ski Lift Integration Plan
 
-Status: planned; Maya scene diagnostics are the first implementation step.
+Status: **Phase 0 diagnostics implemented in Maya Toolkit; not yet run against the production Maya scene.** Do not start the browser importer until the JSON report has been reviewed.
 
 ## Goal
 
-Transfer the four Stage 1 chairlift pairs authored with Maya Toolkit's Lift Station Builder into the Grade Optimizer browser scene. Keep the Maya scene as the source of geometry and placement data; do not export the generated repeated chair copies as separate assets.
+Transfer the ski-lift routes authored with Maya Toolkit's Lift Station Builder into the Grade Optimizer browser scene. Maya remains the source of truth for model geometry, station placement, House side, support placement and cable route. The integration must work with any number of routes; the first validation target is the four Stage 1 lift pairs.
 
-## Agreed asset model
+## 1. Authoring model and reusable assets
 
-Each lift route contains:
-- One reusable chair model/template.
-- One reusable support/tower model/template.
-- Station model groups for the LOWER and UPPER terminals, preserving their child-mesh hierarchy and transforms.
-- One closed cable-route curve. Export sampled world-space points in metres; the browser builds a visible cable from the route.
-- Per-route placement records for stations and supports.
+Export one reusable source model for each repeated asset type:
 
-Stage 1 starts with four independent lift routes. The system should support more routes without hard-coded four-route assumptions.
+- **Station** — one base terminal model, preserving its child hierarchy and transforms. Each route has LOWER and UPPER station placements.
+- **Support** — one reusable tower/support model. Normal intermediate supports and station-lead / approach supports are separate placement roles, not separate model assets unless diagnostics show that their geometry actually differs.
+- **Chair** — one reusable chair model with its cable attachment / forward anchor metadata.
+- **Cable** — one final closed cable route per lift route, exported as sampled world-space points in metres. The browser creates the visible cable from these points.
 
-## Runtime decisions
+Do not export every generated duplicate from Maya as a unique FBX. They are instances/placements of the reusable templates.
 
-- Use Three.js `InstancedMesh` for repeated chairs and supports, sharing geometry/material resources.
-- Keep station terminals as ordinary hierarchical scene objects initially; optimize repeated subassemblies later only if profiling justifies it.
-- Generate chair positions procedurally along the closed cable route. Default spacing: 45 metres measured along route length.
-- Use one configurable speed and phase per route. Each chair follows the route tangent while remaining upright.
-- Generate the visible cable from the exported curve; do not require a polygon cable model in the first version.
-- Textures are deferred. The first integration should work with the current material/color assignments and allow textures to be added later.
-- Keep visibility and motion settings independent for each route.
+### House side is per station, not per route
 
-## Polygon optimization targets
+Each station's House child can be mirrored independently by Lift Station Builder. The Builder toggles only the local House.scaleX sign; it does not rotate the whole station.
 
-Current approximate Maya counts supplied by the artist:
-- Chair: 16k polygons.
-- Support: 15k polygons.
-- Station: 56k polygons.
+The diagnostic compares the instance's local House.scaleX sign with the original Station template's House.scaleX sign. The resulting per-instance boolean is the export contract:
 
-Initial reduction target is 30–50%, subject to visual comparison. The diagnostic must report both Maya polygon counts and export/runtime triangle counts. Optimize chair and support first because they repeat; preserve station detail where close-up viewing requires it. Do not destructively change source models during export.
+~~~json
+{
+  "stations": {
+    "lower": { "houseMirrored": false },
+    "upper": { "houseMirrored": true }
+  }
+}
+~~~
 
-## Maya Exporter work
+The eventual browser loader must load the station model once and apply the flag to the House child only, using its centered pivot. Do not infer House side from LOWER / UPPER, cable direction or station yaw. Keep the rest of the station transform unchanged.
 
-Add a dedicated Ski Lifts section to the existing Grade Optimizer Maya Exporter rather than creating a second exporter.
+## 2. Phase 0 — Maya scene diagnostics
 
-First implement a read-only **Analyze Ski Lifts** diagnostic that:
-- Finds the Lift Station Builder roots and identifies managed nodes by metadata/UUID, not names alone.
-- Enumerates LOWER/UPPER station pairs and checks that each side has station geometry.
-- Finds support templates and generated supports per pair, reporting counts and world transforms.
-- Finds each final closed cable curve and reports sampled point count, curve length and Maya linear units.
-- Finds the reusable chair template and validates its attach/front/rear metadata.
-- Reports mesh count, vertices, polygons, triangles, materials, visibility, transforms and unit conversions for each exported model.
-- Reports errors and warnings without modifying the Maya scene or the client manifest.
-- Can save a JSON report to accompany the integration work.
+The first implementation is the **GO DIAGNOSTICS** tab inside the existing Lift Station Builder (Maya_Toolkit, version 1.5.37). It is a preflight tool, not the exporter.
 
-After diagnostics pass, implement an atomic export package for the source models, station/support placement data, route samples and per-route settings. Reuse the existing FBX/scene-manifest workflow where appropriate.
+The read-only JSON report records:
 
-## Grade Optimizer implementation sequence
+- Station, Support and Chair template mesh count, vertices, polygons, triangles, materials, visibility and source metadata.
+- Required template anchors, with template-local positions converted to metres.
+- Every managed pair and its LOWER / UPPER controllers, station transforms and station mesh statistics.
+- House transform and houseMirrored for each station independently, relative to the original template House state.
+- Regular supports and station-lead / approach supports as distinct placement lists, each with world transforms and metre distances where available.
+- The final cable curve's world-space sampled points in metres, length, degree, sample count and endpoint-closure checks.
+- Chair distribution (mode, count, spacing_m, end_offset_m, phase_m) and support layout settings.
+- Terrain Stage/Profile assignment and compatibility issues.
+- A concise READY / NEEDS_ATTENTION status plus structured errors and warnings.
 
-1. Maya diagnostics and scene-structure verification.
-2. Dedicated Maya lift export and a versioned lift data block in the client scene manifest/schema.
-3. Browser loading and rendering for one lift: stations, supports, cable and procedural chair instances.
-4. Expand to all four Stage 1 routes; validate motion, orientation, station transitions and visibility.
-5. Profile performance and add LOD/geometry optimizations only where needed.
-6. Add optional textures and per-route controls.
+The diagnostic must not alter the Maya scene, rebuild lift geometry, reduce polygons or write to the Grade Optimizer manifest. It may save the JSON report to a user-selected path.
 
-## Acceptance criteria
+**Important:** the implementation has been committed to GitHub but has not yet been executed inside the user's Maya session. The real scene report is required to validate assumptions about the saved model hierarchy and support/cable data before writing the exporter.
 
-- Four Stage 1 routes load from the client manifest without manual browser placement.
-- Every route has two correctly oriented stations, its supports and one continuous cable loop.
-- Chairs are evenly spaced at 45 m by default and move continuously in the correct direction around the complete loop.
-- Repeated chairs/supports share GPU geometry through instancing.
-- The base terrain and existing slope/optimization systems remain unaffected.
-- Export diagnostics fail safely and do not modify the Maya source scene or manifest on errors.
+## 3. Geometry policy — no reduction yet
+
+Do not reduce, retopologize or replace any source geometry during the first integration pass.
+
+Use the diagnostic's polygon / triangle counts as the baseline, export the current models unchanged and run a browser performance test. Decide on geometry optimization only from measured loading time, frame rate, draw calls and GPU memory. If performance requires it later, prioritize repeated Chair and Support assets first; keep the original Maya sources non-destructive and introduce optimized export variants / LODs separately.
+
+## 4. Export pipeline
+
+Extend the existing Grade Optimizer Maya Exporter (maya/grade_optimizer_exporter.py) with a dedicated Ski Lifts section. Do not create a second general-purpose exporter.
+
+After the diagnostic report is reviewed:
+
+1. Export the reusable Station, Support and Chair templates using the existing clients/<slug>/models/ FBX workflow.
+2. Add a versioned lifts data block to the client scene.json and extend scene-manifest.schema.json accordingly. The current schema has strict top-level properties and does not yet define a lift block.
+3. Store one route record per pair: stable pair ID/name, Stage/Profile reference, LOWER / UPPER station transforms and independent House flags, regular support placements, station-lead placements, sampled cable points and chair distribution settings.
+4. Convert all world positions, distances and curve samples to metres at export time. Keep a declared coordinate-system convention and verify Maya Y-up against the Grade Optimizer's world axes.
+5. Write exports and manifest changes safely: validate required files/data first, write temporary outputs, then replace the target manifest only after the asset exports succeed. Do not leave a partially updated client scene on failure.
+
+Draft data shape (subject to the real diagnostic report):
+
+~~~json
+{
+  "schemaVersion": 1,
+  "routes": [
+    {
+      "id": 1,
+      "name": "Lift A",
+      "terrainProfileId": 1,
+      "stations": {
+        "lower": {
+          "model": "lift_station",
+          "transform": {},
+          "houseMirrored": false
+        },
+        "upper": {
+          "model": "lift_station",
+          "transform": {},
+          "houseMirrored": true
+        }
+      },
+      "supports": {
+        "regular": [],
+        "stationLead": []
+      },
+      "cable": {
+        "closed": true,
+        "pointsMeters": []
+      },
+      "chairDistribution": {
+        "mode": "spacing",
+        "spacingMeters": 12,
+        "endOffsetMeters": 15,
+        "phaseMeters": 0
+      }
+    }
+  ]
+}
+~~~
+
+The field names / exact transform representation are provisional until the Phase 0 report is reviewed. Preserve the Builder's actual saved chair distribution settings; do not silently replace them with an unrelated default.
+
+## 5. Browser implementation sequence
+
+1. Load one exported route and render its LOWER / UPPER stations.
+2. Render the two support placement roles from the shared Support model.
+3. Render the cable from sampled route points.
+4. Apply each station's houseMirrored flag to its House child only.
+5. Place chairs procedurally along the closed cable route using the saved distribution configuration.
+6. Add independent route visibility, speed and phase controls.
+7. Expand to the four Stage 1 routes and validate orientations, station transitions, support alignment, cable continuity and motion.
+8. Profile performance. Add LOD / optimized export variants only if measurements show that they are needed.
+
+For repeated chairs and regular supports, use Three.js InstancedMesh with shared geometry and materials. Station terminals can initially remain ordinary hierarchical scene objects. Generate the cable from the route points; a separate polygon cable asset is not required for the first version. Defer textures until material/color rendering is validated.
+
+## 6. Acceptance criteria
+
+- All four initial Stage 1 routes load from the client manifest without manual browser placement.
+- Each route has one correctly oriented LOWER and UPPER station.
+- LOWER and UPPER House sides match their independently authored Maya states.
+- Regular and station-lead supports appear in their correct positions and roles.
+- Every route has one continuous cable loop.
+- Chairs follow the complete loop with spacing / count / end offset / phase consistent with the Maya Builder settings.
+- Repeated chairs and supports share GPU geometry through instancing.
+- The original terrain and existing slope / optimization systems remain unaffected.
+- Export validation fails safely and does not modify the source Maya scene or leave a partially updated client manifest.
