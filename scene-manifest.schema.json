@@ -301,6 +301,164 @@
           }
         }
       }
+    },
+    "skiLifts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sourceToolVersion",
+        "generatedAtUtc",
+        "units",
+        "templates",
+        "settings",
+        "routes",
+        "diagnostics"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1.0"
+        },
+        "source": {
+          "const": "maya-toolkit-lift-station-builder"
+        },
+        "sourceToolVersion": {
+          "type": "string"
+        },
+        "sourceScene": {
+          "type": "string"
+        },
+        "generatedAtUtc": {
+          "type": "string"
+        },
+        "units": {
+          "const": "meters"
+        },
+        "coordinateSystem": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "upAxis": {
+              "const": "Y"
+            },
+            "handedness": {
+              "const": "right"
+            },
+            "stationForward": {
+              "type": "string"
+            }
+          }
+        },
+        "templates": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "station",
+            "support",
+            "chair"
+          ],
+          "properties": {
+            "station": {
+              "$ref": "#/$defs/liftTemplateStation"
+            },
+            "support": {
+              "$ref": "#/$defs/liftTemplate"
+            },
+            "chair": {
+              "$ref": "#/$defs/liftTemplate"
+            }
+          }
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "visible",
+            "speedKmh",
+            "distributionMode",
+            "spacingMeters",
+            "countPerBranch",
+            "endOffsetMeters",
+            "phaseMeters"
+          ],
+          "properties": {
+            "visible": {
+              "type": "boolean"
+            },
+            "speedKmh": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "distributionMode": {
+              "enum": [
+                "spacing",
+                "count"
+              ]
+            },
+            "spacingMeters": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 250
+            },
+            "countPerBranch": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "endOffsetMeters": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 250
+            },
+            "phaseMeters": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 250
+            }
+          }
+        },
+        "routes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/liftRoute"
+          }
+        },
+        "diagnostics": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "pairCount",
+            "chairCount",
+            "regularSupportCount",
+            "stationLeadSupportCount"
+          ],
+          "properties": {
+            "status": {
+              "const": "READY"
+            },
+            "pairCount": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "chairCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "regularSupportCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "stationLeadSupportCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -415,6 +573,375 @@
               "maxItems": 3
             }
           }
+        },
+        "templateOnly": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "liftVector3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "liftMatrix16": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 16,
+      "maxItems": 16
+    },
+    "liftTransform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "localScale",
+        "rotationDegrees",
+        "translationMeters",
+        "worldMatrixMeters"
+      ],
+      "properties": {
+        "localScale": {
+          "$ref": "#/$defs/liftVector3"
+        },
+        "rotationDegrees": {
+          "$ref": "#/$defs/liftVector3"
+        },
+        "translationMeters": {
+          "$ref": "#/$defs/liftVector3"
+        },
+        "worldMatrixMeters": {
+          "$ref": "#/$defs/liftMatrix16"
+        }
+      }
+    },
+    "liftAnchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "localPositionMeters"
+      ],
+      "properties": {
+        "localPositionMeters": {
+          "$ref": "#/$defs/liftVector3"
+        },
+        "name": {
+          "type": "string"
+        },
+        "vertex": {
+          "type": "string"
+        },
+        "localUnits": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/liftVector3"
+        }
+      }
+    },
+    "liftAnchors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/liftAnchor"
+        },
+        "front": {
+          "$ref": "#/$defs/liftAnchor"
+        },
+        "rear": {
+          "$ref": "#/$defs/liftAnchor"
+        },
+        "attach": {
+          "$ref": "#/$defs/liftAnchor"
+        }
+      }
+    },
+    "liftTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assetId",
+        "displayName",
+        "transform",
+        "anchors"
+      ],
+      "properties": {
+        "assetId": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "transform": {
+          "$ref": "#/$defs/liftTransform"
+        },
+        "anchors": {
+          "$ref": "#/$defs/liftAnchors"
+        }
+      }
+    },
+    "liftTemplateStation": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/liftTemplate"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "houseScaleX": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "liftStationPlacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "houseMirrored",
+        "worldMatrixMeters",
+        "stationRoot"
+      ],
+      "properties": {
+        "houseMirrored": {
+          "type": "boolean"
+        },
+        "worldMatrixMeters": {
+          "$ref": "#/$defs/liftMatrix16"
+        },
+        "stationRoot": {
+          "type": "string"
+        }
+      }
+    },
+    "liftSupportPlacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "distanceMeters",
+        "worldMatrixMeters"
+      ],
+      "properties": {
+        "distanceMeters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "worldMatrixMeters": {
+          "$ref": "#/$defs/liftMatrix16"
+        }
+      }
+    },
+    "liftStationLeadPlacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "side",
+        "distanceMeters",
+        "worldMatrixMeters",
+        "usesRegularSupportModel"
+      ],
+      "properties": {
+        "side": {
+          "enum": [
+            "LOWER",
+            "UPPER"
+          ]
+        },
+        "distanceMeters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "worldMatrixMeters": {
+          "$ref": "#/$defs/liftMatrix16"
+        },
+        "usesRegularSupportModel": {
+          "type": "boolean"
+        }
+      }
+    },
+    "liftBranchRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "startDistanceMeters",
+        "endDistanceMeters",
+        "lengthMeters"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "lower_to_upper",
+            "upper_to_lower"
+          ]
+        },
+        "startDistanceMeters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "endDistanceMeters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "lengthMeters": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "liftDistribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "count",
+        "spacing_m",
+        "end_offset_m",
+        "phase_m"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "spacing",
+            "count"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "spacing_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "end_offset_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "phase_m": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "liftRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "pairId",
+        "name",
+        "visible",
+        "terrainProfileId",
+        "stations",
+        "supports",
+        "cable",
+        "chairCountAtExport",
+        "chairDistributionAtExport"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "pairId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "terrainProfileId": {
+          "type": "integer"
+        },
+        "stations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lower",
+            "upper"
+          ],
+          "properties": {
+            "lower": {
+              "$ref": "#/$defs/liftStationPlacement"
+            },
+            "upper": {
+              "$ref": "#/$defs/liftStationPlacement"
+            }
+          }
+        },
+        "supports": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "regular",
+            "stationLead"
+          ],
+          "properties": {
+            "regular": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/liftSupportPlacement"
+              }
+            },
+            "stationLead": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/liftStationLeadPlacement"
+              }
+            }
+          }
+        },
+        "cable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pointsMeters",
+            "lengthMeters",
+            "closed",
+            "branchRanges"
+          ],
+          "properties": {
+            "pointsMeters": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "$ref": "#/$defs/liftVector3"
+              }
+            },
+            "lengthMeters": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "closed": {
+              "const": true
+            },
+            "branchRanges": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/liftBranchRange"
+              }
+            }
+          }
+        },
+        "chairCountAtExport": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "chairDistributionAtExport": {
+          "$ref": "#/$defs/liftDistribution"
         }
       }
     }
