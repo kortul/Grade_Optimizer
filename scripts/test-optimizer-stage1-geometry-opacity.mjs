@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v267.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v268.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 assert.match(app, /stageOneGeometryOpacity:\s*0/, 'Queue 1 geometry opacity must default to 0%');
@@ -11,7 +11,7 @@ assert.match(app, /material\.opacity=\(Number\.isFinite\(original\.opacity\)\?or
 assert.match(app, /material\.transparent=opacity<0\.999999\|\|!!original\.transparent/, 'transparent rendering must be enabled below 100%');
 assert.match(app, /material\.depthWrite=opacity<0\.999999\?false:original\.depthWrite/, 'transparent geometry must not write opaque depth');
 assert.match(app, /function restoreStageOneGeometryOpacityOverrides\(\)/, 'original geometry materials must be restorable');
-assert.match(app, /state\.optimizeMode = open;\s*weatherSystem\.setCloudsVisible\(!open\);\s*updateDaylight\(state\.dayTime\);\s*applyStageOneGeometryOpacity\(\);/, 'entering and leaving optimizer mode must apply or restore opacity');
+assert.match(app, /state\.optimizeMode = open;\s*weatherSystem\.setCloudsVisible\(!open\);\s*weatherSystem\.setVolumetricsVisible\(!open\);\s*updateDaylight\(state\.dayTime\);\s*applyStageOneGeometryOpacity\(\);/, 'optimizer entry/exit must apply temporary weather overrides and restore opacity');
 assert.match(app, /stageOneGeometryOpacityInput\.addEventListener\('input'/, 'the legend slider must update opacity live');
 assert.match(app, /restoreStageOneGeometryOpacityOverrides\(\);\s*applyTerrainLook\(\);\s*applyDesignLook\(\);\s*syncTreesVisibility\(\);/, 'switching away from optimizer mode must restore materials and the overview presentation');
 
@@ -21,8 +21,8 @@ assert.match(html, /Геометрия Очередь 1/, 'Stage 1 legend row mu
 for (const id of ['pLightOn', 'pLight', 'pSunRot', 'pShadow']) {
   assert.doesNotMatch(html, new RegExp('id="' + id + '"'), id + ' control must be removed from the optimizer legend');
 }
-assert.match(html, /app\.v267\.js\?v=287/, 'index must load the new active browser module');
+assert.match(html, /app\.v268\.js\?v=288/, 'index must load the new active browser module');
 
 console.log('Stage 1 optimizer geometry opacity passed.');
 
-assert.doesNotMatch(html, /#app\.optimizer-open #legend/, 'Stage 1 geometry and label controls must remain accessible while optimizer is open');
+assert.match(html, /#app\.optimizer-open #legend \.optimizer-legend-display\{display:block\}/, 'optimizer legend must expose its display toggles while Stage 1 geometry controls remain available');

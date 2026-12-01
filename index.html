@@ -725,6 +725,17 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 #legend .ctl span:first-child{min-width:0;flex:1}
 #legend .ctl input[type=range]{flex:0 0 86px;min-width:72px;accent-color:#7fc8ed}
 #legend .ctl span:last-child{width:34px;text-align:right;font-variant-numeric:tabular-nums}
+#legend{max-height:min(78vh,680px);overflow-y:auto;overscroll-behavior:contain}
+#legend .optimizer-legend-display{display:none;margin-top:7px;padding-top:8px;border-top:1px solid rgba(190,213,235,.16);pointer-events:auto}
+#app.optimizer-open #legend .optimizer-legend-display{display:block}
+#legend .optimizer-legend-heading{margin:0 0 5px;color:#a8c3d9;font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+#legend .legend-check{display:flex;align-items:flex-start;gap:7px;margin:6px 0;line-height:1.35;white-space:normal;cursor:pointer;pointer-events:auto}
+#legend .legend-check input[type=checkbox]{flex:0 0 auto;margin:2px 0 0;accent-color:#65c99b;pointer-events:auto}
+#legend .legend-check span{flex:1;min-width:0}
+#legend .sun-rotation-control input[type=range]{flex:1 1 112px;width:auto;min-width:88px}
+#legend .optimizer-legend-sun-strength{display:flex;justify-content:space-between;gap:10px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(190,213,235,.10);color:#a8c3d9;font-size:11px}
+#legend .optimizer-legend-sun-strength strong{color:#f4d28b;font-variant-numeric:tabular-nums}
+@media(max-width:620px){#legend{max-height:calc(100vh - 196px)}}
 /* v0.88 — aerodynamic tuck camera and peripheral snow-wind streaks */
 #skiWindFx{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .24s ease}
 #app.skier-mode.tuck-mode #skiWindFx{opacity:var(--ski-wind-opacity,.28)}
@@ -2000,13 +2011,24 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div><span class="sw" style="background:#c2c0b8"></span>Нейтральная зона</div><div><span class="sw" style="background:#eaf0f5"></span>Снежный рельеф</div>
 <div class="ctl"><span>Оригинальная почва</span><input type="range" id="pTerrOp" min="10" max="100" step="5" value="10" style="width:80px"/><span id="vTerrOp">10%</span></div>
 <div class="ctl"><span>Лейблы</span><input type="range" id="pLabelOp" min="0" max="100" step="5" value="5" style="width:80px"/><span id="vLabelOp">5%</span></div>
-<div class="ctl"><span>Геометрия Очередь 1</span><input type="range" id="stageOneGeometryOpacity" min="0" max="100" step="5" value="0" style="width:80px"/><span id="vStageOneGeometryOpacity">0%</span></div></div>
+<div class="ctl"><span>Геометрия Очередь 1</span><input type="range" id="stageOneGeometryOpacity" min="0" max="100" step="5" value="0" style="width:80px"/><span id="vStageOneGeometryOpacity">0%</span></div>
+<div class="optimizer-legend-display" aria-label="Отображение">
+<div class="optimizer-legend-heading">Отображение</div>
+<label class="legend-check" for="legendPTerrain"><input type="checkbox" id="legendPTerrain" checked/> <span>Показать оригинальную почву</span></label>
+<label class="legend-check" for="legendPDesign"><input type="checkbox" id="legendPDesign" checked/> <span>Показать новый склон</span></label>
+<label class="legend-check" for="legendPLabels"><input type="checkbox" id="legendPLabels" checked/> <span>Показать подписи уклонов / высот</span></label>
+<label class="legend-check" for="legendPTerrainLabels"><input type="checkbox" id="legendPTerrainLabels" checked/> <span>Оригинальные высоты почвы</span></label>
+<label class="legend-check" for="legendPTerrainSlopes"><input type="checkbox" id="legendPTerrainSlopes"/> <span>Оригинальные уклоны оси</span></label>
+<label class="legend-check" for="legendPGrid"><input type="checkbox" id="legendPGrid" checked/> <span>Сетка сегментов</span></label>
+<div class="ctl sun-rotation-control"><span>Поворот солнца</span><input type="range" id="optimizerSunRotation" min="0" max="360" step="1" value="0" aria-label="Поворот солнца"/><span id="vOptimizerSunRotation">0°</span></div>
+<div class="optimizer-legend-sun-strength"><span>Сила солнца</span><strong>250%</strong></div>
+</div></div>
 <button id="homeBtn" title="Домой">⌂</button>
 <button id="measureBtn" title="Включить линейку">📏</button>
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v267.js?v=287"></script>
+<script type="module" src="./app.v268.js?v=288"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2068,7 +2090,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v267.js?v=287"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v268.js?v=288"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">
