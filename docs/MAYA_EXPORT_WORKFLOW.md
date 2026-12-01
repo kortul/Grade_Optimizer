@@ -24,11 +24,28 @@ The operation preserves each matched record's stable ID while updating its Maya 
 The regular **ЭКСПОРТИРОВАТЬ КРИВЫЕ СКЛОНОВ** action also reads this hierarchy for new and changed curves. If the projected-output hierarchy is flat, the transform's stored Maya queue/group attributes are used; an existing manifest queue remains the fallback for ordinary curves with no projection metadata. All curves are prepared before the manifest is written once atomically. A missing name, duplicate selected name, ambiguous manifest name, or sampling error aborts batch replacement without a partial manifest update. It does not create new slope records; it replaces existing entries only.
 
 
-The Maya Exporter UI is focused on three workflows: slope centerlines, scene FBX / GLB models, and Toro Survey tree markers. The former object-metadata panel has been removed; existing scene metadata is still preserved by the scene manifest and can be managed in the Web Editor.
+The Maya Exporter UI contains four workflows: slope centerlines, scene FBX / GLB models, Toro Survey tree markers, and Ski Lifts (Lift Station Builder diagnostics → reusable lift FBX templates + route data). The former object-metadata panel has been removed; existing scene metadata is still preserved by the scene manifest and can be managed in the Web Editor.
 
 The FBX contains hierarchy, transforms, geometry and supported material assignments. Semantic metadata is written to the client scene manifest rather than relying on arbitrary custom Maya attributes to survive FBX export.
 
 Open GitHub Desktop, review the changed FBX and `scene.json`, then Commit and Push. This local exporter workflow does not need a browser GitHub token.
+
+
+## Ski Lifts · Lift Station Builder → Grade Optimizer
+
+The dedicated **05 · SKI LIFTS** section is available in Maya Exporter **0.10.0**. It consumes a JSON report saved by Lift Station Builder **1.5.38+**; it does not attempt to inspect or reconstruct the generated duplicate hierarchy directly.
+
+1. In Maya, finish the station pairs, final cable curves and chair generation. Open **GO DIAGNOSTICS** and save a report. Export is blocked unless the report is **READY**, includes all complete pairs, three template roots and authoritative `lsbChairInstanceCount` values.
+2. In Maya Exporter, select the same JSON file. The status line previews route, chair and support counts before export.
+3. Click **ЭКСПОРТИРОВАТЬ ПОДЪЁМНИКИ В GRADE OPTIMIZER**. The exporter writes three reusable FBX templates to `clients/<slug>/models/`: `lift_station.fbx`, `lift_support.fbx`, and `lift_chair.fbx`.
+4. The client `scene.json` receives a `skiLifts` block containing station matrices and per-station House flags, support placements, closed cable samples, exact branch ranges, the saved Maya chair distribution and diagnostic counts. The three model entries are marked `templateOnly`; the web editor does not show them as ordinary editable scene assets.
+5. The three FBX files and `scene.json` are replaced as one recoverable file transaction. Existing non-lift assets and other manifest records are preserved. Review the changed files in GitHub Desktop, then Commit and Push.
+
+The browser loads the reusable templates once. Chairs and supports are rendered through Three.js `InstancedMesh`; station terminals keep their hierarchy so the lower and upper `House` child can be mirrored independently. The cable is built from the final sampled route.
+
+The browser's **SKI LIFTS** panel has a global chair speed control, **По интервалу / По количеству**, spacing (metres), count **per branch**, end offset, initial phase, master visibility and per-route visibility. Settings are saved in the client `scene.json`. Speed defaults to 18 km/h because Maya's diagnostic report does not define a runtime speed.
+
+**First-export validation is still required:** inspect one route in the browser before considering the FBX matrix / pivot round-trip accepted. Check station size and position, House side, support alignment, cable continuity and chair orientation / motion. No polygon reduction is applied in this first pass.
 
 ## Проверка Maya FBX перед рабочей сценой
 
