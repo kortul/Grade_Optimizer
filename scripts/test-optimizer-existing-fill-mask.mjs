@@ -1,8 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeEarthworkFraction, EXISTING_FILL_TOLERANCE_METERS, normalizeStageOneHeightForEarthwork, STAGE_ONE_WEB_RENDER_LIFT_METERS } from '../optimizer-existing-fill-mask.v1.js';
+import { activeEarthworkFraction, EXISTING_FILL_TOLERANCE_METERS, normalizeStageOneHeightForEarthwork, resolveOptimizerGroundHeight, STAGE_ONE_WEB_RENDER_LIFT_METERS } from '../optimizer-existing-fill-mask.v1.js';
 
+
+
+test('the existing Stage 1 top surface becomes the optimizer working ground, not the terrain underneath it',()=>{
+  const original=100;
+  const normalizedStageOne=normalizeStageOneHeightForEarthwork(105.10);
+  assert.equal(resolveOptimizerGroundHeight(original,normalizedStageOne),105);
+  assert.equal(activeEarthworkFraction([normalizedStageOne],[original]),0,
+    'the same existing fill remains excluded from new earthwork quantities');
+});
+
+test('Original Terrain remains the working ground when Stage 1 is missing, lower, or within tolerance',()=>{
+  assert.equal(resolveOptimizerGroundHeight(100,null),100);
+  assert.equal(resolveOptimizerGroundHeight(100,99),100);
+  assert.equal(resolveOptimizerGroundHeight(100,100.04),100);
+  assert.equal(resolveOptimizerGroundHeight(100,100.08),100.08);
+});
 
 test('the 10 cm web-only Stage 1 display lift is removed before the existing-fill comparison',()=>{
   assert.equal(STAGE_ONE_WEB_RENDER_LIFT_METERS,0.10);
