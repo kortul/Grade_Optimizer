@@ -38,7 +38,7 @@ assert.ok(methodStart>=0&&methodEnd>methodStart,'temporary cloud API must be imp
 const method=weather.slice(methodStart,methodEnd);
 assert.match(method,/this\.params\.clouds/, 'cloud visibility override must not reset weather coverage');
 assert.doesNotMatch(method,/applyWeather\(|this\.params\s*=/,
-  'show/hide override must not mutate or persist the user's saved weather settings');
+  "show/hide override must not mutate or persist the user’s saved weather settings");
 
 assert.match(html,/app\.v265\.js\?v=285/, 'index must activate the new sky module');
 assert.match(workflow,/node scripts\/test-optimizer-sky-presentation\.mjs/,
