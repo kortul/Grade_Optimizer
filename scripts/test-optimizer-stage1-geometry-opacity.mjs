@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v279.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v280.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 assert.match(app, /stageOneGeometryOpacity:\s*0/, 'Queue 1 geometry opacity must default to 0%');
