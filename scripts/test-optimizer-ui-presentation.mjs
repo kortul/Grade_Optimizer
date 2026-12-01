@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v281.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v282.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('visual defaults are 10% Original Terrain, 20% labels and 0% Queue 1 geometry', () => {
@@ -117,21 +117,24 @@ test('segment grid is drawn above translucent Original Terrain in cut zones', ()
   assert.match(app, /Grid lines must remain visible through the translucent Original Terrain/);
 });
 
-test('Scene Editor gear requires the correct PIN before opening and can be closed without a PIN', () => {
+test('Scene Editor gear remembers a successful PIN in browser storage', () => {
+  assert.match(app, /const SCENE_EDITOR_PIN_STORAGE_KEY='grade_optimizer_scene_editor_pin_verified_v1'/);
   const start = app.indexOf("editorToggleButton.addEventListener('click',()=>{");
   const end = app.indexOf("\ndocument.getElementById('closeEditor')", start);
   assert.ok(start >= 0 && end > start, 'Scene Editor gear click handler must exist');
   const handler = app.slice(start, end);
+  assert.ok(handler.includes("localStorage.getItem(SCENE_EDITOR_PIN_STORAGE_KEY)==='true'"));
   assert.ok(handler.includes("const enteredPassword=window.prompt('Пароль для доступа к настройкам:');"));
   assert.ok(handler.includes("if(enteredPassword !== '1111')return;"));
+  assert.ok(handler.includes("localStorage.setItem(SCENE_EDITOR_PIN_STORAGE_KEY,'true')"));
   assert.ok(handler.indexOf('if(open){') < handler.indexOf('setSceneMode'), 'PIN must be checked before the editor changes the active mode');
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v281\.js\?v=301/);
+  assert.match(html, /app\.v282\.js\?v=302/);
   assert.match(app, /optimize:true/, 'soil-balance auto-pick must be enabled by default');
   assert.match(html, /id="pOptimize" checked/, 'auto-pick checkbox must start checked');
-  assert.match(html, /src="\.\/app\.v281\.js\?v=301"/);
+  assert.match(html, /src="\.\/app\.v282\.js\?v=302"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
