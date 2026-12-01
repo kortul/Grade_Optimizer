@@ -4705,7 +4705,7 @@ class Engine{
       // Keep regularly spaced samples for Engine.tget, but never let the
       // allowable ray distance cross the terminal cut plane.
       const rayMaxSteps=Number.isFinite(ray.endCapDistance)
-        ?Math.min(kmax,Math.floor((ray.endCapDistance+1e-8)/this.step))
+        ?Math.min(kmax,Math.ceil((ray.endCapDistance-1e-8)/this.step))
         :kmax;
       for(let kk=0;kk<=rayMaxSteps;kk++){
         const s=kk*this.step,x=px+nx*s,z=pz+nz*s;
@@ -4719,7 +4719,7 @@ class Engine{
       const sampledDistance=(T.length-1)*this.step;
       let dcl=Math.min(sampledDistance,clamp[ray.k]);
       if(Number.isFinite(ray.endCapDistance)){
-        ray.endCapClamped=ray.endCapDistance<dcl-1e-6;
+        ray.endCapClamped=ray.endCapDistance<=1e-6||ray.endCapDistance<dcl-1e-6;
         dcl=Math.min(dcl,ray.endCapDistance);
       }else ray.endCapClamped=false;
       ray.dclamp=dcl;
