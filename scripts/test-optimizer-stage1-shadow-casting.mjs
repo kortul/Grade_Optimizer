@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../app.v270.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+test('Stage 1 mesh casters are temporarily disabled only while optimization is open', () => {
+  assert.match(app, /const stageOneShadowCasterOverrides=new Map\(\)/);
+  assert.match(app, /function isStageOneShadowAsset\(asset\)/);
+  assert.match(app, /root\.userData\?\.gradeOptimizerShadowParticipation/);
+  assert.match(app, /function syncStageOneShadowCasterOverrides\(\)[\s\S]*?asset\.root\.traverse\(object=>\{/);
+  assert.match(app, /if\(!object\.isMesh\)return;[\s\S]*?object\.castShadow=false;/);
+  assert.match(app, /object\.castShadow=record\.castShadow/);
+  assert.match(app, /if\(changed&&renderer\?\.shadowMap\)renderer\.shadowMap\.needsUpdate=true/);
+});
+
+test('optimizer entry, exit and view-mode transitions restore original shadow state', () => {
+  const start = app.indexOf('async function setOptimizerOpen(open)');
+  const end = app.indexOf('optimizerToggleButton.addEventListener', start);
+  const toggle = app.slice(start, end);
+  assert.match(toggle, /state\.optimizeMode = open;\s*syncStageOneShadowCasterOverrides\(\)/);
+  assert.match(app, /state\.optimizeMode=false;\s*syncStageOneShadowCasterOverrides\(\);\s*syncSlopeBoundaryPreviewVisibility\(\)/);
+});
+
+test('newly loaded Stage 1 assets receive the active optimizer override', () => {
+  assert.match(app, /state\.importedAssets\.push\(asset\);\s*syncStageOneShadowCasterOverrides\(\);/);
+  assert.match(app, /state\.importedAssets\.push\(\{id,name:meta\.name[\s\S]*?syncStageOneShadowCasterOverrides\(\);/);
+});
+
+test('Stage 1 shadow receiving remains unchanged', () => {
+  const start = app.indexOf('function syncStageOneShadowCasterOverrides()');
+  const end = app.indexOf('function applyStageOneGeometryOpacity()', start);
+  const helper = app.slice(start, end);
+  assert.doesNotMatch(helper, /receiveShadow\s*=/);
+});
+
+test('index loads the shadow-fix release', () => {
+  assert.match(html, /app\.v270\.js\?v=290/);
+  assert.match(html, /src="\.\/app\.v270\.js\?v=290"/);
+});
+
+console.log('Stage 1 shadow-caster override tests passed.');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../app.v269.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../app.v270.js', import.meta.url), 'utf8');
 
 assert.ok(
   source.includes('function syncTreesVisibility()') &&
@@ -23,7 +23,7 @@ assert.ok(
 
 assert.ok(
   source.includes('syncTreesVisibility();\n  syncSafetyFenceModeVisibility();\n  applySlopeAnalysisLayerVisibility();') &&
-  source.includes('state.optimizeMode=false;\n    syncSlopeBoundaryPreviewVisibility();\n    restoreStageOneGeometryOpacityOverrides();\n    applyTerrainLook();\n    applyDesignLook();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
+  source.includes('state.optimizeMode=false;\n    syncStageOneShadowCasterOverrides();\n    syncSlopeBoundaryPreviewVisibility();\n    restoreStageOneGeometryOpacityOverrides();\n    applyTerrainLook();\n    applyDesignLook();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
   'entering and leaving optimizer mode must apply and restore the temporary visibility overrides'
 );
 
