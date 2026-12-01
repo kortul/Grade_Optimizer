@@ -36,7 +36,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 
 jobs:
   inspect:
@@ -67,3 +68,17 @@ jobs:
         run: node --test scripts/test-stage-one-material-groups.mjs
       - name: Inspect the exact published Stage1 source and GLB structure
         run: node .github/scripts/inspect-stage1-runtime-source.mjs
+      - name: Create pull request for generated optimizer boundaries
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/add-g-piste-optimizer-boundaries
+          delete-branch: true
+          commit-message: "Add precomputed G piste optimizer boundaries"
+          title: "Add G1–G4 to slope optimizer"
+          body: |
+            - Add Stage1-derived Left / Right boundaries for G1–G4.
+            - Preserve all existing A/B/H optimizer boundary records.
+            - Keep the generated data in the client sidecar consumed by the optimizer.
+          add-paths: |
+            clients/alpine-resort/slope-optimization.json
