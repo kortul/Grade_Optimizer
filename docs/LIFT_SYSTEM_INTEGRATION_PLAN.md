@@ -1,6 +1,6 @@
 # Grade Optimizer — Ski Lift Integration Plan
 
-Status: **Phase 0 diagnostics run on the production Maya scene on 2026-12-01: READY (4 pairs, 0 errors, 0 warnings).** One diagnostics-counting fix was committed after the uploaded report; re-run once to confirm the exact chair instance counts before final performance estimates.
+Status: **Phase 0 diagnostics confirmed on the production Maya scene on 2026-12-01 with Lift Station Builder 1.5.38: READY (4 pairs, 0 errors, 0 warnings). The corrected report confirms 114 chair instances (26 / 28 / 32 / 28).**
 
 ## Goal
 
@@ -36,7 +36,7 @@ The eventual browser loader must load the station model once and apply the flag 
 
 ## 2. Phase 0 — Maya scene diagnostics
 
-The first implementation is the **GO DIAGNOSTICS** tab inside the existing Lift Station Builder (Maya_Toolkit, version 1.5.37). It is a preflight tool, not the exporter.
+The first implementation is the **GO DIAGNOSTICS** tab inside the existing Lift Station Builder (Maya_Toolkit, version 1.5.38). It is a preflight tool, not the exporter.
 
 The read-only JSON report records:
 
@@ -52,16 +52,18 @@ The read-only JSON report records:
 
 The diagnostic must not alter the Maya scene, rebuild lift geometry, reduce polygons or write to the Grade Optimizer manifest. It may save the JSON report to a user-selected path.
 
-### Initial production-scene report — 2026-12-01
+### Production-scene diagnostics — 2026-12-01 (Lift Station Builder 1.5.38)
 
-The uploaded diagnostic report for the current Stage 1 scene returned **READY**: 4 complete pairs, 4 final cable routes, 25 regular supports, 8 station-lead supports, zero errors and zero warnings. All four pairs are assigned to the same Stage 1 Terrain Profile (three terrain meshes).
+The corrected diagnostic report generated at 2026-12-01 20:22:36 UTC returned **READY**: 4 complete pairs, 4 final cable routes, 25 regular supports, 8 station-lead supports, zero errors and zero warnings. All four pairs are assigned to the same Stage 1 Terrain Profile (three terrain meshes).
 
-| Pair | Cable length | Cable samples | Regular supports | House LOWER / UPPER |
-|---|---:|---:|---:|---|
-| Stage1_Center_Left | 1,315.6 m | 1,569 | 6 | false / false |
-| Stage1_Center_Right | 1,319.7 m | 1,569 | 6 | true / false |
-| Stage1_Right | 1,518.7 m | 1,729 | 7 | true / true |
-| Stage1_Left | 1,382.9 m | 1,569 | 6 | false / false |
+| Pair | Cable length | Cable samples | Chairs | Regular supports | House LOWER / UPPER |
+|---|---:|---:|---:|---:|---|
+| Stage1_Center_Left | 1,315.6 m | 1,569 | 26 | 6 | false / false |
+| Stage1_Center_Right | 1,319.7 m | 1,569 | 28 | 6 | true / false |
+| Stage1_Right | 1,518.7 m | 1,729 | 32 | 7 | true / true |
+| Stage1_Left | 1,382.9 m | 1,569 | 28 | 6 | false / false |
+
+The corrected report reads each chair count from the Builder's authoritative `lsbChairInstanceCount` attribute. The independently reported nested transform count matches it for all four routes. **Total: 114 chair placements.** The previous report happened to show the same counts, but it had derived them from the transform hierarchy rather than the authoritative metadata.
 
 All eight station-lead supports are marked as using the regular Support model. Each route has one lower and one upper approach support, at 10 m from its station.
 
@@ -79,7 +81,7 @@ Each cable is a degree-1 sampled route. Maya reports the NURBS form as open, but
 
 **Transform / pivot caution:** the Station template has a non-identity root transform (scale approximately 100 and a nonzero world position). Support and Chair templates have identity root transforms, while their stored root-local anchors are far from the origin (around X=399 m, Z=-998 to -1004 m). Some transformed child nodes also have different xform translation values and matrix translation components because of their pivot compensation. The exporter must preserve the full hierarchy and matrix/pivot behavior; do not reconstruct placements from translation + Euler rotation alone or assume every model pivot is at the geometry origin. Verify the Maya matrix layout and FBX root transform convention with one lift before processing all four.
 
-**Chair-count correction:** the first uploaded report displayed chairInstanceCount using the number of descendant transform nodes, not the Builder's authoritative lsbChairInstanceCount. The Maya Toolkit diagnostics module was subsequently fixed to read that metadata (with a legacy fallback). Re-run GO DIAGNOSTICS once and use the new chairInstanceCount values for the browser performance budget.
+**Chair-count validation complete:** Lift Station Builder 1.5.38 writes the authoritative `lsbChairInstanceCount` value into the report. Use the confirmed route counts above for the initial browser performance budget.
 
 This report validates the four route records, House state and cable/support structure sufficiently to proceed with exporter design, but does not yet validate FBX round-tripping or browser matrix conversion.
 
