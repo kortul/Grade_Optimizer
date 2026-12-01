@@ -117,6 +117,7 @@ jobs:
           node --input-type=module --check < app.v275.js
           node --input-type=module --check < app.v276.js
           node --input-type=module --check < app.v277.js
+          node --input-type=module --check < app.v278.js
           node --input-type=module --check < weather-system.v15.js
           node --input-type=module --check < weather-system.v16.js
           node --input-type=module --check < weather-system.v17.js
@@ -125,6 +126,7 @@ jobs:
           node --input-type=module --check < optimizer-soil-balance.v1.js
           node --input-type=module --check < optimizer-earthwork-volumes.v1.js
           node --input-type=module --check < optimizer-earthwork-volumes.v2.js
+          node --input-type=module --check < optimizer-boundary-resampling.v1.js
           node --input-type=module --check < app.v236.js
           node --input-type=module --check < app.v237.js
           node --input-type=module --check < safety-fences.v1.js
@@ -218,6 +220,8 @@ jobs:
         run: node --test scripts/test-optimizer-soil-balance-objective.mjs
       - name: Test split cut/fill integration and existing-fill clipping, including skirt mesh quads
         run: node --test scripts/test-optimizer-earthwork-volumes.mjs
+      - name: Test station-aligned optimizer boundary resampling on real A1 data
+        run: node --test scripts/test-optimizer-boundary-resampling.mjs
       - name: Test geometric cut / neutral / fill zone boundaries
         run: node --test scripts/test-optimizer-zone-geometry.mjs
       - name: Test optimizer legend, default display and calculation UI
