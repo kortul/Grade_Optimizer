@@ -235,7 +235,7 @@ const outputRecords = [];
 const summaries = [];
 const targetSlopes = [...new Set((manifest.slopeCurves?.curves || [])
   .map(pisteIdentity)
-  .filter(value => /^G\\d+$/.test(value)))].sort((a, b) =>
+  .filter(value => /^G\d+$/.test(value)))].sort((a, b) =>
     a.localeCompare(b, undefined, { numeric: true })
   );
 if (!targetSlopes.length) throw new Error('No G centerlines were found in scene.json.');
