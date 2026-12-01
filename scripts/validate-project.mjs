@@ -92,7 +92,7 @@ assert.ok(html.includes(entryPath)&&!html.includes('app.v209.js'),'HTML must act
 pass('fast spatial-index slope-label culling and menu-safe label visibility are present');
 const fenceSelectorSource=read('safety-fences.v9.js').toString('utf8');
 assert.ok(fenceSelectorSource.includes("new Set(['A','B','C','G','U','T','H'])"),'safety-fence selector must include the C piste group');
-assert.deepEqual(precomputedSlopeBoundaries.slopes.map(item=>item.centerlineName).sort(),['A1','A2','A3','A4','A5','A6','B1','B2','B3','H1','H2','H3','H4','H5'],'published optimizer sidecar must contain all A1-A6, B1-B3 and H1-H5 boundaries');
+assert.deepEqual(precomputedSlopeBoundaries.slopes.map(item=>item.centerlineName).sort(),['A1','A2','A3','A4','A5','A6','B1','B2','B3','G1','G2','G3','G4','H1','H2','H3','H4','H5'],'published optimizer sidecar must contain all A1-A6, B1-B3, G1-G4 and H1-H5 boundaries');
 assert.equal(precomputedSlopeBoundaries.clientId,'alpine-resort','static optimizer sidecar must belong to the alpine-resort client');
 assert.equal(precomputedSlopeBoundaries.units,'meters','static optimizer coordinates must use metres');
 assert.equal(precomputedSlopeBoundaries.coordinateFrame,'project-world','static optimizer coordinates must use the published project world frame');
