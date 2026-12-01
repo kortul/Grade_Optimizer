@@ -21,7 +21,7 @@ assert.match(html, /Геометрия Очередь 1/, 'Stage 1 legend row mu
 for (const id of ['pLightOn', 'pLight', 'pSunRot', 'pShadow']) {
   assert.doesNotMatch(html, new RegExp('id="' + id + '"'), id + ' control must be removed from the optimizer legend');
 }
-assert.match(html, /app\.v280\.js\?v=301/, 'index must load the new active browser module');
+assert.match(html, /app\.v281\.js\?v=301/, 'index must load the new active browser module');
 
 console.log('Stage 1 optimizer geometry opacity passed.');
 
