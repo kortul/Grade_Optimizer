@@ -30,10 +30,9 @@ test('ignores one or two of five probes touching a neighbouring Stage 1 piste',(
 });
 
 test('detects sustained Stage 1 fill only when at least three of five probes are raised',()=>{
-  const scan=resolveExistingFillScanDirection([0.6,0.8,0,0],{
+  assert.equal(findFirstExistingFillStation([0.6,0.8,0,0],{
     minimumRaisedFraction:0.6,consecutiveStations:2
-  });
-  assert.equal(scan.firstFillStation,0);
+  }),0);
 });
 
 test('reverses the scan when the selected centerline begins inside existing fill',()=>{
