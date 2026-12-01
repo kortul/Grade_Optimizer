@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { findFirstExistingFillStation } from '../optimizer-existing-fill-mask.v1.js';
 
-const app=readFileSync(new URL('../app.v261.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../app.v271.js',import.meta.url),'utf8');
 
 test('finds the first station of a sustained Stage 1 fill transition',()=>{
   assert.equal(findFirstExistingFillStation([0,0,0.2,0.4,0.8,1]),2);
@@ -46,4 +46,15 @@ test('outer-slope rays are clamped to the last retained cross-section terminal p
 test('the normal minimum skirt depth cannot override the no-crossing terminal cap',()=>{
   assert.match(app,/const allowedMinimum=ray\.endCapClamped\?Math\.min\(dmin,ray\.dclamp\):dmin/);
   assert.match(app,/d\[r\]=Math\.min\(allowedMinimum,ray\.dclamp\)/);
+});
+
+test('boundary preview uses the same trimmed stations as the calculation',()=>{
+  assert.match(app,/this\.previewLeft=left\.map\(point=>point\.slice\(\)\)/);
+  assert.match(app,/this\.previewRight=right\.map\(point=>point\.slice\(\)\)/);
+  assert.match(app,/this\.previewStopStation=previewStopStation/);
+  assert.match(app,/eng\.prepare\(C,L,R\);\s*renderSlopeBoundaryPreview\(state\.slope,eng\.previewLeft,eng\.previewRight\);/);
+  const loadStart=app.indexOf('async function loadOptimizerData');
+  const loadEnd=app.indexOf('function clearSlopeBoundaryPreview',loadStart);
+  assert.ok(loadStart>=0&&loadEnd>loadStart);
+  assert.doesNotMatch(app.slice(loadStart,loadEnd),/renderSlopeBoundaryPreview\(/);
 });
