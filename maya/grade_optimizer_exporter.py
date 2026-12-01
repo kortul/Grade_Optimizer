@@ -663,6 +663,8 @@ def list_replaceable_client_assets(repo):
     for raw_asset in assets:
         if not isinstance(raw_asset, dict):
             continue
+        if raw_asset.get("templateOnly"):
+            continue
         relative_file = str(raw_asset.get("file") or "").replace("\\", "/")
         extension = os.path.splitext(relative_file)[1].lower()
         if extension not in (".fbx", ".glb"):
