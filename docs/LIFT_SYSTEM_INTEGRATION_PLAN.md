@@ -1,6 +1,6 @@
 # Grade Optimizer — Ski Lift Integration Plan
 
-Status: **Phase 0 diagnostics implemented in Maya Toolkit; not yet run against the production Maya scene.** Do not start the browser importer until the JSON report has been reviewed.
+Status: **Phase 0 diagnostics run on the production Maya scene on 2026-12-01: READY (4 pairs, 0 errors, 0 warnings).** One diagnostics-counting fix was committed after the uploaded report; re-run once to confirm the exact chair instance counts before final performance estimates.
 
 ## Goal
 
@@ -52,7 +52,36 @@ The read-only JSON report records:
 
 The diagnostic must not alter the Maya scene, rebuild lift geometry, reduce polygons or write to the Grade Optimizer manifest. It may save the JSON report to a user-selected path.
 
-**Important:** the implementation has been committed to GitHub but has not yet been executed inside the user's Maya session. The real scene report is required to validate assumptions about the saved model hierarchy and support/cable data before writing the exporter.
+### Initial production-scene report — 2026-12-01
+
+The uploaded diagnostic report for the current Stage 1 scene returned **READY**: 4 complete pairs, 4 final cable routes, 25 regular supports, 8 station-lead supports, zero errors and zero warnings. All four pairs are assigned to the same Stage 1 Terrain Profile (three terrain meshes).
+
+| Pair | Cable length | Cable samples | Regular supports | House LOWER / UPPER |
+|---|---:|---:|---:|---|
+| Stage1_Center_Left | 1,315.6 m | 1,569 | 6 | false / false |
+| Stage1_Center_Right | 1,319.7 m | 1,569 | 6 | true / false |
+| Stage1_Right | 1,518.7 m | 1,729 | 7 | true / true |
+| Stage1_Left | 1,382.9 m | 1,569 | 6 | false / false |
+
+All eight station-lead supports are marked as using the regular Support model. Each route has one lower and one upper approach support, at 10 m from its station.
+
+Template geometry baseline, before optimization:
+
+| Template | Meshes | Materials | Polygons | Triangles |
+|---|---:|---:|---:|---:|
+| Station | 7 | 7 | 56,161 | 103,321 |
+| Support | 1 | 1 | 17,611 | 33,142 |
+| Chair | 1 | 1 | 16,452 | 16,452 |
+
+The saved chair configuration is **spacing mode, 45 m interval, 15 m end offset, 0 m phase**. The stored count value is 24 but is inactive while spacing mode is selected. Use the saved 45 m setting; do not substitute the old 12 m default. Support layout is 100 m spacing, 100 m station clearance, 0 m regular-support lift, 10 m station-lead distance and 0 m station-lead height trim.
+
+Each cable is a degree-1 sampled route. Maya reports the NURBS form as open, but its first and last samples coincide exactly and the Builder metadata says closed=true; it is therefore a geometrically closed polyline represented with a repeated endpoint, not a periodic NURBS curve. The exporter should preserve this point sequence and its closure semantics.
+
+**Transform / pivot caution:** the Station template has a non-identity root transform (scale approximately 100 and a nonzero world position). Support and Chair templates have identity root transforms, while their stored root-local anchors are far from the origin (around X=399 m, Z=-998 to -1004 m). Some transformed child nodes also have different xform translation values and matrix translation components because of their pivot compensation. The exporter must preserve the full hierarchy and matrix/pivot behavior; do not reconstruct placements from translation + Euler rotation alone or assume every model pivot is at the geometry origin. Verify the Maya matrix layout and FBX root transform convention with one lift before processing all four.
+
+**Chair-count correction:** the first uploaded report displayed chairInstanceCount using the number of descendant transform nodes, not the Builder's authoritative lsbChairInstanceCount. The Maya Toolkit diagnostics module was subsequently fixed to read that metadata (with a legacy fallback). Re-run GO DIAGNOSTICS once and use the new chairInstanceCount values for the browser performance budget.
+
+This report validates the four route records, House state and cable/support structure sufficiently to proceed with exporter design, but does not yet validate FBX round-tripping or browser matrix conversion.
 
 ## 3. Geometry policy — no reduction yet
 
@@ -104,7 +133,7 @@ Draft data shape (subject to the real diagnostic report):
       },
       "chairDistribution": {
         "mode": "spacing",
-        "spacingMeters": 12,
+        "spacingMeters": 45,
         "endOffsetMeters": 15,
         "phaseMeters": 0
       }
