@@ -75,6 +75,18 @@ function normalizedSettings(input) {
   value.phaseMeters = clamp(value.phaseMeters, 0, 250, DEFAULT_SETTINGS.phaseMeters);
   return value;
 }
+class LiftPolylineCurve extends THREE.Curve {
+  constructor(points) { super(); this.data = polylineData(points); }
+  getPoint(t, target = new THREE.Vector3()) {
+    return target.copy(samplePolyline(this.data, THREE.MathUtils.clamp(t, 0, 1) * this.data.length).position);
+  }
+  getPointAt(u, target = new THREE.Vector3()) { return this.getPoint(u, target); }
+  getTangent(t, target = new THREE.Vector3()) {
+    return target.copy(samplePolyline(this.data, THREE.MathUtils.clamp(t, 0, 1) * this.data.length).tangent);
+  }
+  getTangentAt(u, target = new THREE.Vector3()) { return this.getTangent(u, target); }
+}
+
 function placementsForRoute(route, settings) {
   const placements = [];
   for (const branch of (route.cable?.branchRanges || [])) {
@@ -106,6 +118,12 @@ export class SkiLiftSystem {
     this._createPanel();
   }
   clear() {
+    this.root.traverse(node => {
+      if (!node.userData?.skiLiftOwned) return;
+      node.geometry?.dispose?.();
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      materials.forEach(material => material?.dispose?.());
+    });
     this.root.clear(); this.routeRecords = []; this.chairBatches = [];
     this.assetRoots.clear(); this.manifest = null;
     if (this.panel) this.panel.hidden = true;
@@ -142,11 +160,12 @@ export class SkiLiftSystem {
   _buildCable(record) {
     const pts = record.cableData.points;
     if (pts.length < 2) return;
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-    const geometry = new THREE.TubeGeometry(curve, Math.max(256, Math.min(6000, pts.length * 2)), 0.028, 6, false);
+    const curve = new LiftPolylineCurve(pts);
+    const geometry = new THREE.TubeGeometry(curve, Math.max(256, Math.min(6000, pts.length)), 0.022, 6, false);
     const material = new THREE.MeshStandardMaterial({ color: 0x252b30, metalness: 0.65, roughness: 0.42 });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'Lift_Cable'; mesh.castShadow = false; mesh.receiveShadow = false;
+    mesh.userData.skiLiftOwned = true;
     record.group.add(mesh);
   }
   _buildStations(record, sourceRoot, template) {
@@ -165,13 +184,14 @@ export class SkiLiftSystem {
       wrapper.name = 'Lift_' + side.toUpperCase() + '_Placement';
       wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(delta); wrapper.add(clone);
       record.group.add(wrapper);
-      if (item.houseMirrored) {
-        clone.traverse(node => {
-          if (String(node.name || '').toLowerCase() === 'house') {
-            node.scale.x = -Math.abs(node.scale.x || 1); node.updateMatrix();
-          }
-        });
-      }
+      const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
+      clone.traverse(node => {
+        if (String(node.name || '').toLowerCase() === 'house') {
+          const sign = item.houseMirrored ? -Math.sign(templateHouseScaleX) : Math.sign(templateHouseScaleX);
+          node.scale.x = sign * Math.abs(node.scale.x || 1);
+          node.updateMatrix();
+        }
+      });
     }
   }
   _buildInstancedTemplate(record, sourceRoot, template, placements, label) {
@@ -207,9 +227,10 @@ export class SkiLiftSystem {
     sourceRoot.updateWorldMatrix(true, true);
     const inverseTemplate = matrixFromMeters(template?.transform?.worldMatrixMeters).invert();
     for (const sourceMesh of meshNodes(sourceRoot)) {
-      const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, record.branchPlacements.length);
+      const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, 1000);
       batch.name = 'Lift_Chairs_' + (record.data.name || record.data.id);
       batch.castShadow = true; batch.receiveShadow = true;
+      batch.count = record.branchPlacements.length;
       record.chairBatches.push({ mesh: batch, inverseTemplate, sourceMeshWorld: sourceMesh.matrixWorld.clone() });
       record.group.add(batch);
     }
@@ -238,6 +259,7 @@ export class SkiLiftSystem {
     for (const record of this.routeRecords) {
       if (!record.chairBatches?.length) continue;
       record.branchPlacements = placementsForRoute(record.data, this.settings);
+      if (record.branchPlacements.length > 1000) throw new Error('На одном подъёмнике допустимо не более 500 кресел на каждую ветвь.');
       record.chairBatches.forEach(item => { item.mesh.count = record.branchPlacements.length; });
       this._updateRouteChairs(record, record.chairPhase);
     }
@@ -252,8 +274,12 @@ export class SkiLiftSystem {
     }
   }
   setSettings(patch, { persist = true } = {}) {
+    const rebuildKeys = ['distributionMode', 'spacingMeters', 'countPerBranch', 'endOffsetMeters', 'phaseMeters'];
+    const shouldRebuild = rebuildKeys.some(key => Object.prototype.hasOwnProperty.call(patch, key));
     this.settings = normalizedSettings({ ...this.settings, ...patch });
-    this.root.visible = this.settings.visible; this._rebuildAllChairs(); this._syncPanelValues();
+    this.root.visible = this.settings.visible;
+    if (shouldRebuild) this._rebuildAllChairs();
+    this._syncPanelValues();
     if (persist) this._notifyChange();
   }
   setRouteVisible(routeId, visible) {
@@ -284,9 +310,10 @@ export class SkiLiftSystem {
   _notifyChange() { if (typeof this.onChange === 'function') this.onChange(this.toManifest()); }
   _statusText() {
     const missing = ['lift_station', 'lift_support', 'lift_chair'].filter(id => !this.assetRoots.has(id));
+    const totalChairs = this.routeRecords.reduce((sum, route) => sum + (route.branchPlacements?.length || 0), 0);
     return missing.length
-      ? this.routeRecords.length + ' маршрута загружено. Не найдены шаблоны: ' + missing.join(', ') + '.'
-      : this.routeRecords.length + ' маршрута · модели и анимация загружены.';
+      ? this.routeRecords.length + ' маршрута · ' + totalChairs + ' кресел. Не найдены шаблоны: ' + missing.join(', ') + '.'
+      : this.routeRecords.length + ' маршрута · ' + totalChairs + ' кресел · модели и анимация загружены.';
   }
   _createPanel() {
     if (document.getElementById('skiLiftPanel')) {
