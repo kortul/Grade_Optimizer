@@ -163,6 +163,8 @@ For repeated chairs and regular supports, use Three.js InstancedMesh with shared
 
 ## 6. Acceptance criteria
 
+**Current implementation state:** code-level wiring and manifest schema are committed. Acceptance criteria below are not yet marked complete because the three FBX files have not yet been exported from the user's live Maya scene and inspected in the browser. Do not treat READY diagnostics as proof of a correct FBX round-trip.
+
 - All four initial Stage 1 routes load from the client manifest without manual browser placement.
 - Each route has one correctly oriented LOWER and UPPER station.
 - LOWER and UPPER House sides match their independently authored Maya states.
