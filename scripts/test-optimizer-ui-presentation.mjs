@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v274.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v275.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('visual defaults are 10% Original Terrain, 20% labels and 0% Queue 1 geometry', () => {
@@ -104,10 +104,10 @@ test('segment grid is drawn above translucent Original Terrain in cut zones', ()
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v274\.js\?v=294/);
+  assert.match(html, /app\.v275\.js\?v=295/);
   assert.match(app, /optimize:true/, 'soil-balance auto-pick must be enabled by default');
   assert.match(html, /id="pOptimize" checked/, 'auto-pick checkbox must start checked');
-  assert.match(html, /src="\.\/app\.v274\.js\?v=294"/);
+  assert.match(html, /src="\.\/app\.v275\.js\?v=295"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
