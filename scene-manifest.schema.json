@@ -686,6 +686,14 @@
         },
         "houseScaleX": {
           "type": "number"
+        },
+        "rootNodeName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assetUnitScaleToMeters": {
+          "type": "number",
+          "exclusiveMinimum": 0
         }
       }
     },
