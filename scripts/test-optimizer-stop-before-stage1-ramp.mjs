@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { findFirstExistingFillStation, resolveExistingFillScanDirection } from '../optimizer-existing-fill-mask.v1.js';
 
-const app=readFileSync(new URL('../app.v280.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../app.v281.js',import.meta.url),'utf8');
 
 test('finds the first station of a sustained Stage 1 fill transition',()=>{
   assert.equal(findFirstExistingFillStation([0,0,0.2,0.4,0.8,1]),2);
