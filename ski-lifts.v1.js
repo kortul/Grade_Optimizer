@@ -115,6 +115,7 @@ export class SkiLiftSystem {
     this.settings = normalizedSettings(null); this.assetRoots = new Map();
     this.root = new THREE.Group(); this.root.name = 'GradeOptimizer_SkiLifts'; this.scene?.add(this.root);
     this.routeRecords = []; this.chairBatches = []; this.panel = null; this.panelStatus = null;
+    this.loadWarnings = [];
     this._createPanel();
   }
   clear() {
@@ -125,7 +126,7 @@ export class SkiLiftSystem {
       materials.forEach(material => material?.dispose?.());
     });
     this.root.clear(); this.routeRecords = []; this.chairBatches = [];
-    this.assetRoots.clear(); this.manifest = null;
+    this.assetRoots.clear(); this.manifest = null; this.loadWarnings = [];
     if (this.panel) this.panel.hidden = true;
   }
   load(manifest, { assets = [] } = {}) {
@@ -168,8 +169,28 @@ export class SkiLiftSystem {
     mesh.userData.skiLiftOwned = true;
     record.group.add(mesh);
   }
+  _findTemplateRoot(sourceRoot, template) {
+    const wanted = String(template?.rootNodeName || '').split(':').pop().trim();
+    if (!wanted) return null;
+    let match = null;
+    sourceRoot.traverse(node => {
+      if (match) return;
+      const name = String(node.name || '').split(':').pop();
+      if (name === wanted) match = node;
+    });
+    return match;
+  }
   _buildStations(record, sourceRoot, template) {
-    const inverseTemplate = matrixFromMeters(template?.transform?.worldMatrixMeters).invert();
+    sourceRoot.updateWorldMatrix(true, true);
+    const sourceTemplateRoot = this._findTemplateRoot(sourceRoot, template);
+    if (!sourceTemplateRoot) {
+      this.loadWarnings.push('Не найден узел Station template: ' + String(template?.rootNodeName || '(имя не экспортировано)'));
+      return;
+    }
+    sourceTemplateRoot.updateWorldMatrix(true, false);
+    const inverseSourceTemplate = sourceTemplateRoot.matrixWorld.clone().invert();
+    const unitScale = clamp(template?.assetUnitScaleToMeters, 0.000001, 1000, 0.01);
+    const localUnitsToMeters = new THREE.Matrix4().makeScale(unitScale, unitScale, unitScale);
     for (const side of ['lower', 'upper']) {
       const item = record.data.stations?.[side];
       if (!item?.worldMatrixMeters) continue;
@@ -179,10 +200,15 @@ export class SkiLiftSystem {
         node.visible = true;
         if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; }
       });
-      const delta = matrixFromMeters(item.worldMatrixMeters).multiply(inverseTemplate);
+      // The exported FBX keeps the Maya hierarchy. Match its actual imported template
+      // root, convert the template's local scene units to metres, then apply the
+      // per-station world matrix. This preserves the Station root's scale and pivot.
+      const placement = matrixFromMeters(item.worldMatrixMeters)
+        .multiply(localUnitsToMeters)
+        .multiply(inverseSourceTemplate);
       const wrapper = new THREE.Group();
       wrapper.name = 'Lift_' + side.toUpperCase() + '_Placement';
-      wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(delta); wrapper.add(clone);
+      wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(placement); wrapper.add(clone);
       record.group.add(wrapper);
       const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
       clone.traverse(node => {
@@ -301,6 +327,7 @@ export class SkiLiftSystem {
   diagnostics() {
     return {
       routeCount: this.routeRecords.length, settings: { ...this.settings },
+      warnings: [...this.loadWarnings],
       routes: this.routeRecords.map(record => ({
         id: record.data.id, name: record.data.name, visible: record.visible,
         cableLengthMeters: record.cableData.length, chairCount: record.branchPlacements.length,
@@ -312,9 +339,10 @@ export class SkiLiftSystem {
   _statusText() {
     const missing = ['lift_station', 'lift_support', 'lift_chair'].filter(id => !this.assetRoots.has(id));
     const totalChairs = this.routeRecords.reduce((sum, route) => sum + (route.branchPlacements?.length || 0), 0);
-    return missing.length
+    const summary = missing.length
       ? this.routeRecords.length + ' маршрута · ' + totalChairs + ' кресел. Не найдены шаблоны: ' + missing.join(', ') + '.'
       : this.routeRecords.length + ' маршрута · ' + totalChairs + ' кресел · модели и анимация загружены.';
+    return this.loadWarnings.length ? summary + ' ' + this.loadWarnings.join(' ') : summary;
   }
   _createPanel() {
     if (document.getElementById('skiLiftPanel')) {
