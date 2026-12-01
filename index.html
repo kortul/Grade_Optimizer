@@ -6,7 +6,7 @@
 <title>Grade Optimizer · Resort Viewer</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#141418;color:#eee}
-#app{display:flex;height:100vh;min-width:0}#panel{display:none;width:380px;padding:16px;background:#1c1c22;overflow-y:auto;flex-shrink:0}#app.optimizer-open #panel{display:block}#view{flex:1;position:relative}
+#app{display:flex;height:100vh;min-width:0}#panel{display:none;width:380px;padding:16px;background:#1c1c22;overflow-y:auto;flex-shrink:0}#app.optimizer-open #panel{display:block}#app.optimizer-open #panel #optimizerDisplayPanel{display:none!important}#view{flex:1;position:relative}
 #app{width:100%;min-width:0}
 #view{flex:1;min-width:0;min-height:0;position:relative;overflow:hidden}
 #view canvas{display:block}
@@ -1111,7 +1111,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <label>Макс. глубина срезки, м <span class="val" id="vCut">8.0</span></label><input type="range" id="pCut" min="0" max="10" step="0.5" value="8"/>
 <button id="apply">ПРИМЕНИТЬ</button>
 <div class="hint">Настройки применяются только после нажатия «ПРИМЕНИТЬ».</div></div>
-<div class="group"><h2>Отображение</h2>
+<div id="optimizerDisplayPanel" class="group"><h2>Отображение</h2>
 <div class="chk"><input type="checkbox" id="pTerrain" checked/> <span>Показать оригинальную почву</span></div>
 <div class="chk"><input type="checkbox" id="pDesign" checked/> <span>Показать новый склон</span></div>
 <div class="chk"><input type="checkbox" id="pLabels" checked/> <span>Показать подписи уклонов / высот</span></div>
@@ -2010,7 +2010,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div><span class="sw" style="background:#598cd9"></span>Насыпь</div><div><span class="sw" style="background:#d17a5c"></span>Выемка</div>
 <div><span class="sw" style="background:#c2c0b8"></span>Нейтральная зона</div><div><span class="sw" style="background:#eaf0f5"></span>Снежный рельеф</div>
 <div class="ctl"><span>Оригинальная почва</span><input type="range" id="pTerrOp" min="10" max="100" step="5" value="10" style="width:80px"/><span id="vTerrOp">10%</span></div>
-<div class="ctl"><span>Лейблы</span><input type="range" id="pLabelOp" min="0" max="100" step="5" value="5" style="width:80px"/><span id="vLabelOp">5%</span></div>
+<div class="ctl"><span>Лейблы</span><input type="range" id="pLabelOp" min="0" max="100" step="5" value="20" style="width:80px"/><span id="vLabelOp">20%</span></div>
 <div class="ctl"><span>Геометрия Очередь 1</span><input type="range" id="stageOneGeometryOpacity" min="0" max="100" step="5" value="0" style="width:80px"/><span id="vStageOneGeometryOpacity">0%</span></div>
 <div class="optimizer-legend-display" aria-label="Отображение">
 <div class="optimizer-legend-heading">Отображение</div>
@@ -2028,7 +2028,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v271.js?v=291"></script>
+<script type="module" src="./app.v272.js?v=292"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2090,7 +2090,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v271.js?v=291"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v272.js?v=292"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">

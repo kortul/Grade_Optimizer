@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v271.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v272.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-test('visual defaults are 10% Original Terrain, 5% labels and 0% Queue 1 geometry', () => {
-  assert.match(app, /labelOpacity:0\.05, stageOneGeometryOpacity:0/);
+test('visual defaults are 10% Original Terrain, 20% labels and 0% Queue 1 geometry', () => {
+  assert.match(app, /labelOpacity:0\.2, stageOneGeometryOpacity:0/);
   assert.match(app, /terrainVisible:true, terrainOpacity:0\.1/);
   assert.match(html, /id="pTerrOp"[^>]*value="10"/);
-  assert.match(html, /id="pLabelOp"[^>]*value="5"/);
+  assert.match(html, /id="pLabelOp"[^>]*value="20"/);
   assert.match(html, /id="stageOneGeometryOpacity"[^>]*value="0"/);
   assert.match(html, /id="vTerrOp">10%/);
-  assert.match(html, /id="vLabelOp">5%/);
+  assert.match(html, /id="vLabelOp">20%/);
   assert.match(html, /id="vStageOneGeometryOpacity">0%/);
 });
 
@@ -30,6 +30,16 @@ test('all visibility opacity sliders are grouped in the optimizer legend', () =>
   assert.doesNotMatch(display, /id="pTerrOp"/);
 });
 
+test('the six display options are hidden from the left optimizer panel and remain in the legend', () => {
+  assert.match(html, /id="optimizerDisplayPanel" class="group"/);
+  assert.ok(html.includes('#app.optimizer-open #panel #optimizerDisplayPanel{display:none!important}'));
+  const legendStart=html.indexOf('<div id="legend">');
+  const legendEnd=html.indexOf('<button id="homeBtn"', legendStart);
+  const legend=html.slice(legendStart,legendEnd);
+  for (const id of ['legendPTerrain','legendPDesign','legendPLabels','legendPTerrainLabels','legendPTerrainSlopes','legendPGrid']) {
+    assert.ok(legend.includes('id="' + id + '"'), id + ' must remain available in the legend');
+  }
+});
 test('optimizer display switches and sun rotation are mirrored in the legend', () => {
   const start = html.indexOf('<div id="legend">');
   const end = html.indexOf('<button id="homeBtn"', start);
@@ -82,7 +92,7 @@ test('profile smoothing and maximum cut defaults are 1 and 8 m, including reset'
   assert.match(html, /id="pCut"[^>]*value="8"/);
 });
 
-test('labels at 5% remain visible rather than being hidden by the old 10% cutoff', () => {
+test('labels at 20% remain visible rather than being hidden by the old 10% cutoff', () => {
   assert.match(app, /const hide=v<=0;/);
   assert.doesNotMatch(app, /const hide=v<=0\.1/);
 });
@@ -94,8 +104,8 @@ test('segment grid is drawn above translucent Original Terrain in cut zones', ()
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v271\.js\?v=291/);
-  assert.match(html, /src="\.\/app\.v271\.js\?v=291"/);
+  assert.match(html, /app\.v272\.js\?v=292/);
+  assert.match(html, /src="\.\/app\.v272\.js\?v=292"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
