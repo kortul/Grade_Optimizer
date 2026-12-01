@@ -118,6 +118,7 @@ jobs:
           node --input-type=module --check < app.v276.js
           node --input-type=module --check < app.v277.js
           node --input-type=module --check < app.v278.js
+          node --input-type=module --check < app.v279.js
           node --input-type=module --check < weather-system.v15.js
           node --input-type=module --check < weather-system.v16.js
           node --input-type=module --check < weather-system.v17.js
@@ -220,7 +221,7 @@ jobs:
         run: node --test scripts/test-optimizer-soil-balance-objective.mjs
       - name: Test split cut/fill integration and existing-fill clipping, including skirt mesh quads
         run: node --test scripts/test-optimizer-earthwork-volumes.mjs
-      - name: Test station-aligned optimizer boundary resampling on real A1 data
+      - name: Test station-aligned optimizer boundary resampling on real A1 and B1 data
         run: node --test scripts/test-optimizer-boundary-resampling.mjs
       - name: Test geometric cut / neutral / fill zone boundaries
         run: node --test scripts/test-optimizer-zone-geometry.mjs

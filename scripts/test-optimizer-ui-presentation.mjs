@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v278.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v279.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('visual defaults are 10% Original Terrain, 20% labels and 0% Queue 1 geometry', () => {
@@ -78,6 +78,20 @@ test('calculation results are placed immediately after slope selection', () => {
   assert.equal((calculation.match(/class="stats-section"/g)||[]).length, 3, 'calculation must have three separated visual sections');
   assert.doesNotMatch(html, /Границы Left \/ Right/);
   assert.doesNotMatch(html, /A1 и B1 предварительно рассчитаны/);
+});
+
+
+test('debug output is cleared before every fresh optimizer calculation',()=>{
+  assert.match(app,/function clearOptimizerDebug\(\)\{\s*dbgEl\.textContent='';\s*\}/);
+  const applyStart=app.indexOf("document.getElementById('apply').addEventListener('click',()=>{");
+  const applyEnd=app.indexOf("\n});",applyStart);
+  const applyHandler=app.slice(applyStart,applyEnd);
+  assert.ok(applyHandler.indexOf('clearOptimizerDebug();')>=0);
+  assert.ok(applyHandler.indexOf('clearOptimizerDebug();')<applyHandler.indexOf("loadingEl.style.display='flex'"));
+  const scheduleStart=app.indexOf('function scheduleRebuild(delay=150){');
+  const scheduleEnd=app.indexOf('\nmap.forEach',scheduleStart);
+  const scheduledRebuild=app.slice(scheduleStart,scheduleEnd);
+  assert.ok(scheduledRebuild.indexOf('clearOptimizerDebug();')<scheduledRebuild.indexOf("loadingEl.style.display='flex'"));
 });
 
 test('obsolete ruler hint is removed from the visibility section', () => {

@@ -9,6 +9,25 @@ import {readFileSync} from 'node:fs';
 const close=(actual,expected,tolerance=1e-8)=>
   assert.ok(Math.abs(actual-expected)<=tolerance,`expected ${actual} to equal ${expected}`);
 
+function densifyCatmullRom(points,per=20){
+  if(points.length<3)return points.slice();
+  const output=[];
+  const get=index=>points[Math.max(0,Math.min(points.length-1,index))];
+  for(let index=0;index<points.length-1;index++){
+    const p0=get(index-1),p1=get(index),p2=get(index+1),p3=get(index+2);
+    for(let step=0;step<per;step++){
+      const t=step/per,t2=t*t,t3=t2*t;
+      output.push([0,1,2].map(axis=>0.5*(
+        2*p1[axis]+(-p0[axis]+p2[axis])*t+
+        (2*p0[axis]-5*p1[axis]+4*p2[axis]-p3[axis])*t2+
+        (-p0[axis]+3*p1[axis]-3*p2[axis]+p3[axis])*t3
+      )));
+    }
+  }
+  output.push(points[points.length-1].slice());
+  return output;
+}
+
 test('centreline stations are sampled by horizontal XZ distance, not 3D grade length',()=>{
   const points=[
     [0,0,0],
@@ -56,6 +75,30 @@ test('real A1 paired boundary samples preserve the exported 38.61m mean width',(
   const widths=L.map((p,i)=>Math.hypot(p[0]-R[i][0],p[2]-R[i][2]));
   const mean=widths.reduce((sum,value)=>sum+value,0)/widths.length;
   close(mean,diagnostics.meanMeasuredWidthMeters,0.2);
+});
+
+
+test('real B1 paired boundaries preserve station alignment and reproduce the 36.7m corridor width',()=>{
+  const data=JSON.parse(readFileSync(new URL('../clients/alpine-resort/slope-optimization.json',import.meta.url),'utf8'));
+  const B1=data.slopes.find(item=>String(item.centerlineName||item.name).toUpperCase()==='B1');
+  assert.ok(B1,'B1 boundary record must exist');
+  const diagnostics=B1.boundaryGeneration?.diagnostics||{};
+  assert.match(B1.boundaryGeneration?.method||'',/centreline-ownership/);
+  assert.equal(B1.left.points.length,204);
+  assert.equal(B1.right.points.length,204);
+  assert.equal(diagnostics.validStations,204);
+  assert.equal(diagnostics.sampledStations,204);
+  const sourceWidths=B1.left.points.map((point,index)=>Math.hypot(point[0]-B1.right.points[index][0],point[2]-B1.right.points[index][2]));
+  const sourceMean=sourceWidths.reduce((sum,value)=>sum+value,0)/sourceWidths.length;
+  close(sourceMean,diagnostics.meanMeasuredWidthMeters,1e-6);
+  const targetCount=127;
+  const L=resampleByStationIndex(densifyCatmullRom(B1.left.points),targetCount);
+  const R=resampleByStationIndex(densifyCatmullRom(B1.right.points),targetCount);
+  const widths=L.map((point,index)=>Math.hypot(point[0]-R[index][0],point[2]-R[index][2]));
+  const min=Math.min(...widths),mean=widths.reduce((sum,value)=>sum+value,0)/widths.length,max=Math.max(...widths);
+  close(min,19.5,0.02);
+  close(mean,36.6957373833,0.02);
+  close(max,40.4236318791,0.02);
 });
 
 test('invalid coordinates are rejected instead of silently corrupting stations',()=>{
