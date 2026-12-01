@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v263.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v264.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('visual defaults are 20% Original Terrain, 5% labels and 5% Stage 1', () => {
@@ -61,8 +61,8 @@ test('segment grid is drawn above translucent Original Terrain in cut zones', ()
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v263\.js\?v=283/);
-  assert.match(html, /src="\.\/app\.v263\.js\?v=283"/);
+  assert.match(html, /app\.v264\.js\?v=284/);
+  assert.match(html, /src="\.\/app\.v264\.js\?v=284"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
