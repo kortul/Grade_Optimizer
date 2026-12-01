@@ -120,13 +120,13 @@ test('segment grid is drawn above translucent Original Terrain in cut zones', ()
 test('Scene Editor gear remembers a successful PIN in browser storage', () => {
   assert.match(app, /const SCENE_EDITOR_PIN_STORAGE_KEY='grade_optimizer_scene_editor_pin_verified_v1'/);
   const start = app.indexOf("editorToggleButton.addEventListener('click',()=>{");
-  const end = app.indexOf("\\ndocument.getElementById('closeEditor')", start);
+  const end = app.indexOf("\ndocument.getElementById('closeEditor')", start);
   assert.ok(start >= 0 && end > start, 'Scene Editor gear click handler must exist');
   const handler = app.slice(start, end);
-  assert.match(handler, /localStorage\\.getItem\\(SCENE_EDITOR_PIN_STORAGE_KEY\\)==='true'/);
+  assert.ok(handler.includes("localStorage.getItem(SCENE_EDITOR_PIN_STORAGE_KEY)==='true'"));
   assert.ok(handler.includes("const enteredPassword=window.prompt('Пароль для доступа к настройкам:');"));
   assert.ok(handler.includes("if(enteredPassword !== '1111')return;"));
-  assert.match(handler, /localStorage\\.setItem\\(SCENE_EDITOR_PIN_STORAGE_KEY,'true'\\)/);
+  assert.ok(handler.includes("localStorage.setItem(SCENE_EDITOR_PIN_STORAGE_KEY,'true')"));
   assert.ok(handler.indexOf('if(open){') < handler.indexOf('setSceneMode'), 'PIN must be checked before the editor changes the active mode');
 });
 
