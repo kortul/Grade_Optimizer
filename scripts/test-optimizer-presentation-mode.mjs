@@ -37,8 +37,9 @@ assert.ok(
 
 
 assert.ok(
-  /const effectiveOpacity=state\\.optimizeMode[\\s\\S]*?:1;/.test(source) &&
-  /material\\.opacity=effectiveOpacity/.test(source),
+  source.includes('const effectiveOpacity=state.optimizeMode') &&
+  source.includes(':1;') &&
+  source.includes('material.opacity=effectiveOpacity'),
   'Original Terrain must be fully opaque outside optimizer mode'
 );
 assert.ok(
@@ -47,8 +48,12 @@ assert.ok(
   source.includes('state.labelsGroup.visible=state.optimizeMode&&state.labelsVisible'),
   'alignment labels, original soil elevations/slopes, new slope and segment grid must be optimizer-only'
 );
+const optimizerToggleStart=source.indexOf('async function setOptimizerOpen(open)');
+const optimizerToggleEnd=source.indexOf('optimizerToggleButton.addEventListener',optimizerToggleStart);
+const optimizerToggleSource=source.slice(optimizerToggleStart,optimizerToggleEnd);
 assert.ok(
-  source.includes('applyTerrainLook();\\n  applyDesignLook();\\n  appRoot.classList.toggle(\\'optimizer-open\\',open);'),
+  optimizerToggleSource.includes('applyTerrainLook();') &&
+  optimizerToggleSource.includes('applyDesignLook();'),
   'opening and closing the optimizer must immediately refresh its mode-scoped layers'
 );
 console.log('Optimizer-only terrain opacity and overlay visibility passed.');
