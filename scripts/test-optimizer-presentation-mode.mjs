@@ -23,7 +23,7 @@ assert.ok(
 
 assert.ok(
   source.includes('syncTreesVisibility();\n  syncSafetyFenceModeVisibility();\n  applySlopeAnalysisLayerVisibility();') &&
-  source.includes('state.optimizeMode=false;\n    syncEffectiveSunIntensityControls();\n    syncStageOneShadowCasterOverrides();\n    syncSlopeBoundaryPreviewVisibility();\n    restoreStageOneGeometryOpacityOverrides();\n    applyTerrainLook();\n    applyDesignLook();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
+  source.includes('state.optimizeMode=false;\n    syncEffectiveSunIntensityControls();\n    updateDaylight(state.dayTime);\n    syncStageOneShadowCasterOverrides();\n    syncSlopeBoundaryPreviewVisibility();\n    restoreStageOneGeometryOpacityOverrides();\n    applyTerrainLook();\n    applyDesignLook();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
   'entering and leaving optimizer mode must apply and restore the temporary visibility overrides'
 );
 
@@ -75,3 +75,8 @@ assert.ok(
   'opening and closing the optimizer must immediately refresh its mode-scoped layers'
 );
 console.log('Optimizer-only terrain opacity and overlay visibility passed.');
+
+assert.ok(
+  /state\.optimizeMode=false;\s*syncEffectiveSunIntensityControls\(\);\s*updateDaylight\(state\.dayTime\);/.test(source),
+  'switching directly from optimizer to Skier / Drone must immediately restore the 100% sunlight presentation'
+);
