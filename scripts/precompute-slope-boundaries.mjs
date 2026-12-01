@@ -297,8 +297,9 @@ for (const target of targetSlopes) {
   );
 
   // Some Stage1 mesh components represent a single piste more cleanly than
-  // the complete merged surface. Prefer the longest well-centred component
-  // where it exists; use centreline ownership for the rest of the route.
+  // the complete merged surface. Prefer a well-centred component only when
+  // its measured width stays within 45 m; wider candidates can be adjacent
+  // Stage2/other-piste geometry and must not override the ownership surface.
   const componentMeshes = [];
   root.traverseVisible(object => {
     if (object.isMesh && object.geometry?.attributes?.position?.count >= 3) componentMeshes.push(object);
@@ -316,7 +317,7 @@ for (const target of targetSlopes) {
       crossSectionStep: 0.5,
       maximumCenterOffset: 18,
       minimumPisteWidthMeters: 8,
-      maximumPisteWidthMeters: 55,
+      maximumPisteWidthMeters: 45,
       tangentWindowMeters: 4.5,
       maximumWidthJumpMeters: 1000,
       yieldEveryStations: 18
@@ -326,7 +327,7 @@ for (const target of targetSlopes) {
         !Number.isFinite(d.meanMeasuredWidthMeters) ||
         d.meanMeasuredWidthMeters > 55 ||
         !Number.isFinite(d.maximumMeasuredWidthMeters) ||
-        d.maximumMeasuredWidthMeters > 55) continue;
+        d.maximumMeasuredWidthMeters > 45) continue;
     componentCandidates.push({ mesh, result });
   }
   componentCandidates.sort((a,b) =>
