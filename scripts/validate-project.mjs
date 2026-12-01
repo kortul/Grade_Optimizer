@@ -334,6 +334,14 @@ for (const preset of ['clear','light','snow','blizzard']) {
 assert.equal((html.match(/data-weather-preset=/g)||[]).length,4,'Weather UI must expose exactly four presets');
 assert.ok(html.includes('id="weatherSunIntensity"')&&entrySource.includes('weatherSunIntensityInput.addEventListener')&&entrySource.includes('sunPower:effectiveSunEnabled?effectiveSunIntensityScale:0'), 'weather tab must control the solar disk and direct sunlight');
 assert.ok(entrySource.includes('function applyModeWeatherDefault(){')&&!entrySource.includes("snowfall:mode==='overview'?0:0.16"), 'switching modes must preserve selected weather');
+const modeWeatherStart=entrySource.indexOf('function applyModeWeatherDefault(){');
+const modeWeatherEnd=entrySource.indexOf('\n}',modeWeatherStart);
+const modeWeatherSource=entrySource.slice(modeWeatherStart,modeWeatherEnd);
+assert.ok(modeWeatherSource.includes('const weatherVisible=!state.optimizeMode')&&
+  modeWeatherSource.includes('weatherSystem.setCloudsVisible(weatherVisible)')&&
+  modeWeatherSource.includes('weatherSystem.setVolumetricsVisible(weatherVisible)'),
+  'all normal scene modes must restore clouds and volumetric rendering after slope optimization');
+
 assert.ok(entrySource.includes('weatherPresetButtons.forEach(button =>')&&entrySource.includes('applyWeatherPreset(button.dataset.weatherPreset)'), 'weather preset buttons must apply the selected runtime preset');
 assert.ok(weatherSource.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"), 'ground fog must default to OFF');
 assert.ok(weatherSource.includes('shadowDensity')&&weatherSource.includes('uRayStrength'), 'broken-cloud sun shafts must be present and weather-dependent');
