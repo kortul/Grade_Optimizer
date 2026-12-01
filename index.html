@@ -720,7 +720,11 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 
 /* v0.83 — top-right scene controls belong only to slope optimization */
 #legend{display:none!important}
-#app.optimizer-open:not(.editor-open):not(.skier-mode):not(.drone-mode) #legend{display:flex!important}
+#app.optimizer-open:not(.editor-open):not(.skier-mode):not(.drone-mode) #legend{display:flex!important;flex-direction:column;align-items:stretch;width:min(340px,calc(100vw - 24px));gap:2px}
+#legend .ctl{justify-content:space-between;min-width:0;white-space:nowrap}
+#legend .ctl span:first-child{min-width:0;flex:1}
+#legend .ctl input[type=range]{flex:0 0 86px;min-width:72px;accent-color:#7fc8ed}
+#legend .ctl span:last-child{width:34px;text-align:right;font-variant-numeric:tabular-nums}
 /* v0.88 — aerodynamic tuck camera and peripheral snow-wind streaks */
 #skiWindFx{position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .24s ease}
 #app.skier-mode.tuck-mode #skiWindFx{opacity:var(--ski-wind-opacity,.28)}
@@ -1089,23 +1093,21 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="app"><div id="panel">
 <h1>Оптимизация по общему балансу грунта</h1>
 <div class="group"><h2>Склон</h2><div id="slopeList"></div></div>
-<div class="group" id="slopeBoundaryInfo"><h2>Границы Left / Right</h2><div class="hint">A1 и B1 предварительно рассчитаны по реальной геометрии Stage 1 и загружаются из готовых координат проекта. Повторный анализ поверхности при открытии оптимизатора не требуется.</div></div>
+<div class="group"><h2>Расчёт</h2><div id="stats">Загрузка…</div></div>
 <div class="group"><h2>Основные настройки</h2>
-<label>Сглаживание центрального профиля <span class="val" id="vProf">0</span></label><input type="range" id="pProf" min="0" max="10" step="1" value="0"/>
+<label>Сглаживание центрального профиля <span class="val" id="vProf">1</span></label><input type="range" id="pProf" min="0" max="10" step="1" value="1"/>
 <label>Угол откоса, ° <span class="val" id="vAng">35°</span></label><input type="range" id="pAng" min="5" max="60" step="0.5" value="35"/>
-<label>Макс. глубина срезки, м <span class="val" id="vCut">5.0</span></label><input type="range" id="pCut" min="0" max="10" step="0.5" value="5"/>
+<label>Макс. глубина срезки, м <span class="val" id="vCut">8.0</span></label><input type="range" id="pCut" min="0" max="10" step="0.5" value="8"/>
 <button id="apply">ПРИМЕНИТЬ</button>
 <div class="hint">Настройки применяются только после нажатия «ПРИМЕНИТЬ».</div></div>
 <div class="group"><h2>Отображение</h2>
 <div class="chk"><input type="checkbox" id="pTerrain" checked/> <span>Показать оригинальную почву</span></div>
-<label>Прозрачность почвы <span class="val" id="vTerrOp">100%</span></label><input type="range" id="pTerrOp" min="10" max="100" step="5" value="100"/>
 <div class="chk"><input type="checkbox" id="pDesign" checked/> <span>Показать новый склон</span></div>
 <div class="chk"><input type="checkbox" id="pLabels" checked/> <span>Показать подписи уклонов / высот</span></div>
 <div class="chk"><input type="checkbox" id="pTerrainLabels" checked/> <span>Оригинальные высоты почвы</span></div>
 <div class="chk"><input type="checkbox" id="pTerrainSlopes"/> <span>Оригинальные уклоны оси</span></div>
 <div class="chk"><input type="checkbox" id="pGrid" checked/> <span>Сетка сегментов</span></div>
-<div class="hint">Линейка — кнопка справа внизу: 2 клика = расстояние, угол, Δh и высоты точек. Новое измерение стирает предыдущее.</div></div>
-<div class="group"><h2>Расчёт</h2><div id="stats">Загрузка…</div></div>
+</div>
 <details><summary>Advanced</summary>
 <label>Offset — вертикальный сдвиг профиля, м <span class="val" id="vOff">-0.75</span></label><input type="number" id="pOff" step="0.05" value="-0.75"/>
 <label>Crossfall, % <span class="val" id="vCross">0.264</span></label><input type="number" id="pCross" step="0.001" value="0.264"/>
@@ -1996,14 +1998,15 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="legend">
 <div><span class="sw" style="background:#598cd9"></span>Насыпь</div><div><span class="sw" style="background:#d17a5c"></span>Выемка</div>
 <div><span class="sw" style="background:#c2c0b8"></span>Нейтральная зона</div><div><span class="sw" style="background:#eaf0f5"></span>Снежный рельеф</div>
-<div class="ctl"><span>Геометрия Stage 1</span><input type="range" id="stageOneGeometryOpacity" min="0" max="100" step="5" value="30" style="width:80px"/><span id="vStageOneGeometryOpacity">30%</span></div>
-<div class="ctl"><span>Лейблы</span><input type="range" id="pLabelOp" min="0" max="100" step="10" value="100" style="width:80px"/><span id="vLabelOp">100%</span></div></div>
+<div class="ctl"><span>Оригинальная почва</span><input type="range" id="pTerrOp" min="10" max="100" step="5" value="20" style="width:80px"/><span id="vTerrOp">20%</span></div>
+<div class="ctl"><span>Лейблы</span><input type="range" id="pLabelOp" min="0" max="100" step="5" value="5" style="width:80px"/><span id="vLabelOp">5%</span></div>
+<div class="ctl"><span>Геометрия Stage 1</span><input type="range" id="stageOneGeometryOpacity" min="0" max="100" step="5" value="5" style="width:80px"/><span id="vStageOneGeometryOpacity">5%</span></div></div>
 <button id="homeBtn" title="Домой">⌂</button>
 <button id="measureBtn" title="Включить линейку">📏</button>
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v262.js?v=282"></script>
+<script type="module" src="./app.v263.js?v=283"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2065,7 +2068,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v262.js?v=282"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v263.js?v=283"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">

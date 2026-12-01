@@ -101,6 +101,7 @@ jobs:
           node --input-type=module --check < app.v260.js
           node --input-type=module --check < app.v261.js
           node --input-type=module --check < app.v262.js
+          node --input-type=module --check < app.v263.js
           node --input-type=module --check < optimizer-zone-geometry.v1.js
           node --input-type=module --check < optimizer-existing-fill-mask.v1.js
           node --input-type=module --check < app.v236.js
@@ -192,6 +193,8 @@ jobs:
         run: node --test scripts/test-optimizer-stop-before-stage1-ramp.mjs
       - name: Test geometric cut / neutral / fill zone boundaries
         run: node --test scripts/test-optimizer-zone-geometry.mjs
+      - name: Test optimizer legend, default display and calculation UI
+        run: node --test scripts/test-optimizer-ui-presentation.mjs
       - name: Audit the real H centerline exports
         run: node scripts/inspect-h-slope-curves.mjs
       - name: Audit the original H3 centerline export
