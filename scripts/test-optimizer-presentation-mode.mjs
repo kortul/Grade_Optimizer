@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../app.v261.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../app.v267.js', import.meta.url), 'utf8');
 
 assert.ok(
   source.includes('function syncTreesVisibility()') &&
@@ -23,7 +23,7 @@ assert.ok(
 
 assert.ok(
   source.includes('syncTreesVisibility();\n  syncSafetyFenceModeVisibility();\n  applySlopeAnalysisLayerVisibility();') &&
-  source.includes('state.optimizeMode=false;\n    restoreStageOneGeometryOpacityOverrides();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
+  source.includes('state.optimizeMode=false;\n    restoreStageOneGeometryOpacityOverrides();\n    applyTerrainLook();\n    applyDesignLook();\n    syncTreesVisibility();\n    syncSafetyFenceModeVisibility();'),
   'entering and leaving optimizer mode must apply and restore the temporary visibility overrides'
 );
 
@@ -34,3 +34,21 @@ assert.ok(
   source.includes(".catch(error=>{\n    console.warn('[Grade Optimizer] Stage 1 existing-fill mask unavailable; optimizer continues without it.',error);\n    return null;"),
   'a missing or invalid Stage 1 lookup must not stop optimizer geometry and label generation'
 );
+
+
+assert.ok(
+  /const effectiveOpacity=state\\.optimizeMode[\\s\\S]*?:1;/.test(source) &&
+  /material\\.opacity=effectiveOpacity/.test(source),
+  'Original Terrain must be fully opaque outside optimizer mode'
+);
+assert.ok(
+  source.includes('state.terrainLabelsGroup.visible=state.optimizeMode&&state.terrainLabelsVisible') &&
+  source.includes('state.designGroup.visible=state.optimizeMode&&state.designVisible') &&
+  source.includes('state.labelsGroup.visible=state.optimizeMode&&state.labelsVisible'),
+  'alignment labels, original soil elevations/slopes, new slope and segment grid must be optimizer-only'
+);
+assert.ok(
+  source.includes('applyTerrainLook();\\n  applyDesignLook();\\n  appRoot.classList.toggle(\\'optimizer-open\\',open);'),
+  'opening and closing the optimizer must immediately refresh its mode-scoped layers'
+);
+console.log('Optimizer-only terrain opacity and overlay visibility passed.');
