@@ -233,7 +233,12 @@ console.log('[Precompute] Piste centreline ownership index:', JSON.stringify({
 
 const outputRecords = [];
 const summaries = [];
-const targetSlopes = ['H1', 'H2', 'H3', 'H4', 'H5'];
+const targetSlopes = [...new Set((manifest.slopeCurves?.curves || [])
+  .map(pisteIdentity)
+  .filter(value => /^G\\d+$/.test(value)))].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true })
+  );
+if (!targetSlopes.length) throw new Error('No G centerlines were found in scene.json.');
 for (const target of targetSlopes) {
   const curve = centerlineFor(target);
   const previous = existingRecord(curve);
@@ -500,7 +505,7 @@ for (const target of targetSlopes) {
   console.log('[Precompute] ' + target + ': ' + JSON.stringify(summaries[summaries.length - 1]));
 }
 
-if (outputRecords.length !== targetSlopes.length) throw new Error('Precompute requires all H pistes (' + targetSlopes.join(', ') + ') to pass geometry validation; generated ' + outputRecords.map(item=>item.centerlineName).join(', ')+'.');
+if (outputRecords.length !== targetSlopes.length) throw new Error('Precompute requires all target pistes (' + targetSlopes.join(', ') + ') to pass geometry validation; generated ' + outputRecords.map(item=>item.centerlineName).join(', ')+'.');
 
 const output = {
   schemaVersion: '1.0',

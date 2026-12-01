@@ -4,16 +4,19 @@ import { readFileSync } from 'node:fs';
 
 const source=readFileSync(new URL('./precompute-slope-boundaries.mjs',import.meta.url),'utf8');
 
-test('precomputes all five existing H centerlines for the optimizer',()=>{
-  assert.match(source,/const targetSlopes = \['H1', 'H2', 'H3', 'H4', 'H5'\]/);
-  assert.match(source,/function pisteIdentity\(curve\)[\s\S]*?\[ABCGUTH\]/);
+test('precomputes every published G centerline for the optimizer',()=>{
+  assert.match(source,/const targetSlopes = \[\.\.\.new Set\(/);
+  assert.match(source,/\.map\(pisteIdentity\)/);
+  assert.match(source,/filter\(value => \/\^G\\d\+\$\/\.test\(value\)\)/);
+  assert.match(source,/No G centerlines were found/);
   assert.match(source,/findCenterlineSlopeBoundariesByOwnership\(/);
   assert.match(source,/findCenterlineSlopeBoundaries\(/);
 });
 
-test('H-only precompute preserves the published A/B boundaries and uses existing ranges',()=>{
+test('G-only precompute preserves the published A/B/H boundaries and existing ranges',()=>{
   assert.match(source,/const existingSidecar = JSON\.parse\(readFileSync\(sidecarPath, 'utf8'\)\)/);
   assert.match(source,/Prefer the complete published sidecar/);
   assert.match(source,/filter\(record => !targetSlopes\.includes\(pisteIdentity\(record\)\)\)/);
-  assert.match(source,/all H pistes/);
+  assert.match(source,/all target pistes/);
+  assert.match(source,/centerlineRange: \{/);
 });

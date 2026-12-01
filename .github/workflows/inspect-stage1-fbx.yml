@@ -41,7 +41,7 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -55,9 +55,9 @@ jobs:
         run: npm install --no-save --no-package-lock three@0.160.0
       - name: Parse FBX with the browser's FBXLoader
         run: node .github/scripts/inspect-stage1-fbx.mjs
-      - name: Precompute static H1–H5 optimizer boundaries from Stage1
+      - name: Precompute all G-piste optimizer boundaries from Stage1
         run: node scripts/precompute-slope-boundaries.mjs
-      - name: Upload precomputed A/B + H1–H5 boundaries
+      - name: Upload precomputed A/B + H + G boundaries
         uses: actions/upload-artifact@v4
         with:
           name: alpine-resort-slope-optimization
