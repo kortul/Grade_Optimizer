@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v266.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v267.js', import.meta.url), 'utf8');
 const weather = readFileSync(new URL('../weather-system.v15.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
