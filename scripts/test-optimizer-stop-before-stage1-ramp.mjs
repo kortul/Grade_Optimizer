@@ -59,7 +59,7 @@ test('returns null when the optimizer corridor never reaches existing Stage 1 fi
 
 test('uses five probes across every station and trims all three corridor curves before the first filled station',()=>{
   assert.match(app,/const crossFractions=\[0,0\.25,0\.5,0\.75,1\]/);
-  assert.match(app,/resolveExistingFillScanDirection\\(raisedFractions,\\{\\s*minimumRaisedFraction:0\\.6,\\s*consecutiveStations:2\\s*\\}\\)/);
+  assert.match(app,/resolveExistingFillScanDirection\(raisedFractions,\{\s*minimumRaisedFraction:0\.6,\s*consecutiveStations:2\s*\}\)/);
   assert.match(app,/const firstFillStation=fillScan\.firstFillStation/);
   assert.match(app,/centre=centre\.slice\(0,firstFillStation\)/);
   assert.match(app,/left=left\.slice\(0,firstFillStation\)/);
