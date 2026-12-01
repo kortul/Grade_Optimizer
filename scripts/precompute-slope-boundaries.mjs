@@ -13,6 +13,8 @@ import {
 const projectId = 'alpine-resort';
 const manifestPath = 'clients/' + projectId + '/scene.json';
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+const sidecarPath = 'clients/' + projectId + '/slope-optimization.json';
+const existingSidecar = JSON.parse(readFileSync(sidecarPath, 'utf8'));
 const stageOne = (manifest.assets || []).find(item => item.id === 'slopes_stage1' ||
   /slopes[_ -]*stage[_ -]*1/i.test(String(item.name || '')));
 if (!stageOne) throw new Error('scene.json does not contain the Slopes_Stage1 asset.');
@@ -158,14 +160,17 @@ function centerlineFor(target) {
 }
 
 function existingRecord(curve) {
-  const records = Array.isArray(manifest.slopeOptimization?.slopes)
-    ? manifest.slopeOptimization.slopes : [];
-  const matches = records.filter(record =>
+  // Prefer the complete published sidecar so an H-only precompute preserves
+  // every existing A/B range and boundary instead of falling back to an
+  // older scene.json optimizer snapshot.
+  const records = [
+    ...(Array.isArray(existingSidecar?.slopes) ? existingSidecar.slopes : []),
+    ...(Array.isArray(manifest.slopeOptimization?.slopes) ? manifest.slopeOptimization.slopes : [])
+  ];
+  return records.find(record =>
     String(record.centerlineId || record.id || '') === String(curve.id || '') ||
     String(record.centerlineName || record.name || '').toLowerCase() === String(curve.name || '').toLowerCase()
-  );
-  if (matches.length > 1) throw new Error('Multiple previous optimizer boundary records match ' + curve.name);
-  return matches[0] || null;
+  ) || null;
 }
 
 console.log('[Precompute] Parse canonical Stage1 FBX with Three.js ' + THREE.REVISION);
@@ -228,7 +233,7 @@ console.log('[Precompute] Piste centreline ownership index:', JSON.stringify({
 
 const outputRecords = [];
 const summaries = [];
-const targetSlopes = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'B1', 'B2', 'B3'];
+const targetSlopes = ['H1', 'H2', 'H3', 'H4', 'H5'];
 for (const target of targetSlopes) {
   const curve = centerlineFor(target);
   const previous = existingRecord(curve);
@@ -476,7 +481,7 @@ for (const target of targetSlopes) {
   console.log('[Precompute] ' + target + ': ' + JSON.stringify(summaries[summaries.length - 1]));
 }
 
-if (outputRecords.length !== targetSlopes.length) throw new Error('Precompute requires all A/B pistes (' + targetSlopes.join(', ') + ') to pass geometry validation; generated ' + outputRecords.map(item=>item.centerlineName).join(', ')+'.');
+if (outputRecords.length !== targetSlopes.length) throw new Error('Precompute requires all H pistes (' + targetSlopes.join(', ') + ') to pass geometry validation; generated ' + outputRecords.map(item=>item.centerlineName).join(', ')+'.');
 
 const output = {
   schemaVersion: '1.0',
@@ -490,7 +495,11 @@ const output = {
     threeRevision: THREE.REVISION
   },
   updatedAt: new Date().toISOString(),
-  slopes: outputRecords
+  slopes: [
+    ...(Array.isArray(existingSidecar?.slopes) ? existingSidecar.slopes : [])
+      .filter(record => !targetSlopes.includes(pisteIdentity(record))),
+    ...outputRecords
+  ]
 };
 const outputPath = 'clients/' + projectId + '/slope-optimization.json';
 writeFileSync(outputPath, JSON.stringify(output));

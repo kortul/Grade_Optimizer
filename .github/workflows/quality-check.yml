@@ -189,7 +189,7 @@ jobs:
       - name: Test all A/B/C/G/U/T/H piste centerline selection and fence rules
         run: node --test scripts/test-safety-fences-v9.mjs
       - name: Test Stage1-generated slope optimizer boundaries
-        run: node --test scripts/test-slope-boundary-generator.mjs
+        run: node --test scripts/test-slope-boundary-generator.mjs scripts/test-precompute-h-slope-boundaries.mjs
       - name: Test indexed optimizer terrain-height sampling
         run: node --test scripts/test-optimizer-terrain-index.mjs
       - name: Test optimizer presentation visibility overrides
