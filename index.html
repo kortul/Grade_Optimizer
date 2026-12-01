@@ -1099,6 +1099,16 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 }
 </style>
 
+<style id="optimizer-slope-button-grid-v274">
+#slopeList{display:flex;flex-direction:column;gap:8px}
+#slopeList .slope-button-row{display:flex;align-items:center;gap:8px;min-height:36px}
+#slopeList .slope-button-row-label{flex:0 0 13px;width:13px;color:#91a9bd;font-size:10px;font-weight:800;text-align:center}
+#slopeList .slope-button-cells{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#slopeList .slope-btn{display:inline-flex!important;align-items:center;justify-content:center;width:38px!important;min-width:38px;height:36px!important;margin:0;padding:0;border:1px solid rgba(190,213,235,.18);border-radius:7px;background:#2b3440;color:#e7f0f7;text-align:center;font-size:11px;font-weight:750;line-height:1;cursor:pointer}
+#slopeList .slope-btn:hover{border-color:rgba(120,190,225,.65);background:#354657}
+#slopeList .slope-btn.active{border-color:#43b982;background:#287b59;color:#fff;box-shadow:0 3px 12px rgba(46,163,106,.18)}
+#slopeList .slope-btn:disabled{opacity:.55;cursor:wait}
+</style>
 </head>
 <body>
 <div id="app"><div id="panel">
@@ -2028,7 +2038,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v273.js?v=293"></script>
+<script type="module" src="./app.v274.js?v=294"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2090,7 +2100,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v273.js?v=293"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v274.js?v=294"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">
