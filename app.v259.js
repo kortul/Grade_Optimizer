@@ -4529,7 +4529,7 @@ class Engine{
         diffSum+=dz;diffCnt++;
       }
     }
-    if(diffCnt)dbg('Средняя разница (terrainY - Z кривой): '+(diffSum/diffCnt).toFixed(2)+' м по '+diffCnt+' станциям.');
+    if(diffCnt)dbg('Средняя разница (рабочая поверхность - Z кривой): '+(diffSum/diffCnt).toFixed(2)+' м по '+diffCnt+' станциям.');
     const valid=gc.map((v,i)=>v!==null?i:-1).filter(i=>i>=0);
     if(valid.length){
       for(let i=0;i<n;i++){
