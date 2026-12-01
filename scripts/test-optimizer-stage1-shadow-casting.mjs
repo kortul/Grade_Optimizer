@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v274.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v275.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('Stage 1 mesh casters are temporarily disabled only while optimization is open', () => {
@@ -36,8 +36,8 @@ test('Stage 1 shadow receiving remains unchanged', () => {
 });
 
 test('index loads the shadow-fix release', () => {
-  assert.match(html, /app\.v274\.js\?v=294/);
-  assert.match(html, /src="\.\/app\.v274\.js\?v=294"/);
+  assert.match(html, /app\.v275\.js\?v=295/);
+  assert.match(html, /src="\.\/app\.v275\.js\?v=295"/);
 });
 
 console.log('Stage 1 shadow-caster override tests passed.');
