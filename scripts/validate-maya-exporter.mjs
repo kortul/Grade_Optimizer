@@ -37,7 +37,7 @@ assert.ok(maya.includes('A1_Left') && maya.includes('A1_Right') && maya.toLowerC
 assert.ok(app.includes('const ready=!!centerlineName&&centerMatches.length===1') && app.includes('hasLeft&&hasRight'), 'web optimizer must expose only slopes with one centerline and a complete Left/Right pair');
 const staticBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json'));
 const staticBoundaryNames = staticBoundaries.slopes.map(item=>item.centerlineName).sort();
-assert.deepEqual(staticBoundaryNames,['A1','B1'],'published static sidecar must contain precomputed A1 and B1 boundaries only');
+assert.deepEqual(staticBoundaryNames,['A1','A2','A3','A4','A5','A6','B1','B2','B3'],'published static sidecar must contain all A1-A6 and B1-B3 boundaries');
 assert.ok(staticBoundaries.slopes.every(item=>
   Array.isArray(item.left?.points)&&item.left.points.length>=2&&
   Array.isArray(item.right?.points)&&item.right.points.length>=2
