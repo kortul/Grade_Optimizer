@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const app = readFileSync(new URL('../app.v280.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v281.js', import.meta.url), 'utf8');
 const weather = readFileSync(new URL('../weather-system.v17.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
@@ -67,6 +67,6 @@ assert.doesNotMatch(weather.slice(cloudStart,volumeStart),/applyWeather\(|this\.
 const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
 assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
-assert.match(html, /app\.v280\.js\?v=300/);
+assert.match(html, /app\.v280\.js\?v=301/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
 console.log('Optimizer near-black sky without atmospheric haze, fixed 100% normal / 250% optimizer sun and temporary weather overrides passed.');
