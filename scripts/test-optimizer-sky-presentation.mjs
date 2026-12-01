@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const app = readFileSync(new URL('../app.v279.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v280.js', import.meta.url), 'utf8');
 const weather = readFileSync(new URL('../weather-system.v17.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
@@ -32,6 +32,17 @@ assert.doesNotMatch(app, /optimizerNightSky|optimizerNightSkyDirection/);
 assert.ok(app.includes('scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon)'));
 assert.ok(app.includes('weatherSystem.setCloudsVisible(!open);'));
 assert.ok(app.includes('weatherSystem.setVolumetricsVisible(!open);'));
+const modeWeatherStart=app.indexOf('function applyModeWeatherDefault(){');
+const modeWeatherEnd=app.indexOf('\n}',modeWeatherStart);
+assert.ok(modeWeatherStart>=0&&modeWeatherEnd>modeWeatherStart,'normal scene modes must have a weather visibility restore function');
+const modeWeatherSource=app.slice(modeWeatherStart,modeWeatherEnd);
+assert.ok(modeWeatherSource.includes('const weatherVisible=!state.optimizeMode')&&
+  modeWeatherSource.includes('weatherSystem.setCloudsVisible(weatherVisible)')&&
+  modeWeatherSource.includes('weatherSystem.setVolumetricsVisible(weatherVisible)'),
+  'clouds and volumetrics must be visible in Overview / Skier / Drone and hidden only in slope optimization');
+assert.doesNotMatch(modeWeatherSource,/setPreset\(|setVolumetrics\(/,
+  'mode changes must restore temporary rendering visibility without overwriting saved weather preferences');
+
 assert.ok(app.includes("optimizerSunRotationInput.addEventListener('input'"));
 assert.match(html, /id="optimizerSunRotation"[^>]*min="0"[^>]*max="360"/);
 assert.ok(weather.includes('this.cloudsVisible = true'));
