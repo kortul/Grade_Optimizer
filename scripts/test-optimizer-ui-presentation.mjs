@@ -71,8 +71,8 @@ test('segment grid is drawn above translucent Original Terrain in cut zones', ()
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v266\.js\?v=286/);
-  assert.match(html, /src="\.\/app\.v266\.js\?v=286"/);
+  assert.match(html, /app\.v267\.js\?v=287/);
+  assert.match(html, /src="\.\/app\.v267\.js\?v=287"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
