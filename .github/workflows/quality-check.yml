@@ -102,6 +102,7 @@ jobs:
           node --input-type=module --check < app.v261.js
           node --input-type=module --check < app.v262.js
           node --input-type=module --check < app.v263.js
+          node --input-type=module --check < app.v264.js
           node --input-type=module --check < optimizer-zone-geometry.v1.js
           node --input-type=module --check < optimizer-existing-fill-mask.v1.js
           node --input-type=module --check < app.v236.js
@@ -195,6 +196,8 @@ jobs:
         run: node --test scripts/test-optimizer-zone-geometry.mjs
       - name: Test optimizer legend, default display and calculation UI
         run: node --test scripts/test-optimizer-ui-presentation.mjs
+      - name: Test in-place slope switching and camera framing
+        run: node scripts/test-optimizer-slope-switch.mjs
       - name: Audit the real H centerline exports
         run: node scripts/inspect-h-slope-curves.mjs
       - name: Audit the original H3 centerline export
