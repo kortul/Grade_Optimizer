@@ -4112,6 +4112,8 @@ def _build_ski_lifts_manifest(report):
         templates[key] = {
             "assetId": asset_id,
             "displayName": label,
+            "rootNodeName": str(source.get("path") or "").rsplit("|", 1)[-1],
+            "assetUnitScaleToMeters": float((report.get("scene") or {}).get("unitScaleToMeters") or 0.01),
             "transform": dict(source.get("transform") or {}),
             "anchors": dict(source.get("anchors") or {})
         }
