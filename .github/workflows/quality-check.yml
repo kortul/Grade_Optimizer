@@ -106,6 +106,7 @@ jobs:
           node --input-type=module --check < app.v265.js
           # Current release includes optimizer results and Queue 1 legend presentation.
           node --input-type=module --check < app.v266.js
+          node --input-type=module --check < app.v267.js
           node --input-type=module --check < weather-system.v15.js
           node --input-type=module --check < optimizer-zone-geometry.v1.js
           node --input-type=module --check < optimizer-existing-fill-mask.v1.js
