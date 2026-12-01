@@ -9786,6 +9786,7 @@ async function setSceneMode(mode){
     }
     appRoot.classList.remove('optimizer-open');optimizerToggleButton.classList.remove('active');state.optimizeMode=false;
     syncEffectiveSunIntensityControls();
+    updateDaylight(state.dayTime);
     syncStageOneShadowCasterOverrides();
     syncSlopeBoundaryPreviewVisibility();
     restoreStageOneGeometryOpacityOverrides();
