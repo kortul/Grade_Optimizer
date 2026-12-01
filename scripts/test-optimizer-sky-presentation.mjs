@@ -40,7 +40,7 @@ assert.match(method,/this\.params\.clouds/, 'cloud visibility override must not 
 assert.doesNotMatch(method,/applyWeather\(|this\.params\s*=/,
   "show/hide override must not mutate or persist the user’s saved weather settings");
 
-assert.match(html,/app\.v266\.js\?v=286/, 'index must activate the new sky module');
+assert.match(html,/app\.v267\.js\?v=287/, 'index must activate the new sky module');
 assert.match(workflow,/node scripts\/test-optimizer-sky-presentation\.mjs/,
   'sky presentation regression test must run in CI');
 
