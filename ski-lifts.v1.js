@@ -523,7 +523,7 @@ export class SkiLiftSystem {
           // or height-fit these supports: the terrain simply hides the buried part.
           record.stationLeadBaseHeightPreservedCount++;
           record.stationLeadScalePreservedCount++;
-else if (this.terrain) {
+        } else if (this.terrain) {
           terrainY = sampleTerrainHeight(this.terrain, matrix.elements[12], matrix.elements[14]);
           if (Number.isFinite(terrainY)) {
             matrix.elements[13] = terrainY;
