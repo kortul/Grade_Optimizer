@@ -178,6 +178,40 @@ test('published app cache-busts the ski-lift runtime module', () => {
     'index must cache-bust the active app module');
 });
 
+
+test('diagnostic: measure real support FBX base footprint against exported Base anchor', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
+  const root = parsePublishedFbx('../clients/alpine-resort/models/lift_support.fbx',
+    manifest.templates.support.assetUnitScaleToMeters || 0.01);
+  const bounds = new THREE.Box3().setFromObject(root);
+  const anchor = new THREE.Vector3(...manifest.templates.support.anchors.base.localPositionMeters)
+    .applyMatrix4(new THREE.Matrix4().fromArray(manifest.templates.support.transform.worldMatrixMeters));
+  const rows = [];
+  root.traverse(mesh => {
+    if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
+    const pos = mesh.geometry.attributes.position;
+    for (const threshold of [0.02, 0.05, 0.1, 0.25, 0.5, 1, 2, 3]) {
+      const points = [];
+      const p = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        if (p.y <= bounds.min.y + threshold) points.push([p.x, p.y, p.z]);
+      }
+      if (!points.length) continue;
+      const center = points.reduce((sum, value) => sum.map((v,k) => v + value[k] / points.length), [0,0,0]);
+      const min = [0,1,2].map(k => Math.min(...points.map(value => value[k])));
+      const max = [0,1,2].map(k => Math.max(...points.map(value => value[k])));
+      rows.push({ threshold, count: points.length, center, min, max,
+        deltaFromAnchorXZ: Math.hypot(center[0] - anchor.x, center[2] - anchor.z) });
+    }
+  });
+  console.log('[SUPPORT_BASE_ANCHOR_AUDIT]', JSON.stringify({
+    bounds: { min: bounds.min.toArray(), max: bounds.max.toArray() },
+    anchor: anchor.toArray(),
+    rows
+  }));
+});
+
 test('all published supports are centred on the cable; only regular towers are terrain-fitted', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
   const terrainItem = JSON.parse(readFileSync(new URL('../assets/real-terrain.json', import.meta.url), 'utf8'));
