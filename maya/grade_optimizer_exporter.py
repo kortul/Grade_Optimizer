@@ -4270,24 +4270,46 @@ def _build_ski_lifts_manifest(report):
                 "stationRoot": record.get("stationRoot", "")
             }
             stations[side] = station_record
-        profile_settings = (
-            ((pair.get("terrainProfile") or {}).get("settings") or {})
-        )
+        terrain_profile = pair.get("terrainProfile") or {}
+        profile_settings = terrain_profile.get("settings") or {}
         fallback_corridor = settings_source.get("terrainCorridor") or {}
-        corridor_source = "terrainProfile" if profile_settings else "builderUI"
+        profile_assigned = pair.get("terrainProfileId") is not None
+        required_corridor_fields = (
+            "width_5_m", "width_20_m", "along_step_m", "across_step_m"
+        )
+        if profile_assigned:
+            missing = [
+                key for key in required_corridor_fields
+                if key not in profile_settings
+            ]
+            if missing:
+                raise RuntimeError(
+                    "%s: диагностический JSON не содержит сохранённые настройки "
+                    "Terrain Stage (%s). Установи Maya Toolkit Lift Station Builder 1.5.40, "
+                    "повторно выполни GO DIAGNOSTICS и сохрани новый JSON."
+                    % (pair_name, ", ".join(missing))
+                )
+            corridor_source = "terrainProfile"
+            corridor_values = profile_settings
+        else:
+            missing = [
+                key for key in required_corridor_fields
+                if key not in fallback_corridor
+            ]
+            if missing:
+                raise RuntimeError(
+                    "%s: диагностический JSON не содержит активные настройки "
+                    "Terrain Corridor (%s). Установи Maya Toolkit Lift Station Builder 1.5.40, "
+                    "повторно выполни GO DIAGNOSTICS и сохрани новый JSON."
+                    % (pair_name, ", ".join(missing))
+                )
+            corridor_source = "builderUI"
+            corridor_values = fallback_corridor
         corridor_settings = {
-            "width5Meters": float(profile_settings.get(
-                "width_5_m", fallback_corridor.get("width_5_m", 5.0)
-            )),
-            "width20Meters": float(profile_settings.get(
-                "width_20_m", fallback_corridor.get("width_20_m", 20.0)
-            )),
-            "alongStepMeters": float(profile_settings.get(
-                "along_step_m", fallback_corridor.get("along_step_m", 5.0)
-            )),
-            "acrossStepMeters": float(profile_settings.get(
-                "across_step_m", fallback_corridor.get("across_step_m", 0.5)
-            )),
+            "width5Meters": float(corridor_values["width_5_m"]),
+            "width20Meters": float(corridor_values["width_20_m"]),
+            "alongStepMeters": float(corridor_values["along_step_m"]),
+            "acrossStepMeters": float(corridor_values["across_step_m"]),
             "source": corridor_source,
         }
         for key in ("width5Meters", "width20Meters", "alongStepMeters", "acrossStepMeters"):
