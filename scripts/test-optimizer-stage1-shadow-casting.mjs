@@ -36,8 +36,8 @@ test('Stage 1 shadow receiving remains unchanged', () => {
 });
 
 test('index loads the shadow-fix release', () => {
-  assert.match(html, /app\.v282\.js\?v=302/);
-  assert.match(html, /src="\.\/app\.v282\.js\?v=302"/);
+  assert.match(html, /app\.v284\.js\?v=308/);
+  assert.match(html, /src="\.\/app\.v284\.js\?v=308"/);
 });
 
 console.log('Stage 1 shadow-caster override tests passed.');

@@ -131,10 +131,10 @@ test('Scene Editor gear remembers a successful PIN in browser storage', () => {
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v282\.js\?v=302/);
+  assert.match(html, /app\.v284\.js\?v=308/);
   assert.match(app, /optimize:true/, 'soil-balance auto-pick must be enabled by default');
   assert.match(html, /id="pOptimize" checked/, 'auto-pick checkbox must start checked');
-  assert.match(html, /src="\.\/app\.v282\.js\?v=302"/);
+  assert.match(html, /src="\.\/app\.v284\.js\?v=308"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
