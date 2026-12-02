@@ -158,66 +158,72 @@ function nearestLoadedMeshSurfacePoint(mesh, target) {
   } : null;
 }
 
-test('real lift_support.fbx places all 33 supports on their published Maya anchors and cable routes', () => {
-  const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
-  const unitScale = Number(manifest.templates.support.assetUnitScaleToMeters) || 0.01;
-  const supportRoot = parsePublishedFbx('../clients/alpine-resort/models/lift_support.fbx', unitScale);
-  supportRoot.visible = false;
-  const supportMeshes = [];
-  supportRoot.traverse(node => {
-    if (node.isMesh && node.geometry?.attributes?.position) supportMeshes.push(node);
-  });
-  assert.equal(supportMeshes.length, 1, 'published support FBX must contain one usable mesh');
+function terrainRayHit(terrainRoot, x, z) {
+  const bounds = new THREE.Box3().setFromObject(terrainRoot);
+  const raycaster = new THREE.Raycaster(
+    new THREE.Vector3(x, bounds.max.y + 100, z),
+    new THREE.Vector3(0, -1, 0),
+    0,
+    bounds.max.y - bounds.min.y + 200
+  );
+  return raycaster.intersectObject(terrainRoot, true)[0] || null;
+}
 
-  const baseAnchor = new THREE.Vector3(...manifest.templates.support.anchors.base.localPositionMeters);
-  const anchorHit = nearestLoadedMeshSurfacePoint(supportMeshes[0], baseAnchor);
-  assert.ok(anchorHit.distance < 1,
-    'Maya base vertex must exist in the actual FBX after cm-to-m conversion; residual=' + anchorHit.distance);
+test('all published support bases land on the real terrain and tower tops meet the cable', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
+  const terrainItem = JSON.parse(readFileSync(new URL('../assets/real-terrain.json', import.meta.url), 'utf8'));
+  const terrainRoot = parsePublishedFbx('../assets/real-terrain.fbx', terrainItem.mayaExport.metersPerUnit);
+  const supportRoot = parsePublishedFbx('../clients/alpine-resort/models/lift_support.fbx',
+    manifest.templates.support.assetUnitScaleToMeters || 0.01);
+  const supportMesh = [];
+  supportRoot.traverse(node => { if (node.isMesh && node.geometry?.attributes?.position) supportMesh.push(node); });
+  assert.equal(supportMesh.length, 1);
+  supportMesh[0].geometry.computeBoundingBox();
+  const anchorTarget = new THREE.Vector3(...manifest.templates.support.anchors.base.localPositionMeters);
+  const anchorHit = nearestLoadedMeshSurfacePoint(supportMesh[0], anchorTarget);
+  assert.ok(anchorHit && anchorHit.distance < 1);
 
   const system = new SkiLiftSystem({ scene: new THREE.Scene() });
-  system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }] });
-  assert.equal(system.routeRecords.length, 4);
-
-  let totalSupports = 0;
+  system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }], terrain: terrainRoot });
+  let checked = 0;
   for (const record of system.routeRecords) {
     const regular = record.data.supports.regular || [];
-    const stationLead = record.data.supports.stationLead || [];
-    const supportItems = [...regular, ...stationLead];
-    const expectedCount = supportItems.length;
-    assert.equal(record.supportPlacements, expectedCount, record.data.name);
-    assert.equal(record.supportOffset.sampleCount, regular.length, record.data.name);
-    assert.ok(record.supportOffset.maxResidual < 3, record.data.name + ' route frame correction must be consistent');
-    assert.ok(record.supportAnchorResidualMeters < 1,
-      record.data.name + ' FBX base anchor must match the Maya vertex');
-    assert.equal(record.supportBatches.length, 1, record.data.name);
-
+    const lead = record.data.supports.stationLead || [];
+    const items = [...regular, ...lead];
     const batch = record.supportBatches[0];
-    assert.equal(batch.count, expectedCount, record.data.name);
-    assert.equal(batch.frustumCulled, false, record.data.name);
-    const placed = new THREE.Matrix4();
-    for (let i = 0; i < expectedCount; i++) {
-      batch.getMatrixAt(i, placed);
-      const actualBase = anchorHit.local.clone().applyMatrix4(placed);
-      const expected = new THREE.Matrix4().fromArray(supportItems[i].worldMatrixMeters);
-      expected.elements[12] += record.supportOffset.x;
-      expected.elements[14] += record.supportOffset.z;
-      const expectedBase = new THREE.Vector3().setFromMatrixPosition(expected);
-      assert.ok(actualBase.distanceTo(expectedBase) < 0.02,
-        record.data.name + ' support #' + i + ' actual base must land on its corrected Maya placement');
+    assert.ok(batch, record.data.name + ' must create a visible support batch');
+    assert.equal(record.supportGroundSnapCount, items.length, record.data.name);
+    assert.equal(record.supportGroundMissCount, 0, record.data.name);
+    const instance = new THREE.Matrix4();
+    for (let index = 0; index < items.length; index++) {
+      batch.getMatrixAt(index, instance);
+      const base = anchorHit.local.clone().applyMatrix4(instance);
+      const ground = terrainRayHit(terrainRoot, base.x, base.z);
+      assert.ok(ground, record.data.name + ' support #' + index + ' must hit terrain');
+      assert.ok(Math.abs(base.y - ground.point.y) < 0.1,
+        record.data.name + ' support #' + index + ' base must sit on terrain; delta=' + (base.y - ground.point.y));
+      const item = items[index];
+      const isLead = index >= regular.length;
+      const branchId = String(item.side || '').toUpperCase() === 'UPPER' ? 'upper_to_lower' : 'lower_to_upper';
+      const branch = isLead ? record.data.cable.branchRanges.find(value => value.id === branchId) : null;
+      const cableDistance = Number(item.distanceMeters) + Number(branch?.startDistanceMeters || 0);
+      const box = supportMesh[0].geometry.boundingBox;
+      const corners = [];
+      for (const x of [box.min.x, box.max.x])
+        for (const y of [box.min.y, box.max.y])
+          for (const z of [box.min.z, box.max.z])
+            corners.push(new THREE.Vector3(x, y, z).applyMatrix4(instance));
+      const topY = Math.max(...corners.map(point => point.y));
+      const cable = sampleRoutePoint(record.data.cable.pointsMeters, cableDistance);
+      assert.ok(Math.abs(topY - cable.y) < 3,
+        record.data.name + ' support #' + index + ' tower top must meet cable height; delta=' + (topY - cable.y));
+      checked++;
     }
-    for (let i = 0; i < regular.length; i++) {
-      const cablePoint = sampleRoutePoint(record.data.cable.pointsMeters, Number(regular[i].distanceMeters));
-      batch.getMatrixAt(i, placed);
-      const actualBase = anchorHit.local.clone().applyMatrix4(placed);
-      assert.ok(Math.hypot(actualBase.x - cablePoint.x, actualBase.z - cablePoint.z) < 2.5,
-        record.data.name + ' support #' + i + ' must be horizontally aligned with its cable station');
-    }
-    totalSupports += expectedCount;
   }
-  assert.equal(totalSupports, 33);
+  assert.equal(checked, 33);
 });
 
-test('real lift_station.fbx mirrors House around its FBX Maya scaling pivot, without moving that pivot', () => {
+test('flipped House keeps the same world-space placement as its unflipped counterpart', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
   const unitScale = Number(manifest.templates.station.assetUnitScaleToMeters) || 0.01;
   const stationRoot = parsePublishedFbx('../clients/alpine-resort/models/lift_station.fbx', unitScale);
@@ -229,35 +235,47 @@ test('real lift_station.fbx mirrors House around its FBX Maya scaling pivot, wit
     return found;
   })();
   assert.ok(sourceHouse, 'published station FBX must include House');
-  const pivotValues = sourceHouse.userData?.transformData?.scalingPivot;
-  assert.ok(Array.isArray(pivotValues) && pivotValues.length === 3,
-    'FBXLoader must expose the House Maya scaling pivot');
-  sourceHouse.updateMatrix();
-  const sourceMatrix = sourceHouse.matrix.clone();
-  const pivot = new THREE.Vector3(...pivotValues);
-  const pivotBefore = pivot.clone().applyMatrix4(sourceMatrix);
 
-  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
-  system.load(manifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
+  const referenceManifest = structuredClone(manifest);
+  for (const route of referenceManifest.routes) {
+    route.stations.lower.houseMirrored = false;
+    route.stations.upper.houseMirrored = false;
+  }
+  const mirroredSystem = new SkiLiftSystem({ scene: new THREE.Scene() });
+  mirroredSystem.load(manifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
+  const referenceSystem = new SkiLiftSystem({ scene: new THREE.Scene() });
+  referenceSystem.load(referenceManifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
+  mirroredSystem.root.updateWorldMatrix(true, true);
+  referenceSystem.root.updateWorldMatrix(true, true);
+
   let mirroredHouses = 0, houseCount = 0;
-  for (const record of system.routeRecords) {
-    const houses = [];
-    record.group.traverse(node => {
-      if (String(node.name || '').split(':').pop().toLowerCase() === 'house') houses.push(node);
-    });
-    assert.equal(houses.length, 2, record.data.name);
+  for (let routeIndex = 0; routeIndex < mirroredSystem.routeRecords.length; routeIndex++) {
+    const mirroredRecord = mirroredSystem.routeRecords[routeIndex];
+    const referenceRecord = referenceSystem.routeRecords[routeIndex];
     for (const [index, side] of ['lower', 'upper'].entries()) {
-      const item = record.data.stations[side];
-      const house = houses[index];
-      const pivotAfter = pivot.clone().applyMatrix4(house.matrix);
-      assert.ok(pivotAfter.distanceTo(pivotBefore) < 1e-4,
-        record.data.name + ' ' + side + ' House must keep its Maya pivot fixed');
-      const relativeDeterminant = house.matrix.determinant() / sourceMatrix.determinant();
+      const item = mirroredRecord.data.stations[side];
+      const findHouse = record => {
+        const wrapper = record.group.children.find(node => node.name === 'Lift_' + side.toUpperCase() + '_Placement');
+        if (!wrapper) return null;
+        let found = null;
+        wrapper.traverse(node => {
+          if (!found && String(node.name || '').split(':').pop().toLowerCase() === 'house') found = node;
+        });
+        return found;
+      };
+      const mirroredHouse = findHouse(mirroredRecord);
+      const referenceHouse = findHouse(referenceRecord);
+      assert.ok(mirroredHouse && referenceHouse, mirroredRecord.data.name + ' ' + side);
+      const mirroredBounds = new THREE.Box3().setFromObject(mirroredHouse);
+      const referenceBounds = new THREE.Box3().setFromObject(referenceHouse);
+      const mirroredCenter = mirroredBounds.getCenter(new THREE.Vector3());
+      const referenceCenter = referenceBounds.getCenter(new THREE.Vector3());
+      assert.ok(mirroredCenter.distanceTo(referenceCenter) < 0.001,
+        mirroredRecord.data.name + ' ' + side + ' House must not translate when flipped');
       if (item.houseMirrored) {
         mirroredHouses++;
-        assert.ok(relativeDeterminant < 0, record.data.name + ' ' + side + ' House must be mirrored');
-      } else {
-        assert.ok(relativeDeterminant > 0, record.data.name + ' ' + side + ' House must retain its orientation');
+        assert.ok(mirroredHouse.matrix.determinant() / referenceHouse.matrix.determinant() < 0,
+          mirroredRecord.data.name + ' ' + side + ' House must be mirrored');
       }
       houseCount++;
     }

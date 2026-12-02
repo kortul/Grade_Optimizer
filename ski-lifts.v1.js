@@ -90,10 +90,35 @@ function nearestGeometryPoint(mesh, targetWorld) {
     residualMeters: Math.sqrt(bestDistanceSquared)
   };
 }
-function mirrorObjectAroundLocalPivot(object, pivotValues) {
-  const pivot = Array.isArray(pivotValues) && pivotValues.length === 3
-    ? new THREE.Vector3(Number(pivotValues[0]), Number(pivotValues[1]), Number(pivotValues[2]))
-    : new THREE.Vector3();
+function geometryBoundsCenterInLocalSpace(object) {
+  object.updateWorldMatrix(true, true);
+  const inverseObjectWorld = object.matrixWorld.clone().invert();
+  const bounds = new THREE.Box3();
+  const corner = new THREE.Vector3();
+  let found = false;
+  object.traverse(node => {
+    if (!node.isMesh || !node.geometry?.attributes?.position) return;
+    const geometry = node.geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    if (!geometry.boundingBox || geometry.boundingBox.isEmpty()) return;
+    const nodeToObject = inverseObjectWorld.clone().multiply(node.matrixWorld);
+    for (let x = 0; x < 2; x++) {
+      for (let y = 0; y < 2; y++) {
+        for (let z = 0; z < 2; z++) {
+          corner.set(
+            x ? geometry.boundingBox.max.x : geometry.boundingBox.min.x,
+            y ? geometry.boundingBox.max.y : geometry.boundingBox.min.y,
+            z ? geometry.boundingBox.max.z : geometry.boundingBox.min.z
+          ).applyMatrix4(nodeToObject);
+          bounds.expandByPoint(corner);
+          found = true;
+        }
+      }
+    }
+  });
+  return found ? bounds.getCenter(new THREE.Vector3()) : new THREE.Vector3();
+}
+function mirrorObjectAroundLocalPivot(object, pivot) {
   object.updateMatrix();
   const mirror = new THREE.Matrix4()
     .makeTranslation(pivot.x, pivot.y, pivot.z)
@@ -102,6 +127,20 @@ function mirrorObjectAroundLocalPivot(object, pivotValues) {
   object.matrix.multiply(mirror);
   object.matrix.decompose(object.position, object.quaternion, object.scale);
   object.matrixWorldNeedsUpdate = true;
+}
+function sampleTerrainHeight(terrain, x, z) {
+  if (!terrain) return null;
+  terrain.updateWorldMatrix(true, true);
+  const bounds = new THREE.Box3().setFromObject(terrain);
+  if (bounds.isEmpty() || x < bounds.min.x || x > bounds.max.x || z < bounds.min.z || z > bounds.max.z) return null;
+  const raycaster = new THREE.Raycaster(
+    new THREE.Vector3(x, bounds.max.y + 100, z),
+    new THREE.Vector3(0, -1, 0),
+    0,
+    bounds.max.y - bounds.min.y + 200
+  );
+  const hit = raycaster.intersectObject(terrain, true)[0];
+  return hit ? hit.point.y : null;
 }
 function samplePolyline(data, distance) {
   const points = data.points, cumulative = data.cumulative, count = points.length;
@@ -191,7 +230,7 @@ export class SkiLiftSystem {
       materials.forEach(material => material?.dispose?.());
     });
     this.root.clear(); this.routeRecords = []; this.chairBatches = [];
-    this.assetRoots.clear(); this.manifest = null; this.loadWarnings = [];
+    this.assetRoots.clear(); this.manifest = null; this.loadWarnings = []; this.terrain = null;
     if (this.panel) {
       const routes = this.panel.querySelector('[data-role="routes"]');
       routes?.replaceChildren();
@@ -199,7 +238,7 @@ export class SkiLiftSystem {
       this._setStatus('Подъёмники ещё не загружены.');
     }
   }
-  load(manifest, { assets = [] } = {}) {
+  load(manifest, { assets = [], terrain = null } = {}) {
     this.clear();
     if (!manifest || !Array.isArray(manifest.routes) || !manifest.routes.length) {
       this._syncPanelValues();
@@ -208,6 +247,7 @@ export class SkiLiftSystem {
     }
     this.manifest = cloneJson(manifest);
     this.settings = normalizedSettings(manifest.settings);
+    this.terrain = terrain || null;
     this.assetRoots = new Map((assets || []).map(asset => [String(asset.id), asset.root]).filter(item => item[1]));
     this.root.visible = this.settings.visible;
     const templates = manifest.templates || {};
@@ -317,8 +357,11 @@ export class SkiLiftSystem {
         if (Math.sign(node.scale.x || 1) === sign) return;
         // A 100x station makes an origin-based House flip move the cabin by
         // tens of metres. Preserve the actual Maya scaling pivot from the FBX.
-        const data = node.userData?.transformData || {};
-        mirrorObjectAroundLocalPivot(node, data.scalingPivot || data.rotationPivot || [0, 0, 0]);
+        // Maya's FBX scalingPivot is expressed in the original parent/unit frame.
+        // Applying it directly to the normalized FBX Object3D moves the cabin tens
+        // of metres. Flip around the loaded geometry center so its placement remains fixed.
+        const center = geometryBoundsCenterInLocalSpace(node);
+        mirrorObjectAroundLocalPivot(node, center);
       });
     }
   }
@@ -375,9 +418,7 @@ export class SkiLiftSystem {
   _buildSupports(record, sourceRoot, template) {
     const data = record.data.supports || {};
     // Maya's regular-support matrices retain their pair-local parent frame.
-    // The cable polyline is in resort world coordinates. Every regular support
-    // has a stationing distance, so recover the shared missing X/Z translation
-    // robustly from the median cable-to-support delta. Preserve Maya's Y height.
+    // Recover the missing X/Z translation from the published cable stationing.
     const offset = estimateSupportFrameOffset(record.data, record.cableData);
     record.supportOffset = offset;
     if (offset.sampleCount >= 2 && offset.maxResidual > 15) {
@@ -386,7 +427,28 @@ export class SkiLiftSystem {
         offset.maxResidual.toFixed(1) + ' m residual).'
       );
     }
+
+    sourceRoot.updateWorldMatrix(true, true);
+    const sourceBounds = new THREE.Box3().setFromObject(sourceRoot);
+    const anchorValues = template?.anchors?.base?.localPositionMeters;
+    const anchorWorld = Array.isArray(anchorValues) && anchorValues.length === 3
+      ? new THREE.Vector3(Number(anchorValues[0]), Number(anchorValues[1]), Number(anchorValues[2]))
+        .applyMatrix4(matrixFromMeters(template?.transform?.worldMatrixMeters))
+      : null;
+    const templateHeight = anchorWorld && !sourceBounds.isEmpty()
+      ? sourceBounds.max.y - anchorWorld.y
+      : 0;
+    if (!(templateHeight > 0.1)) {
+      this.loadWarnings.push('Support template has no measurable height above its base anchor.');
+    }
+
+    const branchRanges = record.data.cable?.branchRanges || [];
+    const lowerBranch = branchRanges.find(branch => branch.id === 'lower_to_upper');
+    const upperBranch = branchRanges.find(branch => branch.id === 'upper_to_lower');
     const placements = [], details = [];
+    record.supportGroundSnapCount = 0;
+    record.supportGroundMissCount = 0;
+    record.supportHeightScaleCount = 0;
     for (const [kind, items] of [['regular', data.regular || []], ['stationLead', data.stationLead || []]]) {
       for (const item of items) {
         const transform = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
@@ -394,11 +456,48 @@ export class SkiLiftSystem {
         const matrix = matrixFromMeters(transform);
         matrix.elements[12] += offset.x;
         matrix.elements[14] += offset.z;
+        const terrainY = sampleTerrainHeight(this.terrain, matrix.elements[12], matrix.elements[14]);
+        let cableDistance = Number(item.distanceMeters);
+        if (kind === 'stationLead') {
+          const branch = String(item.side || '').toUpperCase() === 'UPPER' ? upperBranch : lowerBranch;
+          if (branch && Number.isFinite(cableDistance)) cableDistance += Number(branch.startDistanceMeters || 0);
+        }
+        const cablePoint = Number.isFinite(cableDistance)
+          ? samplePolyline(record.cableData, cableDistance).position
+          : null;
+        if (Number.isFinite(terrainY)) {
+          matrix.elements[13] = terrainY;
+          record.supportGroundSnapCount++;
+          if (cablePoint && templateHeight > 0.1 && cablePoint.y > terrainY) {
+            const heightScale = clamp((cablePoint.y - terrainY) / templateHeight, 0.1, 3, 1);
+            // Placement matrices are yaw-only: scale their local up column to
+            // stretch each tower from the terrain base to its own cable station.
+            matrix.elements[4] *= heightScale;
+            matrix.elements[5] *= heightScale;
+            matrix.elements[6] *= heightScale;
+            if (Math.abs(heightScale - 1) > 0.02) record.supportHeightScaleCount++;
+          }
+        } else {
+          record.supportGroundMissCount++;
+          if (this.terrain) {
+            this.loadWarnings.push(
+              (record.data.name || record.data.id) + ' support at XZ [' +
+              matrix.elements[12].toFixed(1) + ', ' + matrix.elements[14].toFixed(1) +
+              '] is outside the loaded terrain surface.'
+            );
+          }
+        }
         placements.push(matrix);
         details.push({
           kind,
           side: item.side || null,
-          distanceMeters: Number.isFinite(Number(item.distanceMeters)) ? Number(item.distanceMeters) : null
+          distanceMeters: Number.isFinite(Number(item.distanceMeters)) ? Number(item.distanceMeters) : null,
+          cableDistanceMeters: Number.isFinite(cableDistance) ? cableDistance : null,
+          terrainY: Number.isFinite(terrainY) ? terrainY : null,
+          cableY: cablePoint?.y ?? null,
+          heightScaleY: Number.isFinite(terrainY) && cablePoint && templateHeight > 0.1
+            ? clamp((cablePoint.y - terrainY) / templateHeight, 0.1, 3, 1)
+            : 1
         });
       }
     }
@@ -499,6 +598,9 @@ export class SkiLiftSystem {
         cableLengthMeters: record.cableData.length,
         stationPlacements: record.stationPlacements,
         supportPlacements: record.supportPlacements,
+        supportGroundSnapCount: record.supportGroundSnapCount || 0,
+        supportGroundMissCount: record.supportGroundMissCount || 0,
+        supportHeightScaleCount: record.supportHeightScaleCount || 0,
         supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
         supportOffsetSampleCount: record.supportOffset.sampleCount,
         supportOffsetMaxResidualMeters: record.supportOffset.maxResidual,
