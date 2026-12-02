@@ -106,7 +106,7 @@ jobs:
           node --input-type=module --check < app.v263.js
           node --input-type=module --check < app.v264.js
           node --input-type=module --check < app.v265.js
-          # Current release includes optimizer results and Queue 1 legend presentation.
+          # Current release is browser app v284 with optimizer results and Queue 1 legend presentation.
           node --input-type=module --check < app.v266.js
           node --input-type=module --check < app.v267.js
           node --input-type=module --check < app.v268.js
