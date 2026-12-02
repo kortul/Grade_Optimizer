@@ -106,7 +106,7 @@ jobs:
           node --input-type=module --check < app.v263.js
           node --input-type=module --check < app.v264.js
           node --input-type=module --check < app.v265.js
-          # Active-module checks and browser smoke tests must track the v284 entrypoint and its cache-busted URL.
+          # Active-module checks and browser smoke tests must track the v287 entrypoint and its cache-busted URL.
           node --input-type=module --check < app.v266.js
           node --input-type=module --check < app.v267.js
           node --input-type=module --check < app.v268.js
@@ -123,7 +123,7 @@ jobs:
           node --input-type=module --check < app.v279.js
           node --input-type=module --check < app.v280.js
           node --input-type=module --check < app.v284.js
-          node --input-type=module --check < app.v284.js
+          node --input-type=module --check < app.v287.js
           node --input-type=module --check < weather-system.v15.js
           node --input-type=module --check < weather-system.v16.js
           node --input-type=module --check < weather-system.v17.js
@@ -157,6 +157,7 @@ jobs:
           node --input-type=module --check < camera-optics.v3.js
           node --input-type=module --check < slope-label-index.v1.js
           node --input-type=module --check < skier-controller.v107.js
+          node --input-type=module --check < skier-controller.v108.js
           node --input-type=module --check < skier-terrain-contact.v4.js
           node --input-type=module --check < skier-view-presentation.v1.js
           node --input-type=module --check < multiplayer.v11.js

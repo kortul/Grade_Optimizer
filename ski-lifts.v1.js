@@ -370,7 +370,7 @@ export class SkiLiftSystem {
         data: route, visible: route.visible !== false, cableData: polylineData(route.cable.pointsMeters),
         branchPlacements: [], chairPhase: 0, group: new THREE.Group(),
         cableMesh: null, cableLineWidthPixels: 0, stationPlacements: 0,
-        supportPlacements: 0, supportBatches: [],
+        supportPlacements: 0, supportBatches: [], supportCollisionBoxes: [],
         supportOffset: { x: 0, z: 0, sampleCount: 0, maxResidual: 0 },
         supportBaseAnchorPlacementCount: 0, supportScalePreservedCount: 0,
         terrainCorridorMeshes: [], terrainCorridorAxis: null,
@@ -785,6 +785,22 @@ export class SkiLiftSystem {
     record.supportPlacementDetails = details;
     record.supportPlacements = placements.length;
     record.supportBatches = this._buildInstancedTemplate(record, sourceRoot, template, placements, 'Support');
+
+    // Invisible 3 m collision cubes centred on the authored support Base anchors.
+    const cubeSizeMeters = clamp(template?.collisionCubeSizeMeters, 1, 6, 3);
+    const halfCube = cubeSizeMeters * 0.5;
+    record.supportCollisionBoxes = details.map(detail => {
+      const [x, y, z] = detail.baseAnchorWorldMeters;
+      return {
+        minX: x - halfCube, maxX: x + halfCube,
+        minZ: z - halfCube, maxZ: z + halfCube,
+        minY: y, maxY: y + cubeSizeMeters,
+        center: [x, y + halfCube, z],
+        sizeMeters: cubeSizeMeters,
+        routeId: String(record.data.id),
+        supportKind: detail.kind
+      };
+    });
   }
   _buildChairs(record, sourceRoot, template) {
     const anchors = template?.anchors || {};
@@ -834,6 +850,15 @@ export class SkiLiftSystem {
       this._updateRouteChairs(record, record.chairPhase);
     }
   }
+  getSupportCollisionBoxes() {
+    if (!this.root.visible) return [];
+    const boxes = [];
+    for (const record of this.routeRecords) {
+      if (!record.visible || !record.group.visible || !record.supportCollisionBoxes?.length) continue;
+      boxes.push(...record.supportCollisionBoxes);
+    }
+    return boxes;
+  }
   getPassengerPose(ride) {
     const routeId = String(ride?.routeId || '');
     const chairIndex = Math.floor(Number(ride?.chairIndex));
@@ -872,13 +897,19 @@ export class SkiLiftSystem {
       if (!record.visible || !record.group.visible || !record.chairBatches?.length ||
           !record.chairAnchors || !record.branchPlacements.length) continue;
       for (const side of ['lower', 'upper']) {
-        const values = record.data.stations?.[side]?.worldMatrixMeters;
-        if (!Array.isArray(values) || values.length !== 16) continue;
+        const station = record.data.stations?.[side] || {};
+        // The station root / house pivot may sit far from the cable terminal.
+        // Use the exported controller transform and ignore its locator elevation.
+        const values = station.controllerWorldMatrixMeters || station.worldMatrixMeters;
+        if (!Array.isArray(values) || values.length !== 16 ||
+            !values.every(value => Number.isFinite(Number(value)))) continue;
         const stationPosition = new THREE.Vector3(
           Number(values[12]), Number(values[13]), Number(values[14])
         );
-        if (!stationPosition.toArray().every(Number.isFinite)) continue;
-        const skierDistanceMeters = worldPosition.distanceTo(stationPosition);
+        const skierDistanceMeters = Math.hypot(
+          worldPosition.x - stationPosition.x,
+          worldPosition.z - stationPosition.z
+        );
         if (skierDistanceMeters > stationRadiusMeters) continue;
         let nearestChair = null;
         for (let chairIndex = 0; chairIndex < record.branchPlacements.length; chairIndex++) {
@@ -961,6 +992,7 @@ export class SkiLiftSystem {
         cableLengthMeters: record.cableData.length,
         stationPlacements: record.stationPlacements,
         supportPlacements: record.supportPlacements,
+        supportCollisionBoxCount: record.supportCollisionBoxes?.length || 0,
         supportGroundSnapCount: record.supportGroundSnapCount || 0,
         supportGroundMissCount: record.supportGroundMissCount || 0,
         supportHeightScaleCount: record.supportHeightScaleCount || 0,
