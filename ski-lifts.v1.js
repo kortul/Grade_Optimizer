@@ -78,18 +78,6 @@ function normalizedSettings(input) {
   value.phaseMeters = clamp(value.phaseMeters, 0, 250, DEFAULT_SETTINGS.phaseMeters);
   return value;
 }
-class LiftPolylineCurve extends THREE.Curve {
-  constructor(points) { super(); this.data = polylineData(points); }
-  getPoint(t, target = new THREE.Vector3()) {
-    return target.copy(samplePolyline(this.data, THREE.MathUtils.clamp(t, 0, 1) * this.data.length).position);
-  }
-  getPointAt(u, target = new THREE.Vector3()) { return this.getPoint(u, target); }
-  getTangent(t, target = new THREE.Vector3()) {
-    return target.copy(samplePolyline(this.data, THREE.MathUtils.clamp(t, 0, 1) * this.data.length).tangent);
-  }
-  getTangentAt(u, target = new THREE.Vector3()) { return this.getTangent(u, target); }
-}
-
 function placementsForRoute(route, settings) {
   const placements = [];
   for (const branch of (route.cable?.branchRanges || [])) {
@@ -166,7 +154,6 @@ export class SkiLiftSystem {
   _buildCable(record) {
     const pts = record.cableData.points;
     if (pts.length < 2) return;
-    const curve = new LiftPolylineCurve(pts);
     // A world-space tube becomes sub-pixel in the resort overview. Line2 keeps
     // the cable at a stable screen width while retaining correct depth testing.
     const geometry = new LineGeometry();
