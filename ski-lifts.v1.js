@@ -469,7 +469,7 @@ export class SkiLiftSystem {
           matrix.elements[13] = terrainY;
           record.supportGroundSnapCount++;
           if (cablePoint && templateHeight > 0.1 && cablePoint.y > terrainY) {
-            const heightScale = clamp((cablePoint.y - terrainY) / templateHeight, 0.5, 3, 1);
+            const heightScale = clamp((cablePoint.y - terrainY) / templateHeight, 0.1, 3, 1);
             // Placement matrices are yaw-only: scale their local up column to
             // stretch each tower from the terrain base to its own cable station.
             matrix.elements[4] *= heightScale;
@@ -496,7 +496,7 @@ export class SkiLiftSystem {
           terrainY: Number.isFinite(terrainY) ? terrainY : null,
           cableY: cablePoint?.y ?? null,
           heightScaleY: Number.isFinite(terrainY) && cablePoint && templateHeight > 0.1
-            ? clamp((cablePoint.y - terrainY) / templateHeight, 0.5, 3, 1)
+            ? clamp((cablePoint.y - terrainY) / templateHeight, 0.1, 3, 1)
             : 1
         });
       }
