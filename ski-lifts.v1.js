@@ -418,10 +418,7 @@ export class SkiLiftSystem {
   _buildSupports(record, sourceRoot, template) {
     const data = record.data.supports || {};
     // Maya's regular-support matrices retain their pair-local parent frame.
-    // The cable polyline is in resort world coordinates. Every regular support
-    // has a stationing distance, so recover the shared missing X/Z translation.
-    // The exported support Y values are not terrain elevations: several place the
-    // entire 21 m tower below the slope. Snap the base anchor to the real terrain.
+    // Recover the missing X/Z translation from the published cable stationing.
     const offset = estimateSupportFrameOffset(record.data, record.cableData);
     record.supportOffset = offset;
     if (offset.sampleCount >= 2 && offset.maxResidual > 15) {
@@ -430,9 +427,28 @@ export class SkiLiftSystem {
         offset.maxResidual.toFixed(1) + ' m residual).'
       );
     }
+
+    sourceRoot.updateWorldMatrix(true, true);
+    const sourceBounds = new THREE.Box3().setFromObject(sourceRoot);
+    const anchorValues = template?.anchors?.base?.localPositionMeters;
+    const anchorWorld = Array.isArray(anchorValues) && anchorValues.length === 3
+      ? new THREE.Vector3(Number(anchorValues[0]), Number(anchorValues[1]), Number(anchorValues[2]))
+        .applyMatrix4(matrixFromMeters(template?.transform?.worldMatrixMeters))
+      : null;
+    const templateHeight = anchorWorld && !sourceBounds.isEmpty()
+      ? sourceBounds.max.y - anchorWorld.y
+      : 0;
+    if (!(templateHeight > 0.1)) {
+      this.loadWarnings.push('Support template has no measurable height above its base anchor.');
+    }
+
+    const branchRanges = record.data.cable?.branchRanges || [];
+    const lowerBranch = branchRanges.find(branch => branch.id === 'lower_to_upper');
+    const upperBranch = branchRanges.find(branch => branch.id === 'upper_to_lower');
     const placements = [], details = [];
     record.supportGroundSnapCount = 0;
     record.supportGroundMissCount = 0;
+    record.supportHeightScaleCount = 0;
     for (const [kind, items] of [['regular', data.regular || []], ['stationLead', data.stationLead || []]]) {
       for (const item of items) {
         const transform = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
@@ -441,9 +457,26 @@ export class SkiLiftSystem {
         matrix.elements[12] += offset.x;
         matrix.elements[14] += offset.z;
         const terrainY = sampleTerrainHeight(this.terrain, matrix.elements[12], matrix.elements[14]);
+        let cableDistance = Number(item.distanceMeters);
+        if (kind === 'stationLead') {
+          const branch = String(item.side || '').toUpperCase() === 'UPPER' ? upperBranch : lowerBranch;
+          if (branch && Number.isFinite(cableDistance)) cableDistance += Number(branch.startDistanceMeters || 0);
+        }
+        const cablePoint = Number.isFinite(cableDistance)
+          ? samplePolyline(record.cableData, cableDistance).position
+          : null;
         if (Number.isFinite(terrainY)) {
           matrix.elements[13] = terrainY;
           record.supportGroundSnapCount++;
+          if (cablePoint && templateHeight > 0.1 && cablePoint.y > terrainY) {
+            const heightScale = clamp((cablePoint.y - terrainY) / templateHeight, 0.5, 3, 1);
+            // Placement matrices are yaw-only: scale their local up column to
+            // stretch each tower from the terrain base to its own cable station.
+            matrix.elements[4] *= heightScale;
+            matrix.elements[5] *= heightScale;
+            matrix.elements[6] *= heightScale;
+            if (Math.abs(heightScale - 1) > 0.02) record.supportHeightScaleCount++;
+          }
         } else {
           record.supportGroundMissCount++;
           if (this.terrain) {
@@ -458,7 +491,13 @@ export class SkiLiftSystem {
         details.push({
           kind,
           side: item.side || null,
-          distanceMeters: Number.isFinite(Number(item.distanceMeters)) ? Number(item.distanceMeters) : null
+          distanceMeters: Number.isFinite(Number(item.distanceMeters)) ? Number(item.distanceMeters) : null,
+          cableDistanceMeters: Number.isFinite(cableDistance) ? cableDistance : null,
+          terrainY: Number.isFinite(terrainY) ? terrainY : null,
+          cableY: cablePoint?.y ?? null,
+          heightScaleY: Number.isFinite(terrainY) && cablePoint && templateHeight > 0.1
+            ? clamp((cablePoint.y - terrainY) / templateHeight, 0.5, 3, 1)
+            : 1
         });
       }
     }
@@ -561,6 +600,7 @@ export class SkiLiftSystem {
         supportPlacements: record.supportPlacements,
         supportGroundSnapCount: record.supportGroundSnapCount || 0,
         supportGroundMissCount: record.supportGroundMissCount || 0,
+        supportHeightScaleCount: record.supportHeightScaleCount || 0,
         supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
         supportOffsetSampleCount: record.supportOffset.sampleCount,
         supportOffsetMaxResidualMeters: record.supportOffset.maxResidual,
