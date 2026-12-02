@@ -212,6 +212,7 @@ test('all published supports are centred on the cable; only regular towers are t
     assert.equal(record.supportGroundMissCount, 0, record.data.name);
     assert.equal(record.supportCenterlineSnapCount, items.length, record.data.name);
     assert.equal(record.stationLeadBaseHeightPreservedCount, lead.length, record.data.name);
+    assert.equal(record.stationLeadScalePreservedCount, lead.length, record.data.name);
 
     const instance = new THREE.Matrix4();
     for (let index = 0; index < items.length; index++) {
@@ -227,17 +228,35 @@ test('all published supports are centred on the cable; only regular towers are t
       assert.ok(Math.hypot(base.x - cable.x, base.z - cable.z) < 0.05,
         record.data.name + ' support #' + index + ' Base anchor must be centred on its exact cable station');
 
+      // Verify the visible geometry's actual lower-footprint centroid, not only
+      // the exported pivot. The published FBX base vertices cluster within 4 mm
+      // of the Base anchor; the placed footprint must remain on the cable axis.
+      const baseVertices = [];
+      const position = supportMesh[0].geometry.attributes.position;
+      const vertex = new THREE.Vector3();
+      for (let vertexIndex = 0; vertexIndex < position.count; vertexIndex++) {
+        vertex.fromBufferAttribute(position, vertexIndex).applyMatrix4(instance);
+        if (vertex.y <= base.y + 0.1) baseVertices.push(vertex.clone());
+      }
+      assert.ok(baseVertices.length >= 3,
+        record.data.name + ' support #' + index + ' must expose measurable base-footprint vertices');
+      const footprintCenter = baseVertices.reduce(
+        (sum, point) => sum.add(point), new THREE.Vector3()
+      ).multiplyScalar(1 / baseVertices.length);
+      assert.ok(Math.hypot(footprintCenter.x - cable.x, footprintCenter.z - cable.z) < 0.05,
+        record.data.name + ' support #' + index + ' actual base footprint must be centred on the cable axis');
+
       if (isLead) {
         const sourceMatrix = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
         assert.ok(Math.abs(base.y - sourceMatrix[13]) < 0.05,
           record.data.name + ' station-lead support #' + index + ' must retain its Maya-authored underground base height');
         const detail = record.supportPlacementDetails[index];
         assert.equal(detail.verticalBaseHeightPreserved, true);
-        const authoredVerticalScale = Math.hypot(sourceMatrix[4], sourceMatrix[5], sourceMatrix[6]);
-        const expectedHeightScale = Math.max(0.1, Math.min(3,
-          (cable.y - sourceMatrix[13]) / (templateHeight * authoredVerticalScale)));
-        assert.ok(Math.abs(detail.heightScaleY - expectedHeightScale) < 1e-6,
-          record.data.name + ' station-lead support #' + index + ' must be fitted from its Maya-authored base height');
+        assert.equal(detail.verticalScalePreserved, true);
+        assert.equal(detail.heightScaleY, 1,
+          record.data.name + ' station-lead support #' + index + ' must keep its original vertical scale');
+        assert.ok(Math.abs(detail.placedBaseY - sourceMatrix[13]) < 0.05,
+          record.data.name + ' station-lead support #' + index + ' must retain its authored buried base height');
       } else {
         const ground = terrainRayHit(terrainRoot, base.x, base.z);
         assert.ok(ground, record.data.name + ' regular support #' + index + ' must hit terrain');
@@ -260,7 +279,7 @@ test('all published supports are centred on the cable; only regular towers are t
   assert.equal(checked, 33);
 });
 
-test('station-lead supports keep their manually lowered Maya height and vertical scale', () => {
+test('station-lead supports stay buried while preserving their complete Maya-authored shape', () => {
   const supportRoot = makeSupportAsset(2000);
   const matrix = new THREE.Matrix4().compose(
     new THREE.Vector3(100, -12, 88),
@@ -305,18 +324,20 @@ test('station-lead supports keep their manually lowered Maya height and vertical
   const base = new THREE.Vector3().applyMatrix4(placed);
   assert.ok(base.distanceTo(new THREE.Vector3(5, -12, 0)) < 1e-5,
     'station lead must use cable X/Z but preserve the Maya-authored underground Y');
-  const expectedHeightScale = (20 - (-12)) / (20 * 2.5);
-  assert.ok(Math.abs(placed.elements[4] - matrix.elements[4] * expectedHeightScale * 0.01) < 1e-6);
-  assert.ok(Math.abs(placed.elements[5] - matrix.elements[5] * expectedHeightScale * 0.01) < 1e-6);
-  assert.ok(Math.abs(placed.elements[6] - matrix.elements[6] * expectedHeightScale * 0.01) < 1e-6);
+  const authoredVerticalScale = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
+  const placedVerticalScale = Math.hypot(placed.elements[4], placed.elements[5], placed.elements[6]);
+  assert.ok(Math.abs(placedVerticalScale - authoredVerticalScale * 0.01) < 1e-6,
+    'station lead must preserve its authored vertical scale instead of being fitted to the cable');
   assert.equal(record.supportGroundSnapCount, 0);
-  assert.equal(record.supportHeightScaleCount, 1);
+  assert.equal(record.supportHeightScaleCount, 0);
   assert.equal(record.stationLeadBaseHeightPreservedCount, 1);
+  assert.equal(record.stationLeadScalePreservedCount, 1);
   assert.equal(record.supportCenterlineSnapCount, 1);
-  assert.ok(Math.abs(record.supportPlacementDetails[0].heightScaleY - expectedHeightScale) < 1e-6);
+  assert.equal(record.supportPlacementDetails[0].heightScaleY, 1);
+  assert.equal(record.supportPlacementDetails[0].verticalScalePreserved, true);
   const top = new THREE.Vector3(0, 2000, 0).applyMatrix4(placed);
-  assert.ok(Math.abs(top.y - 20) < 1e-5,
-    'station-lead top should reach the cable while its manually lowered base remains unchanged');
+  assert.ok(Math.abs(top.y - 38) < 1e-5,
+    'station-lead top must retain its original shape even when it no longer gets artificially stretched to the cable');
 });
 
 test('station House follows its exact per-station Maya world matrix', () => {
