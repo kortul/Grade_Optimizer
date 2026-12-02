@@ -426,7 +426,8 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
     'terrain-conformed corridors must not apply station elevation as a vertical offset');
   assert.ok(record.terrainCorridorControllerClearanceMeters.every((value, index) =>
     Math.abs(value - [50, 80][index]) < 1e-4),
-    'station controller heights must be recorded for diagnostics but must not lift the corridor');
+    'station controller heights must be recorded for diagnostics but must not lift the corridor; actual=' +
+    JSON.stringify(record.terrainCorridorControllerClearanceMeters));
 
   for (const mesh of record.terrainCorridorMeshes) {
     const positions = mesh.geometry.attributes.position;
