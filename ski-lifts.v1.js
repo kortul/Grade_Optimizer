@@ -53,6 +53,56 @@ function estimateSupportFrameOffset(route, cableData) {
   const maxResidual = Math.max(...offsets.map(value => Math.hypot(value.x - x, value.z - z)));
   return { x, z, sampleCount: offsets.length, maxResidual };
 }
+function nearestGeometryPoint(mesh, targetWorld) {
+  const geometry = mesh.geometry;
+  const position = geometry?.attributes?.position;
+  if (!position || position.count < 3) return null;
+  // FBX export can triangulate or weld Maya vertices, so an exported vertex
+  // need not remain at the exact source vertex. Resolve the closest point on
+  // the actual triangle surface instead of snapping to its nearest vertex.
+  const index = geometry.index;
+  const triangleCount = index ? Math.floor(index.count / 3) : Math.floor(position.count / 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const closest = new THREE.Vector3();
+  const candidate = new THREE.Triangle();
+  const inverseWorld = mesh.matrixWorld.clone().invert();
+  let bestDistanceSquared = Infinity;
+  let bestWorld = null;
+  for (let triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++) {
+    const ia = index ? index.getX(triangleIndex * 3) : triangleIndex * 3;
+    const ib = index ? index.getX(triangleIndex * 3 + 1) : triangleIndex * 3 + 1;
+    const ic = index ? index.getX(triangleIndex * 3 + 2) : triangleIndex * 3 + 2;
+    a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
+    candidate.set(a, b, c);
+    candidate.closestPointToPoint(targetWorld, closest);
+    const distanceSquared = closest.distanceToSquared(targetWorld);
+    if (distanceSquared < bestDistanceSquared) {
+      bestDistanceSquared = distanceSquared;
+      bestWorld = closest.clone();
+    }
+  }
+  if (!bestWorld) return null;
+  return {
+    localPoint: bestWorld.clone().applyMatrix4(inverseWorld),
+    worldPoint: bestWorld,
+    residualMeters: Math.sqrt(bestDistanceSquared)
+  };
+}
+function mirrorObjectAroundLocalPivot(object, pivotValues) {
+  const pivot = Array.isArray(pivotValues) && pivotValues.length === 3
+    ? new THREE.Vector3(Number(pivotValues[0]), Number(pivotValues[1]), Number(pivotValues[2]))
+    : new THREE.Vector3();
+  object.updateMatrix();
+  const mirror = new THREE.Matrix4()
+    .makeTranslation(pivot.x, pivot.y, pivot.z)
+    .multiply(new THREE.Matrix4().makeScale(-1, 1, 1))
+    .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+  object.matrix.multiply(mirror);
+  object.matrix.decompose(object.position, object.quaternion, object.scale);
+  object.matrixWorldNeedsUpdate = true;
+}
 function samplePolyline(data, distance) {
   const points = data.points, cumulative = data.cumulative, count = points.length;
   if (count < 2) return { position: new THREE.Vector3(), tangent: new THREE.Vector3(0, 0, 1) };
@@ -262,54 +312,63 @@ export class SkiLiftSystem {
       record.stationPlacements++;
       const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
       clone.traverse(node => {
-        if (String(node.name || '').split(':').pop().toLowerCase() === 'house') {
-          const sign = item.houseMirrored ? -Math.sign(templateHouseScaleX) : Math.sign(templateHouseScaleX);
-          node.scale.x = sign * Math.abs(node.scale.x || 1);
-          node.updateMatrix();
-        }
+        if (String(node.name || '').split(':').pop().toLowerCase() !== 'house') return;
+        const sign = item.houseMirrored ? -Math.sign(templateHouseScaleX) : Math.sign(templateHouseScaleX);
+        if (Math.sign(node.scale.x || 1) === sign) return;
+        // A 100x station makes an origin-based House flip move the cabin by
+        // tens of metres. Preserve the actual Maya scaling pivot from the FBX.
+        const data = node.userData?.transformData || {};
+        mirrorObjectAroundLocalPivot(node, data.scalingPivot || data.rotationPivot || [0, 0, 0]);
       });
     }
   }
   _buildInstancedTemplate(record, sourceRoot, template, placements, label) {
     if (!placements.length) return [];
     sourceRoot.updateWorldMatrix(true, true);
-    const inverseTemplate = matrixFromMeters(template?.transform?.worldMatrixMeters).invert();
-    // Placement transforms target the support base, not the FBX geometry origin.
-    // Convert the exported root-local base anchor (metres) back to the template
-    // origin before applying each Maya world placement.
-    const baseAnchor = template?.anchors?.base?.localPositionMeters;
-    const hasBaseAnchor = Array.isArray(baseAnchor) && baseAnchor.length === 3 &&
-      baseAnchor.every(value => Number.isFinite(Number(value)));
-    const anchorToOrigin = new THREE.Matrix4();
-    if (hasBaseAnchor) {
-      anchorToOrigin.makeTranslation(
-        -Number(baseAnchor[0]), -Number(baseAnchor[1]), -Number(baseAnchor[2])
-      );
-    } else {
-      this.loadWarnings.push(
-        label + ' template has no valid base anchor; placements use the template origin.'
-      );
-    }
-    const result = [];
-    const templates = meshNodes(sourceRoot);
+    // The exported Maya anchor is a vertex, not the FBX Object3D origin. Resolve
+    // it on the parsed geometry after the scene's cm-to-m asset transform.
+    const values = template?.anchors?.base?.localPositionMeters;
+    const validAnchor = Array.isArray(values) && values.length === 3 &&
+      values.every(value => Number.isFinite(Number(value)));
+    const target = validAnchor
+      ? new THREE.Vector3(Number(values[0]), Number(values[1]), Number(values[2]))
+        .applyMatrix4(matrixFromMeters(template?.transform?.worldMatrixMeters))
+      : null;
+    if (!validAnchor) this.loadWarnings.push(label + ' template has no valid base anchor; placements use the template origin.');
+    const result = [], templates = meshNodes(sourceRoot);
     if (!templates.length) {
       this.loadWarnings.push(label + ' template contains no mesh geometry.');
       return result;
     }
+    record.supportAnchorResidualMeters = null;
+    record.supportAnchorPointMeters = null;
     for (const sourceMesh of templates) {
-      const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, placements.length);
-      batch.name = 'Lift_' + label; batch.castShadow = true; batch.receiveShadow = true;
-      const meshWorldAtTemplate = sourceMesh.matrixWorld.clone();
-      for (let i = 0; i < placements.length; i++) {
-        batch.setMatrixAt(
-          i,
-          placements[i].clone()
-            .multiply(anchorToOrigin)
-            .multiply(inverseTemplate)
-            .multiply(meshWorldAtTemplate)
-        );
+      const meshWorld = sourceMesh.matrixWorld.clone();
+      const hit = target ? nearestGeometryPoint(sourceMesh, target) : null;
+      const anchorWorld = hit?.worldPoint || new THREE.Vector3();
+      if (hit) {
+        record.supportAnchorResidualMeters = Math.min(record.supportAnchorResidualMeters ?? Infinity, hit.residualMeters);
+        record.supportAnchorPointMeters = hit.worldPoint.toArray();
+        if (hit.residualMeters > 2) {
+          this.loadWarnings.push(label + ' Maya base anchor is ' + hit.residualMeters.toFixed(2) + ' m from the nearest loaded FBX vertex.');
+        }
       }
-      batch.instanceMatrix.needsUpdate = true; record.group.add(batch); result.push(batch);
+      const anchorToOrigin = new THREE.Matrix4().makeTranslation(-anchorWorld.x, -anchorWorld.y, -anchorWorld.z);
+      const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, placements.length);
+      batch.name = 'Lift_' + label;
+      batch.castShadow = true;
+      batch.receiveShadow = true;
+      batch.frustumCulled = false;
+      for (let i = 0; i < placements.length; i++) {
+        batch.setMatrixAt(i, placements[i].clone().multiply(anchorToOrigin).multiply(meshWorld));
+      }
+      batch.instanceMatrix.needsUpdate = true;
+      sourceMesh.geometry.computeBoundingBox?.();
+      sourceMesh.geometry.computeBoundingSphere?.();
+      batch.computeBoundingBox();
+      batch.computeBoundingSphere();
+      record.group.add(batch);
+      result.push(batch);
     }
     return result;
   }
@@ -443,6 +502,8 @@ export class SkiLiftSystem {
         supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
         supportOffsetSampleCount: record.supportOffset.sampleCount,
         supportOffsetMaxResidualMeters: record.supportOffset.maxResidual,
+        supportAnchorPointMeters: record.supportAnchorPointMeters,
+        supportAnchorResidualMeters: record.supportAnchorResidualMeters,
         supportBatches: record.supportBatches?.length || 0,
         chairCount: record.branchPlacements.length,
         chairBatches: record.chairBatches?.length || 0

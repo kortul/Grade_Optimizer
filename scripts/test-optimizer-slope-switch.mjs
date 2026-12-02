@@ -26,7 +26,7 @@ assert.doesNotMatch(fastSwitch, /loadCanonicalTerrainFbx|scene\.remove\(state\.r
 
 assert.match(app, /restoreSavedOverviewCameraForCurrentSlope\(\);\s*focusCameraOnSelectedSlope\(\);/,
   'even a full fallback load must finish by centering on the selected slope');
-assert.match(html, /app\.v284\.js\?v=309/, 'index must activate the new browser module');
+assert.match(html, /app\.v284\.js\?v=310/, 'index must activate the new browser module');
 assert.match(app, /if\(state\.curves&&optimizerHasRenderedGeometry\(\)\)\{\s*focusCameraOnSelectedSlope\(\);\s*return;/, 'opening an already-built optimizer must still frame the selected slope');
 assert.match(app, /setOptimizerLoadingText\('Оптимизация склона — идёт расчёт…'\);\s*await new Promise\(resolve=>requestAnimationFrame\(resolve\)\);\s*rebuild\(\);\s*focusCameraOnSelectedSlope\(\);/, 'first optimizer build must center the selected slope');
 assert.match(workflow, /node scripts\/test-optimizer-slope-switch\.mjs/, 'slope switching regression test must run in CI');
