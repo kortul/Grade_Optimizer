@@ -217,8 +217,10 @@ test('flipped House keeps the same world-space placement as its unflipped counte
     for (const [index, side] of ['lower', 'upper'].entries()) {
       const item = mirroredRecord.data.stations[side];
       const findHouse = record => {
+        const wrapper = record.group.children.find(node => node.name === 'Lift_' + side.toUpperCase() + '_Placement');
+        if (!wrapper) return null;
         let found = null;
-        record.group.traverse(node => {
+        wrapper.traverse(node => {
           if (!found && String(node.name || '').split(':').pop().toLowerCase() === 'house') found = node;
         });
         return found;
