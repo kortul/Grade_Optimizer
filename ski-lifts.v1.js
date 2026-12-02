@@ -350,26 +350,52 @@ export class SkiLiftSystem {
       wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(placement); wrapper.add(clone);
       record.group.add(wrapper);
       record.stationPlacements++;
+      const houseWorldValues = item.houseWorldMatrixMeters;
+      const hasHouseWorldMatrix = Array.isArray(houseWorldValues) &&
+        houseWorldValues.length === 16 &&
+        houseWorldValues.every(value => Number.isFinite(Number(value)));
+      clone.updateWorldMatrix(true, true);
       const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
+      let houseFound = false;
       clone.traverse(node => {
         if (String(node.name || '').split(':').pop().toLowerCase() !== 'house') return;
+        houseFound = true;
+        if (hasHouseWorldMatrix) {
+          // The GO DIAGNOSTICS report already contains this station's exact Maya
+          // House world matrix. Apply it directly instead of reconstructing the
+          // cabin from a shared template + a mirror boolean; this preserves any
+          // per-station translation, rotation, scale and mirror state.
+          if (!node.parent) {
+            this.loadWarnings.push('House has no parent transform in ' + side + ' station.');
+            return;
+          }
+          node.parent.updateWorldMatrix(true, false);
+          const desiredWorld = matrixFromMeters(houseWorldValues).multiply(localUnitsToMeters);
+          const localMatrix = node.parent.matrixWorld.clone().invert().multiply(desiredWorld);
+          node.matrixAutoUpdate = false;
+          node.matrix.copy(localMatrix);
+          node.matrixWorldNeedsUpdate = true;
+          node.updateWorldMatrix(false, true);
+          return;
+        }
+        // Backward compatibility for existing ski-lifts.json files which only
+        // contain houseMirrored and predate the authoritative House world matrix.
         const sign = item.houseMirrored ? -Math.sign(templateHouseScaleX) : Math.sign(templateHouseScaleX);
         if (Math.sign(node.scale.x || 1) === sign) return;
-        // A 100x station makes an origin-based House flip move the cabin by
-        // tens of metres. Preserve the actual Maya scaling pivot from the FBX.
-        // Maya's FBX scalingPivot is expressed in the original parent/unit frame.
-        // Applying it directly to the normalized FBX Object3D moves the cabin tens
-        // of metres. Flip around the loaded geometry center so its placement remains fixed.
         const center = geometryBoundsCenterInLocalSpace(node);
         mirrorObjectAroundLocalPivot(node, center);
       });
+      if (hasHouseWorldMatrix && !houseFound) {
+        this.loadWarnings.push('Maya House transform was exported for ' + side + ', but no House node exists in the station FBX.');
+      }
     }
   }
   _buildInstancedTemplate(record, sourceRoot, template, placements, label) {
     if (!placements.length) return [];
     sourceRoot.updateWorldMatrix(true, true);
-    // The exported Maya anchor is a vertex, not the FBX Object3D origin. Resolve
-    // it on the parsed geometry after the scene's cm-to-m asset transform.
+    // The Maya Base anchor is authoritative. Keep its exact X/Z even when it
+    // lies inside a footprint or between the support feet: snapping to the nearest
+    // triangle surface shifts the whole tower sideways by the anchor-to-foot gap.
     const values = template?.anchors?.base?.localPositionMeters;
     const validAnchor = Array.isArray(values) && values.length === 3 &&
       values.every(value => Number.isFinite(Number(value)));
@@ -384,18 +410,25 @@ export class SkiLiftSystem {
       return result;
     }
     record.supportAnchorResidualMeters = null;
-    record.supportAnchorPointMeters = null;
+    record.supportAnchorPointMeters = target?.toArray() || null;
     for (const sourceMesh of templates) {
       const meshWorld = sourceMesh.matrixWorld.clone();
-      const hit = target ? nearestGeometryPoint(sourceMesh, target) : null;
-      const anchorWorld = hit?.worldPoint || new THREE.Vector3();
-      if (hit) {
-        record.supportAnchorResidualMeters = Math.min(record.supportAnchorResidualMeters ?? Infinity, hit.residualMeters);
-        record.supportAnchorPointMeters = hit.worldPoint.toArray();
-        if (hit.residualMeters > 2) {
-          this.loadWarnings.push(label + ' Maya base anchor is ' + hit.residualMeters.toFixed(2) + ' m from the nearest loaded FBX vertex.');
+      // Keep the triangle-surface distance as a diagnostic only. It must never
+      // replace the captured centreline anchor used to place the tower.
+      const surfaceHit = target ? nearestGeometryPoint(sourceMesh, target) : null;
+      if (surfaceHit) {
+        record.supportAnchorResidualMeters = Math.min(
+          record.supportAnchorResidualMeters ?? Infinity,
+          surfaceHit.residualMeters
+        );
+        if (surfaceHit.residualMeters > 2) {
+          this.loadWarnings.push(
+            label + ' Maya base anchor is ' + surfaceHit.residualMeters.toFixed(2) +
+            ' m from the nearest loaded FBX surface; the exact anchor is retained.'
+          );
         }
       }
+      const anchorWorld = target || new THREE.Vector3();
       const anchorToOrigin = new THREE.Matrix4().makeTranslation(-anchorWorld.x, -anchorWorld.y, -anchorWorld.z);
       const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, placements.length);
       batch.name = 'Lift_' + label;

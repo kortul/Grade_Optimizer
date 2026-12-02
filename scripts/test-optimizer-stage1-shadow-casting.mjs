@@ -36,8 +36,8 @@ test('Stage 1 shadow receiving remains unchanged', () => {
 });
 
 test('index loads the shadow-fix release', () => {
-  assert.match(html, /app\.v284\.js\?v=311/);
-  assert.match(html, /src="\.\/app\.v284\.js\?v=311"/);
+  assert.match(html, /app\.v284\.js\?v=\d+/, 'index must load the active browser module with a numeric cache-busting version');
+  assert.match(html, /src="\.\/app\.v284\.js\?v=\d+"/);
 });
 
 console.log('Stage 1 shadow-caster override tests passed.');

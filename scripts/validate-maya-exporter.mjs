@@ -185,3 +185,9 @@ console.log('✓ Toro survey: closed NURBS circles and QGIS point Locators expor
 console.log('✓ Stage1: 22 selected meshes, valid FBX / manifest pair, inverse Bridge metadata');
 console.log('✓ Canonical Terrain: existing working-world FBX retained unchanged');
 console.log('✓ Browser: restores Stage1 FBX into the Terrain working-world frame and preserves metadata');
+
+
+assert.ok(maya.includes('"houseWorldMatrixMeters": house_matrix') &&
+          maya.includes('not all(math.isfinite(value) for value in house_matrix)') &&
+          maya.includes('GO DIAGNOSTICS не содержит корректную мировую матрицу House'),
+          'Ski-lift export must require a finite 16-value Maya House world matrix for each station instead of silently falling back to template placement');

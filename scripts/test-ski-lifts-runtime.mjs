@@ -179,9 +179,13 @@ test('all published support bases land on the real terrain and tower tops meet t
   supportRoot.traverse(node => { if (node.isMesh && node.geometry?.attributes?.position) supportMesh.push(node); });
   assert.equal(supportMesh.length, 1);
   supportMesh[0].geometry.computeBoundingBox();
-  const anchorTarget = new THREE.Vector3(...manifest.templates.support.anchors.base.localPositionMeters);
-  const anchorHit = nearestLoadedMeshSurfacePoint(supportMesh[0], anchorTarget);
-  assert.ok(anchorHit && anchorHit.distance < 1);
+  const anchorLocalPosition = manifest.templates.support.anchors.base.localPositionMeters;
+  const anchorTarget = new THREE.Vector3(...anchorLocalPosition)
+    .applyMatrix4(new THREE.Matrix4().fromArray(manifest.templates.support.transform.worldMatrixMeters));
+  const nearestSurface = nearestLoadedMeshSurfacePoint(supportMesh[0], anchorTarget);
+  assert.ok(nearestSurface && nearestSurface.distance < 1,
+    'published FBX should retain the captured support anchor close to its surface');
+  const anchorLocal = anchorTarget.clone().applyMatrix4(supportMesh[0].matrixWorld.clone().invert());
 
   const system = new SkiLiftSystem({ scene: new THREE.Scene() });
   system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }], terrain: terrainRoot });
@@ -197,7 +201,7 @@ test('all published support bases land on the real terrain and tower tops meet t
     const instance = new THREE.Matrix4();
     for (let index = 0; index < items.length; index++) {
       batch.getMatrixAt(index, instance);
-      const base = anchorHit.local.clone().applyMatrix4(instance);
+      const base = anchorLocal.clone().applyMatrix4(instance);
       const ground = terrainRayHit(terrainRoot, base.x, base.z);
       assert.ok(ground, record.data.name + ' support #' + index + ' must hit terrain');
       assert.ok(Math.abs(base.y - ground.point.y) < 0.1,
@@ -215,12 +219,112 @@ test('all published support bases land on the real terrain and tower tops meet t
             corners.push(new THREE.Vector3(x, y, z).applyMatrix4(instance));
       const topY = Math.max(...corners.map(point => point.y));
       const cable = sampleRoutePoint(record.data.cable.pointsMeters, cableDistance);
+      if (!isLead) {
+        assert.ok(Math.hypot(base.x - cable.x, base.z - cable.z) < 2.5,
+          record.data.name + ' regular support #' + index + ' exact Base anchor must remain on the cable centreline');
+      }
       assert.ok(Math.abs(topY - cable.y) < 3,
         record.data.name + ' support #' + index + ' tower top must meet cable height; delta=' + (topY - cable.y));
       checked++;
     }
   }
   assert.equal(checked, 33);
+});
+
+test('station House follows its exact per-station Maya world matrix', () => {
+  const stationRoot = new THREE.Group();
+  stationRoot.scale.setScalar(0.01);
+  const templateRoot = new THREE.Group();
+  templateRoot.name = 'Lift_Station_TEMPLATE_GRP';
+  templateRoot.position.set(12345, 600, -9876);
+  templateRoot.rotation.y = -0.42;
+  templateRoot.scale.setScalar(100);
+  stationRoot.add(templateRoot);
+
+  const stationBody = new THREE.Mesh(
+    new THREE.BoxGeometry(1800, 900, 1200),
+    new THREE.MeshStandardMaterial({ color: 0x888888 })
+  );
+  templateRoot.add(stationBody);
+  const house = new THREE.Group();
+  house.name = 'House';
+  house.position.set(15, 20, -35);
+  templateRoot.add(house);
+  house.add(new THREE.Mesh(
+    new THREE.BoxGeometry(600, 500, 500),
+    new THREE.MeshStandardMaterial({ color: 0xaaaaaa })
+  ));
+  stationRoot.updateWorldMatrix(true, true);
+
+  const makeMayaMatrix = (position, yaw, scaleX = 100) => {
+    const matrix = new THREE.Matrix4().compose(
+      new THREE.Vector3(...position),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw),
+      new THREE.Vector3(scaleX, 100, 100)
+    );
+    return matrix.toArray();
+  };
+  const lowerHouse = makeMayaMatrix([235, 34, 415], 0.61, 100);
+  const upperHouse = makeMayaMatrix([812, 126, -965], -0.74, -100);
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true },
+    templates: {
+      station: {
+        assetId: 'lift_station',
+        rootNodeName: 'Lift_Station_TEMPLATE_GRP',
+        assetUnitScaleToMeters: 0.01,
+        houseScaleX: 1
+      }
+    },
+    routes: [{
+      id: 'house-matrix-test',
+      name: 'House matrix test',
+      cable: { pointsMeters: [[0, 10, 0], [1, 10, 1]], branchRanges: [] },
+      stations: {
+        lower: {
+          worldMatrixMeters: makeMayaMatrix([200, 30, 400], 0.2),
+          houseWorldMatrixMeters: lowerHouse,
+          houseMirrored: false
+        },
+        upper: {
+          worldMatrixMeters: makeMayaMatrix([800, 120, -900], -0.5),
+          houseWorldMatrixMeters: upperHouse,
+          houseMirrored: true
+        }
+      },
+      supports: { regular: [], stationLead: [] }
+    }]
+  };
+  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
+  system.load(manifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
+  system.root.updateWorldMatrix(true, true);
+
+  const unitScale = new THREE.Matrix4().makeScale(0.01, 0.01, 0.01);
+  for (const side of ['lower', 'upper']) {
+    const wrapper = system.routeRecords[0].group.children.find(
+      node => node.name === 'Lift_' + side.toUpperCase() + '_Placement'
+    );
+    assert.ok(wrapper, side + ' station placement wrapper should exist');
+    let placedHouse = null;
+    wrapper.traverse(node => {
+      if (!placedHouse && String(node.name || '').split(':').pop().toLowerCase() === 'house') {
+        placedHouse = node;
+      }
+    });
+    assert.ok(placedHouse, side + ' station should contain House');
+    const expected = new THREE.Matrix4().fromArray(
+      manifest.routes[0].stations[side].houseWorldMatrixMeters
+    ).multiply(unitScale);
+    const maxError = Math.max(...placedHouse.matrixWorld.elements.map(
+      (value, index) => Math.abs(value - expected.elements[index])
+    ));
+    assert.ok(maxError < 1e-6,
+      side + ' House must match its exact Maya world matrix; max error=' + maxError);
+    assert.equal(Math.sign(placedHouse.matrixWorld.determinant()),
+      Math.sign(expected.determinant()),
+      side + ' House mirror state must be preserved by the authoritative matrix');
+  }
 });
 
 test('flipped House keeps the same world-space placement as its unflipped counterpart', () => {
@@ -236,13 +340,17 @@ test('flipped House keeps the same world-space placement as its unflipped counte
   })();
   assert.ok(sourceHouse, 'published station FBX must include House');
 
-  const referenceManifest = structuredClone(manifest);
+  const legacyManifest = structuredClone(manifest);
+  for (const route of legacyManifest.routes) {
+    for (const side of ['lower', 'upper']) delete route.stations[side].houseWorldMatrixMeters;
+  }
+  const referenceManifest = structuredClone(legacyManifest);
   for (const route of referenceManifest.routes) {
     route.stations.lower.houseMirrored = false;
     route.stations.upper.houseMirrored = false;
   }
   const mirroredSystem = new SkiLiftSystem({ scene: new THREE.Scene() });
-  mirroredSystem.load(manifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
+  mirroredSystem.load(legacyManifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
   const referenceSystem = new SkiLiftSystem({ scene: new THREE.Scene() });
   referenceSystem.load(referenceManifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
   mirroredSystem.root.updateWorldMatrix(true, true);
