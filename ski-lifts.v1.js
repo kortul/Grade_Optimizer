@@ -37,7 +37,7 @@ function estimateSupportFrameOffset(route, cableData) {
   const offsets = [];
   for (const item of route.supports?.regular || []) {
     const distance = Number(item?.distanceMeters);
-    const transform = item?.transform?.worldMatrixMeters;
+    const transform = item?.worldMatrixMeters || item?.transform?.worldMatrixMeters;
     if (!Number.isFinite(distance) || distance < 0 || distance > cableData.length ||
         !Array.isArray(transform) || transform.length !== 16) continue;
     const point = samplePolyline(cableData, distance).position;
@@ -330,8 +330,9 @@ export class SkiLiftSystem {
     const placements = [], details = [];
     for (const [kind, items] of [['regular', data.regular || []], ['stationLead', data.stationLead || []]]) {
       for (const item of items) {
-        if (!item.transform?.worldMatrixMeters) continue;
-        const matrix = matrixFromMeters(item.transform.worldMatrixMeters);
+        const transform = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
+        if (!transform) continue;
+        const matrix = matrixFromMeters(transform);
         matrix.elements[12] += offset.x;
         matrix.elements[14] += offset.z;
         placements.push(matrix);
