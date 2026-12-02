@@ -345,9 +345,16 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
   const supportRoot = makeSupportAsset();
   const terrainRoot = new THREE.Group();
   const terrain = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200, 1, 1),
+    new THREE.PlaneGeometry(200, 200, 20, 20),
     new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
   );
+  const terrainPositions = terrain.geometry.attributes.position;
+  for (let i = 0; i < terrainPositions.count; i++) {
+    terrainPositions.setZ(i,
+      0.03 * terrainPositions.getX(i) + 0.015 * terrainPositions.getY(i));
+  }
+  terrainPositions.needsUpdate = true;
+  terrain.geometry.computeVertexNormals();
   terrain.rotation.x = -Math.PI / 2;
   terrainRoot.add(terrain);
   terrainRoot.updateWorldMatrix(true, true);
@@ -366,8 +373,16 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
       id: 'corridor-width-test',
       name: 'Corridor Width Test',
       stations: {
-        lower: { controllerWorldMatrixMeters: placementMatrix(-30, 5, 0) },
-        upper: { controllerWorldMatrixMeters: placementMatrix(30, 5, 0) }
+        // Child station geometry roots are deliberately displaced / elevated.
+        // Terrain corridors must follow the controller transforms, not these.
+        lower: {
+          worldMatrixMeters: placementMatrix(-30, 50, 40),
+          controllerWorldMatrixMeters: placementMatrix(-30, -0.89, 0)
+        },
+        upper: {
+          worldMatrixMeters: placementMatrix(30, 80, 40),
+          controllerWorldMatrixMeters: placementMatrix(30, 0.91, 0)
+        }
       },
       cable: { pointsMeters: [[-30, 5, 0], [30, 5, 0]], branchRanges: [] },
       terrainCorridor: {
@@ -392,10 +407,72 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
   }));
   assert.ok(Math.abs(widths.get('support5m') - 5) < 0.01);
   assert.ok(Math.abs(widths.get('clearing20m') - 20) < 0.01);
+  const clearingMesh = record.terrainCorridorMeshes.find(
+    mesh => mesh.userData.skiLiftCorridorType === 'clearing20m'
+  );
+  clearingMesh.geometry.computeBoundingBox();
+  assert.ok(Math.abs(clearingMesh.geometry.boundingBox.getCenter(new THREE.Vector3()).z) < 0.01,
+    'clearing corridor must be centred on the Maya controller axis, not the station geometry root');
+  assert.ok(Math.abs(clearingMesh.geometry.boundingBox.min.x + 30) < 0.01);
+  assert.ok(Math.abs(clearingMesh.geometry.boundingBox.max.x - 30) < 0.01);
   assert.equal(record.terrainCorridorSettings.source, 'terrainProfile');
   assert.equal(record.terrainCorridorSettings.width5Meters, 5);
   assert.equal(record.terrainCorridorSettings.width20Meters, 20);
   assert.ok(record.terrainCorridorMeshes.every(mesh => mesh.userData.skiLiftOwned));
+  assert.equal(record.terrainCorridorAxis.source, 'mayaStationControllers');
+  assert.deepEqual(record.terrainCorridorAxis.lowerControllerMeters, [-30, -0.89, 0]);
+  assert.deepEqual(record.terrainCorridorAxis.upperControllerMeters, [30, 0.91, 0]);
+  assert.ok(record.terrainCorridorVerticalCorrectionsMeters.every(value => Math.abs(value) < 1e-5),
+    'station controller endpoints placed on terrain must need no vertical correction');
+
+  for (const mesh of record.terrainCorridorMeshes) {
+    const positions = mesh.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const actual = positions.getY(i);
+      if (!Number.isFinite(actual) || actual === 0) continue;
+      const sampledTerrainY = system.terrainHeightSampler.sample(
+        positions.getX(i), positions.getZ(i)
+      );
+      assert.ok(Math.abs(actual - sampledTerrainY - 0.01) < 1e-4,
+        'every corridor vertex must sit 1 cm above the sampled terrain; delta=' +
+        (actual - sampledTerrainY));
+    }
+  }
+});
+
+test('legacy manifests without Maya controller matrices never fall back to station geometry roots', () => {
+  const terrainRoot = new THREE.Group();
+  const terrain = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200, 1, 1),
+    new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
+  );
+  terrain.rotation.x = -Math.PI / 2;
+  terrainRoot.add(terrain);
+  terrainRoot.updateWorldMatrix(true, true);
+
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true },
+    routes: [{
+      id: 'legacy-corridor-no-controller',
+      name: 'Legacy Corridor No Controller',
+      // These station-root coordinates are intentionally wrong by 20–50 m.
+      stations: {
+        lower: { worldMatrixMeters: placementMatrix(-30, 30, 40) },
+        upper: { worldMatrixMeters: placementMatrix(30, 60, 40) }
+      },
+      cable: { pointsMeters: [[-30, 30, 40], [30, 60, 40]], branchRanges: [] },
+      supports: { regular: [], stationLead: [] }
+    }]
+  };
+  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
+  system.load(manifest, { terrain: terrainRoot });
+  const record = system.routeRecords[0];
+  assert.equal(record.terrainCorridorMeshes.length, 0);
+  assert.match(record.terrainCorridorSkipReason, /controllerWorldMatrixMeters/);
+  assert.ok(system.diagnostics().warnings.some(message =>
+    message.includes('Station geometry transforms are not valid substitutes')
+  ));
 });
 
 test('station House follows its exact per-station Maya world matrix', () => {

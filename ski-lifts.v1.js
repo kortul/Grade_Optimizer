@@ -373,7 +373,9 @@ export class SkiLiftSystem {
         supportPlacements: 0, supportBatches: [],
         supportOffset: { x: 0, z: 0, sampleCount: 0, maxResidual: 0 },
         supportBaseAnchorPlacementCount: 0, supportScalePreservedCount: 0,
-        terrainCorridorMeshes: [], supportPlacementDetails: []
+        terrainCorridorMeshes: [], terrainCorridorAxis: null,
+        terrainCorridorVerticalCorrectionsMeters: null, terrainCorridorSkipReason: null,
+        supportPlacementDetails: []
       };
       record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
       record.group.visible = record.visible; this.root.add(record.group); this.routeRecords.push(record);
@@ -563,14 +565,19 @@ export class SkiLiftSystem {
     const terrain = this.terrain;
     if (!terrain) return;
     const route = record.data || {};
-    const lowerValues = route.stations?.lower?.controllerWorldMatrixMeters ||
-      route.stations?.lower?.worldMatrixMeters;
-    const upperValues = route.stations?.upper?.controllerWorldMatrixMeters ||
-      route.stations?.upper?.worldMatrixMeters;
-    if (!Array.isArray(lowerValues) || lowerValues.length !== 16 ||
-        !Array.isArray(upperValues) || upperValues.length !== 16) {
+    // Terrain Stage in Maya is generated from the LOWER / UPPER controller
+    // transforms, not from the child station-geometry roots. Their pivots can be
+    // tens of metres apart, so never substitute station.worldMatrixMeters here.
+    const lowerValues = route.stations?.lower?.controllerWorldMatrixMeters;
+    const upperValues = route.stations?.upper?.controllerWorldMatrixMeters;
+    const validWorldMatrix = values => Array.isArray(values) && values.length === 16 &&
+      values.every(value => Number.isFinite(Number(value)));
+    if (!validWorldMatrix(lowerValues) || !validWorldMatrix(upperValues)) {
+      const reason = 'missing finite LOWER / UPPER controllerWorldMatrixMeters; ' +
+        're-run GO DIAGNOSTICS with Lift Station Builder 1.5.40 and re-export ski-lifts.json';
+      record.terrainCorridorSkipReason = reason;
       this.loadWarnings.push((route.name || route.id || 'Lift') +
-        ' has no valid station controller transforms; terrain corridors were skipped.');
+        ' terrain corridors skipped: ' + reason + '. Station geometry transforms are not valid substitutes.');
       return;
     }
     const lowerMatrix = matrixFromMeters(lowerValues);
@@ -610,8 +617,19 @@ export class SkiLiftSystem {
     const perpendicularX = -dz / horizontalLength;
     const perpendicularZ = dx / horizontalLength;
     const surfaceLift = 0.01;
+    // Match Maya's Terrain Stage construction exactly: the vertical correction
+    // is measured at the two station-controller endpoints and blended between
+    // them. With correct controller matrices this keeps the corridor on the
+    // selected terrain and joins the station locators without using child-root
+    // elevations. Keep the two corrections in diagnostics to expose bad inputs.
     const lowerCorrection = start.y - lowerTerrainY - surfaceLift;
     const upperCorrection = finish.y - upperTerrainY - surfaceLift;
+    record.terrainCorridorAxis = {
+      source: 'mayaStationControllers',
+      lowerControllerMeters: start.toArray(),
+      upperControllerMeters: finish.toArray()
+    };
+    record.terrainCorridorVerticalCorrectionsMeters = [lowerCorrection, upperCorrection];
     const zones = [
       { key: 'clearing20m', name: '20m_CLEARING_ZONE', width: width20,
         color: 0x2e9ef3, opacity: 0.30, renderOrder: 20 },
@@ -870,6 +888,9 @@ export class SkiLiftSystem {
         stationLeadScalePreservedCount: record.stationLeadScalePreservedCount || 0,
         terrainCorridorMeshCount: record.terrainCorridorMeshes?.length || 0,
         terrainCorridorSettings: record.terrainCorridorSettings || null,
+        terrainCorridorAxis: record.terrainCorridorAxis || null,
+        terrainCorridorVerticalCorrectionsMeters: record.terrainCorridorVerticalCorrectionsMeters || null,
+        terrainCorridorSkipReason: record.terrainCorridorSkipReason || null,
         supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
         supportOffsetSampleCount: record.supportOffset.sampleCount,
         supportOffsetMaxResidualMeters: record.supportOffset.maxResidual,
