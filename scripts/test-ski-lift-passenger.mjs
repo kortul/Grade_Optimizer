@@ -75,6 +75,7 @@ test('station boarding detects both the lower and upper stations within 10 metre
   assert.ok(lower, 'lower station should offer a chair');
   assert.equal(lower.stationSide, 'lower');
   assert.equal(lower.routeId, 'loop-lift');
+  assert.ok(lower.stationDistanceMeters <= 10);
   assert.ok(lower.chairDistanceMeters < 70);
   assert.ok(Number.isInteger(lower.chairIndex));
 
@@ -112,6 +113,10 @@ test('passenger pose follows the selected chair around the complete cable loop',
   assert.equal(after.chairIndex, candidate.chairIndex);
   assert.ok(before.cablePosition.distanceTo(after.cablePosition) > 1,
     'the selected seat pose must follow the moving chair');
+  assert.ok(Math.abs(after.tangent.length() - 1) < 1e-5,
+    'the passenger orientation must receive a normalized cable tangent');
+  assert.ok(after.quaternion.isQuaternion && after.quaternion.length() > 0.999,
+    'the chair pose must expose a valid orientation for passenger camera alignment');
 
   // A passenger seated at the upper station is still attached to a valid loop seat.
   const upper = system.findStationBoardingCandidate(new THREE.Vector3(100, 100, 0));
