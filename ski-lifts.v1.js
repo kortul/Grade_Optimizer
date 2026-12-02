@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 
 const DEFAULT_SETTINGS = {
   visible: true, speedKmh: 18, distributionMode: 'spacing',
@@ -146,7 +149,7 @@ export class SkiLiftSystem {
       const record = {
         data: route, visible: route.visible !== false, cableData: polylineData(route.cable.pointsMeters),
         branchPlacements: [], chairPhase: 0, group: new THREE.Group(),
-        cableMesh: null, cableRadiusMeters: 0, stationPlacements: 0,
+        cableMesh: null, cableLineWidthPixels: 0, stationPlacements: 0,
         supportPlacements: 0, supportBatches: []
       };
       record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
@@ -164,24 +167,33 @@ export class SkiLiftSystem {
     const pts = record.cableData.points;
     if (pts.length < 2) return;
     const curve = new LiftPolylineCurve(pts);
-    // Keep the cable legible in the wide resort overview as well as close-up.
-    // 35 mm radius is intentionally slightly exaggerated for this kilometre-scale scene.
-    const radiusMeters = 0.035;
-    const geometry = new THREE.TubeGeometry(
-      curve, Math.max(512, Math.min(6000, pts.length)), radiusMeters, 8, false
-    );
-    const material = new THREE.MeshStandardMaterial({
-      color: 0x87939a, metalness: 0.68, roughness: 0.3,
-      emissive: 0x293238, emissiveIntensity: 0.32
+    // A world-space tube becomes sub-pixel in the resort overview. Line2 keeps
+    // the cable at a stable screen width while retaining correct depth testing.
+    const geometry = new LineGeometry();
+    const positions = [];
+    for (const point of pts) positions.push(point.x, point.y, point.z);
+    geometry.setPositions(positions);
+    const lineWidthPixels = 3;
+    const material = new LineMaterial({
+      color: 0x87939a,
+      linewidth: lineWidthPixels,
+      worldUnits: false,
+      alphaToCoverage: true,
+      depthTest: true,
+      depthWrite: false
     });
-    const mesh = new THREE.Mesh(geometry, material);
+    material.resolution.set(1, 1);
+    const mesh = new Line2(geometry, material);
+    mesh.computeLineDistances();
     mesh.name = 'Lift_Cable_' + (record.data.name || record.data.id);
-    mesh.castShadow = false; mesh.receiveShadow = false;
     mesh.frustumCulled = false;
     mesh.userData.skiLiftOwned = true;
-    mesh.userData.radiusMeters = radiusMeters;
+    mesh.userData.lineWidthPixels = lineWidthPixels;
+    mesh.onBeforeRender = renderer => {
+      material.resolution.copy(renderer.getSize(new THREE.Vector2()));
+    };
     record.cableMesh = mesh;
-    record.cableRadiusMeters = radiusMeters;
+    record.cableLineWidthPixels = lineWidthPixels;
     record.group.add(mesh);
   }
   _findTemplateRoot(sourceRoot, template) {
@@ -376,7 +388,7 @@ export class SkiLiftSystem {
         id: record.data.id, name: record.data.name, visible: record.visible,
         cableVisible: !!record.cableMesh,
         cablePointCount: record.cableData.points.length,
-        cableRadiusMeters: record.cableRadiusMeters,
+        cableLineWidthPixels: record.cableLineWidthPixels,
         cableLengthMeters: record.cableData.length,
         stationPlacements: record.stationPlacements,
         supportPlacements: record.supportPlacements,
