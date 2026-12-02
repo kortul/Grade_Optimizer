@@ -106,7 +106,7 @@ jobs:
           node --input-type=module --check < app.v263.js
           node --input-type=module --check < app.v264.js
           node --input-type=module --check < app.v265.js
-          # Active-module checks and browser smoke tests must track the v289 entrypoint and its cache-busted URL.
+          # Active-module checks and browser smoke tests must track the v290 entrypoint and its cache-busted URL.
           node --input-type=module --check < app.v266.js
           node --input-type=module --check < app.v267.js
           node --input-type=module --check < app.v268.js
@@ -126,7 +126,9 @@ jobs:
           node --input-type=module --check < app.v287.js
           node --input-type=module --check < app.v288.js
           node --input-type=module --check < app.v289.js
+          node --input-type=module --check < app.v290.js
           node --input-type=module --check < multiplayer.v17.js
+          node --input-type=module --check < multiplayer.v18.js
           node --input-type=module --check < weather-system.v15.js
           node --input-type=module --check < weather-system.v16.js
           node --input-type=module --check < weather-system.v17.js
