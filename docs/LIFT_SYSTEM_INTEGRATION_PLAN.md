@@ -1,6 +1,6 @@
 # Grade Optimizer — Ski Lift Integration Plan
 
-Status: **Phase 0 diagnostics confirmed READY on the production Maya scene (Builder 1.5.38). First integration code is committed: Maya Exporter 0.10.0, browser app v283 and ski-lifts.v1.js. The exporter and web runtime are connected in code; actual Maya FBX export and browser matrix / pivot round-trip are still pending.**
+Status: **Phase 0 diagnostics confirmed READY on the production Maya scene (Builder 1.5.38). First integration code is committed: Maya Exporter 0.11.0, browser app v284 and ski-lifts.v1.js. The exporter and web runtime are connected in code; actual Maya FBX export and browser matrix / pivot round-trip are still pending.**
 
 ## Goal
 
@@ -174,3 +174,18 @@ For repeated chairs and regular supports, use Three.js InstancedMesh with shared
 - Repeated chairs and supports share GPU geometry through instancing.
 - The original terrain and existing slope / optimization systems remain unaffected.
 - Export validation fails safely and does not modify the source Maya scene or leave a partially updated client manifest.
+
+
+## 7. Client manifest size and sidecar data files
+
+The first exporter pass kept every dataset inline in `scene.json`. That is not a scalable storage layout: the current committed Alpine Resort manifest is already approximately 34.7 MB, dominated by `slopeCurves` and `slopeAnalysis`, before additional lift route data is included.
+
+Exporter 0.11.0 and browser app v284 move these payloads into compact files under `clients/<project>/data/`:
+
+- `slope-curves.json` — shared piste centerlines.
+- `slope-analysis.json` — precomputed fallback analysis.
+- `ski-lifts.json` — lift templates metadata, routes, support transforms and cable points.
+
+The root `scene.json` keeps only a small `dataFiles` index. The browser resolves those references on load and writes sidecars before replacing the index. The Maya exporter stages sidecars and the manifest together with rollback backups. Existing inline manifests remain readable and are migrated the next time the lift exporter runs.
+
+Keep 3D geometry in individual FBX/GLB files under `models/`; do not put geometry arrays or base64 model payloads in `scene.json`. The browser writer limits the main manifest to 10 MiB and each individual data sidecar to 90 MiB.

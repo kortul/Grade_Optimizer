@@ -302,6 +302,15 @@
         }
       }
     },
+    "dataFiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slopeCurves": {"type": "string", "pattern": "^data/[A-Za-z0-9_.-]+\\.json$"},
+        "slopeAnalysis": {"type": "string", "pattern": "^data/[A-Za-z0-9_.-]+\\.json$"},
+        "skiLifts": {"type": "string", "pattern": "^data/[A-Za-z0-9_.-]+\\.json$"}
+      }
+    },
     "skiLifts": {
       "type": "object",
       "additionalProperties": false,

@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -3802,6 +3802,74 @@ def _export_scene(replace_asset_id=None):
 # SKI LIFTS — export reusable templates + exact route data from Builder JSON
 # ============================================================================
 
+LIFT_DATA_SIDECAR_PATHS = {
+    "slopeCurves": "data/slope-curves.json",
+    "slopeAnalysis": "data/slope-analysis.json",
+    "skiLifts": "data/ski-lifts.json"
+}
+
+
+def _stage_client_scene_data_sidecars(manifest, client_dir):
+    """Move dense client datasets out of scene.json into compact sidecar JSON files."""
+    data_files = manifest.get("dataFiles") or {}
+    if not isinstance(data_files, dict):
+        raise RuntimeError("Поле dataFiles в scene.json должно быть JSON-объектом.")
+
+    staged = []
+    data_dir = os.path.join(client_dir, "data")
+    if not os.path.isdir(data_dir):
+        os.makedirs(data_dir)
+
+    try:
+        for key, relative_path in LIFT_DATA_SIDECAR_PATHS.items():
+            payload = manifest.get(key)
+            if payload is None:
+                continue
+
+            final_path = os.path.abspath(os.path.join(client_dir, *relative_path.split("/")))
+            temporary_path = final_path + ".exporting.tmp"
+            record = {
+                "key": key,
+                "relative": relative_path,
+                "temporary": temporary_path,
+                "final": final_path,
+                "size": 0
+            }
+            staged.append(record)
+            if os.path.isfile(temporary_path):
+                os.remove(temporary_path)
+
+            with open(temporary_path, "w", encoding="utf-8") as stream:
+                json.dump(payload, stream, ensure_ascii=False, separators=(",", ":"))
+                stream.write("\n")
+
+            record["size"] = os.path.getsize(temporary_path)
+            if record["size"] > 90 * 1024 * 1024:
+                raise RuntimeError(
+                    "%s после компактного сохранения весит %.1f MiB. "
+                    "Один файл данных должен быть меньше 90 MiB."
+                    % (relative_path, record["size"] / float(1024 * 1024))
+                )
+
+            data_files[key] = relative_path
+            manifest.pop(key, None)
+
+        if data_files:
+            manifest["dataFiles"] = data_files
+        else:
+            manifest.pop("dataFiles", None)
+        return staged
+    except Exception:
+        for record in staged:
+            try:
+                if os.path.isfile(record["temporary"]):
+                    os.remove(record["temporary"])
+            except Exception:
+                pass
+        raise
+
+
+
 LIFT_TEMPLATE_ASSETS = (
     ("station", "lift_station", "Lift Station Template"),
     ("support", "lift_support", "Lift Support Template"),
@@ -4265,6 +4333,9 @@ def export_ski_lifts(*_):
         ]
         manifest["assets"] = retained_assets + [record["entry"] for record in export_records]
         manifest["skiLifts"] = lift_payload
+        sidecar_records = _stage_client_scene_data_sidecars(manifest, client_dir)
+        for sidecar in sidecar_records:
+            temporary_paths.append(sidecar["temporary"])
         manifest["schemaVersion"] = manifest.get("schemaVersion") or "1.0"
         manifest["clientId"] = client_slug
         manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
@@ -4277,6 +4348,7 @@ def export_ski_lifts(*_):
 
         # Commit model files and the manifest as one recoverable replacement set.
         transaction_files = [(record["temporary"], record["final"]) for record in export_records]
+        transaction_files.extend((record["temporary"], record["final"]) for record in sidecar_records)
         transaction_files.append((temporary_manifest, scene_path))
         try:
             for _temporary, final_path in transaction_files:
@@ -4306,7 +4378,9 @@ def export_ski_lifts(*_):
                 except Exception:
                     pass
 
-        changed_paths = [record["final"] for record in export_records] + [scene_path]
+        changed_paths = [record["final"] for record in export_records]
+        changed_paths.extend(record["final"] for record in sidecar_records)
+        changed_paths.append(scene_path)
         try:
             git_result = _git_changes_for_paths(repo, changed_paths)
             git_report = _format_git_export_report(git_info, git_result)
@@ -4316,14 +4390,19 @@ def export_ski_lifts(*_):
                 "Открой GitHub Desktop для папки: %s"
                 % (git_error, git_info["root"])
             )
-        size_summary = "\n".join(
+        size_lines = [
             "%s · %.1f MiB" % (record["assetId"], record["size"] / float(1024 * 1024))
             for record in export_records
+        ]
+        size_lines.extend(
+            "%s · %.1f MiB" % (record["key"], record["size"] / float(1024 * 1024))
+            for record in sidecar_records
         )
+        size_summary = "\\n".join(size_lines)
         message = (
             "Подъёмники экспортированы в clients/%s.\n\n"
             "Маршрутов: %d · кресел по диагностике: %d · обычных опор: %d · станционных опор: %d\n\n"
-            "%s\n\nscene.json обновлён атомарно вместе с тремя FBX.\n\nПРОВЕРКА GIT:\n%s"
+            "%s\n\nscene.json и sidecar-файлы обновлены атомарно вместе с тремя FBX.\n\nПРОВЕРКА GIT:\n%s"
         ) % (
             client_slug,
             lift_payload["diagnostics"]["pairCount"],
