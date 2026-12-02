@@ -93,12 +93,14 @@ test('cable is built as a high-contrast, diagnostically reported mesh', () => {
   const record = system.routeRecords[0];
   assert.ok(record.cableMesh);
   assert.equal(record.cableMesh.userData.skiLiftOwned, true);
+  assert.equal(record.cableMesh.isLine2, true);
   assert.equal(record.cableMesh.material.color.getHex(), 0x87939a);
-  assert.equal(record.cableMesh.geometry.parameters.radius, 0.035);
+  assert.equal(record.cableMesh.material.linewidth, 3);
+  assert.equal(record.cableMesh.geometry.attributes.instanceStart.count, 2);
 
   const routeDiagnostics = system.diagnostics().routes[0];
   assert.equal(routeDiagnostics.cableVisible, true);
   assert.equal(routeDiagnostics.cablePointCount, 3);
-  assert.equal(routeDiagnostics.cableRadiusMeters, 0.035);
+  assert.equal(routeDiagnostics.cableLineWidthPixels, 3);
   assert.equal(routeDiagnostics.cableLengthMeters > 0, true);
 });
