@@ -168,6 +168,31 @@ test('real lift_support.fbx places all 33 supports on their published Maya ancho
     if (node.isMesh && node.geometry?.attributes?.position) supportMeshes.push(node);
   });
   assert.equal(supportMeshes.length, 1, 'published support FBX must contain one usable mesh');
+  const sourceMesh = supportMeshes[0];
+  sourceMesh.geometry.computeBoundingBox?.();
+  const sourceMaterials = (Array.isArray(sourceMesh.material) ? sourceMesh.material : [sourceMesh.material]).map(material => ({
+    type: material?.type,
+    name: material?.name,
+    visible: material?.visible,
+    color: material?.color?.getHex?.(),
+    opacity: material?.opacity,
+    transparent: material?.transparent,
+    alphaTest: material?.alphaTest,
+    depthWrite: material?.depthWrite,
+    side: material?.side
+  }));
+  console.log('[LIFT-DIAG] support-source', JSON.stringify({
+    rootScale: supportRoot.scale.toArray(),
+    rootVisible: supportRoot.visible,
+    meshName: sourceMesh.name,
+    positionCount: sourceMesh.geometry.attributes.position.count,
+    geometryBounds: sourceMesh.geometry.boundingBox ? {
+      min: sourceMesh.geometry.boundingBox.min.toArray(),
+      max: sourceMesh.geometry.boundingBox.max.toArray()
+    } : null,
+    meshWorld: sourceMesh.matrixWorld.toArray(),
+    materials: sourceMaterials
+  }));
 
   const baseAnchor = new THREE.Vector3(...manifest.templates.support.anchors.base.localPositionMeters);
   const anchorHit = nearestLoadedMeshSurfacePoint(supportMeshes[0], baseAnchor);
@@ -215,6 +240,33 @@ test('real lift_support.fbx places all 33 supports on their published Maya ancho
     totalSupports += expectedCount;
   }
   assert.equal(totalSupports, 33);
+  system.root.updateWorldMatrix(true, true);
+  console.log('[LIFT-DIAG] support-runtime', JSON.stringify({
+    rootVisible: system.root.visible,
+    routeCount: system.routeRecords.length,
+    routes: system.routeRecords.map(record => ({
+      name: record.data.name,
+      groupVisible: record.group.visible,
+      placementCount: record.supportPlacements,
+      offset: record.supportOffset,
+      anchorResidual: record.supportAnchorResidualMeters,
+      anchorWorld: record.supportAnchorPointMeters,
+      batches: record.supportBatches.map(batch => {
+        const materials = (Array.isArray(batch.material) ? batch.material : [batch.material]).map(material => ({
+          type: material?.type, visible: material?.visible, color: material?.color?.getHex?.(),
+          opacity: material?.opacity, transparent: material?.transparent, alphaTest: material?.alphaTest,
+          depthWrite: material?.depthWrite
+        }));
+        const box = new THREE.Box3().setFromObject(batch);
+        return {
+          visible: batch.visible, frustumCulled: batch.frustumCulled, count: batch.count,
+          matrixCount: batch.instanceMatrix.count,
+          bounds: { min: box.min.toArray(), max: box.max.toArray(), size: box.getSize(new THREE.Vector3()).toArray() },
+          materials
+        };
+      })
+    }))
+  }));
 });
 
 test('real lift_station.fbx mirrors House around its FBX Maya scaling pivot, without moving that pivot', () => {
@@ -232,6 +284,16 @@ test('real lift_station.fbx mirrors House around its FBX Maya scaling pivot, wit
   const pivotValues = sourceHouse.userData?.transformData?.scalingPivot;
   assert.ok(Array.isArray(pivotValues) && pivotValues.length === 3,
     'FBXLoader must expose the House Maya scaling pivot');
+  console.log('[LIFT-DIAG] house-source', JSON.stringify({
+    name: sourceHouse.name,
+    localPosition: sourceHouse.position.toArray(),
+    localRotation: [sourceHouse.rotation.x, sourceHouse.rotation.y, sourceHouse.rotation.z],
+    localScale: sourceHouse.scale.toArray(),
+    matrix: sourceHouse.matrix.toArray(),
+    transformData: sourceHouse.userData?.transformData,
+    sourceBounds: new THREE.Box3().setFromObject(sourceHouse).getSize(new THREE.Vector3()).toArray(),
+    sourceCenter: new THREE.Box3().setFromObject(sourceHouse).getCenter(new THREE.Vector3()).toArray()
+  }));
   sourceHouse.updateMatrix();
   const sourceMatrix = sourceHouse.matrix.clone();
   const pivot = new THREE.Vector3(...pivotValues);
@@ -264,6 +326,35 @@ test('real lift_station.fbx mirrors House around its FBX Maya scaling pivot, wit
   }
   assert.equal(houseCount, 8);
   assert.equal(mirroredHouses, 3);
+  system.root.updateWorldMatrix(true, true);
+  const housePlacementDiagnostics = [];
+  for (const record of system.routeRecords) {
+    for (const [index, side] of ['lower', 'upper'].entries()) {
+      const item = record.data.stations[side];
+      const wrapper = record.group.children.find(node => node.name === 'Lift_' + side.toUpperCase() + '_Placement');
+      const house = wrapper && (() => {
+        let found = null;
+        wrapper.traverse(node => {
+          if (!found && String(node.name || '').split(':').pop().toLowerCase() === 'house') found = node;
+        });
+        return found;
+      })();
+      if (!house) continue;
+      const bounds = new THREE.Box3().setFromObject(house);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const station = new THREE.Vector3(item.worldMatrixMeters[12], item.worldMatrixMeters[13], item.worldMatrixMeters[14]);
+      housePlacementDiagnostics.push({
+        route: record.data.name, side, mirrored: item.houseMirrored,
+        pivot: house.userData?.transformData?.scalingPivot,
+        houseCenter: center.toArray(), stationOrigin: station.toArray(),
+        centerOffsetFromStation: center.sub(station).toArray(),
+        boundsSize: bounds.getSize(new THREE.Vector3()).toArray(),
+        worldMatrix: house.matrixWorld.toArray(),
+        wrapperWorld: wrapper.matrixWorld.toArray()
+      });
+    }
+  }
+  console.log('[LIFT-DIAG] house-placement', JSON.stringify(housePlacementDiagnostics));
 });
 
 test('Ski Lifts settings are mounted inside the Scene Editor tab, not a floating panel', () => {
