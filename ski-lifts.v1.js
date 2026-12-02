@@ -509,10 +509,9 @@ export class SkiLiftSystem {
           record.supportCenterlineSnapCount++;
         }
 
-        // Station-lead towers have an intentional Maya-authored vertical placement.
-        // They are lowered below terrain to shorten the exposed part of the pole at
-        // the station entrance. Never ground-snap or auto-scale these instances:
-        // doing so destroys that authored height and visibly squashes/stretches them.
+        // Station-lead towers have an intentional Maya-authored base height. Keep
+        // that Y exactly (including the underground offset), then fit their vertical
+        // size from that authored base to the cable rather than snapping the base to terrain.
         const isStationLead = kind === 'stationLead';
         let terrainY = null;
         let heightScale = 1;
