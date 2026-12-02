@@ -791,6 +791,7 @@ export class SkiLiftSystem {
     const attach = anchors.attach?.localPositionMeters, front = anchors.front?.localPositionMeters, rear = anchors.rear?.localPositionMeters;
     if (!Array.isArray(attach) || !Array.isArray(front)) return;
     record.chairAnchors = { attach, front, rear: Array.isArray(rear) ? rear : null };
+    record.chairSeatDropMeters = clamp(template?.passengerSeatDropMeters, 1, 4, 2.1);
     record.branchPlacements = placementsForRoute(record.data, this.settings);
     record.chairBatches = [];
     sourceRoot.updateWorldMatrix(true, true);
@@ -832,6 +833,82 @@ export class SkiLiftSystem {
       record.chairBatches.forEach(item => { item.mesh.count = record.branchPlacements.length; });
       this._updateRouteChairs(record, record.chairPhase);
     }
+  }
+  getPassengerPose(ride) {
+    const routeId = String(ride?.routeId || '');
+    const chairIndex = Math.floor(Number(ride?.chairIndex));
+    const record = this.routeRecords.find(item => String(item.data.id) === routeId);
+    if (!record || !record.chairBatches?.length || !record.chairAnchors ||
+        !Number.isInteger(chairIndex) || chairIndex < 0 ||
+        chairIndex >= record.branchPlacements.length || !(record.cableData.length > 0)) return null;
+    const distance = ((record.branchPlacements[chairIndex] + record.chairPhase) % record.cableData.length +
+      record.cableData.length) % record.cableData.length;
+    const sample = samplePolyline(record.cableData, distance);
+    const chairMatrix = chairPlacementMatrix(sample.position, sample.tangent, record.chairAnchors);
+    const attach = new THREE.Vector3(...record.chairAnchors.attach);
+    const seatLocal = attach.clone();
+    seatLocal.y -= Number(record.chairSeatDropMeters) || 2.1;
+    const seatPosition = seatLocal.applyMatrix4(chairMatrix);
+    return {
+      routeId,
+      routeName: record.data.name || record.data.id,
+      chairIndex,
+      stationSide: ride?.stationSide === 'upper' ? 'upper' : 'lower',
+      cableDistanceMeters: distance,
+      cablePosition: sample.position.clone(),
+      seatPosition,
+      tangent: sample.tangent.clone().normalize(),
+      quaternion: new THREE.Quaternion().setFromRotationMatrix(chairMatrix),
+      speedMps: this.settings.speedKmh / 3.6
+    };
+  }
+  findStationBoardingCandidate(worldPosition, {
+    stationRadiusMeters = 10,
+    maxChairDistanceMeters = 70
+  } = {}) {
+    if (!this.root.visible || !worldPosition?.isVector3) return null;
+    const candidates = [];
+    for (const record of this.routeRecords) {
+      if (!record.visible || !record.group.visible || !record.chairBatches?.length ||
+          !record.chairAnchors || !record.branchPlacements.length) continue;
+      for (const side of ['lower', 'upper']) {
+        const values = record.data.stations?.[side]?.worldMatrixMeters;
+        if (!Array.isArray(values) || values.length !== 16) continue;
+        const stationPosition = new THREE.Vector3(
+          Number(values[12]), Number(values[13]), Number(values[14])
+        );
+        if (!stationPosition.toArray().every(Number.isFinite)) continue;
+        const skierDistanceMeters = worldPosition.distanceTo(stationPosition);
+        if (skierDistanceMeters > stationRadiusMeters) continue;
+        let nearestChair = null;
+        for (let chairIndex = 0; chairIndex < record.branchPlacements.length; chairIndex++) {
+          const pose = this.getPassengerPose({
+            routeId: record.data.id, chairIndex, stationSide: side
+          });
+          if (!pose) continue;
+          const chairDistanceMeters = pose.cablePosition.distanceTo(stationPosition);
+          if (chairDistanceMeters > maxChairDistanceMeters) continue;
+          if (!nearestChair || chairDistanceMeters < nearestChair.chairDistanceMeters) {
+            nearestChair = { chairIndex, chairDistanceMeters };
+          }
+        }
+        if (nearestChair) {
+          candidates.push({
+            routeId: String(record.data.id),
+            routeName: record.data.name || record.data.id,
+            stationSide: side,
+            stationDistanceMeters: skierDistanceMeters,
+            chairDistanceMeters: nearestChair.chairDistanceMeters,
+            chairIndex: nearestChair.chairIndex
+          });
+        }
+      }
+    }
+    candidates.sort((a, b) =>
+      a.stationDistanceMeters - b.stationDistanceMeters ||
+      a.chairDistanceMeters - b.chairDistanceMeters
+    );
+    return candidates[0] || null;
   }
   update(dt) {
     if (!this.routeRecords.length || !this.root.visible) return;
@@ -905,7 +982,8 @@ export class SkiLiftSystem {
         supportAnchorResidualMeters: record.supportAnchorResidualMeters,
         supportBatches: record.supportBatches?.length || 0,
         chairCount: record.branchPlacements.length,
-        chairBatches: record.chairBatches?.length || 0
+        chairBatches: record.chairBatches?.length || 0,
+        chairSeatDropMeters: record.chairSeatDropMeters ?? null
       }))
     };
   }

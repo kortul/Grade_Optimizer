@@ -156,12 +156,13 @@ jobs:
           node --input-type=module --check < weather-system.v14.js
           node --input-type=module --check < camera-optics.v3.js
           node --input-type=module --check < slope-label-index.v1.js
-          node --input-type=module --check < skier-controller.v106.js
+          node --input-type=module --check < skier-controller.v107.js
           node --input-type=module --check < skier-terrain-contact.v4.js
           node --input-type=module --check < skier-view-presentation.v1.js
           node --input-type=module --check < multiplayer.v11.js
           node --input-type=module --check < drone-controller.v79.js
           node --input-type=module --check < ski-lifts.v1.js
+          node --input-type=module --check < skier-controller.v107.js
       - name: Check standalone WebGPU lab modules
         run: |
           node --input-type=module --check < alpine-lab.v1.js
@@ -183,6 +184,10 @@ jobs:
         run: node --test scripts/test-optimizer-presentation-mode.mjs
       - name: Test ski-lift support anchors, cable geometry and runtime diagnostics
         run: node --test scripts/test-ski-lifts-runtime.mjs
+      - name: Test ski-lift passenger boarding and disembarking
+        run: node --test scripts/test-ski-lift-passenger.mjs
+      - name: Test skier E-key lift interaction wiring
+        run: node scripts/test-ski-lift-passenger-wiring.mjs
       - name: Test shared imported material consolidation
         run: node scripts/test-editor-shared-materials.mjs
       - name: Test Stage1 semantic material sharing

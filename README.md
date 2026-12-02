@@ -9,7 +9,7 @@ Interactive 3D ski-resort viewer with terrain optimization tools, terrain-follow
 ## Active runtime
 
 - `index.html` loads the current versioned browser entrypoint.
-- Current app: `app.v285.js` (shared FBX materials; skier mode keeps the camera lens/color and output passes active while bypassing expensive Bloom / depth-of-field effects).
+- Current app: `app.v286.js` (E-key ski-lift boarding at either station, tracked chair passenger rides and terrain disembarking; Skier camera keeps the lightweight lens/color pass).
 - Weather: `weather-system.v9.js`; layered procedural clouds, directional horizon scattering, a color-varied star field, snowfall and wind streaks render through the scene weather layers.
 - Camera optics: `camera-optics.v2.js` with GLSL regression checks and direct-render fallback.
 - Scene Look is part of the Scene Editor and uses six category-card tabs: General, Environment, Camera, Color, Materials, and Render. Camera includes lens character and optical processing. Depth of field starts disabled.

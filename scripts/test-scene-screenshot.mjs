@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const app = readFileSync(new URL('../app.v285.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v286.js', import.meta.url), 'utf8');
 
 const ruler = html.indexOf('<button id="measureBtn"');
 const screenshot = html.indexOf('<button id="screenshotBtn"');
