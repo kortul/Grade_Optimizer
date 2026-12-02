@@ -4249,13 +4249,55 @@ def _build_ski_lifts_manifest(report):
                     "Обнови Lift Station Builder, заново выполни GO DIAGNOSTICS и сохрани JSON."
                     % (pair_name, side)
                 )
+            controller_matrix = (
+                ((record.get("controller") or {}).get("transform") or {}).get("worldMatrixMeters")
+            )
+            if (
+                not isinstance(controller_matrix, list)
+                or len(controller_matrix) != 16
+                or not all(math.isfinite(float(value)) for value in controller_matrix)
+            ):
+                raise RuntimeError(
+                    "%s: GO DIAGNOSTICS не содержит мировую матрицу controller для станции %s. "
+                    "Обнови Lift Station Builder, заново выполни GO DIAGNOSTICS и сохрани JSON."
+                    % (pair_name, side)
+                )
             station_record = {
                 "houseMirrored": bool(record.get("houseMirrored", False)),
                 "worldMatrixMeters": list(record["stationTransform"]["worldMatrixMeters"]),
+                "controllerWorldMatrixMeters": [float(value) for value in controller_matrix],
                 "houseWorldMatrixMeters": house_matrix,
                 "stationRoot": record.get("stationRoot", "")
             }
             stations[side] = station_record
+        profile_settings = (
+            ((pair.get("terrainProfile") or {}).get("settings") or {})
+        )
+        fallback_corridor = settings_source.get("terrainCorridor") or {}
+        corridor_source = "terrainProfile" if profile_settings else "builderUI"
+        corridor_settings = {
+            "width5Meters": float(profile_settings.get(
+                "width_5_m", fallback_corridor.get("width_5_m", 5.0)
+            )),
+            "width20Meters": float(profile_settings.get(
+                "width_20_m", fallback_corridor.get("width_20_m", 20.0)
+            )),
+            "alongStepMeters": float(profile_settings.get(
+                "along_step_m", fallback_corridor.get("along_step_m", 5.0)
+            )),
+            "acrossStepMeters": float(profile_settings.get(
+                "across_step_m", fallback_corridor.get("across_step_m", 0.5)
+            )),
+            "source": corridor_source,
+        }
+        for key in ("width5Meters", "width20Meters", "alongStepMeters", "acrossStepMeters"):
+            value = corridor_settings[key]
+            if not math.isfinite(value) or value <= 0.0:
+                raise RuntimeError(
+                    "%s: некорректная настройка Terrain Corridor %s=%s."
+                    % (pair_name, key, value)
+                )
+
         supports = pair.get("supports") or {}
         regular = []
         station_lead = []
@@ -4282,6 +4324,7 @@ def _build_ski_lifts_manifest(report):
             "name": pair_name,
             "visible": True,
             "terrainProfileId": pair.get("terrainProfileId"),
+            "terrainCorridor": corridor_settings,
             "stations": stations,
             "supports": {"regular": regular, "stationLead": station_lead},
             "cable": {
@@ -4319,6 +4362,8 @@ def _build_ski_lifts_manifest(report):
         "settings": {
             "visible": True,
             "speedKmh": 18.0,
+            "supportLayout": dict(settings_source.get("supportLayout") or {}),
+            "terrainCorridorDefaults": dict(settings_source.get("terrainCorridor") or {}),
             "distributionMode": first_distribution["mode"],
             "spacingMeters": first_distribution["spacing_m"],
             "countPerBranch": first_distribution["count"],
