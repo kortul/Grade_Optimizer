@@ -345,9 +345,16 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
   const supportRoot = makeSupportAsset();
   const terrainRoot = new THREE.Group();
   const terrain = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200, 1, 1),
+    new THREE.PlaneGeometry(200, 200, 20, 20),
     new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
   );
+  const terrainPositions = terrain.geometry.attributes.position;
+  for (let i = 0; i < terrainPositions.count; i++) {
+    terrainPositions.setZ(i,
+      0.03 * terrainPositions.getX(i) + 0.015 * terrainPositions.getY(i));
+  }
+  terrainPositions.needsUpdate = true;
+  terrain.geometry.computeVertexNormals();
   terrain.rotation.x = -Math.PI / 2;
   terrainRoot.add(terrain);
   terrainRoot.updateWorldMatrix(true, true);
@@ -400,6 +407,14 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
   }));
   assert.ok(Math.abs(widths.get('support5m') - 5) < 0.01);
   assert.ok(Math.abs(widths.get('clearing20m') - 20) < 0.01);
+  const clearingMesh = record.terrainCorridorMeshes.find(
+    mesh => mesh.userData.skiLiftCorridorType === 'clearing20m'
+  );
+  clearingMesh.geometry.computeBoundingBox();
+  assert.ok(Math.abs(clearingMesh.geometry.boundingBox.getCenter(new THREE.Vector3()).z) < 0.01,
+    'clearing corridor must be centred on the Maya controller axis, not the station geometry root');
+  assert.ok(Math.abs(clearingMesh.geometry.boundingBox.min.x + 30) < 0.01);
+  assert.ok(Math.abs(clearingMesh.geometry.boundingBox.max.x - 30) < 0.01);
   assert.equal(record.terrainCorridorSettings.source, 'terrainProfile');
   assert.equal(record.terrainCorridorSettings.width5Meters, 5);
   assert.equal(record.terrainCorridorSettings.width20Meters, 20);
