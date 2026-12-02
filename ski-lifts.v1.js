@@ -482,14 +482,14 @@ export class SkiLiftSystem {
     record.supportGroundSnapCount = 0;
     record.supportGroundMissCount = 0;
     record.supportHeightScaleCount = 0;
+    record.supportCenterlineSnapCount = 0;
+    record.stationLeadTransformPreservedCount = 0;
     for (const [kind, items] of [['regular', data.regular || []], ['stationLead', data.stationLead || []]]) {
       for (const item of items) {
         const transform = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
         if (!transform) continue;
-        const matrix = matrixFromMeters(transform);
-        matrix.elements[12] += offset.x;
-        matrix.elements[14] += offset.z;
-        const terrainY = sampleTerrainHeight(this.terrain, matrix.elements[12], matrix.elements[14]);
+        const sourceMatrix = matrixFromMeters(transform);
+        const matrix = sourceMatrix.clone();
         let cableDistance = Number(item.distanceMeters);
         if (kind === 'stationLead') {
           const branch = String(item.side || '').toUpperCase() === 'UPPER' ? upperBranch : lowerBranch;
@@ -498,21 +498,41 @@ export class SkiLiftSystem {
         const cablePoint = Number.isFinite(cableDistance)
           ? samplePolyline(record.cableData, cableDistance).position
           : null;
-        if (Number.isFinite(terrainY)) {
-          matrix.elements[13] = terrainY;
-          record.supportGroundSnapCount++;
-          if (cablePoint && templateHeight > 0.1 && cablePoint.y > terrainY) {
-            const heightScale = clamp((cablePoint.y - terrainY) / templateHeight, 0.1, 3, 1);
-            // Placement matrices are yaw-only: scale their local up column to
-            // stretch each tower from the terrain base to its own cable station.
-            matrix.elements[4] *= heightScale;
-            matrix.elements[5] *= heightScale;
-            matrix.elements[6] *= heightScale;
-            if (Math.abs(heightScale - 1) > 0.02) record.supportHeightScaleCount++;
-          }
-        } else {
-          record.supportGroundMissCount++;
-          if (this.terrain) {
+
+        // Every support is horizontally centred on its own cable station. A single
+        // median frame translation is not accurate enough: on the published routes
+        // it left regular supports up to 2.14 m off-centre and station leads up to
+        // 8.37 m off-centre. The station distance is the authoritative X/Z target.
+        if (cablePoint) {
+          matrix.elements[12] = cablePoint.x;
+          matrix.elements[14] = cablePoint.z;
+          record.supportCenterlineSnapCount++;
+        }
+
+        // Station-lead towers have an intentional Maya-authored vertical placement.
+        // They are lowered below terrain to shorten the exposed part of the pole at
+        // the station entrance. Never ground-snap or auto-scale these instances:
+        // doing so destroys that authored height and visibly squashes/stretches them.
+        const isStationLead = kind === 'stationLead';
+        let terrainY = null;
+        let heightScale = 1;
+        if (isStationLead) {
+          record.stationLeadTransformPreservedCount++;
+        } else if (this.terrain) {
+          terrainY = sampleTerrainHeight(this.terrain, matrix.elements[12], matrix.elements[14]);
+          if (Number.isFinite(terrainY)) {
+            matrix.elements[13] = terrainY;
+            record.supportGroundSnapCount++;
+            if (cablePoint && templateHeight > 0.1 && cablePoint.y > terrainY) {
+              heightScale = clamp((cablePoint.y - terrainY) / templateHeight, 0.1, 3, 1);
+              // Regular supports are grounded and height-fitted to their own cable station.
+              matrix.elements[4] *= heightScale;
+              matrix.elements[5] *= heightScale;
+              matrix.elements[6] *= heightScale;
+              if (Math.abs(heightScale - 1) > 0.02) record.supportHeightScaleCount++;
+            }
+          } else {
+            record.supportGroundMissCount++;
             this.loadWarnings.push(
               (record.data.name || record.data.id) + ' support at XZ [' +
               matrix.elements[12].toFixed(1) + ', ' + matrix.elements[14].toFixed(1) +
@@ -520,6 +540,7 @@ export class SkiLiftSystem {
             );
           }
         }
+
         placements.push(matrix);
         details.push({
           kind,
@@ -528,9 +549,13 @@ export class SkiLiftSystem {
           cableDistanceMeters: Number.isFinite(cableDistance) ? cableDistance : null,
           terrainY: Number.isFinite(terrainY) ? terrainY : null,
           cableY: cablePoint?.y ?? null,
-          heightScaleY: Number.isFinite(terrainY) && cablePoint && templateHeight > 0.1
-            ? clamp((cablePoint.y - terrainY) / templateHeight, 0.1, 3, 1)
-            : 1
+          heightScaleY: heightScale,
+          verticalTransformPreserved: isStationLead,
+          sourceBaseY: sourceMatrix.elements[13],
+          placedBaseY: matrix.elements[13],
+          centerlineSnapMeters: cablePoint
+            ? Math.hypot(sourceMatrix.elements[12] - cablePoint.x, sourceMatrix.elements[14] - cablePoint.z)
+            : null
         });
       }
     }
@@ -634,6 +659,8 @@ export class SkiLiftSystem {
         supportGroundSnapCount: record.supportGroundSnapCount || 0,
         supportGroundMissCount: record.supportGroundMissCount || 0,
         supportHeightScaleCount: record.supportHeightScaleCount || 0,
+        supportCenterlineSnapCount: record.supportCenterlineSnapCount || 0,
+        stationLeadTransformPreservedCount: record.stationLeadTransformPreservedCount || 0,
         supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
         supportOffsetSampleCount: record.supportOffset.sampleCount,
         supportOffsetMaxResidualMeters: record.supportOffset.maxResidual,
