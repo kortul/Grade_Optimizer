@@ -263,11 +263,13 @@ export class SkiLiftSystem {
         cableMesh: null, cableLineWidthPixels: 0, stationPlacements: 0,
         supportPlacements: 0, supportBatches: [],
         supportOffset: { x: 0, z: 0, sampleCount: 0, maxResidual: 0 },
-        supportPlacementDetails: []
+        supportBaseAnchorPlacementCount: 0, supportScalePreservedCount: 0,
+        terrainCorridorMeshes: [], supportPlacementDetails: []
       };
       record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
       record.group.visible = record.visible; this.root.add(record.group); this.routeRecords.push(record);
       this._buildCable(record);
+      this._buildCorridors(record);
       if (stationRoot) this._buildStations(record, stationRoot, templates.station);
       if (supportRoot) this._buildSupports(record, supportRoot, templates.support);
       if (chairRoot) this._buildChairs(record, chairRoot, templates.chair);
@@ -448,130 +450,230 @@ export class SkiLiftSystem {
     }
     return result;
   }
+  _buildCorridors(record) {
+    const terrain = this.terrain;
+    if (!terrain) return;
+    const route = record.data || {};
+    const lowerValues = route.stations?.lower?.controllerWorldMatrixMeters ||
+      route.stations?.lower?.worldMatrixMeters;
+    const upperValues = route.stations?.upper?.controllerWorldMatrixMeters ||
+      route.stations?.upper?.worldMatrixMeters;
+    if (!Array.isArray(lowerValues) || lowerValues.length !== 16 ||
+        !Array.isArray(upperValues) || upperValues.length !== 16) {
+      this.loadWarnings.push((route.name || route.id || 'Lift') +
+        ' has no valid station controller transforms; terrain corridors were skipped.');
+      return;
+    }
+    const lowerMatrix = matrixFromMeters(lowerValues);
+    const upperMatrix = matrixFromMeters(upperValues);
+    const start = new THREE.Vector3().setFromMatrixPosition(lowerMatrix);
+    const finish = new THREE.Vector3().setFromMatrixPosition(upperMatrix);
+    const dx = finish.x - start.x, dz = finish.z - start.z;
+    const horizontalLength = Math.hypot(dx, dz);
+    if (!(horizontalLength > 1e-5)) {
+      this.loadWarnings.push((route.name || route.id || 'Lift') +
+        ' has coincident station X/Z positions; terrain corridors were skipped.');
+      return;
+    }
+
+    const fallback = this.manifest?.settings?.terrainCorridorDefaults || {};
+    const corridor = route.terrainCorridor || {};
+    const width5 = clamp(corridor.width5Meters ?? fallback.width_5_m, 0.1, 10000, 5);
+    const width20 = clamp(corridor.width20Meters ?? fallback.width_20_m, 0.1, 10000, 20);
+    const alongStep = clamp(corridor.alongStepMeters ?? fallback.along_step_m, 0.5, 100, 5);
+    const acrossStep = clamp(corridor.acrossStepMeters ?? fallback.across_step_m, 0.25, 10, 0.5);
+    const terrainBounds = new THREE.Box3().setFromObject(terrain);
+    if (terrainBounds.isEmpty()) {
+      this.loadWarnings.push((route.name || route.id || 'Lift') +
+        ' has empty terrain bounds; terrain corridors were skipped.');
+      return;
+    }
+
+    terrain.updateWorldMatrix(true, true);
+    const raycaster = new THREE.Raycaster();
+    const rayOrigin = new THREE.Vector3();
+    const down = new THREE.Vector3(0, -1, 0);
+    const heightCache = new Map();
+    const cacheKey = (x, z) => x.toFixed(4) + ',' + z.toFixed(4);
+    const sampleHeight = (x, z) => {
+      if (x < terrainBounds.min.x || x > terrainBounds.max.x ||
+          z < terrainBounds.min.z || z > terrainBounds.max.z) return null;
+      const key = cacheKey(x, z);
+      if (heightCache.has(key)) return heightCache.get(key);
+      rayOrigin.set(x, terrainBounds.max.y + 100, z);
+      raycaster.set(rayOrigin, down);
+      raycaster.far = terrainBounds.max.y - terrainBounds.min.y + 200;
+      const hit = raycaster.intersectObject(terrain, true)[0];
+      const y = hit && Number.isFinite(hit.point.y) ? hit.point.y : null;
+      heightCache.set(key, y);
+      return y;
+    };
+
+    const lowerTerrainY = sampleHeight(start.x, start.z);
+    const upperTerrainY = sampleHeight(finish.x, finish.z);
+    if (!Number.isFinite(lowerTerrainY) || !Number.isFinite(upperTerrainY)) {
+      this.loadWarnings.push((route.name || route.id || 'Lift') +
+        ' terrain does not cover both station controller endpoints; terrain corridors were skipped.');
+      return;
+    }
+
+    const sampleCount = Math.max(2, Math.ceil(horizontalLength / alongStep));
+    const perpendicularX = -dz / horizontalLength;
+    const perpendicularZ = dx / horizontalLength;
+    const surfaceLift = 0.01;
+    const lowerCorrection = start.y - lowerTerrainY - surfaceLift;
+    const upperCorrection = finish.y - upperTerrainY - surfaceLift;
+    const zones = [
+      { key: 'clearing20m', name: '20m_CLEARING_ZONE', width: width20,
+        color: 0x2e9ef3, opacity: 0.30, renderOrder: 20 },
+      { key: 'support5m', name: '5m_SUPPORT_ZONE', width: width5,
+        color: 0xff941f, opacity: 0.48, renderOrder: 21 }
+    ];
+
+    for (const zone of zones) {
+      const acrossCount = Math.max(1, Math.ceil(zone.width / acrossStep));
+      const columns = acrossCount + 1;
+      const positions = [];
+      const valid = [];
+      const indices = [];
+      for (let row = 0; row <= sampleCount; row++) {
+        const t = row / sampleCount;
+        const centerX = start.x + dx * t;
+        const centerZ = start.z + dz * t;
+        const rowCorrection = lowerCorrection + (upperCorrection - lowerCorrection) * t;
+        for (let column = 0; column <= acrossCount; column++) {
+          const offset = -0.5 * zone.width + zone.width * column / acrossCount;
+          const x = centerX + perpendicularX * offset;
+          const z = centerZ + perpendicularZ * offset;
+          const terrainY = sampleHeight(x, z);
+          const isValid = Number.isFinite(terrainY);
+          valid.push(isValid);
+          positions.push(x, isValid ? terrainY + surfaceLift + rowCorrection : 0, z);
+        }
+      }
+      for (let row = 0; row < sampleCount; row++) {
+        for (let column = 0; column < acrossCount; column++) {
+          const a = row * columns + column;
+          const b = (row + 1) * columns + column;
+          const c = a + 1;
+          const d = b + 1;
+          if (!valid[a] || !valid[b] || !valid[c] || !valid[d]) continue;
+          indices.push(a, b, c, c, b, d);
+        }
+      }
+      if (!indices.length) {
+        this.loadWarnings.push((route.name || route.id || 'Lift') +
+          ' has no covered terrain samples for ' + zone.name + '.');
+        continue;
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      const material = new THREE.MeshBasicMaterial({
+        color: zone.color, transparent: true, opacity: zone.opacity,
+        side: THREE.DoubleSide, depthWrite: false, polygonOffset: true,
+        polygonOffsetFactor: -1, polygonOffsetUnits: -1
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = 'Lift_' + zone.name + '_' + (route.name || route.id || route.pairId);
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = zone.renderOrder;
+      mesh.userData.skiLiftOwned = true;
+      mesh.userData.skiLiftCorridorType = zone.key;
+      mesh.userData.fullWidthMeters = zone.width;
+      record.group.add(mesh);
+      record.terrainCorridorMeshes.push(mesh);
+    }
+    record.terrainCorridorSettings = {
+      width5Meters: width5, width20Meters: width20,
+      alongStepMeters: alongStep, acrossStepMeters: acrossStep,
+      source: corridor.source || 'default'
+    };
+  }
   _buildSupports(record, sourceRoot, template) {
     const data = record.data.supports || {};
-    // Maya's regular-support matrices retain their pair-local parent frame.
-    // Recover the missing X/Z translation from the published cable stationing.
-    const offset = estimateSupportFrameOffset(record.data, record.cableData);
-    record.supportOffset = offset;
-    if (offset.sampleCount >= 2 && offset.maxResidual > 15) {
-      this.loadWarnings.push(
-        (record.data.name || record.data.id) + ' support frame correction is inconsistent (' +
-        offset.maxResidual.toFixed(1) + ' m residual).'
-      );
-    }
-
     sourceRoot.updateWorldMatrix(true, true);
-    const sourceBounds = new THREE.Box3().setFromObject(sourceRoot);
     const anchorValues = template?.anchors?.base?.localPositionMeters;
-    const anchorWorld = Array.isArray(anchorValues) && anchorValues.length === 3
+    const validAnchor = Array.isArray(anchorValues) && anchorValues.length === 3 &&
+      anchorValues.every(value => Number.isFinite(Number(value)));
+    const baseAnchorLocal = validAnchor
       ? new THREE.Vector3(Number(anchorValues[0]), Number(anchorValues[1]), Number(anchorValues[2]))
-        .applyMatrix4(matrixFromMeters(template?.transform?.worldMatrixMeters))
-      : null;
-    const templateHeight = anchorWorld && !sourceBounds.isEmpty()
-      ? sourceBounds.max.y - anchorWorld.y
-      : 0;
-    if (!(templateHeight > 0.1)) {
-      this.loadWarnings.push('Support template has no measurable height above its base anchor.');
+      : new THREE.Vector3();
+    if (!validAnchor) {
+      this.loadWarnings.push((record.data.name || record.data.id) +
+        ' support template has no valid Maya Base anchor; the root origin will be used as a fallback.');
     }
 
-    const branchRanges = record.data.cable?.branchRanges || [];
-    const lowerBranch = branchRanges.find(branch => branch.id === 'lower_to_upper');
-    const upperBranch = branchRanges.find(branch => branch.id === 'upper_to_lower');
     const placements = [], details = [];
+    const regular = data.regular || [];
+    const stationLead = data.stationLead || [];
     record.supportGroundSnapCount = 0;
     record.supportGroundMissCount = 0;
     record.supportHeightScaleCount = 0;
     record.supportCenterlineSnapCount = 0;
+    record.supportBaseAnchorPlacementCount = 0;
+    record.supportScalePreservedCount = 0;
     record.stationLeadBaseHeightPreservedCount = 0;
     record.stationLeadScalePreservedCount = 0;
-    for (const [kind, items] of [['regular', data.regular || []], ['stationLead', data.stationLead || []]]) {
+
+    for (const [kind, items] of [['regular', regular], ['stationLead', stationLead]]) {
       for (const item of items) {
         const transform = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
-        if (!transform) continue;
+        if (!Array.isArray(transform) || transform.length !== 16 ||
+            transform.some(value => !Number.isFinite(Number(value)))) {
+          this.loadWarnings.push((record.data.name || record.data.id) +
+            ' has a ' + kind + ' support without a valid Maya world matrix.');
+          continue;
+        }
+
+        // Maya's transform is the support ROOT transform, not the physical Base.
+        // Transform the actual saved Base anchor through that full matrix. Rebase
+        // the instanced FBX at this point while preserving every authored linear
+        // matrix element (rotation, non-uniform scale and shear).
         const sourceMatrix = matrixFromMeters(transform);
-        const matrix = sourceMatrix.clone();
-        let cableDistance = Number(item.distanceMeters);
-        if (kind === 'stationLead') {
-          const branch = String(item.side || '').toUpperCase() === 'UPPER' ? upperBranch : lowerBranch;
-          if (branch && Number.isFinite(cableDistance)) cableDistance += Number(branch.startDistanceMeters || 0);
-        }
-        const cablePoint = Number.isFinite(cableDistance)
-          ? samplePolyline(record.cableData, cableDistance).position
-          : null;
+        const baseWorld = validAnchor
+          ? baseAnchorLocal.clone().applyMatrix4(sourceMatrix)
+          : new THREE.Vector3().setFromMatrixPosition(sourceMatrix);
+        const placement = sourceMatrix.clone();
+        placement.setPosition(baseWorld);
+        placements.push(placement);
 
-        // Every support is horizontally centred on its own cable station. A single
-        // median frame translation is not accurate enough: on the published routes
-        // it left regular supports up to 2.14 m off-centre and station leads up to
-        // 8.37 m off-centre. The station distance is the authoritative X/Z target.
-        if (cablePoint) {
-          matrix.elements[12] = cablePoint.x;
-          matrix.elements[14] = cablePoint.z;
-          record.supportCenterlineSnapCount++;
-        }
-
-        // Station-lead towers have an intentional Maya-authored base height. Keep
-        // that Y exactly (including the underground offset), then fit their vertical
-        // size from that authored base to the cable rather than snapping the base to terrain.
-        const isStationLead = kind === 'stationLead';
-        let terrainY = null;
-        let heightScale = 1;
-        if (isStationLead) {
-          // The first towers are deliberately lowered in Maya to control their
-          // exposed height opposite the station entrances. Preserve the authored
-          // base Y and all three scale/rotation axes exactly. Do not ground-snap
-          // or height-fit these supports: the terrain simply hides the buried part.
-          record.stationLeadBaseHeightPreservedCount++;
-          record.stationLeadScalePreservedCount++;
-        } else if (this.terrain) {
-          terrainY = sampleTerrainHeight(this.terrain, matrix.elements[12], matrix.elements[14]);
-          if (Number.isFinite(terrainY)) {
-            matrix.elements[13] = terrainY;
-            record.supportGroundSnapCount++;
-            if (cablePoint && templateHeight > 0.1 && cablePoint.y > terrainY) {
-              const authoredVerticalScale = Math.hypot(
-                matrix.elements[4], matrix.elements[5], matrix.elements[6]
-              );
-              const effectiveTemplateHeight = templateHeight * Math.max(authoredVerticalScale, 1e-6);
-              heightScale = clamp(
-                (cablePoint.y - terrainY) / effectiveTemplateHeight,
-                0.1, 3, 1
-              );
-              // Regular supports are grounded and height-fitted to their own cable station.
-              matrix.elements[4] *= heightScale;
-              matrix.elements[5] *= heightScale;
-              matrix.elements[6] *= heightScale;
-              if (Math.abs(heightScale - 1) > 0.02) record.supportHeightScaleCount++;
-            }
-          } else {
-            record.supportGroundMissCount++;
-            this.loadWarnings.push(
-              (record.data.name || record.data.id) + ' support at XZ [' +
-              matrix.elements[12].toFixed(1) + ', ' + matrix.elements[14].toFixed(1) +
-              '] is outside the loaded terrain surface.'
-            );
-          }
-        }
-
-        placements.push(matrix);
+        const sourceScale = [
+          Math.hypot(sourceMatrix.elements[0], sourceMatrix.elements[1], sourceMatrix.elements[2]),
+          Math.hypot(sourceMatrix.elements[4], sourceMatrix.elements[5], sourceMatrix.elements[6]),
+          Math.hypot(sourceMatrix.elements[8], sourceMatrix.elements[9], sourceMatrix.elements[10])
+        ];
         details.push({
           kind,
           side: item.side || null,
-          distanceMeters: Number.isFinite(Number(item.distanceMeters)) ? Number(item.distanceMeters) : null,
-          cableDistanceMeters: Number.isFinite(cableDistance) ? cableDistance : null,
-          terrainY: Number.isFinite(terrainY) ? terrainY : null,
-          cableY: cablePoint?.y ?? null,
-          heightScaleY: heightScale,
-          verticalBaseHeightPreserved: isStationLead,
-          verticalScalePreserved: isStationLead,
-          sourceBaseY: sourceMatrix.elements[13],
-          placedBaseY: matrix.elements[13],
-          centerlineSnapMeters: cablePoint
-            ? Math.hypot(sourceMatrix.elements[12] - cablePoint.x, sourceMatrix.elements[14] - cablePoint.z)
-            : null
+          distanceMeters: Number.isFinite(Number(item.distanceMeters))
+            ? Number(item.distanceMeters) : null,
+          sourceRootOriginMeters: [
+            sourceMatrix.elements[12], sourceMatrix.elements[13], sourceMatrix.elements[14]
+          ],
+          baseAnchorLocalMeters: baseAnchorLocal.toArray(),
+          baseAnchorWorldMeters: baseWorld.toArray(),
+          placedBaseMeters: baseWorld.toArray(),
+          sourceScale,
+          placementMatrixElements: placement.toArray(),
+          sourceMatrixElements: sourceMatrix.toArray(),
+          heightScaleY: 1,
+          verticalBaseHeightPreserved: kind === 'stationLead',
+          verticalScalePreserved: true,
+          scalePreserved: true
         });
+        record.supportBaseAnchorPlacementCount++;
+        record.supportScalePreservedCount++;
+        if (kind === 'stationLead') {
+          record.stationLeadBaseHeightPreservedCount++;
+          record.stationLeadScalePreservedCount++;
+        }
       }
     }
+
     record.supportPlacementDetails = details;
     record.supportPlacements = placements.length;
     record.supportBatches = this._buildInstancedTemplate(record, sourceRoot, template, placements, 'Support');
@@ -673,8 +775,12 @@ export class SkiLiftSystem {
         supportGroundMissCount: record.supportGroundMissCount || 0,
         supportHeightScaleCount: record.supportHeightScaleCount || 0,
         supportCenterlineSnapCount: record.supportCenterlineSnapCount || 0,
+        supportBaseAnchorPlacementCount: record.supportBaseAnchorPlacementCount || 0,
+        supportScalePreservedCount: record.supportScalePreservedCount || 0,
         stationLeadBaseHeightPreservedCount: record.stationLeadBaseHeightPreservedCount || 0,
         stationLeadScalePreservedCount: record.stationLeadScalePreservedCount || 0,
+        terrainCorridorMeshCount: record.terrainCorridorMeshes?.length || 0,
+        terrainCorridorSettings: record.terrainCorridorSettings || null,
         supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
         supportOffsetSampleCount: record.supportOffset.sampleCount,
         supportOffsetMaxResidualMeters: record.supportOffset.maxResidual,
