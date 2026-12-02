@@ -54,20 +54,41 @@ function estimateSupportFrameOffset(route, cableData) {
   return { x, z, sampleCount: offsets.length, maxResidual };
 }
 function nearestGeometryPoint(mesh, targetWorld) {
-  const position = mesh.geometry?.attributes?.position;
-  if (!position || position.count < 1) return null;
-  const local = new THREE.Vector3(), world = new THREE.Vector3();
-  const bestLocal = new THREE.Vector3(), bestWorld = new THREE.Vector3();
+  const geometry = mesh.geometry;
+  const position = geometry?.attributes?.position;
+  if (!position || position.count < 3) return null;
+  // FBX export can triangulate or weld Maya vertices, so an exported vertex
+  // need not remain at the exact source vertex. Resolve the closest point on
+  // the actual triangle surface instead of snapping to its nearest vertex.
+  const index = geometry.index;
+  const triangleCount = index ? Math.floor(index.count / 3) : Math.floor(position.count / 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const closest = new THREE.Vector3();
+  const candidate = new THREE.Triangle();
+  const inverseWorld = mesh.matrixWorld.clone().invert();
   let bestDistanceSquared = Infinity;
-  for (let i = 0; i < position.count; i++) {
-    local.fromBufferAttribute(position, i);
-    world.copy(local).applyMatrix4(mesh.matrixWorld);
-    const d = world.distanceToSquared(targetWorld);
-    if (d < bestDistanceSquared) {
-      bestDistanceSquared = d; bestLocal.copy(local); bestWorld.copy(world);
+  let bestWorld = null;
+  for (let triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++) {
+    const ia = index ? index.getX(triangleIndex * 3) : triangleIndex * 3;
+    const ib = index ? index.getX(triangleIndex * 3 + 1) : triangleIndex * 3 + 1;
+    const ic = index ? index.getX(triangleIndex * 3 + 2) : triangleIndex * 3 + 2;
+    a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
+    candidate.set(a, b, c);
+    candidate.closestPointToPoint(targetWorld, closest);
+    const distanceSquared = closest.distanceToSquared(targetWorld);
+    if (distanceSquared < bestDistanceSquared) {
+      bestDistanceSquared = distanceSquared;
+      bestWorld = closest.clone();
     }
   }
-  return { localPoint: bestLocal, worldPoint: bestWorld, residualMeters: Math.sqrt(bestDistanceSquared) };
+  if (!bestWorld) return null;
+  return {
+    localPoint: bestWorld.clone().applyMatrix4(inverseWorld),
+    worldPoint: bestWorld,
+    residualMeters: Math.sqrt(bestDistanceSquared)
+  };
 }
 function mirrorObjectAroundLocalPivot(object, pivotValues) {
   const pivot = Array.isArray(pivotValues) && pivotValues.length === 3
