@@ -159,6 +159,113 @@ function samplePolyline(data, distance) {
   const tangent = points[index + 1].clone().sub(points[index]).normalize();
   return { position, tangent };
 }
+function buildTerrainHeightSampler(root, requestedCellSize = 0) {
+  if (!root) return null;
+  root.updateWorldMatrix(true, true);
+  const meshes = [];
+  root.traverseVisible(node => {
+    if (node.isMesh && node.geometry?.attributes?.position) meshes.push(node);
+  });
+  if (!meshes.length) return null;
+
+  const point = new THREE.Vector3();
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  let vertexCount = 0;
+  for (const mesh of meshes) {
+    mesh.updateWorldMatrix(true, false);
+    const positions = mesh.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+      if (Number.isFinite(point.x) && Number.isFinite(point.z)) {
+        minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x);
+        minZ = Math.min(minZ, point.z); maxZ = Math.max(maxZ, point.z);
+      }
+      vertexCount++;
+    }
+  }
+  if (![minX, minZ, maxX, maxZ].every(Number.isFinite)) return null;
+
+  const spanX = Math.max(1e-4, maxX - minX);
+  const spanZ = Math.max(1e-4, maxZ - minZ);
+  const cellSize = Number.isFinite(requestedCellSize) && requestedCellSize > 0
+    ? requestedCellSize
+    : Math.max(8, Math.min(24, Math.max(spanX, spanZ) / 400));
+  const cols = Math.max(1, Math.ceil(spanX / cellSize) + 1);
+  const rows = Math.max(1, Math.ceil(spanZ / cellSize) + 1);
+  const cells = new Map(), large = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
+  let triangleCount = 0;
+
+  const insertTriangle = triangle => {
+    const ix0 = Math.max(0, Math.floor((Math.min(triangle.ax, triangle.bx, triangle.cx) - minX) / cellSize));
+    const ix1 = Math.min(cols - 1, Math.floor((Math.max(triangle.ax, triangle.bx, triangle.cx) - minX) / cellSize));
+    const iz0 = Math.max(0, Math.floor((Math.min(triangle.az, triangle.bz, triangle.cz) - minZ) / cellSize));
+    const iz1 = Math.min(rows - 1, Math.floor((Math.max(triangle.az, triangle.bz, triangle.cz) - minZ) / cellSize));
+    if (ix1 < ix0 || iz1 < iz0) return;
+    if ((ix1 - ix0 + 1) * (iz1 - iz0 + 1) > 256) {
+      large.push(triangle);
+      return;
+    }
+    for (let iz = iz0; iz <= iz1; iz++) {
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const key = iz * cols + ix;
+        let bucket = cells.get(key);
+        if (!bucket) { bucket = []; cells.set(key, bucket); }
+        bucket.push(triangle);
+      }
+    }
+  };
+
+  for (const mesh of meshes) {
+    mesh.updateWorldMatrix(true, false);
+    const geometry = mesh.geometry;
+    const positions = geometry.attributes.position;
+    const index = geometry.index;
+    const count = index ? index.count : positions.count;
+    const start = Math.max(0, geometry.drawRange?.start || 0);
+    const end = Math.min(count, Number.isFinite(geometry.drawRange?.count)
+      ? start + geometry.drawRange.count : count);
+    for (let offset = start; offset + 2 < end; offset += 3) {
+      const ia = index ? index.getX(offset) : offset;
+      const ib = index ? index.getX(offset + 1) : offset + 1;
+      const ic = index ? index.getX(offset + 2) : offset + 2;
+      a.fromBufferAttribute(positions, ia).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(positions, ib).applyMatrix4(mesh.matrixWorld);
+      d.fromBufferAttribute(positions, ic).applyMatrix4(mesh.matrixWorld);
+      const den = (b.z - d.z) * (a.x - d.x) + (d.x - b.x) * (a.z - d.z);
+      if (Math.abs(den) < 1e-10) continue;
+      insertTriangle({
+        ax: a.x, az: a.z, ay: a.y,
+        bx: b.x, bz: b.z, by: b.y,
+        cx: d.x, cz: d.z, cy: d.y, den
+      });
+      triangleCount++;
+    }
+  }
+
+  const sample = (x, z) => {
+    const ix = Math.floor((x - minX) / cellSize);
+    const iz = Math.floor((z - minZ) / cellSize);
+    if (ix < 0 || iz < 0 || ix >= cols || iz >= rows) return null;
+    const bucket = cells.get(iz * cols + ix) || [];
+    let best = null;
+    const test = triangle => {
+      const wa = ((triangle.bz - triangle.cz) * (x - triangle.cx) +
+        (triangle.cx - triangle.bx) * (z - triangle.cz)) / triangle.den;
+      const wb = ((triangle.cz - triangle.az) * (x - triangle.cx) +
+        (triangle.ax - triangle.cx) * (z - triangle.cz)) / triangle.den;
+      const wc = 1 - wa - wb;
+      if (wa < -1e-5 || wb < -1e-5 || wc < -1e-5) return;
+      const y = wa * triangle.ay + wb * triangle.by + wc * triangle.cy;
+      if (Number.isFinite(y) && (best === null || y > best)) best = y;
+    };
+    for (const triangle of bucket) test(triangle);
+    for (const triangle of large) test(triangle);
+    return best;
+  };
+  return { sample, cellSize, cols, rows, meshCount: meshes.length, vertexCount, triangleCount };
+}
+
 function chairPlacementMatrix(point, tangent, anchors) {
   const attach = new THREE.Vector3(...anchors.attach);
   const front = new THREE.Vector3(...anchors.front);
@@ -230,7 +337,8 @@ export class SkiLiftSystem {
       materials.forEach(material => material?.dispose?.());
     });
     this.root.clear(); this.routeRecords = []; this.chairBatches = [];
-    this.assetRoots.clear(); this.manifest = null; this.loadWarnings = []; this.terrain = null;
+    this.assetRoots.clear(); this.manifest = null; this.loadWarnings = [];
+    this.terrain = null; this.terrainHeightSampler = null;
     if (this.panel) {
       const routes = this.panel.querySelector('[data-role="routes"]');
       routes?.replaceChildren();
@@ -248,6 +356,7 @@ export class SkiLiftSystem {
     this.manifest = cloneJson(manifest);
     this.settings = normalizedSettings(manifest.settings);
     this.terrain = terrain || null;
+    this.terrainHeightSampler = this.terrain ? buildTerrainHeightSampler(this.terrain) : null;
     this.assetRoots = new Map((assets || []).map(asset => [String(asset.id), asset.root]).filter(item => item[1]));
     this.root.visible = this.settings.visible;
     const templates = manifest.templates || {};
@@ -482,32 +591,12 @@ export class SkiLiftSystem {
     const width20 = clamp(corridor.width20Meters ?? fallback.width_20_m, 0.1, 10000, 20);
     const alongStep = clamp(corridor.alongStepMeters ?? fallback.along_step_m, 0.5, 100, 5);
     const acrossStep = clamp(corridor.acrossStepMeters ?? fallback.across_step_m, 0.25, 10, 0.5);
-    const terrainBounds = new THREE.Box3().setFromObject(terrain);
-    if (terrainBounds.isEmpty()) {
+    if (!this.terrainHeightSampler) {
       this.loadWarnings.push((route.name || route.id || 'Lift') +
-        ' has empty terrain bounds; terrain corridors were skipped.');
+        ' has no usable terrain height index; terrain corridors were skipped.');
       return;
     }
-
-    terrain.updateWorldMatrix(true, true);
-    const raycaster = new THREE.Raycaster();
-    const rayOrigin = new THREE.Vector3();
-    const down = new THREE.Vector3(0, -1, 0);
-    const heightCache = new Map();
-    const cacheKey = (x, z) => x.toFixed(4) + ',' + z.toFixed(4);
-    const sampleHeight = (x, z) => {
-      if (x < terrainBounds.min.x || x > terrainBounds.max.x ||
-          z < terrainBounds.min.z || z > terrainBounds.max.z) return null;
-      const key = cacheKey(x, z);
-      if (heightCache.has(key)) return heightCache.get(key);
-      rayOrigin.set(x, terrainBounds.max.y + 100, z);
-      raycaster.set(rayOrigin, down);
-      raycaster.far = terrainBounds.max.y - terrainBounds.min.y + 200;
-      const hit = raycaster.intersectObject(terrain, true)[0];
-      const y = hit && Number.isFinite(hit.point.y) ? hit.point.y : null;
-      heightCache.set(key, y);
-      return y;
-    };
+    const sampleHeight = (x, z) => this.terrainHeightSampler.sample(x, z);
 
     const lowerTerrainY = sampleHeight(start.x, start.z);
     const upperTerrainY = sampleHeight(finish.x, finish.z);
