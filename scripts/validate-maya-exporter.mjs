@@ -205,9 +205,13 @@ assert.ok(skiLifts.includes('baseAnchorLocal.clone().applyMatrix4(sourceMatrix)'
           skiLifts.includes('placement.setPosition(baseWorld)') &&
           skiLifts.includes('scalePreserved: true'),
           'Lift runtime must transform the actual Maya Base anchor and preserve every authored support linear transform');
+const corridorStart = skiLifts.indexOf('  _buildCorridors(record) {');
+const corridorEnd = skiLifts.indexOf('\n  _buildSupports(', corridorStart);
+const corridorSource = corridorStart >= 0 && corridorEnd > corridorStart
+  ? skiLifts.slice(corridorStart, corridorEnd) : '';
 assert.ok(skiLifts.includes('const lowerValues = route.stations?.lower?.controllerWorldMatrixMeters;') &&
           skiLifts.includes('const upperValues = route.stations?.upper?.controllerWorldMatrixMeters;') &&
-          !skiLifts.includes('controllerWorldMatrixMeters ||'),
+          corridorSource && !corridorSource.includes('controllerWorldMatrixMeters ||'),
           'Terrain corridors must use exact Maya controller transforms and never fall back to station geometry roots');
 assert.ok(skiLifts.includes('terrainCorridorSkipReason') &&
           skiLifts.includes('Station geometry transforms are not valid substitutes'),
