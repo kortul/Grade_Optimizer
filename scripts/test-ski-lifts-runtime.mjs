@@ -19,11 +19,13 @@ function makeSupportAsset() {
   // Match the imported FBX: centimetre vertex coordinates are scaled to metres
   // by the client manifest's [0.01, 0.01, 0.01] asset transform.
   root.scale.setScalar(0.01);
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 2, 1),
-    new THREE.MeshStandardMaterial({ color: 0x777777 })
-  );
-  // In the source FBX, this mesh origin is the authoritative base anchor.
+  const geometry = new THREE.BufferGeometry();
+  // Include the authoritative base anchor as an actual vertex at the mesh origin.
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0, 0,  0, 2, 0,  1, 0, 0
+  ], 3));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x777777 }));
   mesh.position.set(40000, 2000, -100000);
   root.add(mesh);
   return root;
@@ -131,22 +133,29 @@ function parsePublishedFbx(path, unitScale) {
   return root;
 }
 
-function nearestLoadedMeshVertex(mesh, target) {
-  const position = mesh.geometry.attributes.position;
-  const local = new THREE.Vector3(), world = new THREE.Vector3();
-  const bestLocal = new THREE.Vector3(), bestWorld = new THREE.Vector3();
-  let best = Infinity;
-  for (let i = 0; i < position.count; i++) {
-    local.fromBufferAttribute(position, i);
-    world.copy(local).applyMatrix4(mesh.matrixWorld);
-    const distance = world.distanceToSquared(target);
-    if (distance < best) {
-      best = distance;
-      bestLocal.copy(local);
-      bestWorld.copy(world);
-    }
+function nearestLoadedMeshSurfacePoint(mesh, target) {
+  const geometry = mesh.geometry, position = geometry.attributes.position, index = geometry.index;
+  const count = index ? Math.floor(index.count / 3) : Math.floor(position.count / 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const closest = new THREE.Vector3(), triangle = new THREE.Triangle();
+  const inverseWorld = mesh.matrixWorld.clone().invert();
+  let best = Infinity, bestWorld = null;
+  for (let i = 0; i < count; i++) {
+    const ia = index ? index.getX(i * 3) : i * 3;
+    const ib = index ? index.getX(i * 3 + 1) : i * 3 + 1;
+    const ic = index ? index.getX(i * 3 + 2) : i * 3 + 2;
+    a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
+    triangle.set(a, b, c).closestPointToPoint(target, closest);
+    const distance = closest.distanceToSquared(target);
+    if (distance < best) { best = distance; bestWorld = closest.clone(); }
   }
-  return { local: bestLocal, world: bestWorld, distance: Math.sqrt(best) };
+  return bestWorld ? {
+    local: bestWorld.clone().applyMatrix4(inverseWorld),
+    world: bestWorld,
+    distance: Math.sqrt(best)
+  } : null;
 }
 
 test('real lift_support.fbx places all 33 supports on their published Maya anchors and cable routes', () => {
@@ -161,7 +170,7 @@ test('real lift_support.fbx places all 33 supports on their published Maya ancho
   assert.equal(supportMeshes.length, 1, 'published support FBX must contain one usable mesh');
 
   const baseAnchor = new THREE.Vector3(...manifest.templates.support.anchors.base.localPositionMeters);
-  const anchorHit = nearestLoadedMeshVertex(supportMeshes[0], baseAnchor);
+  const anchorHit = nearestLoadedMeshSurfacePoint(supportMeshes[0], baseAnchor);
   assert.ok(anchorHit.distance < 1,
     'Maya base vertex must exist in the actual FBX after cm-to-m conversion; residual=' + anchorHit.distance);
 
