@@ -70,7 +70,7 @@ Interactive 3D ski-resort viewer with terrain optimization tools, terrain-follow
 ## Active runtime
 
 - `index.html` loads the current versioned browser entrypoint.
-- Current app: `app.v291.js` (Overview ruler picking covers all visible imported geometry, including Stage 1 Geo; the legacy Maya elevation offset is fully removed from ruler readings, and ruler labels retain fixed 95% opacity).
+- Current app: `app.v292.js` (Overview ruler picking covers all visible imported geometry, including Stage 1 Geo; the legacy Maya +21.21 m elevation offset is removed from ruler and optimizer height labels, and ruler labels retain fixed 95% opacity).
 - Skier physics: `skier-controller.v110.js` resolves swept, height-aware X/Z obstacle collisions and slides along cube edges instead of passing through lift supports. Horizontal mouse look while riding a lift now follows the normal skier left/right direction; vertical pitch is unchanged.
 - Multiplayer: `multiplayer.v19.js` keeps shared ruler labels at the same fixed 95% opacity and displays raw point heights without the legacy Maya offset.
 - Weather: `weather-system.v9.js`; layered procedural clouds, directional horizon scattering, a color-varied star field, snowfall and wind streaks render through the scene weather layers.
