@@ -484,6 +484,7 @@ export class SkiLiftSystem {
     record.supportHeightScaleCount = 0;
     record.supportCenterlineSnapCount = 0;
     record.stationLeadBaseHeightPreservedCount = 0;
+    record.stationLeadScalePreservedCount = 0;
     for (const [kind, items] of [['regular', data.regular || []], ['stationLead', data.stationLead || []]]) {
       for (const item of items) {
         const transform = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
@@ -516,26 +517,13 @@ export class SkiLiftSystem {
         let terrainY = null;
         let heightScale = 1;
         if (isStationLead) {
-          // Keep the Maya-authored base Y (including its deliberate underground
-          // offset), but fit the tower from that exact base height to the cable.
-          // Include any vertical scale already present in the Maya matrix so the
-          // final top lands on the cable without first lifting the base to terrain.
+          // The first towers are deliberately lowered in Maya to control their
+          // exposed height opposite the station entrances. Preserve the authored
+          // base Y and all three scale/rotation axes exactly. Do not ground-snap
+          // or height-fit these supports: the terrain simply hides the buried part.
           record.stationLeadBaseHeightPreservedCount++;
-          if (cablePoint && templateHeight > 0.1 && cablePoint.y > matrix.elements[13]) {
-            const authoredVerticalScale = Math.hypot(
-              matrix.elements[4], matrix.elements[5], matrix.elements[6]
-            );
-            const effectiveTemplateHeight = templateHeight * Math.max(authoredVerticalScale, 1e-6);
-            heightScale = clamp(
-              (cablePoint.y - matrix.elements[13]) / effectiveTemplateHeight,
-              0.1, 3, 1
-            );
-            matrix.elements[4] *= heightScale;
-            matrix.elements[5] *= heightScale;
-            matrix.elements[6] *= heightScale;
-            if (Math.abs(heightScale - 1) > 0.02) record.supportHeightScaleCount++;
-          }
-        } else if (this.terrain) {
+          record.stationLeadScalePreservedCount++;
+else if (this.terrain) {
           terrainY = sampleTerrainHeight(this.terrain, matrix.elements[12], matrix.elements[14]);
           if (Number.isFinite(terrainY)) {
             matrix.elements[13] = terrainY;
@@ -575,6 +563,7 @@ export class SkiLiftSystem {
           cableY: cablePoint?.y ?? null,
           heightScaleY: heightScale,
           verticalBaseHeightPreserved: isStationLead,
+          verticalScalePreserved: isStationLead,
           sourceBaseY: sourceMatrix.elements[13],
           placedBaseY: matrix.elements[13],
           centerlineSnapMeters: cablePoint
@@ -685,6 +674,7 @@ export class SkiLiftSystem {
         supportHeightScaleCount: record.supportHeightScaleCount || 0,
         supportCenterlineSnapCount: record.supportCenterlineSnapCount || 0,
         stationLeadBaseHeightPreservedCount: record.stationLeadBaseHeightPreservedCount || 0,
+        stationLeadScalePreservedCount: record.stationLeadScalePreservedCount || 0,
         supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
         supportOffsetSampleCount: record.supportOffset.sampleCount,
         supportOffsetMaxResidualMeters: record.supportOffset.maxResidual,
