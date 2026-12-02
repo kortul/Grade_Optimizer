@@ -160,6 +160,7 @@ jobs:
           node --input-type=module --check < skier-controller.v107.js
           node --input-type=module --check < skier-controller.v108.js
           node --input-type=module --check < skier-controller.v109.js
+          node --input-type=module --check < skier-controller.v110.js
           node --input-type=module --check < skier-terrain-contact.v4.js
           node --input-type=module --check < skier-view-presentation.v1.js
           node --input-type=module --check < multiplayer.v11.js

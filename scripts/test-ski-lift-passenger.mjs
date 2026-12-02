@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { SkiLiftSystem } from '../ski-lifts.v1.js';
-import { SkierController } from '../skier-controller.v109.js';
+import { SkierController } from '../skier-controller.v110.js';
 
 const identity = new THREE.Matrix4().identity().toArray();
 function placementMatrix(x, y, z) {
@@ -109,6 +109,27 @@ test('station boarding detects both the lower and upper stations within 10 metre
     null,
     'boarding must be rejected outside the 10 metre station radius'
   );
+});
+
+test('lift passenger horizontal mouse yaw follows normal skier camera convention', () => {
+  const controller = Object.create(SkierController.prototype);
+  controller.lookPitch = 0;
+
+  // A rightward mouse movement decreases lookYaw in _onMouseMove.
+  controller.lookYaw = -0.4;
+  const lookingRight = controller._getLiftViewDirection(new THREE.Vector3(0, 0, -1));
+  assert.ok(lookingRight.x > 0.3, 'rightward mouse movement must turn view toward +X');
+  assert.ok(Math.abs(lookingRight.y) < 1e-8, 'horizontal look must not affect vertical angle');
+
+  controller.lookYaw = 0.4;
+  const lookingLeft = controller._getLiftViewDirection(new THREE.Vector3(0, 0, -1));
+  assert.ok(lookingLeft.x < -0.3, 'leftward mouse movement must turn view toward -X');
+  assert.ok(Math.abs(lookingLeft.y) < 1e-8, 'horizontal look must not affect vertical angle');
+
+  controller.lookYaw = 0;
+  controller.lookPitch = 0.2;
+  const lookingUp = controller._getLiftViewDirection(new THREE.Vector3(0, 0, -1));
+  assert.ok(lookingUp.y > 0.15, 'vertical look remains controlled by lookPitch');
 });
 
 test('passenger pose follows the selected chair around the complete cable loop', () => {

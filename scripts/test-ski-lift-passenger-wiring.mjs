@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../app.v288.js', import.meta.url), 'utf8');
-const controller = readFileSync(new URL('../skier-controller.v109.js', import.meta.url), 'utf8');
+const controller = readFileSync(new URL('../skier-controller.v110.js', import.meta.url), 'utf8');
 const lifts = readFileSync(new URL('../ski-lifts.v1.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
@@ -11,6 +11,8 @@ assert.ok(controller.includes("if (e.code === 'KeyE')"));
 assert.ok(controller.includes('this.onLiftInteract()'));
 assert.ok(controller.includes('boardLiftChair(pose, metadata = {})'));
 assert.ok(controller.includes('updateLiftRide(pose)'));
+assert.ok(controller.includes('_getLiftViewDirection(tangent)'));
+assert.ok(controller.includes('.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.lookYaw)'));
 assert.ok(controller.includes('disembarkFromLiftChair(pose = this.liftRide?.lastPose)'));
 assert.ok(controller.includes("spawnType: 'ski-lift-disembark'"));
 assert.ok(controller.includes('setStaticObstacleBoxes(boxes = [])'));
@@ -31,7 +33,7 @@ assert.ok(app.includes('skierController.disembarkFromLiftChair(pose)'));
 assert.ok(app.includes('skierController.updateLiftRide(passengerPose)'));
 assert.ok(app.includes('НА ПОДЪЁМНИКЕ'));
 assert.ok(app.includes('setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes())'));
-assert.ok(html.includes('./app.v288.js?v=323'));
+assert.ok(html.includes('./app.v288.js?v=324'));
 assert.ok(workflow.includes('scripts/test-ski-lift-passenger.mjs'));
 
 console.log('Skier E-key lift boarding, upper/lower station access and passenger disembark wiring passed.');

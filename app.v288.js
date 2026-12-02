@@ -7,7 +7,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { SkierController } from './skier-controller.v109.js?v=109';
+import { SkierController } from './skier-controller.v110.js?v=110';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.v17.js';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
