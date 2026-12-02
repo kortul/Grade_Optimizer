@@ -124,16 +124,6 @@ function sampleRoutePoint(points, targetDistance) {
 }
 
 
-function terrainRayHit(terrainRoot, x, z) {
-  const raycaster = new THREE.Raycaster(
-    new THREE.Vector3(x, 1000, z),
-    new THREE.Vector3(0, -1, 0),
-    0,
-    2000
-  );
-  return raycaster.intersectObject(terrainRoot, true)[0] || null;
-}
-
 function parsePublishedFbx(path, unitScale) {
   const bytes = readFileSync(new URL(path, import.meta.url));
   const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
