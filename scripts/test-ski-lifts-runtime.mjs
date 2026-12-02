@@ -202,7 +202,7 @@ test('all published supports are centred on the cable; only regular towers are t
     assert.equal(record.supportGroundSnapCount, regular.length, record.data.name);
     assert.equal(record.supportGroundMissCount, 0, record.data.name);
     assert.equal(record.supportCenterlineSnapCount, items.length, record.data.name);
-    assert.equal(record.stationLeadTransformPreservedCount, lead.length, record.data.name);
+    assert.equal(record.stationLeadBaseHeightPreservedCount, lead.length, record.data.name);
 
     const instance = new THREE.Matrix4();
     for (let index = 0; index < items.length; index++) {
@@ -301,7 +301,7 @@ test('station-lead supports keep their manually lowered Maya height and vertical
   assert.ok(Math.abs(placed.elements[5] - matrix.elements[5] * expectedHeightScale * 0.01) < 1e-6);
   assert.ok(Math.abs(placed.elements[6] - matrix.elements[6] * expectedHeightScale * 0.01) < 1e-6);
   assert.equal(record.supportGroundSnapCount, 0);
-  assert.equal(record.supportHeightScaleCount, 0);
+  assert.equal(record.supportHeightScaleCount, 1);
   assert.equal(record.stationLeadBaseHeightPreservedCount, 1);
   assert.equal(record.supportCenterlineSnapCount, 1);
   assert.ok(Math.abs(record.supportPlacementDetails[0].heightScaleY - expectedHeightScale) < 1e-6);
