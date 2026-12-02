@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v289.js', import.meta.url), 'utf8');
-const multiplayer = readFileSync(new URL('../multiplayer.v17.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v290.js', import.meta.url), 'utf8');
+const multiplayer = readFileSync(new URL('../multiplayer.v18.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('local and shared ruler labels keep a fixed 95% opacity', () => {
@@ -15,8 +15,11 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
     'the general label slider must not change ruler label opacity');
 
   assert.ok(app.includes('MEASURE_LABEL_OPACITY=0.95'));
+  assert.ok(app.includes('const ELEV_OFF=0;'), 'local ruler elevation datum offset must be zero');
   assert.ok(app.includes('opacity:MEASURE_LABEL_OPACITY'));
   assert.ok(multiplayer.includes('SHARED_MEASUREMENT_LABEL_OPACITY=0.95'));
+  assert.ok(multiplayer.includes('SHARED_MEASUREMENT_ELEVATION_OFFSET=0;'), 'shared ruler elevation datum offset must be zero');
+  assert.ok(multiplayer.includes('point.y+SHARED_MEASUREMENT_ELEVATION_OFFSET'));
   assert.ok(multiplayer.includes('opacity:SHARED_MEASUREMENT_LABEL_OPACITY'));
   assert.ok(app.includes("from './multiplayer.v17.js'"),
     'the active app must load the shared-label opacity fix');
@@ -40,7 +43,7 @@ test('Overview ruler raycasts the complete visible geometry set, including impor
     'only actual mesh-surface hits should create ruler points');
   assert.ok(pointerHandler.includes('const p=hit.point.clone();'),
     'the nearest valid mesh hit must be used instead of the first unfiltered hit');
-  assert.ok(html.includes('./app.v289.js?v=325'),
+  assert.ok(html.includes('./app.v290.js?v=326'),
     'index.html must activate the fixed ruler implementation');
 });
 
