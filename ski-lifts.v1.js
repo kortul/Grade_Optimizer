@@ -29,6 +29,30 @@ function polylineData(points) {
   for (let i = 1; i < vectors.length; i++) cumulative.push(cumulative[i - 1] + vectors[i - 1].distanceTo(vectors[i]));
   return { points: vectors, cumulative, length: cumulative[cumulative.length - 1] || 0 };
 }
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+}
+function estimateSupportFrameOffset(route, cableData) {
+  const offsets = [];
+  for (const item of route.supports?.regular || []) {
+    const distance = Number(item?.distanceMeters);
+    const transform = item?.worldMatrixMeters || item?.transform?.worldMatrixMeters;
+    if (!Number.isFinite(distance) || distance < 0 || distance > cableData.length ||
+        !Array.isArray(transform) || transform.length !== 16) continue;
+    const point = samplePolyline(cableData, distance).position;
+    const matrix = matrixFromMeters(transform);
+    offsets.push({
+      x: point.x - matrix.elements[12],
+      z: point.z - matrix.elements[14]
+    });
+  }
+  if (!offsets.length) return { x: 0, z: 0, sampleCount: 0, maxResidual: 0 };
+  const x = median(offsets.map(value => value.x));
+  const z = median(offsets.map(value => value.z));
+  const maxResidual = Math.max(...offsets.map(value => Math.hypot(value.x - x, value.z - z)));
+  return { x, z, sampleCount: offsets.length, maxResidual };
+}
 function samplePolyline(data, distance) {
   const points = data.points, cumulative = data.cumulative, count = points.length;
   if (count < 2) return { position: new THREE.Vector3(), tangent: new THREE.Vector3(0, 0, 1) };
@@ -118,11 +142,20 @@ export class SkiLiftSystem {
     });
     this.root.clear(); this.routeRecords = []; this.chairBatches = [];
     this.assetRoots.clear(); this.manifest = null; this.loadWarnings = [];
-    if (this.panel) this.panel.hidden = true;
+    if (this.panel) {
+      const routes = this.panel.querySelector('[data-role="routes"]');
+      routes?.replaceChildren();
+      this._syncPanelValues();
+      this._setStatus('Подъёмники ещё не загружены.');
+    }
   }
   load(manifest, { assets = [] } = {}) {
     this.clear();
-    if (!manifest || !Array.isArray(manifest.routes) || !manifest.routes.length) return;
+    if (!manifest || !Array.isArray(manifest.routes) || !manifest.routes.length) {
+      this._syncPanelValues();
+      this._setStatus('В выбранном проекте нет данных подъёмников.');
+      return;
+    }
     this.manifest = cloneJson(manifest);
     this.settings = normalizedSettings(manifest.settings);
     this.assetRoots = new Map((assets || []).map(asset => [String(asset.id), asset.root]).filter(item => item[1]));
@@ -138,7 +171,9 @@ export class SkiLiftSystem {
         data: route, visible: route.visible !== false, cableData: polylineData(route.cable.pointsMeters),
         branchPlacements: [], chairPhase: 0, group: new THREE.Group(),
         cableMesh: null, cableLineWidthPixels: 0, stationPlacements: 0,
-        supportPlacements: 0, supportBatches: []
+        supportPlacements: 0, supportBatches: [],
+        supportOffset: { x: 0, z: 0, sampleCount: 0, maxResidual: 0 },
+        supportPlacementDetails: []
       };
       record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
       record.group.visible = record.visible; this.root.add(record.group); this.routeRecords.push(record);
@@ -148,7 +183,7 @@ export class SkiLiftSystem {
       if (chairRoot) this._buildChairs(record, chairRoot, templates.chair);
     }
     this._renderPanel();
-    if (this.panel) this.panel.hidden = false;
+
     this._setStatus(this._statusText());
   }
   _buildCable(record) {
@@ -279,10 +314,36 @@ export class SkiLiftSystem {
     return result;
   }
   _buildSupports(record, sourceRoot, template) {
-    const data = record.data.supports || {}, placements = [];
-    for (const item of [...(data.regular || []), ...(data.stationLead || [])]) {
-      if (item.transform?.worldMatrixMeters) placements.push(matrixFromMeters(item.transform.worldMatrixMeters));
+    const data = record.data.supports || {};
+    // Maya's regular-support matrices retain their pair-local parent frame.
+    // The cable polyline is in resort world coordinates. Every regular support
+    // has a stationing distance, so recover the shared missing X/Z translation
+    // robustly from the median cable-to-support delta. Preserve Maya's Y height.
+    const offset = estimateSupportFrameOffset(record.data, record.cableData);
+    record.supportOffset = offset;
+    if (offset.sampleCount >= 2 && offset.maxResidual > 15) {
+      this.loadWarnings.push(
+        (record.data.name || record.data.id) + ' support frame correction is inconsistent (' +
+        offset.maxResidual.toFixed(1) + ' m residual).'
+      );
     }
+    const placements = [], details = [];
+    for (const [kind, items] of [['regular', data.regular || []], ['stationLead', data.stationLead || []]]) {
+      for (const item of items) {
+        const transform = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
+        if (!transform) continue;
+        const matrix = matrixFromMeters(transform);
+        matrix.elements[12] += offset.x;
+        matrix.elements[14] += offset.z;
+        placements.push(matrix);
+        details.push({
+          kind,
+          side: item.side || null,
+          distanceMeters: Number.isFinite(Number(item.distanceMeters)) ? Number(item.distanceMeters) : null
+        });
+      }
+    }
+    record.supportPlacementDetails = details;
     record.supportPlacements = placements.length;
     record.supportBatches = this._buildInstancedTemplate(record, sourceRoot, template, placements, 'Support');
   }
@@ -379,6 +440,9 @@ export class SkiLiftSystem {
         cableLengthMeters: record.cableData.length,
         stationPlacements: record.stationPlacements,
         supportPlacements: record.supportPlacements,
+        supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
+        supportOffsetSampleCount: record.supportOffset.sampleCount,
+        supportOffsetMaxResidualMeters: record.supportOffset.maxResidual,
         supportBatches: record.supportBatches?.length || 0,
         chairCount: record.branchPlacements.length,
         chairBatches: record.chairBatches?.length || 0
@@ -395,56 +459,12 @@ export class SkiLiftSystem {
     return this.loadWarnings.length ? summary + ' ' + this.loadWarnings.join(' ') : summary;
   }
   _createPanel() {
-    // Keep the runtime testable in Node without requiring a browser DOM.
+    // The controls are declared in index.html inside Inspector > Ski Lifts.
+    // The Scene Editor tab owns visibility and layout; no floating panel is made.
     if (typeof document === 'undefined') return;
-    if (document.getElementById('skiLiftPanel')) {
-      this.panel = document.getElementById('skiLiftPanel'); this.panelStatus = this.panel.querySelector('[data-role="status"]'); return;
-    }
-    const style = document.createElement('style');
-    style.id = 'skiLiftPanelStyles';
-    style.textContent = `
-      #skiLiftPanel{position:fixed;right:18px;top:90px;z-index:30;width:290px;max-height:calc(100vh - 120px);overflow:auto;background:rgba(14,24,32,.94);color:#edf4f8;border:1px solid rgba(167,198,216,.25);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.3);backdrop-filter:blur(14px);font:12px/1.45 Inter,system-ui,sans-serif;padding:13px}
-      #skiLiftPanel[hidden]{display:none}#skiLiftPanel .lift-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-      #skiLiftPanel .lift-title{font-size:12px;font-weight:800;letter-spacing:.12em;color:#d6e7f2}
-      #skiLiftPanel .lift-chip{font-size:9px;color:#89a9bd;letter-spacing:.1em}
-      #skiLiftPanel .lift-row{display:grid;grid-template-columns:1fr 92px;gap:8px;align-items:center;margin:8px 0}
-      #skiLiftPanel label{color:#aebfca;font-size:11px}
-      #skiLiftPanel input[type=number],#skiLiftPanel select{width:100%;box-sizing:border-box;background:#172a37;color:#f2f7fa;border:1px solid #38505f;border-radius:6px;padding:6px 7px;font:inherit;outline:none}
-      #skiLiftPanel input[type=range]{width:100%;accent-color:#78b8dc}
-      #skiLiftPanel .lift-speed{display:grid;grid-template-columns:1fr 58px;gap:8px;align-items:center}
-      #skiLiftPanel .lift-speed strong{font-size:13px;text-align:right;color:#fff}
-      #skiLiftPanel .lift-section{border-top:1px solid rgba(160,190,210,.15);padding-top:9px;margin-top:9px}
-      #skiLiftPanel .lift-section-title{font-size:9px;color:#7fa5bc;letter-spacing:.12em;font-weight:800;margin-bottom:6px}
-      #skiLiftPanel .lift-routes{display:grid;gap:6px}
-      #skiLiftPanel .lift-routes label{display:flex;align-items:center;gap:7px;color:#d3e1e9}
-      #skiLiftPanel input[type=checkbox]{accent-color:#78b8dc}
-      #skiLiftPanel .lift-foot{font-size:10px;color:#8ea6b5;margin-top:9px;line-height:1.4}
-      @media(max-width:700px){#skiLiftPanel{right:8px;top:auto;bottom:82px;width:min(275px,calc(100vw - 32px));max-height:48vh}}
-    `;
-    document.head.appendChild(style);
-    this.panel = document.createElement('aside'); this.panel.id = 'skiLiftPanel'; this.panel.hidden = true;
-    this.panel.innerHTML = `
-      <div class="lift-head"><span class="lift-title">SKI LIFTS</span><span class="lift-chip">RESORT SYSTEM</span></div>
-      <div class="lift-row"><label for="liftVisible">Показать подъёмники</label><input id="liftVisible" type="checkbox" checked aria-label="Показать подъёмники"></div>
-      <div class="lift-section">
-        <div class="lift-section-title">СКОРОСТЬ КРЕСЕЛ</div>
-        <div class="lift-speed"><input id="liftSpeed" type="range" min="0" max="60" step="0.5" value="18"><strong id="liftSpeedValue">18 км/ч</strong></div>
-      </div>
-      <div class="lift-section">
-        <div class="lift-section-title">РАСПРЕДЕЛЕНИЕ КРЕСЕЛ</div>
-        <div class="lift-row"><label for="liftDistributionMode">Способ</label><select id="liftDistributionMode"><option value="spacing">По интервалу</option><option value="count">По количеству</option></select></div>
-        <div class="lift-row" data-mode="spacing"><label for="liftSpacing">Интервал между креслами, м</label><input id="liftSpacing" type="number" min="3" max="250" step="1" value="45"></div>
-        <div class="lift-row" data-mode="count"><label for="liftCountPerBranch">Кресел на ветвь</label><input id="liftCountPerBranch" type="number" min="1" max="500" step="1" value="24"></div>
-        <div class="lift-row"><label for="liftEndOffset">Отступ от станций, м</label><input id="liftEndOffset" type="number" min="0" max="250" step="1" value="15"></div>
-        <div class="lift-row"><label for="liftPhase">Начальный сдвиг, м</label><input id="liftPhase" type="number" min="0" max="250" step="1" value="0"></div>
-      </div>
-      <div class="lift-section">
-        <div class="lift-section-title">МАРШРУТЫ</div>
-        <div class="lift-routes" data-role="routes"></div>
-      </div>
-      <div class="lift-foot" data-role="status"></div>
-    `;
-    document.body.appendChild(this.panel); this.panelStatus = this.panel.querySelector('[data-role="status"]');
+    this.panel = document.getElementById('skiLiftPanel');
+    if (!this.panel) return;
+    this.panelStatus = this.panel.querySelector('[data-role="status"]');
     this.panel.querySelector('#liftVisible').addEventListener('change', event => this.setSettings({ visible: event.target.checked }));
     this.panel.querySelector('#liftSpeed').addEventListener('input', event => this.setSettings({ speedKmh: Number(event.target.value) }, { persist: false }));
     this.panel.querySelector('#liftSpeed').addEventListener('change', () => this._notifyChange());
@@ -453,6 +473,7 @@ export class SkiLiftSystem {
       const input = this.panel.querySelector('#' + id);
       input.addEventListener('change', () => this.setSettings({ [key]: Number(input.value) }));
     }
+    this._syncPanelValues();
   }
   _renderPanel() {
     if (!this.panel) return;

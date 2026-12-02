@@ -25,7 +25,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v16.js';
-import { SkiLiftSystem } from './ski-lifts.v1.js?v=3';
+import { SkiLiftSystem } from './ski-lifts.v1.js?v=4';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;
@@ -2013,13 +2013,14 @@ function bindSceneLookTabs(){
       render:['RENDER PIPELINE','OUTPUT TRANSFORM & GPU QUALITY'],
       layers:['РЕДАКТОР СЛОЁВ','ОЧЕРЕДЬ 1 · ОЧЕРЕДЬ 2 · СЛОИ АНАЛИЗА'],
       trees:['TREE PLACEMENT AREAS','FOREST DISTRIBUTION · WORLD X/Z'],
-      spawn:['SKIER SPAWN POINTS','10 START SLOTS · POSITION & DIRECTION']
+      spawn:['SKIER SPAWN POINTS','10 START SLOTS · POSITION & DIRECTION'],
+      'ski-lifts':['SKI LIFTS','CHAIRLIFT VISIBILITY · SPEED · CHAIR DISTRIBUTION · ROUTES']
     };
     const copy=labels[name]||['SCENE EDITOR','OBJECTS · MATERIALS · VISUAL SETTINGS'];
     if(title)title.textContent=copy[0];
     if(subtitle)subtitle.textContent=copy[1];
     const resetButton=document.getElementById('sceneLookReset');
-    if(resetButton)resetButton.hidden=name==='general'||name==='materials'||name==='trees'||name==='spawn'||name==='layers';
+    if(resetButton)resetButton.hidden=name==='general'||name==='materials'||name==='trees'||name==='spawn'||name==='layers'||name==='ski-lifts';
     if(name==='trees')updateTreeAreaPanel();
     if(previousTab==='spawn'&&name!=='spawn'&&skierSpawnPlacementStep)cancelSkierSpawnPlacement();
     updateTreeAreaOverlayVisibility();

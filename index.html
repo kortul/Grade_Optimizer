@@ -1387,6 +1387,10 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
           <span class="scene-look-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span>
           <span class="scene-look-tab-label">Слои</span><span class="scene-look-tab-meta">ОЧЕРЕДИ СКЛОНОВ</span>
         </button>
+        <button class="scene-look-tab" id="sceneLookTab-ski-lifts" type="button" role="tab" data-look-tab="ski-lifts" aria-controls="sceneLookPanel-ski-lifts" aria-selected="false" tabindex="-1">
+          <span class="scene-look-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M5 5l4 14M19 5l-4 14M7 14h10M8 19h8"/></svg></span>
+          <span class="scene-look-tab-label">Ski Lifts</span><span class="scene-look-tab-meta">CHAIRLIFTS</span>
+        </button>
       </div>
       <div class="scene-look-panel-heading scene-look-active-heading">
         <div class="scene-look-active-copy"><strong id="sceneLookPanelTitle">LENS &amp; OPTICS</strong><span id="sceneLookPanelSubtitle">LENS CHARACTER · BLOOM · FLARE · DEPTH OF FIELD</span></div>
@@ -1849,6 +1853,30 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
           </details>
         </div>
       </section>
+      <section class="scene-look-panel scene-look-panel--ski-lifts" id="sceneLookPanel-ski-lifts" data-look-panel="ski-lifts" role="tabpanel" aria-labelledby="sceneLookTab-ski-lifts" hidden>
+        <div id="skiLiftPanel" class="ski-lift-settings">
+          <div class="lift-head"><span class="lift-title">SKI LIFTS</span><span class="lift-chip">RESORT SYSTEM</span></div>
+          <div class="lift-row"><label for="liftVisible">Показать подъёмники</label><input id="liftVisible" type="checkbox" checked aria-label="Показать подъёмники"></div>
+          <div class="lift-section">
+            <div class="lift-section-title">СКОРОСТЬ КРЕСЕЛ</div>
+            <div class="lift-speed"><input id="liftSpeed" type="range" min="0" max="60" step="0.5" value="18"><strong id="liftSpeedValue">18 км/ч</strong></div>
+          </div>
+          <div class="lift-section">
+            <div class="lift-section-title">РАСПРЕДЕЛЕНИЕ КРЕСЕЛ</div>
+            <div class="lift-row"><label for="liftDistributionMode">Способ распределения</label><select id="liftDistributionMode"><option value="spacing">По интервалу</option><option value="count">По количеству</option></select></div>
+            <div class="lift-row" data-mode="spacing"><label for="liftSpacing">Интервал между креслами, м</label><input id="liftSpacing" type="number" min="3" max="250" step="1" value="45"></div>
+            <div class="lift-row" data-mode="count"><label for="liftCountPerBranch">Кресел на ветвь</label><input id="liftCountPerBranch" type="number" min="1" max="500" step="1" value="24"></div>
+            <div class="lift-row"><label for="liftEndOffset">Отступ от станций, м</label><input id="liftEndOffset" type="number" min="0" max="250" step="1" value="15"></div>
+            <div class="lift-row"><label for="liftPhase">Начальный сдвиг, м</label><input id="liftPhase" type="number" min="0" max="250" step="1" value="0"></div>
+          </div>
+          <div class="lift-section">
+            <div class="lift-section-title">МАРШРУТЫ</div>
+            <div class="lift-routes" data-role="routes"></div>
+          </div>
+          <div class="lift-foot" data-role="status">Данные подъёмников загружаются вместе с проектом.</div>
+        </div>
+      </section>
+
       
 
       </div>
@@ -2038,7 +2066,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v284.js?v=308"></script>
+<script type="module" src="./app.v284.js?v=309"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2100,7 +2128,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v284.js?v=308"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v284.js?v=309"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">
@@ -2733,4 +2761,24 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 #app.skier-mode #view > .slope-label-renderer{display:none!important}
 </style>
 
+
+<style id="ski-lifts-inspector-tab-styles">
+#sceneEditorPanel #skiLiftPanel{padding:2px 1px;color:#e7f0f6}
+#sceneEditorPanel #skiLiftPanel .lift-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 1px 12px;padding:0 0 10px;border-bottom:1px solid rgba(160,190,210,.15)}
+#sceneEditorPanel #skiLiftPanel .lift-title{font-size:11px;font-weight:850;letter-spacing:.12em;color:#d6e7f2}
+#sceneEditorPanel #skiLiftPanel .lift-chip{font-size:8px;color:#89a9bd;letter-spacing:.1em}
+#sceneEditorPanel #skiLiftPanel .lift-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,38%);gap:9px;align-items:center;margin:9px 0}
+#sceneEditorPanel #skiLiftPanel .lift-row>label{display:flex;align-items:center;min-width:0;margin:0;color:#bdcbd6;font-size:10px;line-height:1.35}
+#sceneEditorPanel #skiLiftPanel input[type=number],#sceneEditorPanel #skiLiftPanel select{width:100%;box-sizing:border-box;background:#172a37;color:#f2f7fa;border:1px solid #38505f;border-radius:6px;padding:7px 8px;font:inherit;font-size:10px;outline:none}
+#sceneEditorPanel #skiLiftPanel input[type=range]{width:100%;accent-color:#78b8dc;margin:4px 0}
+#sceneEditorPanel #skiLiftPanel .lift-speed{display:grid;grid-template-columns:minmax(0,1fr) 62px;gap:9px;align-items:center}
+#sceneEditorPanel #skiLiftPanel .lift-speed strong{font-size:12px;text-align:right;color:#fff;font-variant-numeric:tabular-nums}
+#sceneEditorPanel #skiLiftPanel .lift-section{border-top:1px solid rgba(160,190,210,.15);padding-top:10px;margin-top:11px}
+#sceneEditorPanel #skiLiftPanel .lift-section-title{font-size:9px;color:#7fa5bc;letter-spacing:.12em;font-weight:800;margin-bottom:7px}
+#sceneEditorPanel #skiLiftPanel .lift-routes{display:grid;gap:6px}
+#sceneEditorPanel #skiLiftPanel .lift-routes label{display:flex!important;flex-direction:row;align-items:center;gap:8px;margin:0;padding:8px;border:1px solid rgba(144,183,208,.12);border-radius:7px;background:rgba(255,255,255,.025);color:#d3e1e9;font-size:10px}
+#sceneEditorPanel #skiLiftPanel .lift-routes input,#sceneEditorPanel #skiLiftPanel #liftVisible{width:auto;flex:0 0 auto;accent-color:#78b8dc}
+#sceneEditorPanel #skiLiftPanel .lift-foot{margin-top:11px;padding:9px 10px;border:1px solid rgba(113,162,195,.13);border-radius:8px;background:rgba(78,126,158,.075);color:#91aabc;font-size:9px;line-height:1.5}
+@media(max-width:480px){#sceneEditorPanel #skiLiftPanel .lift-row{grid-template-columns:minmax(0,1fr) minmax(96px,40%);gap:7px}}
+</style>
 </body></html>
