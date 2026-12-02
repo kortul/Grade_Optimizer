@@ -3936,6 +3936,101 @@ measureBtn.addEventListener('click',()=>{
   measureBtn.title=measureMode?'Выключить линейку':'Включить линейку';
   if(!measureMode)clearMeasure();
 });
+
+const screenshotBtn=document.getElementById('screenshotBtn');
+let screenshotToastTimer=0;
+function showScreenshotToast(message,isError=false){
+  let toast=document.getElementById('screenshotStatus');
+  if(!toast){
+    toast=document.createElement('div');
+    toast.id='screenshotStatus';
+    toast.setAttribute('role','status');
+    toast.style.cssText='position:absolute;z-index:9;right:16px;bottom:72px;max-width:min(360px,calc(100% - 32px));padding:9px 12px;border:1px solid rgba(135,190,220,.35);border-radius:8px;background:rgba(20,29,39,.94);color:#eaf4fb;font:12px/1.45 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);pointer-events:none';
+    view.appendChild(toast);
+  }
+  toast.textContent=message;
+  toast.style.borderColor=isError?'rgba(255,130,115,.55)':'rgba(135,190,220,.35)';
+  toast.hidden=false;
+  if(screenshotToastTimer)window.clearTimeout(screenshotToastTimer);
+  screenshotToastTimer=window.setTimeout(()=>{
+    toast.remove();
+    screenshotToastTimer=0;
+  },3200);
+}
+function sceneScreenshotFilename(){
+  return 'Grade-Optimizer-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png';
+}
+async function saveSceneScreenshot(){
+  if(!screenshotBtn)return;
+  const filename=sceneScreenshotFilename();
+  screenshotBtn.disabled=true;
+  screenshotBtn.setAttribute('aria-busy','true');
+  try{
+    // Open the native Save As picker while the click's user activation is live.
+    // Browsers without the File System Access API use a normal PNG download.
+    let pickerRequest=null;
+    if(typeof window.showSaveFilePicker==='function'){
+      try{
+        pickerRequest=window.showSaveFilePicker({
+          suggestedName:filename,
+          types:[{description:'PNG image',accept:{'image/png':['.png']}}]
+        }).then(handle=>({handle}),error=>({error}));
+      }catch(error){
+        pickerRequest=Promise.resolve({error});
+      }
+    }
+
+    // Render one fresh frame through the same post-processing pipeline as the
+    // live viewport, then snapshot the WebGL canvas before the browser presents it.
+    cameraOptics.render(0,weatherSystem.sunGlow,controls.target);
+    const blob=await new Promise((resolve,reject)=>{
+      if(typeof renderer.domElement.toBlob!=='function'){
+        reject(new Error('Браузер не поддерживает сохранение PNG из 3D-сцены.'));
+        return;
+      }
+      renderer.domElement.toBlob(result=>{
+        if(result)resolve(result);
+        else reject(new Error('Не удалось сформировать PNG-файл.'));
+      },'image/png');
+    });
+
+    let savedWithPicker=false;
+    if(pickerRequest){
+      const result=await pickerRequest;
+      if(result.error?.name==='AbortError')return;
+      if(result.handle){
+        try{
+          const writable=await result.handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          savedWithPicker=true;
+        }catch(error){
+          if(error?.name==='AbortError')return;
+          console.warn('[Grade Optimizer] Save picker failed; falling back to browser download.',error);
+        }
+      }
+    }
+    if(!savedWithPicker){
+      const objectUrl=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=objectUrl;
+      link.download=filename;
+      link.style.display='none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);
+    }
+    showScreenshotToast('Скриншот сохранён в PNG.');
+  }catch(error){
+    console.error('[Grade Optimizer] Could not save scene screenshot:',error);
+    showScreenshotToast('Не удалось сохранить скриншот: '+(error?.message||String(error)),true);
+  }finally{
+    screenshotBtn.disabled=false;
+    screenshotBtn.removeAttribute('aria-busy');
+  }
+}
+screenshotBtn?.addEventListener('click',saveSceneScreenshot);
 let measureDown=null;
 renderer.domElement.addEventListener('pointerdown',e=>{measureDown=[e.clientX,e.clientY];});
 renderer.domElement.addEventListener('pointerup',e=>{
