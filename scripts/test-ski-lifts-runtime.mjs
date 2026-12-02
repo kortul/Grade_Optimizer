@@ -199,7 +199,7 @@ test('published app cache-busts the ski-lift runtime module', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(app, /from '\.\/ski-lifts\.v1\.js\?v=\d+'/,
     'active app must cache-bust the independently deployed ski-lift runtime');
-  assert.match(html, /src="\.\/app\.v288\.js\?v=\d+"/,
+  assert.match(html, /src="\.\/app\.v289\.js\?v=\d+"/,
     'index must cache-bust the active app module');
 });
 
