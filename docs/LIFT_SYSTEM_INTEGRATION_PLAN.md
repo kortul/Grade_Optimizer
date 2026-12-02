@@ -1,6 +1,6 @@
 # Grade Optimizer — Ski Lift Integration Plan
 
-Status: **Phase 0 diagnostics confirmed READY on the production Maya scene (Builder 1.5.38). First integration code is committed: Maya Exporter 0.11.0, browser app v284 and ski-lifts.v1.js. The exporter and web runtime are connected in code; actual Maya FBX export and browser matrix / pivot round-trip are still pending.**
+Status: **Phase 0 diagnostics confirmed READY on the production Maya scene (Builder 1.5.38). First integration code is committed: Maya Exporter 0.11.1, browser app v284 and ski-lifts.v1.js. The exporter and web runtime are connected in code; actual Maya FBX export and browser matrix / pivot round-trip are still pending.**
 
 ## Goal
 
@@ -93,15 +93,15 @@ Use the diagnostic's polygon / triangle counts as the baseline, export the curre
 
 ## 4. Export pipeline
 
-Extend the existing Grade Optimizer Maya Exporter (maya/grade_optimizer_exporter.py); do not create a second general-purpose exporter. **Implemented in Exporter 0.10.0**:
+Extend the existing Grade Optimizer Maya Exporter (maya/grade_optimizer_exporter.py); do not create a second general-purpose exporter. **Implemented and size-guarded in Exporter 0.11.1**:
 
 1. The new **05 · SKI LIFTS** section reads the saved GO DIAGNOSTICS JSON and requires a READY report, all three template roots and authoritative `lsbChairInstanceCount` metadata.
 2. It exports reusable `lift_station.fbx`, `lift_support.fbx` and `lift_chair.fbx` models into `clients/<slug>/models/`. Their scene asset entries are marked `templateOnly` and hidden from the normal Web Editor asset list.
 3. It writes one `skiLifts.routes[]` record per station pair: lower / upper world matrices and independent House flags, regular and station-lead support placements, final cable points, exact two-branch distance ranges, chair count at export and saved distribution settings.
 4. The exporter validates that branch ranges and current chair distribution reproduce Maya's authoritative chair counts before it writes anything. The current production report resolves to 26 / 28 / 32 / 28 (114 total).
-5. The three FBX files and client `scene.json` are staged as temporary files and replaced with rollback backups. Existing non-lift assets and manifest records are preserved.
+5. The three FBX files, sidecar JSON files and client `scene.json` index are staged as temporary files and replaced with rollback backups. Existing non-lift assets and manifest records are preserved.
 
-The top-level manifest schema now defines `skiLifts` and the `templateOnly` flag. The exporter reports Git changes but does not Commit / Push automatically. The browser's scene loader reads this block and uses the shared models for station clones and InstancedMesh support / chair batches. For Station, the exporter also records the source root node name and Maya unit scale; the browser resolves that node in the imported FBX hierarchy and computes each placement from its actual loaded matrix, preserving the template's pivot and root scale.
+The top-level manifest schema defines `dataFiles`, `skiLifts` and the `templateOnly` flag. Lift route data is stored in `data/ski-lifts.json`; `scene.json` contains only the `dataFiles` reference. The exporter reports Git changes but does not Commit / Push automatically. The browser's scene loader reads this block and uses the shared models for station clones and InstancedMesh support / chair batches. For Station, the exporter also records the source root node name and Maya unit scale; the browser resolves that node in the imported FBX hierarchy and computes each placement from its actual loaded matrix, preserving the template's pivot and root scale.
 
 Draft data shape (subject to the real diagnostic report):
 
@@ -180,12 +180,12 @@ For repeated chairs and regular supports, use Three.js InstancedMesh with shared
 
 The first exporter pass kept every dataset inline in `scene.json`. That is not a scalable storage layout: the current committed Alpine Resort manifest is already approximately 34.7 MB, dominated by `slopeCurves` and `slopeAnalysis`, before additional lift route data is included.
 
-Exporter 0.11.0 and browser app v284 move these payloads into compact files under `clients/<project>/data/`:
+Exporter 0.11.1 and browser app v284 move these payloads into compact files under `clients/<project>/data/`:
 
 - `slope-curves.json` — shared piste centerlines.
 - `slope-analysis.json` — precomputed fallback analysis.
 - `ski-lifts.json` — lift templates metadata, routes, support transforms and cable points.
 
-The root `scene.json` keeps only a small `dataFiles` index. The browser resolves those references on load and writes sidecars before replacing the index. The Maya exporter stages sidecars and the manifest together with rollback backups. Existing inline manifests remain readable and are migrated the next time the lift exporter runs.
+The root `scene.json` keeps only a small `dataFiles` index. The browser resolves those references on load and writes sidecars before replacing the index. The Maya exporter stages sidecars and the manifest together with rollback backups. Existing inline manifests remain readable and are migrated the next time the lift exporter runs. Maya slope tools load the `slopeCurves` sidecar when browsing or editing curves and write changes back to the sidecar rather than re-expanding the root manifest.
 
-Keep 3D geometry in individual FBX/GLB files under `models/`; do not put geometry arrays or base64 model payloads in `scene.json`. The browser writer limits the main manifest to 10 MiB and each individual data sidecar to 90 MiB.
+Keep 3D geometry in individual FBX/GLB files under `models/`; do not put geometry arrays or base64 model payloads in `scene.json`. Both the browser writer and Maya exporter limit the main manifest to 10 MiB and each individual data sidecar to 90 MiB. The Maya lift export aborts before replacing any files if the root manifest exceeds the limit.
