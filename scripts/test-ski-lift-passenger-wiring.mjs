@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v288.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v289.js', import.meta.url), 'utf8');
 const controller = readFileSync(new URL('../skier-controller.v110.js', import.meta.url), 'utf8');
 const lifts = readFileSync(new URL('../ski-lifts.v1.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -33,7 +33,7 @@ assert.ok(app.includes('skierController.disembarkFromLiftChair(pose)'));
 assert.ok(app.includes('skierController.updateLiftRide(passengerPose)'));
 assert.ok(app.includes('НА ПОДЪЁМНИКЕ'));
 assert.ok(app.includes('setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes())'));
-assert.ok(html.includes('./app.v288.js?v=324'));
+assert.ok(html.includes('./app.v289.js?v=325'));
 assert.ok(workflow.includes('scripts/test-ski-lift-passenger.mjs'));
 
 console.log('Skier E-key lift boarding, upper/lower station access and passenger disembark wiring passed.');
