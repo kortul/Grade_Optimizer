@@ -179,7 +179,7 @@ test('published app cache-busts the ski-lift runtime module', () => {
     'index must cache-bust the active app module');
 });
 
-test('all published supports are centred on the cable; only regular towers are terrain-fitted', () => {
+test('all published supports preserve Maya Base anchors and authored transforms', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
   const terrainItem = JSON.parse(readFileSync(new URL('../assets/real-terrain.json', import.meta.url), 'utf8'));
   const terrainRoot = parsePublishedFbx('../assets/real-terrain.fbx', terrainItem.mayaExport.metersPerUnit);
@@ -230,8 +230,8 @@ test('all published supports are centred on the cable; only regular towers are t
         record.data.name + ' support #' + index + ' actual Base must match the complete Maya root transform and Base anchor');
 
       // Verify the visible geometry's actual lower-footprint centroid, not only
-      // the exported pivot. The published FBX base vertices cluster within 4 mm
-      // of the Base anchor; the placed footprint must remain on the cable axis.
+      // the exported root pivot. The placed footprint must remain centred on
+      // the Base anchor transformed by the complete Maya root matrix.
       const baseVertices = [];
       const position = supportMesh[0].geometry.attributes.position;
       const vertex = new THREE.Vector3();
@@ -247,16 +247,17 @@ test('all published supports are centred on the cable; only regular towers are t
       assert.ok(Math.hypot(footprintCenter.x - expectedBase.x, footprintCenter.z - expectedBase.z) < 0.05,
         record.data.name + ' support #' + index + ' actual base footprint must remain centred on the Maya Base anchor');
 
+      const detail = record.supportPlacementDetails[index];
+      assert.deepEqual(detail.placementMatrixElements.slice(0, 12), detail.sourceMatrixElements.slice(0, 12),
+        record.data.name + ' support #' + index + ' must preserve its complete Maya linear transform');
+
       if (isLead) {
-        const detail = record.supportPlacementDetails[index];
         assert.equal(detail.verticalBaseHeightPreserved, true);
         assert.equal(detail.verticalScalePreserved, true);
         assert.equal(detail.scalePreserved, true);
         assert.equal(detail.heightScaleY, 1);
         assert.ok(base.distanceTo(expectedBase) < 0.05,
           record.data.name + ' station-lead Base must follow the Maya Base anchor, not the root pivot');
-        assert.deepEqual(detail.placementMatrixElements.slice(0, 12), detail.sourceMatrixElements.slice(0, 12),
-          record.data.name + ' station-lead must preserve the complete Maya linear transform');
       } else {
         const ground = terrainRayHit(terrainRoot, base.x, base.z);
         assert.ok(ground, record.data.name + ' regular support #' + index + ' must hit terrain');
