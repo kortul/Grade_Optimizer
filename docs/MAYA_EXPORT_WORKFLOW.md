@@ -17,7 +17,7 @@ For `Slopes_Stage1`, the manifest may currently point to `models/slopes_stage1.g
 
 ## Replacing exported slope centerlines in batches
 
-The **ЭКСПОРТ ЦЕНТРАЛЬНЫХ ЛИНИЙ СКЛОНОВ** panel keeps the single-record replacement action and also provides **ЗАМЕНИТЬ ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ ПО ИМЕНИ**. Select the generated NURBS curve transforms in Maya, or select their parent `Projected_Slope_Curves_GRP`, then run the batch action. The exporter matches each selected curve's unique short name against the existing `slopeCurves.curves` entries in `scene.json`.
+The **ЭКСПОРТ ЦЕНТРАЛЬНЫХ ЛИНИЙ СКЛОНОВ** panel keeps the single-record replacement action and also provides **ЗАМЕНИТЬ ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ ПО ИМЕНИ**. Select the generated NURBS curve transforms in Maya, or select their parent `Projected_Slope_Curves_GRP`, then run the batch action. The exporter matches each selected curve's unique short name against the existing `slopeCurves.curves` entries in `clients/<slug>/data/slope-curves.json`, referenced by `dataFiles` in `scene.json`.
 
 The operation preserves each matched record's stable ID while updating its Maya path, UUID, geometry digest and sampled world-space points. For generated curves under `Projected_Slope_Curves_GRP`, the Outliner queue parent is authoritative: the exporter reads the `Queue_1` / `Queue_2` hierarchy and the generated curve's `pcmQueue` / `pcmGroup` attributes. It writes the queue to `queue` and the category name (for example `Mound 1 Center`) to `outlinerGroup` in `slopeCurves.curves[]`. The exporter tree displays Queue → Outliner group → curve.
 
@@ -38,12 +38,12 @@ The dedicated **05 · SKI LIFTS** section is available in Maya Exporter **0.10.0
 1. In Maya, finish the station pairs, final cable curves and chair generation. Open **GO DIAGNOSTICS** and save a report. Export is blocked unless the report is **READY**, includes all complete pairs, three template roots and authoritative `lsbChairInstanceCount` values.
 2. In Maya Exporter, select the same JSON file. The status line previews route, chair and support counts before export.
 3. Click **ЭКСПОРТИРОВАТЬ ПОДЪЁМНИКИ В GRADE OPTIMIZER**. The exporter writes three reusable FBX templates to `clients/<slug>/models/`: `lift_station.fbx`, `lift_support.fbx`, and `lift_chair.fbx`.
-4. The client `scene.json` receives a `skiLifts` block containing station matrices and per-station House flags, support placements, closed cable samples, exact branch ranges, the saved Maya chair distribution and diagnostic counts. The three model entries are marked `templateOnly`; the web editor does not show them as ordinary editable scene assets.
-5. The three FBX files and `scene.json` are replaced as one recoverable file transaction. Existing non-lift assets and other manifest records are preserved. Review the changed files in GitHub Desktop, then Commit and Push.
+4. The sidecar `clients/<slug>/data/ski-lifts.json` stores station matrices and per-station House flags, support placements, closed cable samples, exact branch ranges, the saved Maya chair distribution and diagnostic counts. The root `scene.json` stores only the `dataFiles.skiLifts` reference. The three model entries are marked `templateOnly`; the web editor does not show them as ordinary editable scene assets.
+5. The three FBX files, generated sidecar JSON files and root `scene.json` index are replaced as one recoverable file transaction. Existing non-lift assets and other manifest records are preserved. Review the changed files in GitHub Desktop, then Commit and Push.
 
 The browser loads the reusable templates once. Chairs and supports are rendered through Three.js `InstancedMesh`; station terminals keep their hierarchy so the lower and upper `House` child can be mirrored independently. The cable is built from the final sampled route.
 
-The browser's **SKI LIFTS** panel has a global chair speed control, **По интервалу / По количеству**, spacing (metres), count **per branch**, end offset, initial phase, master visibility and per-route visibility. Settings are saved in the client `scene.json`. Speed defaults to 18 km/h because Maya's diagnostic report does not define a runtime speed.
+The browser's **SKI LIFTS** panel has a global chair speed control, **По интервалу / По количеству**, spacing (metres), count **per branch**, end offset, initial phase, master visibility and per-route visibility. Lift data and settings are saved in `clients/<slug>/data/ski-lifts.json`; `scene.json` contains the `dataFiles.skiLifts` reference. Speed defaults to 18 km/h because Maya's diagnostic report does not define a runtime speed.
 
 **First-export validation is still required:** inspect one route in the browser before considering the FBX matrix / pivot round-trip accepted. Check station size and position, House side, support alignment, cable continuity and chair orientation / motion. No polygon reduction is applied in this first pass.
 
