@@ -202,18 +202,21 @@ test('all published support bases land on the real terrain and tower tops meet t
       assert.ok(ground, record.data.name + ' support #' + index + ' must hit terrain');
       assert.ok(Math.abs(base.y - ground.point.y) < 0.1,
         record.data.name + ' support #' + index + ' base must sit on terrain; delta=' + (base.y - ground.point.y));
-      if (index < regular.length) {
-        const box = supportMesh[0].geometry.boundingBox;
-        const corners = [];
-        for (const x of [box.min.x, box.max.x])
-          for (const y of [box.min.y, box.max.y])
-            for (const z of [box.min.z, box.max.z])
-              corners.push(new THREE.Vector3(x, y, z).applyMatrix4(instance));
-        const topY = Math.max(...corners.map(point => point.y));
-        const cable = sampleRoutePoint(record.data.cable.pointsMeters, Number(items[index].distanceMeters));
-        assert.ok(Math.abs(topY - cable.y) < 3,
-          record.data.name + ' support #' + index + ' tower top must meet cable height; delta=' + (topY - cable.y));
-      }
+      const item = items[index];
+      const isLead = index >= regular.length;
+      const branchId = String(item.side || '').toUpperCase() === 'UPPER' ? 'upper_to_lower' : 'lower_to_upper';
+      const branch = isLead ? record.data.cable.branchRanges.find(value => value.id === branchId) : null;
+      const cableDistance = Number(item.distanceMeters) + Number(branch?.startDistanceMeters || 0);
+      const box = supportMesh[0].geometry.boundingBox;
+      const corners = [];
+      for (const x of [box.min.x, box.max.x])
+        for (const y of [box.min.y, box.max.y])
+          for (const z of [box.min.z, box.max.z])
+            corners.push(new THREE.Vector3(x, y, z).applyMatrix4(instance));
+      const topY = Math.max(...corners.map(point => point.y));
+      const cable = sampleRoutePoint(record.data.cable.pointsMeters, cableDistance);
+      assert.ok(Math.abs(topY - cable.y) < 3,
+        record.data.name + ' support #' + index + ' tower top must meet cable height; delta=' + (topY - cable.y));
       checked++;
     }
   }
