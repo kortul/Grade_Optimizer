@@ -1058,7 +1058,24 @@ assert.ok(html.includes('id="modeSwitchFeedback"'), 'visible mode-switch feedbac
 assert.ok(entrySource.includes("showModeSwitchFeedback(message)"), 'mode startup failures must be visible on screen');
 assert.ok(entrySource.includes('function resolveSkierTerrain()')&&entrySource.includes('function resolveSkierTerrainForDroneSpawn(position)')&&entrySource.indexOf('const requestedTerrain=mode===\'skier\'')<entrySource.indexOf("if(mode==='skier'&&!requestedTerrain)"), 'skier mode must resolve the correct surface before its early return guard');
 assert.ok(entrySource.includes('function createSkierPhysicsSurface(roots)')&&entrySource.includes('GO_SkierPhysicsTerrainComposite')&&entrySource.includes('if(activeAsset&&hasGeometry(activeAsset.root))')&&entrySource.includes('if(state.baseTerrain&&state.baseTerrain!==state.terrain&&hasGeometry(state.baseTerrain))')&&entrySource.includes('const preferredSlope=state.importedAssets.find('),'skier collision surface must combine the Stage 1 piste with visible active Terrain while excluding hidden replaced terrain');
-assert.ok(entrySource.includes('function applySkierPerformanceProfile()')&&entrySource.includes('cameraOptics.setOptions({enabled:false})')&&entrySource.includes('renderer.shadowMap.enabled=false')&&entrySource.includes('performanceRatio')&&entrySource.includes('FOREST_BILLBOARD_UPDATE_INTERVAL_MS=66')&&entrySource.includes('updateInterval=state.mode===\'skier\'?100:FOREST_BILLBOARD_UPDATE_INTERVAL_MS'),'skier mode must temporarily reduce render cost and throttle forest billboards');
+assert.ok(
+  entrySource.includes('function applySkierPerformanceProfile()') &&
+  entrySource.includes('bloomPassEnabled:cameraOptics.bloomPass.enabled') &&
+  entrySource.includes('bokehPassEnabled:cameraOptics.bokehPass.enabled') &&
+  entrySource.includes('lensPassEnabled:cameraOptics.lensPass.enabled') &&
+  entrySource.includes('cameraOptics.bloomPass.enabled=false') &&
+  entrySource.includes('cameraOptics.bokehPass.enabled=false') &&
+  entrySource.includes('cameraOptics.lensPass.enabled=skierPerformanceRestore.lensPassEnabled') &&
+  entrySource.includes('cameraOptics.bloomPass.enabled=skierPerformanceRestore.bloomPassEnabled') &&
+  entrySource.includes('cameraOptics.bokehPass.enabled=skierPerformanceRestore.bokehPassEnabled') &&
+  entrySource.includes('cameraOptics.lensPass.enabled=skierPerformanceRestore.lensPassEnabled') &&
+  !entrySource.includes('cameraOptics.setOptions({enabled:false})') &&
+  entrySource.includes('renderer.shadowMap.enabled=false') &&
+  entrySource.includes('performanceRatio') &&
+  entrySource.includes('FOREST_BILLBOARD_UPDATE_INTERVAL_MS=66') &&
+  entrySource.includes("updateInterval=state.mode==='skier'?100:FOREST_BILLBOARD_UPDATE_INTERVAL_MS"),
+  'skier mode must retain the camera lens/color pass while bypassing Bloom/DOF, restore all pass states, and preserve render-cost safeguards'
+);
 assert.ok(entrySource.includes("sceneLoadingEl.getClientRects().length>0"), 'loading-state detection must use rendered visibility');
 
 assert.ok(skierSource.includes("if (e.code === 'KeyC')"), 'C key third-person camera toggle missing');
