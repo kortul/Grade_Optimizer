@@ -67,6 +67,6 @@ assert.doesNotMatch(weather.slice(cloudStart,volumeStart),/applyWeather\(|this\.
 const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
 assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
-assert.match(html, /app\.v284\.js\?v=310/);
+assert.match(html, /app\.v284\.js\?v=311/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
 console.log('Optimizer near-black sky without atmospheric haze, fixed 100% normal / 250% optimizer sun and temporary weather overrides passed.');
