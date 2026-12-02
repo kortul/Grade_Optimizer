@@ -106,7 +106,7 @@ jobs:
           node --input-type=module --check < app.v263.js
           node --input-type=module --check < app.v264.js
           node --input-type=module --check < app.v265.js
-          # Active-module checks and browser smoke tests must track the v292 entrypoint and its cache-busted URL.
+          # Active-module checks and browser smoke tests must track the v293 entrypoint and its cache-busted URL.
           node --input-type=module --check < app.v266.js
           node --input-type=module --check < app.v267.js
           node --input-type=module --check < app.v268.js
@@ -129,6 +129,7 @@ jobs:
           node --input-type=module --check < app.v290.js
           node --input-type=module --check < app.v291.js
           node --input-type=module --check < app.v292.js
+          node --input-type=module --check < app.v293.js
           node --input-type=module --check < multiplayer.v17.js
           node --input-type=module --check < multiplayer.v18.js
           node --input-type=module --check < multiplayer.v19.js
@@ -164,6 +165,7 @@ jobs:
           node --input-type=module --check < weather-system.v14.js
           node --input-type=module --check < camera-optics.v3.js
           node --input-type=module --check < slope-label-index.v1.js
+          node --input-type=module --check < slope-difficulty.v1.js
           node --input-type=module --check < skier-controller.v107.js
           node --input-type=module --check < skier-controller.v108.js
           node --input-type=module --check < skier-controller.v109.js
@@ -193,6 +195,8 @@ jobs:
         run: node --test scripts/test-scene-screenshot.mjs
       - name: Test Overview ruler opacity and imported Stage 1 picking
         run: node --test scripts/test-overview-measurement.mjs
+      - name: Test unified ski-slope difficulty thresholds and route colors
+        run: node --test scripts/test-slope-difficulty.mjs
       - name: Test optimizer presentation visibility overrides
         run: node --test scripts/test-optimizer-presentation-mode.mjs
       - name: Test ski-lift passenger boarding and disembarking
