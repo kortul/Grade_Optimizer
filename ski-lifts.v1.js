@@ -145,7 +145,9 @@ export class SkiLiftSystem {
       if (!Array.isArray(route.cable?.pointsMeters) || route.cable.pointsMeters.length < 2) continue;
       const record = {
         data: route, visible: route.visible !== false, cableData: polylineData(route.cable.pointsMeters),
-        branchPlacements: [], chairPhase: 0, group: new THREE.Group()
+        branchPlacements: [], chairPhase: 0, group: new THREE.Group(),
+        cableMesh: null, cableRadiusMeters: 0, stationPlacements: 0,
+        supportPlacements: 0, supportBatches: []
       };
       record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
       record.group.visible = record.visible; this.root.add(record.group); this.routeRecords.push(record);
@@ -162,11 +164,24 @@ export class SkiLiftSystem {
     const pts = record.cableData.points;
     if (pts.length < 2) return;
     const curve = new LiftPolylineCurve(pts);
-    const geometry = new THREE.TubeGeometry(curve, Math.max(256, Math.min(6000, pts.length)), 0.022, 6, false);
-    const material = new THREE.MeshStandardMaterial({ color: 0x252b30, metalness: 0.65, roughness: 0.42 });
+    // Keep the cable legible in the wide resort overview as well as close-up.
+    // 35 mm radius is intentionally slightly exaggerated for this kilometre-scale scene.
+    const radiusMeters = 0.035;
+    const geometry = new THREE.TubeGeometry(
+      curve, Math.max(512, Math.min(6000, pts.length)), radiusMeters, 8, false
+    );
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x87939a, metalness: 0.68, roughness: 0.3,
+      emissive: 0x293238, emissiveIntensity: 0.32
+    });
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = 'Lift_Cable'; mesh.castShadow = false; mesh.receiveShadow = false;
+    mesh.name = 'Lift_Cable_' + (record.data.name || record.data.id);
+    mesh.castShadow = false; mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
     mesh.userData.skiLiftOwned = true;
+    mesh.userData.radiusMeters = radiusMeters;
+    record.cableMesh = mesh;
+    record.cableRadiusMeters = radiusMeters;
     record.group.add(mesh);
   }
   _findTemplateRoot(sourceRoot, template) {
@@ -210,6 +225,7 @@ export class SkiLiftSystem {
       wrapper.name = 'Lift_' + side.toUpperCase() + '_Placement';
       wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(placement); wrapper.add(clone);
       record.group.add(wrapper);
+      record.stationPlacements++;
       const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
       clone.traverse(node => {
         if (String(node.name || '').split(':').pop().toLowerCase() === 'house') {
@@ -224,13 +240,40 @@ export class SkiLiftSystem {
     if (!placements.length) return [];
     sourceRoot.updateWorldMatrix(true, true);
     const inverseTemplate = matrixFromMeters(template?.transform?.worldMatrixMeters).invert();
+    // Placement transforms target the support base, not the FBX geometry origin.
+    // Convert the exported root-local base anchor (metres) back to the template
+    // origin before applying each Maya world placement.
+    const baseAnchor = template?.anchors?.base?.localPositionMeters;
+    const hasBaseAnchor = Array.isArray(baseAnchor) && baseAnchor.length === 3 &&
+      baseAnchor.every(value => Number.isFinite(Number(value)));
+    const anchorToOrigin = new THREE.Matrix4();
+    if (hasBaseAnchor) {
+      anchorToOrigin.makeTranslation(
+        -Number(baseAnchor[0]), -Number(baseAnchor[1]), -Number(baseAnchor[2])
+      );
+    } else {
+      this.loadWarnings.push(
+        label + ' template has no valid base anchor; placements use the template origin.'
+      );
+    }
     const result = [];
-    for (const sourceMesh of meshNodes(sourceRoot)) {
+    const templates = meshNodes(sourceRoot);
+    if (!templates.length) {
+      this.loadWarnings.push(label + ' template contains no mesh geometry.');
+      return result;
+    }
+    for (const sourceMesh of templates) {
       const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, placements.length);
       batch.name = 'Lift_' + label; batch.castShadow = true; batch.receiveShadow = true;
       const meshWorldAtTemplate = sourceMesh.matrixWorld.clone();
       for (let i = 0; i < placements.length; i++) {
-        batch.setMatrixAt(i, placements[i].clone().multiply(inverseTemplate).multiply(meshWorldAtTemplate));
+        batch.setMatrixAt(
+          i,
+          placements[i].clone()
+            .multiply(anchorToOrigin)
+            .multiply(inverseTemplate)
+            .multiply(meshWorldAtTemplate)
+        );
       }
       batch.instanceMatrix.needsUpdate = true; record.group.add(batch); result.push(batch);
     }
@@ -241,7 +284,8 @@ export class SkiLiftSystem {
     for (const item of [...(data.regular || []), ...(data.stationLead || [])]) {
       if (item.transform?.worldMatrixMeters) placements.push(matrixFromMeters(item.transform.worldMatrixMeters));
     }
-    this._buildInstancedTemplate(record, sourceRoot, template, placements, 'Support');
+    record.supportPlacements = placements.length;
+    record.supportBatches = this._buildInstancedTemplate(record, sourceRoot, template, placements, 'Support');
   }
   _buildChairs(record, sourceRoot, template) {
     const anchors = template?.anchors || {};
@@ -330,7 +374,14 @@ export class SkiLiftSystem {
       warnings: [...this.loadWarnings],
       routes: this.routeRecords.map(record => ({
         id: record.data.id, name: record.data.name, visible: record.visible,
-        cableLengthMeters: record.cableData.length, chairCount: record.branchPlacements.length,
+        cableVisible: !!record.cableMesh,
+        cablePointCount: record.cableData.points.length,
+        cableRadiusMeters: record.cableRadiusMeters,
+        cableLengthMeters: record.cableData.length,
+        stationPlacements: record.stationPlacements,
+        supportPlacements: record.supportPlacements,
+        supportBatches: record.supportBatches?.length || 0,
+        chairCount: record.branchPlacements.length,
         chairBatches: record.chairBatches?.length || 0
       }))
     };
@@ -345,6 +396,8 @@ export class SkiLiftSystem {
     return this.loadWarnings.length ? summary + ' ' + this.loadWarnings.join(' ') : summary;
   }
   _createPanel() {
+    // Keep the runtime testable in Node without requiring a browser DOM.
+    if (typeof document === 'undefined') return;
     if (document.getElementById('skiLiftPanel')) {
       this.panel = document.getElementById('skiLiftPanel'); this.panelStatus = this.panel.querySelector('[data-role="status"]'); return;
     }

@@ -13,6 +13,16 @@ import {
 const projectId = 'alpine-resort';
 const manifestPath = 'clients/' + projectId + '/scene.json';
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+const slopeCurvesFile = manifest.dataFiles?.slopeCurves;
+const slopeCurvesManifest = manifest.slopeCurves || (
+  typeof slopeCurvesFile === 'string'
+    ? JSON.parse(readFileSync('clients/' + projectId + '/' + slopeCurvesFile.replace(/^[/\\]+/, ''), 'utf8'))
+    : null
+);
+const slopeCurves = Array.isArray(slopeCurvesManifest?.curves) ? slopeCurvesManifest.curves : [];
+if (!slopeCurves.length) {
+  throw new Error('No piste centerlines were found in scene.json or its slope-curves sidecar.');
+}
 const sidecarPath = 'clients/' + projectId + '/slope-optimization.json';
 const existingSidecar = JSON.parse(readFileSync(sidecarPath, 'utf8'));
 const stageOne = (manifest.assets || []).find(item => item.id === 'slopes_stage1' ||
@@ -145,7 +155,7 @@ function pisteIdentity(curve) {
 }
 
 function centerlineFor(target) {
-  const curves = Array.isArray(manifest.slopeCurves?.curves) ? manifest.slopeCurves.curves : [];
+  const curves = slopeCurves;
   const matches = curves.filter(curve =>
     Array.isArray(curve?.points) && curve.points.length >= 2 && pisteIdentity(curve) === target
   );
@@ -224,7 +234,7 @@ if (!surfaceData) throw new Error('Stage1 triangle spatial index could not be bu
 console.log('[Precompute] Surface index:', JSON.stringify(surfaceData.stats));
 
 const ownershipIndex = buildPisteCenterlineOwnershipIndex(
-  manifest.slopeCurves?.curves || [], { cellSize: 20, segmentSpacing: 3 }
+  slopeCurves, { cellSize: 20, segmentSpacing: 3 }
 );
 console.log('[Precompute] Piste centreline ownership index:', JSON.stringify({
   segmentCount: ownershipIndex.segmentCount,
@@ -233,12 +243,12 @@ console.log('[Precompute] Piste centreline ownership index:', JSON.stringify({
 
 const outputRecords = [];
 const summaries = [];
-const targetSlopes = [...new Set((manifest.slopeCurves?.curves || [])
+const targetSlopes = [...new Set((slopeCurves)
   .map(pisteIdentity)
   .filter(value => /^G\d+$/.test(value)))].sort((a, b) =>
     a.localeCompare(b, undefined, { numeric: true })
   );
-if (!targetSlopes.length) throw new Error('No G centerlines were found in scene.json.');
+if (!targetSlopes.length) throw new Error('No G centerlines were found in scene.json or data/slope-curves.json.');
 for (const target of targetSlopes) {
   const curve = centerlineFor(target);
   const previous = existingRecord(curve);
