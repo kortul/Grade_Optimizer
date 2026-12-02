@@ -275,7 +275,7 @@ test('all published supports preserve Maya Base anchors and authored transforms'
   assert.equal(checked, 33);
 });
 
-test('station-lead supports stay buried while preserving their complete Maya-authored shape', () => {
+test('station-lead supports align their Maya Base without deforming the original shape', () => {
   const supportRoot = makeSupportAsset(2000);
   const matrix = new THREE.Matrix4().compose(
     new THREE.Vector3(100, -12, 88),
