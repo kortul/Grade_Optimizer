@@ -324,7 +324,10 @@ assert.ok(mayaExporterSource.includes('ПРОВЕРКА GIT:')&&mayaExporterSour
 pass('Maya exporter verifies local Git root and reports exact post-export file status');
 assert.ok(entrySource.includes("const FORCE_REMOTE_PROJECT=WORKSPACE_QUERY.get('remote')==='1'"), 'project URL must support loading the published GitHub manifest without a stale browser draft');
 assert.ok(entrySource.includes('if(!FORCE_REMOTE_PROJECT)') && entrySource.includes('Локальный черновик браузера оставлен без изменений.'), 'forced GitHub load must preserve unsynced browser backup');
-assert.ok(entrySource.includes('const geometryBounds=new THREE.Box3().setFromObject(root)') && entrySource.includes('if(!visibleMeshCount)'), 'FBX loader must validate actual nonempty and visible geometry');
+assert.ok(entrySource.includes('const geometryBounds=new THREE.Box3().setFromObject(root)')&&
+  entrySource.includes('if(!meshCount||!vertexCount||geometryBounds.isEmpty())')&&
+  entrySource.includes('if(!visibleMeshCount&&!meta.templateOnly)'),
+  'FBX loader must validate actual nonempty geometry and reject hidden surfaces on visible assets while allowing template-only models');
 pass('published project bypass and imported FBX geometry diagnostics are present');
 const weatherSource = read('weather-system.v17.js').toString('utf8');
 assert.ok(weatherSource.includes("this.cameraWeatherRig = new THREE.Group()"), 'weather camera-follow scene root missing');
