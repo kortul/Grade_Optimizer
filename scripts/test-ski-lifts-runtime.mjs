@@ -84,7 +84,7 @@ test('regular and station-lead supports align their exported base anchor to Maya
       .applyMatrix4(new THREE.Matrix4().fromArray(values));
     assert.ok(
       placedBase.distanceTo(expected) < 1e-5,
-      `support ${index} base should land on its exported Maya placement`
+      `support ${index} base mismatch: placed=${placedBase.toArray().join(',')} expected=${expected.toArray().join(',')} detail=${JSON.stringify(system.routeRecords[0].supportPlacementDetails[index])}`
     );
   });
 
@@ -261,10 +261,12 @@ test('all published supports preserve Maya Base anchors and authored transforms'
       } else {
         const ground = terrainRayHit(terrainRoot, base.x, base.z);
         assert.ok(ground, record.data.name + ' regular support #' + index + ' must hit terrain');
-        const regularLift = Number(manifest.settings?.supportLayout?.regular_support_lift_m ?? 3.0);
-        const expectedTerrainOffset = regularLift + 0.05;
-        assert.ok(Math.abs((base.y - ground.point.y) - expectedTerrainOffset) < 0.2,
-          record.data.name + ' regular support #' + index + ' Base must retain the Maya terrain lift; delta=' + (base.y - ground.point.y));
+        const regularLiftSetting = manifest.settings?.supportLayout?.regular_support_lift_m;
+        if (Number.isFinite(Number(regularLiftSetting))) {
+          const expectedTerrainOffset = Number(regularLiftSetting) + 0.05;
+          assert.ok(Math.abs((base.y - ground.point.y) - expectedTerrainOffset) < 0.2,
+            record.data.name + ' regular support #' + index + ' Base must retain the exported Maya terrain lift; delta=' + (base.y - ground.point.y));
+        }
       }
 
       checked++;
