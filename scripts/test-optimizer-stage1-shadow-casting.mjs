@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v287.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v288.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('Stage 1 mesh casters are temporarily disabled only while optimization is open', () => {

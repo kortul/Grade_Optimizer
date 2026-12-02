@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { SkiLiftSystem } from '../ski-lifts.v1.js';
-import { SkierController } from '../skier-controller.v108.js';
+import { SkierController } from '../skier-controller.v109.js';
 
 const identity = new THREE.Matrix4().identity().toArray();
 function placementMatrix(x, y, z) {
@@ -86,6 +86,11 @@ test('station boarding detects both the lower and upper stations within 10 metre
   assert.ok(lower.stationDistanceMeters <= 10);
   assert.ok(lower.chairDistanceMeters < 70);
   assert.ok(Number.isInteger(lower.chairIndex));
+  assert.equal(lower.stationAnchorKind, 'controller');
+  const lowerAtVisibleModel = system.findStationBoardingCandidate(new THREE.Vector3(42, 0, 1), { stationRadiusMeters: 10 });
+  assert.ok(lowerAtVisibleModel, 'visible lower-station model pivot must also allow boarding');
+  assert.equal(lowerAtVisibleModel.stationSide, 'lower');
+  assert.equal(lowerAtVisibleModel.stationAnchorKind, 'stationRoot');
 
   const upper = system.findStationBoardingCandidate(new THREE.Vector3(101, 0, 2), {
     stationRadiusMeters: 10
@@ -93,6 +98,11 @@ test('station boarding detects both the lower and upper stations within 10 metre
   assert.ok(upper, 'upper station should offer a chair too');
   assert.equal(upper.stationSide, 'upper');
   assert.equal(upper.routeId, 'loop-lift');
+  assert.equal(upper.stationAnchorKind, 'controller');
+  const upperAtVisibleModel = system.findStationBoardingCandidate(new THREE.Vector3(142, 0, 2), { stationRadiusMeters: 10 });
+  assert.ok(upperAtVisibleModel, 'visible upper-station model pivot must also allow boarding');
+  assert.equal(upperAtVisibleModel.stationSide, 'upper');
+  assert.equal(upperAtVisibleModel.stationAnchorKind, 'stationRoot');
 
   assert.equal(
     system.findStationBoardingCandidate(new THREE.Vector3(0, 0, 10.1), { stationRadiusMeters: 10 }),
@@ -168,10 +178,12 @@ test('lift supports expose invisible 3 m cubes at their Base anchors', () => {
   }, { assets: [{ id: 'lift_support', root: supportRoot }] });
   const boxes = system.getSupportCollisionBoxes();
   assert.equal(boxes.length, 2);
-  assert.deepEqual(boxes[0].center, [12, 4.5, 24]);
+  assert.deepEqual(boxes[0].center, [12, 3, 24]);
   assert.equal(boxes[0].sizeMeters, 3);
   assert.equal(boxes[0].minX, 10.5);
   assert.equal(boxes[0].maxZ, 25.5);
+  assert.equal(boxes[0].minY, 1.5);
+  assert.equal(boxes[0].maxY, 4.5);
   system.setRouteVisible('support-route', false);
   assert.equal(system.getSupportCollisionBoxes().length, 0);
 });
@@ -180,7 +192,9 @@ test('skier stops at support cubes and can slide along their edges', () => {
   const controller = Object.create(SkierController.prototype);
   controller.position = new THREE.Vector3(0, 0, 0);
   controller.obstacleCollisionRadius = 0.6;
-  controller.setStaticObstacleBoxes([{ minX: 2, maxX: 4, minZ: -1.5, maxZ: 1.5 }]);
+  controller.setStaticObstacleBoxes([{
+    minX: 2, maxX: 4, minZ: -1.5, maxZ: 1.5, minY: -1.5, maxY: 1.5
+  }]);
   const straight = controller._resolveObstacleMotion(6, 0);
   assert.equal(straight.x, 0, 'swept movement must not pass through the support cube');
   assert.equal(straight.blockedX, true);
@@ -189,4 +203,8 @@ test('skier stops at support cubes and can slide along their edges', () => {
   assert.equal(diagonal.z, 4, 'the free axis should slide along the cube');
   assert.equal(diagonal.blockedX, true);
   assert.equal(diagonal.blockedZ, false);
+  controller.position.y = 8;
+  const aboveCube = controller._resolveObstacleMotion(6, 0);
+  assert.equal(aboveCube.x, 6, 'a skier above the cube must not collide with its X/Z footprint');
+  assert.equal(aboveCube.blockedX, false);
 });

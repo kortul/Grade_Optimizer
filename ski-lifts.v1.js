@@ -794,8 +794,8 @@ export class SkiLiftSystem {
       return {
         minX: x - halfCube, maxX: x + halfCube,
         minZ: z - halfCube, maxZ: z + halfCube,
-        minY: y, maxY: y + cubeSizeMeters,
-        center: [x, y + halfCube, z],
+        minY: y - halfCube, maxY: y + halfCube,
+        center: [x, y, z],
         sizeMeters: cubeSizeMeters,
         routeId: String(record.data.id),
         supportKind: detail.kind
@@ -898,41 +898,55 @@ export class SkiLiftSystem {
           !record.chairAnchors || !record.branchPlacements.length) continue;
       for (const side of ['lower', 'upper']) {
         const station = record.data.stations?.[side] || {};
-        // The station root / house pivot may sit far from the cable terminal.
-        // Use the exported controller transform and ignore its locator elevation.
-        const values = station.controllerWorldMatrixMeters || station.worldMatrixMeters;
-        if (!Array.isArray(values) || values.length !== 16 ||
-            !values.every(value => Number.isFinite(Number(value)))) continue;
-        const stationPosition = new THREE.Vector3(
-          Number(values[12]), Number(values[13]), Number(values[14])
-        );
-        const skierDistanceMeters = Math.hypot(
-          worldPosition.x - stationPosition.x,
-          worldPosition.z - stationPosition.z
-        );
-        if (skierDistanceMeters > stationRadiusMeters) continue;
-        let nearestChair = null;
-        for (let chairIndex = 0; chairIndex < record.branchPlacements.length; chairIndex++) {
-          const pose = this.getPassengerPose({
-            routeId: record.data.id, chairIndex, stationSide: side
-          });
-          if (!pose) continue;
-          const chairDistanceMeters = pose.cablePosition.distanceTo(stationPosition);
-          if (chairDistanceMeters > maxChairDistanceMeters) continue;
-          if (!nearestChair || chairDistanceMeters < nearestChair.chairDistanceMeters) {
-            nearestChair = { chairIndex, chairDistanceMeters };
+        const anchorSources = [
+          ['controller', station.controllerWorldMatrixMeters],
+          ['house', station.houseWorldMatrixMeters],
+          ['stationRoot', station.worldMatrixMeters]
+        ];
+        const anchors = [];
+        for (const [kind, values] of anchorSources) {
+          if (!Array.isArray(values) || values.length !== 16 ||
+              !values.every(value => Number.isFinite(Number(value)))) continue;
+          const position = new THREE.Vector3(Number(values[12]), Number(values[13]), Number(values[14]));
+          if (anchors.some(anchor => anchor.position.distanceToSquared(position) < 0.01)) continue;
+          anchors.push({ kind, position });
+        }
+        let bestAnchorCandidate = null;
+        for (const anchor of anchors) {
+          const stationDistanceMeters = Math.hypot(
+            worldPosition.x - anchor.position.x, worldPosition.z - anchor.position.z
+          );
+          if (stationDistanceMeters > stationRadiusMeters) continue;
+          let nearestChair = null;
+          for (let chairIndex = 0; chairIndex < record.branchPlacements.length; chairIndex++) {
+            const pose = this.getPassengerPose({
+              routeId: record.data.id, chairIndex, stationSide: side
+            });
+            if (!pose) continue;
+            const chairDistanceMeters = pose.cablePosition.distanceTo(anchor.position);
+            if (chairDistanceMeters > maxChairDistanceMeters) continue;
+            if (!nearestChair || chairDistanceMeters < nearestChair.chairDistanceMeters) {
+              nearestChair = { chairIndex, chairDistanceMeters };
+            }
+          }
+          if (!nearestChair) continue;
+          if (!bestAnchorCandidate ||
+              stationDistanceMeters < bestAnchorCandidate.stationDistanceMeters ||
+              (stationDistanceMeters === bestAnchorCandidate.stationDistanceMeters &&
+               nearestChair.chairDistanceMeters < bestAnchorCandidate.chairDistanceMeters)) {
+            bestAnchorCandidate = {
+              routeId: String(record.data.id),
+              routeName: record.data.name || record.data.id,
+              stationSide: side,
+              stationAnchorKind: anchor.kind,
+              stationAnchorPositionMeters: anchor.position.toArray(),
+              stationDistanceMeters,
+              chairDistanceMeters: nearestChair.chairDistanceMeters,
+              chairIndex: nearestChair.chairIndex
+            };
           }
         }
-        if (nearestChair) {
-          candidates.push({
-            routeId: String(record.data.id),
-            routeName: record.data.name || record.data.id,
-            stationSide: side,
-            stationDistanceMeters: skierDistanceMeters,
-            chairDistanceMeters: nearestChair.chairDistanceMeters,
-            chairIndex: nearestChair.chairIndex
-          });
-        }
+        if (bestAnchorCandidate) candidates.push(bestAnchorCandidate);
       }
     }
     candidates.sort((a, b) =>

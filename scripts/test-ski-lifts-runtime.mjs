@@ -195,11 +195,11 @@ function terrainRayHit(terrainRoot, x, z) {
 }
 
 test('published app cache-busts the ski-lift runtime module', () => {
-  const app = readFileSync(new URL('../app.v287.js', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../app.v288.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(app, /from '\.\/ski-lifts\.v1\.js\?v=\d+'/,
     'active app must cache-bust the independently deployed ski-lift runtime');
-  assert.match(html, /src="\.\/app\.v286\.js\?v=\d+"/,
+  assert.match(html, /src="\.\/app\.v288\.js\?v=\d+"/,
     'index must cache-bust the active app module');
 });
 
