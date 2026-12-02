@@ -177,6 +177,8 @@ jobs:
           node --input-type=module --check < multiplayer.v13.js
           node --input-type=module --check < server/src/protocol.v2.js
           node --input-type=module --check < server/src/worker.js
+      - name: Test scene screenshot button and PNG save flow
+        run: node --test scripts/test-scene-screenshot.mjs
       - name: Test optimizer presentation visibility overrides
         run: node --test scripts/test-optimizer-presentation-mode.mjs
       - name: Test ski-lift support anchors, cable geometry and runtime diagnostics

@@ -31,6 +31,10 @@ details summary{cursor:pointer;font-size:13px;color:#9ab;text-transform:uppercas
 #legend .ctl{pointer-events:auto;display:flex;align-items:center;gap:8px;margin-top:8px}
 #homeBtn{position:absolute;top:12px;left:12px;width:38px;height:38px;padding:0;border:0;border-radius:8px;background:rgba(46,163,106,.9);color:#fff;font-size:20px;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center}
 #measureBtn{position:absolute;bottom:16px;right:16px;width:46px;height:46px;padding:0;border:0;border-radius:8px;background:rgba(58,58,68,.92);color:#fff;font-size:22px;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center}
+#screenshotBtn{position:absolute;bottom:16px;right:70px;width:46px;height:46px;margin:0;padding:0;border:0;border-radius:8px;background:rgba(58,58,68,.92);color:#fff;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center}
+#screenshotBtn svg{display:block;width:24px;height:24px}
+#screenshotBtn:hover{background:rgba(74,86,102,.98)}
+#screenshotBtn:disabled{opacity:.55;cursor:progress}
 #measureBtn.active{background:rgba(240,180,30,.95)}
 #modeSwitchFeedback[hidden]{display:none!important}
 #sceneBar{position:absolute;top:12px;left:60px;right:12px;z-index:7;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
@@ -98,7 +102,7 @@ details summary{cursor:pointer;font-size:13px;color:#9ab;text-transform:uppercas
 #skierHud button{margin-top:10px;padding:9px;background:#3b4655;font-size:12px}
 #app.skier-mode #panel{display:none}
 #app.optimizer-open:not(.skier-mode) #panel{display:block}
-#app.skier-mode #legend,#app.skier-mode #homeBtn,#app.skier-mode #measureBtn{display:none}
+#app.skier-mode #legend,#app.skier-mode #homeBtn,#app.skier-mode #measureBtn,#app.skier-mode #screenshotBtn{display:none}
 #app.skier-mode #skierHud{display:block}
 @media(max-width:800px){#sceneBar{left:12px;top:10px;right:12px;flex-wrap:wrap}#sceneBar .dayCycle{margin-left:auto}#sceneBar input[type=range]{width:90px}#legend{top:112px}#app.skier-mode #sceneBar{left:12px;right:12px}}
 #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,20,24,.72);z-index:10}
@@ -323,7 +327,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 #droneHud{display:none;position:absolute;left:16px;bottom:16px;z-index:8;width:min(330px,calc(100% - 32px));padding:14px 16px;border-radius:12px;background:rgba(11,18,28,.86);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(14px);box-shadow:0 8px 28px rgba(0,0,0,.28);pointer-events:auto}
 #app.drone-mode #droneHud{display:block}
 #app.drone-mode #panel{display:none}
-#app.drone-mode #legend,#app.drone-mode #homeBtn,#app.drone-mode #measureBtn{display:none}
+#app.drone-mode #legend,#app.drone-mode #homeBtn,#app.drone-mode #measureBtn,#app.drone-mode #screenshotBtn{display:none}
 .drone-hud-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:11px;letter-spacing:1px;color:#a9c1d8;font-weight:750}
 .drone-hud-live{color:#82d6a6;font-size:9px}
 .drone-hud-metrics{display:flex;align-items:baseline;justify-content:space-between;margin:8px 0 10px;color:#a9b6c5;font-size:11px}
@@ -393,8 +397,8 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 }
 #app.skier-mode #skierHud,#app.drone-mode #droneHud{display:block}
 #app.skier-mode #panel,#app.drone-mode #panel{display:none}
-#app.skier-mode #legend,#app.skier-mode #homeBtn,#app.skier-mode #measureBtn,
-#app.drone-mode #legend,#app.drone-mode #homeBtn,#app.drone-mode #measureBtn{display:none}
+#app.skier-mode #legend,#app.skier-mode #homeBtn,#app.skier-mode #measureBtn,#app.skier-mode #screenshotBtn,
+#app.drone-mode #legend,#app.drone-mode #homeBtn,#app.drone-mode #measureBtn,#app.drone-mode #screenshotBtn{display:none}
 .skier-hud{--mode-accent:#57d69a;--mode-accent-soft:rgba(62,194,133,.13)}
 .drone-hud{--mode-accent:#83c8ff;--mode-accent-soft:rgba(83,163,226,.14)}
 .mode-hud-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -2063,10 +2067,18 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 </div></div>
 <button id="homeBtn" title="Домой">⌂</button>
 <button id="measureBtn" title="Включить линейку">📏</button>
+<button id="screenshotBtn" type="button" title="Сохранить скриншот PNG" aria-label="Сохранить скриншот сцены в PNG">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="3" y="5" width="18" height="15" rx="2.2"/>
+    <circle cx="12" cy="12.5" r="3.1"/>
+    <path d="M7.5 5 9 3.5h6L16.5 5"/>
+    <path d="M18 8.2h.01"/>
+  </svg>
+</button>
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v284.js?v=318"></script>
+<script type="module" src="./app.v284.js?v=319"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2128,7 +2140,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v284.js?v=318"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v284.js?v=319"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">
@@ -2598,7 +2610,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 #app.mobile-mode #sceneHierarchyPanel,#app.mobile-mode #sceneEditorPanel,
 #app.mobile-mode #materialLibraryWindow,#app.mobile-mode #panel,#app.mobile-mode #legend,
 #app.mobile-mode #weatherPanel,#app.mobile-mode #skierHud,#app.mobile-mode #droneHud,
-#app.mobile-mode #homeBtn,#app.mobile-mode #measureBtn{display:none!important}
+#app.mobile-mode #homeBtn,#app.mobile-mode #measureBtn,#app.mobile-mode #screenshotBtn{display:none!important}
 
 #mobileControls{
   display:none;position:absolute;z-index:35;inset:0;overflow:hidden;pointer-events:none;
