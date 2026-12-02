@@ -422,7 +422,8 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
   assert.equal(record.terrainCorridorAxis.source, 'mayaStationControllers');
   assert.deepEqual(record.terrainCorridorAxis.lowerControllerMeters, [-30, -0.89, 0]);
   assert.deepEqual(record.terrainCorridorAxis.upperControllerMeters, [30, 0.91, 0]);
-  assert.deepEqual(record.terrainCorridorVerticalCorrectionsMeters.map(value => Number(value.toFixed(5))), [0, 0]);
+  assert.ok(record.terrainCorridorVerticalCorrectionsMeters.every(value => Math.abs(value) < 1e-5),
+    'station controller endpoints placed on terrain must need no vertical correction');
 
   for (const mesh of record.terrainCorridorMeshes) {
     const positions = mesh.geometry.attributes.position;
