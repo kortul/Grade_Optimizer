@@ -70,9 +70,9 @@ Interactive 3D ski-resort viewer with terrain optimization tools, terrain-follow
 ## Active runtime
 
 - `index.html` loads the current versioned browser entrypoint.
-- Current app: `app.v289.js` (Overview ruler picking covers all visible imported geometry, including Stage 1 Geo; local ruler labels have a fixed 95% opacity independent of the general label slider).
+- Current app: `app.v290.js` (Overview ruler picking covers all visible imported geometry, including Stage 1 Geo; ruler elevation datum offset is zero, while local ruler labels retain fixed 95% opacity).
 - Skier physics: `skier-controller.v110.js` resolves swept, height-aware X/Z obstacle collisions and slides along cube edges instead of passing through lift supports. Horizontal mouse look while riding a lift now follows the normal skier left/right direction; vertical pitch is unchanged.
-- Multiplayer: `multiplayer.v17.js` keeps shared ruler labels at the same fixed 95% opacity as local ruler labels.
+- Multiplayer: `multiplayer.v18.js` keeps shared ruler labels at the same fixed 95% opacity as local ruler labels and uses a zero elevation datum offset.
 - Weather: `weather-system.v9.js`; layered procedural clouds, directional horizon scattering, a color-varied star field, snowfall and wind streaks render through the scene weather layers.
 - Camera optics: `camera-optics.v2.js` with GLSL regression checks and direct-render fallback.
 - Scene Look is part of the Scene Editor and uses six category-card tabs: General, Environment, Camera, Color, Materials, and Render. Camera includes lens character and optical processing. Depth of field starts disabled.
