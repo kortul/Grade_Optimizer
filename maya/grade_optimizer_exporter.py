@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.11.0"
+VERSION = "0.11.1"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -598,7 +598,8 @@ def find_client_scene_manifest(repo):
     return matches[0]
 
 
-def _read_client_scene(repo):
+def _read_client_scene(repo, load_data_keys=None):
+    """Read a client manifest and optionally hydrate selected datasets from sidecar JSON files."""
     client_slug, scene_path = find_client_scene_manifest(repo)
     with open(scene_path, "r", encoding="utf-8") as stream:
         manifest = json.load(stream)
@@ -607,6 +608,30 @@ def _read_client_scene(repo):
     assets = manifest.get("assets", [])
     if not isinstance(assets, list):
         raise RuntimeError("Поле assets в клиентском scene.json должно быть массивом.")
+
+    data_files = manifest.get("dataFiles") or {}
+    if not isinstance(data_files, dict):
+        raise RuntimeError("Поле dataFiles в scene.json должно быть JSON-объектом.")
+    client_dir = os.path.dirname(os.path.abspath(scene_path))
+    for key in load_data_keys or ():
+        if manifest.get(key) is not None:
+            continue
+        relative = data_files.get(key)
+        if not relative:
+            continue
+        relative = str(relative).replace("\\", "/")
+        if not re.match(r"^data/[A-Za-z0-9_.-]+\.json$", relative, re.IGNORECASE):
+            raise RuntimeError("Недопустимый путь sidecar-файла для %s: %s" % (key, relative))
+        sidecar_path = os.path.abspath(os.path.join(client_dir, *relative.split("/")))
+        if os.path.commonpath([client_dir, sidecar_path]) != client_dir:
+            raise RuntimeError("Путь sidecar-файла выходит за пределы клиентской папки: " + relative)
+        if not os.path.isfile(sidecar_path):
+            raise RuntimeError("В scene.json указан sidecar-файл, но он не найден: " + sidecar_path)
+        with open(sidecar_path, "r", encoding="utf-8") as stream:
+            payload = json.load(stream)
+        if not isinstance(payload, dict):
+            raise RuntimeError("Sidecar-файл %s должен содержать JSON-объект." % relative)
+        manifest[key] = payload
     return client_slug, scene_path, manifest, assets
 
 
@@ -1266,17 +1291,93 @@ def _polyline_length_meters(points):
     return total
 
 
-def _write_scene_manifest_atomic(scene_path, manifest, suffix):
+def _write_scene_manifest_atomic(scene_path, manifest, suffix, remove_sidecar_keys=()):
+    """Write a client manifest and any loaded dense datasets as recoverable sidecar files."""
+    client_dir = os.path.dirname(os.path.abspath(scene_path))
+    data_files = manifest.get("dataFiles") or {}
+    if not isinstance(data_files, dict):
+        raise RuntimeError("Поле dataFiles в scene.json должно быть JSON-объектом.")
+
+    removed_paths = []
+    for key in remove_sidecar_keys or ():
+        relative = data_files.pop(key, None)
+        if relative:
+            relative = str(relative).replace("\\", "/")
+            if not re.match(r"^data/[A-Za-z0-9_.-]+\.json$", relative, re.IGNORECASE):
+                raise RuntimeError("Недопустимый путь удаляемого sidecar-файла: " + relative)
+            absolute = os.path.abspath(os.path.join(client_dir, *relative.split("/")))
+            if os.path.commonpath([client_dir, absolute]) != client_dir:
+                raise RuntimeError("Путь sidecar-файла выходит за пределы клиентской папки: " + relative)
+            removed_paths.append(absolute)
+    if data_files:
+        manifest["dataFiles"] = data_files
+    else:
+        manifest.pop("dataFiles", None)
+
     temporary_path = scene_path + str(suffix)
+    staged_sidecars = []
+    backup_paths = []
     try:
+        staged_sidecars = _stage_client_scene_data_sidecars(manifest, client_dir)
         with open(temporary_path, "w", encoding="utf-8") as stream:
             json.dump(manifest, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
-        os.replace(temporary_path, scene_path)
-    finally:
-        if os.path.isfile(temporary_path):
+        manifest_size = os.path.getsize(temporary_path)
+        if manifest_size > 10 * 1024 * 1024:
+            raise RuntimeError(
+                "scene.json после выноса больших данных весит %.1f MiB. "
+                "Лимит основного манифеста — 10 MiB; исходные файлы не заменены."
+                % (manifest_size / float(1024 * 1024))
+            )
+
+        transaction_files = [(item["temporary"], item["final"]) for item in staged_sidecars]
+        transaction_files.append((temporary_path, scene_path))
+        for _temporary, final_path in transaction_files:
+            backup = final_path + ".manifest-backup"
+            if os.path.isfile(backup):
+                os.remove(backup)
+            had_backup = os.path.isfile(final_path)
+            if had_backup:
+                shutil.copy2(final_path, backup)
+            backup_paths.append((backup, final_path, had_backup))
+        for temporary, final_path in transaction_files:
+            os.replace(temporary, final_path)
+
+        staged_destinations = set(item["final"] for item in staged_sidecars)
+        for stale_path in removed_paths:
+            if stale_path in staged_destinations:
+                continue
             try:
-                os.remove(temporary_path)
+                if os.path.isfile(stale_path):
+                    os.remove(stale_path)
+            except Exception as cleanup_error:
+                cmds.warning("[Grade Optimizer] Could not remove obsolete sidecar %s: %s" % (
+                    stale_path, cleanup_error
+                ))
+        return [item["final"] for item in staged_sidecars] + [scene_path]
+    except Exception:
+        for backup, final_path, had_backup in reversed(backup_paths):
+            try:
+                if had_backup and os.path.isfile(backup):
+                    os.replace(backup, final_path)
+                elif os.path.isfile(final_path):
+                    os.remove(final_path)
+            except Exception as rollback_error:
+                cmds.warning("[Grade Optimizer] Manifest rollback failed for %s: %s" % (
+                    final_path, rollback_error
+                ))
+        raise
+    finally:
+        for backup, _final_path, _had_backup in backup_paths:
+            try:
+                if os.path.isfile(backup):
+                    os.remove(backup)
+            except Exception:
+                pass
+        for temporary in [temporary_path] + [item["temporary"] for item in staged_sidecars]:
+            try:
+                if os.path.isfile(temporary):
+                    os.remove(temporary)
             except Exception:
                 pass
 
@@ -1340,7 +1441,7 @@ def refresh_slope_curve_list(*_):
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
         if not os.path.isdir(repo):
             raise RuntimeError("Укажи существующий локальный Git-репозиторий.")
-        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo, load_data_keys=("slopeCurves",))
         payload = manifest.get("slopeCurves") or {}
         curves = [
             dict(item) for item in (payload.get("curves") or [])
@@ -1435,7 +1536,7 @@ def assign_selected_slope_curve_queue(*_):
         return
     try:
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
-        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo, load_data_keys=("slopeCurves",))
         payload = dict(manifest.get("slopeCurves") or {})
         curves = [
             dict(item) for item in (payload.get("curves") or [])
@@ -1554,7 +1655,7 @@ def replace_selected_slope_curve(*_):
             )
         curve = selected_curves[0]
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
-        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo, load_data_keys=("slopeCurves",))
         payload = dict(manifest.get("slopeCurves") or {})
         existing = [
             dict(item) for item in (payload.get("curves") or [])
@@ -1636,10 +1737,10 @@ def replace_selected_slope_curve(*_):
         manifest["slopeCurves"] = payload
         manifest.pop("slopeAnalysis", None)
         manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
-        _write_scene_manifest_atomic(scene_path, manifest, ".slope-replace.tmp")
+        changed_paths = _write_scene_manifest_atomic(scene_path, manifest, ".slope-replace.tmp", remove_sidecar_keys=("slopeAnalysis",))
         try:
             git_info = _inspect_git_worktree(repo)
-            git_result = _git_changes_for_paths(repo, [scene_path])
+            git_result = _git_changes_for_paths(repo, changed_paths)
             git_report = _format_git_export_report(git_info, git_result)
         except Exception as git_error:
             git_report = "Не удалось проверить Git: " + str(git_error)
@@ -1677,7 +1778,7 @@ def replace_selected_slope_curves_by_name(*_):
             )
 
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
-        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo, load_data_keys=("slopeCurves",))
         payload = dict(manifest.get("slopeCurves") or {})
         existing = [
             dict(item) for item in (payload.get("curves") or [])
@@ -1795,11 +1896,11 @@ def replace_selected_slope_curves_by_name(*_):
         manifest["updatedAt"] = (
             datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
         )
-        _write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp")
+        changed_paths = _write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp", remove_sidecar_keys=("slopeAnalysis",))
 
         try:
             git_info = _inspect_git_worktree(repo)
-            git_result = _git_changes_for_paths(repo, [scene_path])
+            git_result = _git_changes_for_paths(repo, changed_paths)
             git_report = _format_git_export_report(git_info, git_result)
         except Exception as git_error:
             git_report = "Не удалось проверить Git: " + str(git_error)
@@ -2163,7 +2264,7 @@ def export_slope_centerlines(*_):
                 "Mesh-объекты для этого экспорта не подходят."
             )
 
-        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo, load_data_keys=("slopeCurves",))
         existing_payload = manifest.get("slopeCurves") or {}
         existing_curves = [
             dict(item) for item in (existing_payload.get("curves") or [])
@@ -2246,20 +2347,11 @@ def export_slope_centerlines(*_):
         manifest.pop("slopeAnalysis", None)
         manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 
-        temporary_path = scene_path + ".slope-curves.tmp"
-        try:
-            with open(temporary_path, "w", encoding="utf-8") as stream:
-                json.dump(manifest, stream, ensure_ascii=False, indent=2)
-                stream.write("\n")
-            os.replace(temporary_path, scene_path)
-        finally:
-            if os.path.isfile(temporary_path):
-                try:
-                    os.remove(temporary_path)
-                except Exception:
-                    pass
-
-        git_result = _git_changes_for_paths(repo, [scene_path])
+        changed_paths = _write_scene_manifest_atomic(
+            scene_path, manifest, ".slope-curves.tmp",
+            remove_sidecar_keys=("slopeAnalysis",)
+        )
+        git_result = _git_changes_for_paths(repo, changed_paths)
         git_report = _format_git_export_report(git_info, git_result)
         message = (
             "Геометрия центральных линий экспортирована в clients/%s/scene.json.\n\n"
@@ -2478,7 +2570,7 @@ def refresh_slope_optimization_status(*_):
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
         if not os.path.isdir(repo):
             raise RuntimeError("Укажи существующий локальный Git-репозиторий.")
-        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo, load_data_keys=("slopeCurves",))
         payload = manifest.get("slopeOptimization") or {}
         slopes = [
             item for item in (payload.get("slopes") or [])
@@ -2536,7 +2628,7 @@ def export_slope_optimization_boundaries(*_):
                 "или одну/несколько пар Left / Right."
             )
 
-        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo, load_data_keys=("slopeCurves",))
         center_payload = manifest.get("slopeCurves") or {}
         centerlines = [
             dict(item) for item in (center_payload.get("curves") or [])
@@ -2759,9 +2851,9 @@ def export_slope_optimization_boundaries(*_):
         })
         manifest["slopeOptimization"] = existing_payload
         manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
-        _write_scene_manifest_atomic(scene_path, manifest, ".slope-optimization.tmp")
+        changed_paths = _write_scene_manifest_atomic(scene_path, manifest, ".slope-optimization.tmp")
 
-        git_result = _git_changes_for_paths(repo, [scene_path])
+        git_result = _git_changes_for_paths(repo, changed_paths)
         git_report = _format_git_export_report(git_info, git_result)
         refresh_slope_optimization_status()
         message_lines = [
@@ -3814,6 +3906,13 @@ def _stage_client_scene_data_sidecars(manifest, client_dir):
     data_files = manifest.get("dataFiles") or {}
     if not isinstance(data_files, dict):
         raise RuntimeError("Поле dataFiles в scene.json должно быть JSON-объектом.")
+    for key, relative in data_files.items():
+        if key not in LIFT_DATA_SIDECAR_PATHS:
+            raise RuntimeError("Неизвестный тип данных в dataFiles: " + str(key))
+        normalized = str(relative or "").replace("\\", "/")
+        if not re.match(r"^data/[A-Za-z0-9_.-]+\.json$", normalized, re.IGNORECASE):
+            raise RuntimeError("Недопустимый путь sidecar-файла: " + normalized)
+        data_files[key] = normalized
 
     staged = []
     data_dir = os.path.join(client_dir, "data")
@@ -4345,6 +4444,14 @@ def export_ski_lifts(*_):
         with open(temporary_manifest, "w", encoding="utf-8") as stream:
             json.dump(manifest, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
+        manifest_size = os.path.getsize(temporary_manifest)
+        if manifest_size > 10 * 1024 * 1024:
+            raise RuntimeError(
+                "scene.json после выноса больших данных весит %.1f MiB. "
+                "Лимит — 10 MiB. Экспорт остановлен до замены файлов; "
+                "проверь, что используется Maya Exporter 0.11.1."
+                % (manifest_size / float(1024 * 1024))
+            )
 
         # Commit model files and the manifest as one recoverable replacement set.
         transaction_files = [(record["temporary"], record["final"]) for record in export_records]
