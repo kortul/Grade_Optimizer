@@ -134,6 +134,51 @@ function terrainRayHit(terrainRoot, x, z) {
   return raycaster.intersectObject(terrainRoot, true)[0] || null;
 }
 
+function parsePublishedFbx(path, unitScale) {
+  const bytes = readFileSync(new URL(path, import.meta.url));
+  const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const root = new FBXLoader().parse(arrayBuffer, '../clients/alpine-resort/models/');
+  root.scale.setScalar(unitScale);
+  root.updateWorldMatrix(true, true);
+  return root;
+}
+
+function nearestLoadedMeshSurfacePoint(mesh, target) {
+  const geometry = mesh.geometry, position = geometry.attributes.position, index = geometry.index;
+  const count = index ? Math.floor(index.count / 3) : Math.floor(position.count / 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const closest = new THREE.Vector3(), triangle = new THREE.Triangle();
+  const inverseWorld = mesh.matrixWorld.clone().invert();
+  let best = Infinity, bestWorld = null;
+  for (let i = 0; i < count; i++) {
+    const ia = index ? index.getX(i * 3) : i * 3;
+    const ib = index ? index.getX(i * 3 + 1) : i * 3 + 1;
+    const ic = index ? index.getX(i * 3 + 2) : i * 3 + 2;
+    a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
+    triangle.set(a, b, c).closestPointToPoint(target, closest);
+    const distance = closest.distanceToSquared(target);
+    if (distance < best) { best = distance; bestWorld = closest.clone(); }
+  }
+  return bestWorld ? {
+    local: bestWorld.clone().applyMatrix4(inverseWorld),
+    world: bestWorld,
+    distance: Math.sqrt(best)
+  } : null;
+}
+
+function terrainRayHit(terrainRoot, x, z) {
+  const bounds = new THREE.Box3().setFromObject(terrainRoot);
+  const raycaster = new THREE.Raycaster(
+    new THREE.Vector3(x, bounds.max.y + 100, z),
+    new THREE.Vector3(0, -1, 0),
+    0,
+    bounds.max.y - bounds.min.y + 200
+  );
+  return raycaster.intersectObject(terrainRoot, true)[0] || null;
+}
+
 test('all published support bases land on the real terrain and tower tops meet the cable', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
   const terrainItem = JSON.parse(readFileSync(new URL('../assets/real-terrain.json', import.meta.url), 'utf8'));
