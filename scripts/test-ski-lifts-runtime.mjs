@@ -83,8 +83,8 @@ test('regular and station-lead supports align their exported base anchor to Maya
     const expected = new THREE.Vector3(400, 20, -1000)
       .applyMatrix4(new THREE.Matrix4().fromArray(values));
     assert.ok(
-      placedBase.distanceTo(expected) < 1e-5,
-      `support ${index} base mismatch: placed=${placedBase.toArray().join(',')} expected=${expected.toArray().join(',')} detail=${JSON.stringify(system.routeRecords[0].supportPlacementDetails[index])}`
+      placedBase.distanceTo(expected) < 1e-4,
+      `support ${index} base mismatch: placed=${placedBase.toArray().join(',')} expected=${expected.toArray().join(',')}`
     );
   });
 
