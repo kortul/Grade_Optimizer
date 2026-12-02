@@ -4232,16 +4232,29 @@ def _build_ski_lifts_manifest(report):
         stations = {}
         for side in ("lower", "upper"):
             record = pair[side]
-            house_matrix = (
+            raw_house_matrix = (
                 ((record.get("house") or {}).get("transform") or {}).get("worldMatrixMeters")
             )
+            try:
+                house_matrix = [float(value) for value in raw_house_matrix]
+            except (TypeError, ValueError):
+                house_matrix = None
+            if (
+                not isinstance(house_matrix, list)
+                or len(house_matrix) != 16
+                or not all(math.isfinite(value) for value in house_matrix)
+            ):
+                raise RuntimeError(
+                    "%s: GO DIAGNOSTICS не содержит корректную мировую матрицу House для станции %s. "
+                    "Обнови Lift Station Builder, заново выполни GO DIAGNOSTICS и сохрани JSON."
+                    % (pair_name, side)
+                )
             station_record = {
                 "houseMirrored": bool(record.get("houseMirrored", False)),
                 "worldMatrixMeters": list(record["stationTransform"]["worldMatrixMeters"]),
+                "houseWorldMatrixMeters": house_matrix,
                 "stationRoot": record.get("stationRoot", "")
             }
-            if isinstance(house_matrix, list) and len(house_matrix) == 16:
-                station_record["houseWorldMatrixMeters"] = [float(value) for value in house_matrix]
             stations[side] = station_record
         supports = pair.get("supports") or {}
         regular = []
