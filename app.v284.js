@@ -25,7 +25,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v16.js';
-import { SkiLiftSystem } from './ski-lifts.v1.js?v=12';
+import { SkiLiftSystem } from './ski-lifts.v1.js?v=13';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;
@@ -6406,6 +6406,7 @@ async function setOptimizerOpen(open) {
     }
   }
   state.optimizeMode = open;
+  skiLiftSystem.setDisplayEnabled(!open);
   syncEffectiveSunIntensityControls();
   syncStageOneShadowCasterOverrides();
   syncSlopeBoundaryPreviewVisibility();
@@ -10036,6 +10037,7 @@ async function setSceneMode(mode){
     syncTreesVisibility();
     syncSafetyFenceModeVisibility();
     captureOverviewSnapshot();
+    skiLiftSystem.setDisplayEnabled(true);
   }
 
   if(previousMode==='skier'){
