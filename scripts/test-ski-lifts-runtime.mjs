@@ -377,11 +377,11 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
         // Terrain corridors must follow the controller transforms, not these.
         lower: {
           worldMatrixMeters: placementMatrix(-30, 50, 40),
-          controllerWorldMatrixMeters: placementMatrix(-30, 0.01, 0)
+          controllerWorldMatrixMeters: placementMatrix(-30, -0.89, 0)
         },
         upper: {
           worldMatrixMeters: placementMatrix(30, 80, 40),
-          controllerWorldMatrixMeters: placementMatrix(30, 0.01, 0)
+          controllerWorldMatrixMeters: placementMatrix(30, 0.91, 0)
         }
       },
       cable: { pointsMeters: [[-30, 5, 0], [30, 5, 0]], branchRanges: [] },
@@ -420,8 +420,8 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
   assert.equal(record.terrainCorridorSettings.width20Meters, 20);
   assert.ok(record.terrainCorridorMeshes.every(mesh => mesh.userData.skiLiftOwned));
   assert.equal(record.terrainCorridorAxis.source, 'mayaStationControllers');
-  assert.deepEqual(record.terrainCorridorAxis.lowerControllerMeters, [-30, 0.01, 0]);
-  assert.deepEqual(record.terrainCorridorAxis.upperControllerMeters, [30, 0.01, 0]);
+  assert.deepEqual(record.terrainCorridorAxis.lowerControllerMeters, [-30, -0.89, 0]);
+  assert.deepEqual(record.terrainCorridorAxis.upperControllerMeters, [30, 0.91, 0]);
   assert.deepEqual(record.terrainCorridorVerticalCorrectionsMeters.map(value => Number(value.toFixed(5))), [0, 0]);
 
   for (const mesh of record.terrainCorridorMeshes) {
