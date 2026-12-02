@@ -13,7 +13,7 @@ function placementMatrix(x, y, z, yaw = 0) {
   return matrix.toArray();
 }
 
-function makeSupportAsset() {
+function makeSupportAsset(heightCentimeters = 2) {
   const root = new THREE.Group();
   root.name = 'Lift_Support_TEMPLATE_GRP';
   // Match the imported FBX: centimetre vertex coordinates are scaled to metres
@@ -22,7 +22,7 @@ function makeSupportAsset() {
   const geometry = new THREE.BufferGeometry();
   // Include the authoritative base anchor as an actual vertex at the mesh origin.
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([
-    0, 0, 0,  0, 2, 0,  1, 0, 0
+    0, 0, 0,  0, heightCentimeters, 0,  100, 0, 0
   ], 3));
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x777777 }));
@@ -169,7 +169,7 @@ function terrainRayHit(terrainRoot, x, z) {
   return raycaster.intersectObject(terrainRoot, true)[0] || null;
 }
 
-test('all published support bases land on the real terrain and tower tops meet the cable', () => {
+test('all published supports are centred on the cable; only regular towers are terrain-fitted', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
   const terrainItem = JSON.parse(readFileSync(new URL('../assets/real-terrain.json', import.meta.url), 'utf8'));
   const terrainRoot = parsePublishedFbx('../assets/real-terrain.fbx', terrainItem.mayaExport.metersPerUnit);
@@ -186,6 +186,9 @@ test('all published support bases land on the real terrain and tower tops meet t
   assert.ok(nearestSurface && nearestSurface.distance < 1,
     'published FBX should retain the captured support anchor close to its surface');
   const anchorLocal = anchorTarget.clone().applyMatrix4(supportMesh[0].matrixWorld.clone().invert());
+  const supportBounds = new THREE.Box3().setFromObject(supportRoot);
+  const templateHeight = supportBounds.max.y - anchorTarget.y;
+  assert.ok(templateHeight > 0.1, 'published support template must have a measurable height above its Base anchor');
 
   const system = new SkiLiftSystem({ scene: new THREE.Scene() });
   system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }], terrain: terrainRoot });
@@ -196,21 +199,43 @@ test('all published support bases land on the real terrain and tower tops meet t
     const items = [...regular, ...lead];
     const batch = record.supportBatches[0];
     assert.ok(batch, record.data.name + ' must create a visible support batch');
-    assert.equal(record.supportGroundSnapCount, items.length, record.data.name);
+    assert.equal(record.supportGroundSnapCount, regular.length, record.data.name);
     assert.equal(record.supportGroundMissCount, 0, record.data.name);
+    assert.equal(record.supportCenterlineSnapCount, items.length, record.data.name);
+    assert.equal(record.stationLeadBaseHeightPreservedCount, lead.length, record.data.name);
+
     const instance = new THREE.Matrix4();
     for (let index = 0; index < items.length; index++) {
       batch.getMatrixAt(index, instance);
       const base = anchorLocal.clone().applyMatrix4(instance);
-      const ground = terrainRayHit(terrainRoot, base.x, base.z);
-      assert.ok(ground, record.data.name + ' support #' + index + ' must hit terrain');
-      assert.ok(Math.abs(base.y - ground.point.y) < 0.1,
-        record.data.name + ' support #' + index + ' base must sit on terrain; delta=' + (base.y - ground.point.y));
       const item = items[index];
       const isLead = index >= regular.length;
       const branchId = String(item.side || '').toUpperCase() === 'UPPER' ? 'upper_to_lower' : 'lower_to_upper';
       const branch = isLead ? record.data.cable.branchRanges.find(value => value.id === branchId) : null;
       const cableDistance = Number(item.distanceMeters) + Number(branch?.startDistanceMeters || 0);
+      const cable = sampleRoutePoint(record.data.cable.pointsMeters, cableDistance);
+
+      assert.ok(Math.hypot(base.x - cable.x, base.z - cable.z) < 0.05,
+        record.data.name + ' support #' + index + ' Base anchor must be centred on its exact cable station');
+
+      if (isLead) {
+        const sourceMatrix = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
+        assert.ok(Math.abs(base.y - sourceMatrix[13]) < 0.05,
+          record.data.name + ' station-lead support #' + index + ' must retain its Maya-authored underground base height');
+        const detail = record.supportPlacementDetails[index];
+        assert.equal(detail.verticalBaseHeightPreserved, true);
+        const authoredVerticalScale = Math.hypot(sourceMatrix[4], sourceMatrix[5], sourceMatrix[6]);
+        const expectedHeightScale = Math.max(0.1, Math.min(3,
+          (cable.y - sourceMatrix[13]) / (templateHeight * authoredVerticalScale)));
+        assert.ok(Math.abs(detail.heightScaleY - expectedHeightScale) < 1e-6,
+          record.data.name + ' station-lead support #' + index + ' must be fitted from its Maya-authored base height');
+      } else {
+        const ground = terrainRayHit(terrainRoot, base.x, base.z);
+        assert.ok(ground, record.data.name + ' regular support #' + index + ' must hit terrain');
+        assert.ok(Math.abs(base.y - ground.point.y) < 0.1,
+          record.data.name + ' regular support #' + index + ' base must sit on terrain; delta=' + (base.y - ground.point.y));
+      }
+
       const box = supportMesh[0].geometry.boundingBox;
       const corners = [];
       for (const x of [box.min.x, box.max.x])
@@ -218,17 +243,71 @@ test('all published support bases land on the real terrain and tower tops meet t
           for (const z of [box.min.z, box.max.z])
             corners.push(new THREE.Vector3(x, y, z).applyMatrix4(instance));
       const topY = Math.max(...corners.map(point => point.y));
-      const cable = sampleRoutePoint(record.data.cable.pointsMeters, cableDistance);
-      if (!isLead) {
-        assert.ok(Math.hypot(base.x - cable.x, base.z - cable.z) < 2.5,
-          record.data.name + ' regular support #' + index + ' exact Base anchor must remain on the cable centreline');
-      }
       assert.ok(Math.abs(topY - cable.y) < 3,
         record.data.name + ' support #' + index + ' tower top must meet cable height; delta=' + (topY - cable.y));
       checked++;
     }
   }
   assert.equal(checked, 33);
+});
+
+test('station-lead supports keep their manually lowered Maya height and vertical scale', () => {
+  const supportRoot = makeSupportAsset(2000);
+  const matrix = new THREE.Matrix4().compose(
+    new THREE.Vector3(100, -12, 88),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.35),
+    new THREE.Vector3(1, 2.5, 1)
+  );
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true },
+    templates: {
+      support: {
+        assetId: 'lift_support',
+        transform: { worldMatrixMeters: identity },
+        anchors: { base: { localPositionMeters: [400, 20, -1000] } }
+      }
+    },
+    routes: [{
+      id: 'station-lead-height',
+      cable: {
+        pointsMeters: [[0, 20, 0], [10, 20, 0], [20, 20, 0]],
+        branchRanges: [
+          { id: 'lower_to_upper', startDistanceMeters: 0, endDistanceMeters: 20 },
+          { id: 'upper_to_lower', startDistanceMeters: 25, endDistanceMeters: 45 }
+        ]
+      },
+      supports: {
+        regular: [],
+        stationLead: [{
+          side: 'LOWER', distanceMeters: 5, worldMatrixMeters: matrix.toArray()
+        }]
+      }
+    }]
+  };
+  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
+  system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }] });
+  const record = system.routeRecords[0];
+  const batch = record.supportBatches[0];
+  assert.ok(batch, 'station-lead support batch should exist');
+
+  const placed = new THREE.Matrix4();
+  batch.getMatrixAt(0, placed);
+  const base = new THREE.Vector3().applyMatrix4(placed);
+  assert.ok(base.distanceTo(new THREE.Vector3(5, -12, 0)) < 1e-5,
+    'station lead must use cable X/Z but preserve the Maya-authored underground Y');
+  const expectedHeightScale = (20 - (-12)) / (20 * 2.5);
+  assert.ok(Math.abs(placed.elements[4] - matrix.elements[4] * expectedHeightScale * 0.01) < 1e-6);
+  assert.ok(Math.abs(placed.elements[5] - matrix.elements[5] * expectedHeightScale * 0.01) < 1e-6);
+  assert.ok(Math.abs(placed.elements[6] - matrix.elements[6] * expectedHeightScale * 0.01) < 1e-6);
+  assert.equal(record.supportGroundSnapCount, 0);
+  assert.equal(record.supportHeightScaleCount, 1);
+  assert.equal(record.stationLeadBaseHeightPreservedCount, 1);
+  assert.equal(record.supportCenterlineSnapCount, 1);
+  assert.ok(Math.abs(record.supportPlacementDetails[0].heightScaleY - expectedHeightScale) < 1e-6);
+  const top = new THREE.Vector3(0, 2000, 0).applyMatrix4(placed);
+  assert.ok(Math.abs(top.y - 20) < 1e-5,
+    'station-lead top should reach the cable while its manually lowered base remains unchanged');
 });
 
 test('station House follows its exact per-station Maya world matrix', () => {
