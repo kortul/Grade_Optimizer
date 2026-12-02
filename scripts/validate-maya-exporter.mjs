@@ -15,7 +15,7 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.9.9"'), 'Maya exporter must be 0.9.9');
+assert.ok(maya.includes('VERSION = "0.11.1"'), 'Maya exporter must be 0.11.1');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
@@ -26,7 +26,7 @@ assert.ok(maya.includes('"source_relative_file": source_relative_file') &&
           maya.includes('Исходный GLB останется в папке как резервный файл'),
           'GLB replacement must preserve its source file and report the manifest format switch');
 assert.ok(html.includes('src="./' + entryPath), 'index.html must activate the current app module (an optional cache-busting query is allowed)');
-assert.match(entryPath, /^app\.v282\.js$/, 'index.html must publish the latest optimizer presentation module');
+assert.match(entryPath, /^app\.v284\.js$/, 'index.html must publish the latest optimizer presentation module');
 assert.ok(app.includes('function restoreCadBridgeWorkingCoordinates('), 'browser CAD Bridge restoration helper is missing');
 assert.ok(maya.includes('def _sample_slope_curve_points(') && maya.includes('"points": _sample_slope_curve_points('), 'Maya must export raw sampled NURBS points');
 assert.ok(maya.includes('def _slope_points_cm_to_meters('), 'Maya raw curve export must convert API world centimetres to metres');
@@ -160,7 +160,7 @@ assert.ok(maya.includes('record.get("outlinerGroup")') &&
           maya.includes('group_item = "slope_group_%s_%04d"'),
           'Maya slope list must group exported curves by queue and their Outliner group');
 assert.ok(maya.includes('МАССОВАЯ ЗАМЕНА · ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ') && maya.includes('Projected_Slope_Curves_GRP'), 'Maya exporter UI must expose projected-curve batch replacement');
-assert.ok(maya.includes('Массовая замена отменена. scene.json не изменён.') && maya.includes('_write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp")'), 'Batch replacement must abort on name errors and write the manifest atomically');
+assert.ok(maya.includes('Массовая замена отменена. scene.json не изменён.') && maya.includes('_write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp", remove_sidecar_keys='), 'Batch replacement must abort on name errors and write the manifest atomically');
 
 assert.ok(maya.includes('def _selected_closed_nurbs_curve_transforms(') && maya.includes('def export_tree_marker_positions('), 'Toro closed NURBS circle markers must be exportable as tree positions');
 assert.ok(maya.includes('manifest["treeMarkers"]') && maya.includes('position_meaning = "world-space circle center"') && maya.includes('"radiusMeters"'), 'Toro circle markers must retain world-space center coordinates and radii in metres');
@@ -177,10 +177,10 @@ assert.ok(!maya.includes('Дополнительно · Разметка объ�
           !maya.includes('WINDOW + "_preset"') &&
           !maya.includes('def apply_metadata_to_selection('),
           'obsolete object-metadata panel must be removed from the Maya UI');
-console.log('✓ Maya exporter 0.9.9: combined SlopeName_Left / SlopeName_Right naming and legacy hierarchy');
+console.log('✓ Maya exporter 0.11.1: combined SlopeName_Left / SlopeName_Right naming and legacy hierarchy');
 console.log('✓ Web optimizer: only complete Left / Right pairs linked to one full centerline are selectable');
 console.log('✓ Maya exporter: single and batch slope-curve replacement by unique Maya names');
-console.log('✓ Maya exporter 0.9.9: streamlined UI, queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
+console.log('✓ Maya exporter 0.11.1: streamlined UI, queue/group metadata and FBX/GLB asset replacement (GLB → FBX)');
 console.log('✓ Toro survey: closed NURBS circles and QGIS point Locators export as project-world tree positions');
 console.log('✓ Stage1: 22 selected meshes, valid FBX / manifest pair, inverse Bridge metadata');
 console.log('✓ Canonical Terrain: existing working-world FBX retained unchanged');

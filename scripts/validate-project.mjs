@@ -133,7 +133,14 @@ for(const slot of ['1','2','3','4','5','6','7','8','9','0']){
 }
 assert.ok(entrySource.includes("const SKIER_SPAWN_KEYS=['1','2','3','4','5','6','7','8','9','0']"), 'exactly ten numeric skier spawn slots must be available');
 assert.ok(entrySource.includes('function normalizeSkierSpawnMap(')&&entrySource.includes('skierSpawns:normalizeSkierSpawnMap(state.skierSpawns)'), 'skier spawn points must be normalized and persisted in client scene.json');
-assert.ok(entrySource.includes('const sceneJson=JSON.stringify(manifest)')&&entrySource.includes('maxSceneJsonBytes=90*1024*1024')&&entrySource.includes("'clients/'+slug+'/scene.json',sceneJson"), 'Local Sync must write compact scene.json and block oversized writes before replacing the previous file');
+assert.ok(entrySource.includes('const diskManifest={...manifest}')&&
+  entrySource.includes('delete diskManifest[spec.key]')&&
+  entrySource.includes('diskManifest.dataFiles=dataFiles')&&
+  entrySource.includes('const sceneJson=JSON.stringify(diskManifest)')&&
+  entrySource.includes('maxSceneJsonBytes=10*1024*1024')&&
+  entrySource.includes("if(bytes>90*1024*1024)")&&
+  entrySource.includes("'clients/'+slug+'/scene.json',sceneJson"),
+  'Local Sync must publish a compact scene.json index, write large datasets to sidecars and enforce per-file / manifest size limits');
 assert.ok(entrySource.includes('state.skierSpawns=normalizeSkierSpawnMap(manifest.skierSpawns)'), 'skier spawn points must be restored when opening a client project');
 assert.ok(entrySource.includes('function onSkierSpawnPlacementPointerDown(')&&entrySource.includes('function onSkierSpawnPlacementPointerMove(')&&entrySource.includes('pickSkierSpawnSurface(event)'), 'spawn placement must capture both surface position and facing direction');
 assert.ok(entrySource.includes('lastSkierSpawnPlacementPointerAt=performance.now();')&&entrySource.includes('if(performance.now()-lastSkierSpawnPlacementPointerAt<700)'), 'spawn placement clicks must bypass Inspector geometry selection / yellow pulse');
@@ -317,7 +324,10 @@ assert.ok(mayaExporterSource.includes('ПРОВЕРКА GIT:')&&mayaExporterSour
 pass('Maya exporter verifies local Git root and reports exact post-export file status');
 assert.ok(entrySource.includes("const FORCE_REMOTE_PROJECT=WORKSPACE_QUERY.get('remote')==='1'"), 'project URL must support loading the published GitHub manifest without a stale browser draft');
 assert.ok(entrySource.includes('if(!FORCE_REMOTE_PROJECT)') && entrySource.includes('Локальный черновик браузера оставлен без изменений.'), 'forced GitHub load must preserve unsynced browser backup');
-assert.ok(entrySource.includes('const geometryBounds=new THREE.Box3().setFromObject(root)') && entrySource.includes('if(!visibleMeshCount)'), 'FBX loader must validate actual nonempty and visible geometry');
+assert.ok(entrySource.includes('const geometryBounds=new THREE.Box3().setFromObject(root)')&&
+  entrySource.includes('if(!meshCount||!vertexCount||geometryBounds.isEmpty())')&&
+  entrySource.includes('if(!visibleMeshCount&&!meta.templateOnly)'),
+  'FBX loader must validate actual nonempty geometry and reject hidden surfaces on visible assets while allowing template-only models');
 pass('published project bypass and imported FBX geometry diagnostics are present');
 const weatherSource = read('weather-system.v17.js').toString('utf8');
 assert.ok(weatherSource.includes("this.cameraWeatherRig = new THREE.Group()"), 'weather camera-follow scene root missing');
@@ -785,7 +795,7 @@ pass('browser backup and direct local repository auto-sync are present');
 
 const mayaExporter = read('maya/grade_optimizer_exporter.py').toString('utf8');
 const mayaPlugin = read('maya/plug-ins/grade_optimizer.py').toString('utf8');
-assert.ok(mayaExporter.includes('VERSION = "0.9.9"'), 'Maya scene-asset exporter version must be 0.9.9');
+assert.ok(mayaExporter.includes('VERSION = "0.11.1"'), 'Maya scene-asset exporter version must be 0.11.1');
 assert.ok(mayaExporter.includes('def export_slope_centerlines(*_):') && mayaExporter.includes('def _sample_slope_curve_points(') && mayaExporter.includes('manifest["slopeCurves"]'), 'Maya raw centerline geometry export is missing');
 assert.ok(mayaExporter.includes('def export_slope_optimization_boundaries(*_):') && mayaExporter.includes('manifest["slopeOptimization"]') && mayaExporter.includes('"centerlineId": centerline_id'), 'Maya side-boundary export / full centerline reference is missing');
 assert.ok(mayaExporter.includes('WINDOW + "_slope_optimization_frame"') && mayaExporter.includes('ЭКСПОРТИРОВАТЬ ВЫБРАННЫЕ ПАРЫ ГРАНИЦ'), 'Maya slope optimization boundary UI section is missing');

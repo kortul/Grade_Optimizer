@@ -3,8 +3,13 @@ import { readFileSync } from 'node:fs';
 import { selectHSafetyFenceCurves } from '../safety-fences.v4.js';
 
 const manifest = JSON.parse(readFileSync('clients/alpine-resort/scene.json', 'utf8'));
-const curves = manifest?.slopeCurves?.curves;
-assert.ok(Array.isArray(curves), 'scene.json must contain slopeCurves.curves');
+const curvesManifest = manifest.slopeCurves || (
+  typeof manifest.dataFiles?.slopeCurves === 'string'
+    ? JSON.parse(readFileSync('clients/alpine-resort/' + manifest.dataFiles.slopeCurves, 'utf8'))
+    : null
+);
+const curves = curvesManifest?.curves;
+assert.ok(Array.isArray(curves), 'scene.json or its slope-curves sidecar must contain curves.');
 
 const selected = selectHSafetyFenceCurves(curves);
 const describe = curve => {
@@ -44,9 +49,9 @@ const describe = curve => {
 
 const matches = selected.map(describe);
 console.log('[H-slope safety fence manifest audit]', JSON.stringify({
-  coordinateSystem: manifest.slopeCurves.coordinateSystem,
-  worldFrame: manifest.slopeCurves.worldFrame,
-  units: manifest.slopeCurves.units,
+  coordinateSystem: curvesManifest.coordinateSystem,
+  worldFrame: curvesManifest.worldFrame,
+  units: curvesManifest.units,
   curveCount: curves.length,
   hSlopeCount: selected.length,
   hSlopeMatches: matches
