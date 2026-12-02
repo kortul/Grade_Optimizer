@@ -271,8 +271,10 @@ test('all published supports are centred on the cable; only regular towers are t
           for (const z of [box.min.z, box.max.z])
             corners.push(new THREE.Vector3(x, y, z).applyMatrix4(instance));
       const topY = Math.max(...corners.map(point => point.y));
-      assert.ok(Math.abs(topY - cable.y) < 3,
-        record.data.name + ' support #' + index + ' tower top must meet cable height; delta=' + (topY - cable.y));
+      if (!isLead) {
+        assert.ok(Math.abs(topY - cable.y) < 3,
+          record.data.name + ' regular support #' + index + ' tower top must meet cable height; delta=' + (topY - cable.y));
+      }
       checked++;
     }
   }
