@@ -144,7 +144,7 @@ Draft data shape (subject to the real diagnostic report):
 }
 ~~~
 
-The exported field names and matrix representation are now defined in `scene-manifest.schema.json`. The exporter preserves the Maya scene's saved distribution (currently 45 m interval, 15 m end offset, 0 m phase). The web panel may override it after loading; the values are saved back into `skiLifts.settings` in the same client `scene.json`. The count control is explicitly **per branch**, matching Lift Station Builder semantics.
+The exported field names and matrix representation are now defined in `scene-manifest.schema.json`. The exporter preserves the Maya scene's saved distribution (currently 45 m interval, 15 m end offset, 0 m phase). The web panel may override it after loading; the values are saved back into `skiLifts.settings` in `clients/<project>/data/ski-lifts.json`, referenced from the root `scene.json`. The count control is explicitly **per branch**, matching Lift Station Builder semantics.
 
 ## 5. Browser implementation — first code pass committed
 
