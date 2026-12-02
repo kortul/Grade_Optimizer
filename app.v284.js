@@ -25,7 +25,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v16.js';
-import { SkiLiftSystem } from './ski-lifts.v1.js?v=11';
+import { SkiLiftSystem } from './ski-lifts.v1.js?v=12';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;

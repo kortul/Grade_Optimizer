@@ -374,7 +374,8 @@ export class SkiLiftSystem {
         supportOffset: { x: 0, z: 0, sampleCount: 0, maxResidual: 0 },
         supportBaseAnchorPlacementCount: 0, supportScalePreservedCount: 0,
         terrainCorridorMeshes: [], terrainCorridorAxis: null,
-        terrainCorridorVerticalCorrectionsMeters: null, terrainCorridorSkipReason: null,
+        terrainCorridorVerticalCorrectionsMeters: null, terrainCorridorControllerClearanceMeters: null,
+        terrainCorridorSkipReason: null,
         supportPlacementDetails: []
       };
       record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
@@ -617,19 +618,20 @@ export class SkiLiftSystem {
     const perpendicularX = -dz / horizontalLength;
     const perpendicularZ = dx / horizontalLength;
     const surfaceLift = 0.01;
-    // Match Maya's Terrain Stage construction exactly: the vertical correction
-    // is measured at the two station-controller endpoints and blended between
-    // them. With correct controller matrices this keeps the corridor on the
-    // selected terrain and joins the station locators without using child-root
-    // elevations. Keep the two corrections in diagnostics to expose bad inputs.
-    const lowerCorrection = start.y - lowerTerrainY - surfaceLift;
-    const upperCorrection = finish.y - upperTerrainY - surfaceLift;
+    // Station-controller Y is not a terrain elevation: it may be many metres
+    // above the ground (for example, a station platform or an authored locator).
+    // Controllers define only the corridor's horizontal X/Z axis. Every corridor
+    // vertex must conform directly to the sampled terrain surface.
     record.terrainCorridorAxis = {
       source: 'mayaStationControllers',
       lowerControllerMeters: start.toArray(),
       upperControllerMeters: finish.toArray()
     };
-    record.terrainCorridorVerticalCorrectionsMeters = [lowerCorrection, upperCorrection];
+    record.terrainCorridorVerticalCorrectionsMeters = [0, 0];
+    record.terrainCorridorControllerClearanceMeters = [
+      start.y - lowerTerrainY,
+      finish.y - upperTerrainY
+    ];
     const zones = [
       { key: 'clearing20m', name: '20m_CLEARING_ZONE', width: width20,
         color: 0x2e9ef3, opacity: 0.30, renderOrder: 20 },
@@ -647,7 +649,6 @@ export class SkiLiftSystem {
         const t = row / sampleCount;
         const centerX = start.x + dx * t;
         const centerZ = start.z + dz * t;
-        const rowCorrection = lowerCorrection + (upperCorrection - lowerCorrection) * t;
         for (let column = 0; column <= acrossCount; column++) {
           const offset = -0.5 * zone.width + zone.width * column / acrossCount;
           const x = centerX + perpendicularX * offset;
@@ -655,7 +656,7 @@ export class SkiLiftSystem {
           const terrainY = sampleHeight(x, z);
           const isValid = Number.isFinite(terrainY);
           valid.push(isValid);
-          positions.push(x, isValid ? terrainY + surfaceLift + rowCorrection : 0, z);
+          positions.push(x, isValid ? terrainY + surfaceLift : 0, z);
         }
       }
       for (let row = 0; row < sampleCount; row++) {
@@ -890,6 +891,7 @@ export class SkiLiftSystem {
         terrainCorridorSettings: record.terrainCorridorSettings || null,
         terrainCorridorAxis: record.terrainCorridorAxis || null,
         terrainCorridorVerticalCorrectionsMeters: record.terrainCorridorVerticalCorrectionsMeters || null,
+        terrainCorridorControllerClearanceMeters: record.terrainCorridorControllerClearanceMeters || null,
         terrainCorridorSkipReason: record.terrainCorridorSkipReason || null,
         supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
         supportOffsetSampleCount: record.supportOffset.sampleCount,
