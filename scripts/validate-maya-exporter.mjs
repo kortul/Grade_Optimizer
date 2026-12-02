@@ -3,6 +3,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 
 const read = path => readFileSync(path, 'utf8');
 const maya = read('maya/grade_optimizer_exporter.py');
+const skiLifts = read('ski-lifts.v1.js');
 const html = read('index.html');
 const entryMatch = html.match(/<script\s+type=["']module["']\s+src=["']([^"']+)["']/i);
 assert.ok(entryMatch, 'index.html must declare its active app module');
@@ -191,3 +192,22 @@ assert.ok(maya.includes('"houseWorldMatrixMeters": house_matrix') &&
           maya.includes('not all(math.isfinite(value) for value in house_matrix)') &&
           maya.includes('GO DIAGNOSTICS не содержит корректную мировую матрицу House'),
           'Ski-lift export must require a finite 16-value Maya House world matrix for each station instead of silently falling back to template placement');
+assert.ok(maya.includes('"controllerWorldMatrixMeters": [float(value) for value in controller_matrix]') &&
+          maya.includes('"terrainCorridor": corridor_settings') &&
+          maya.includes('"terrainCorridorDefaults": dict(settings_source.get("terrainCorridor") or {})'),
+          'Ski-lift export must preserve Maya station controller transforms and the saved 5 m / 20 m corridor settings');
+assert.ok(maya.includes('required_corridor_fields') &&
+          maya.includes('if profile_assigned:') &&
+          maya.includes('диагностический JSON не содержит сохранённые настройки') &&
+          maya.includes('диагностический JSON не содержит активные настройки'),
+          'Lift export must fail rather than silently substitute corridor defaults when the Maya diagnostics omit saved Stage / Builder values');
+assert.ok(skiLifts.includes('baseAnchorLocal.clone().applyMatrix4(sourceMatrix)') &&
+          skiLifts.includes('placement.setPosition(baseWorld)') &&
+          skiLifts.includes('scalePreserved: true'),
+          'Lift runtime must transform the actual Maya Base anchor and preserve every authored support linear transform');
+assert.ok(skiLifts.includes('function buildTerrainHeightSampler(') &&
+          skiLifts.includes('this._buildCorridors(record)') &&
+          skiLifts.includes('width5Meters: width5, width20Meters: width20'),
+          'Lift runtime must render the saved support / clearing widths on the terrain using indexed height sampling');
+console.log('✓ Ski lifts: Maya Base anchors, non-deforming transforms and 5 m / 20 m terrain corridors');
+

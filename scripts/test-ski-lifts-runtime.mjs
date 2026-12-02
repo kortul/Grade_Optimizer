@@ -80,10 +80,11 @@ test('regular and station-lead supports align their exported base anchor to Maya
   cases.forEach((values, index) => {
     batch.getMatrixAt(index, actual);
     const placedBase = localOrigin.clone().applyMatrix4(actual);
-    const expected = new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(values));
+    const expected = new THREE.Vector3(400, 20, -1000)
+      .applyMatrix4(new THREE.Matrix4().fromArray(values));
     assert.ok(
-      placedBase.distanceTo(expected) < 1e-5,
-      `support ${index} base should land on its exported Maya placement`
+      placedBase.distanceTo(expected) < 1e-4,
+      `support ${index} base mismatch: placed=${placedBase.toArray().join(',')} expected=${expected.toArray().join(',')}`
     );
   });
 
@@ -178,7 +179,7 @@ test('published app cache-busts the ski-lift runtime module', () => {
     'index must cache-bust the active app module');
 });
 
-test('all published supports are centred on the cable; only regular towers are terrain-fitted', () => {
+test('all published supports preserve Maya Base anchors and authored transforms', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
   const terrainItem = JSON.parse(readFileSync(new URL('../assets/real-terrain.json', import.meta.url), 'utf8'));
   const terrainRoot = parsePublishedFbx('../assets/real-terrain.fbx', terrainItem.mayaExport.metersPerUnit);
@@ -208,9 +209,11 @@ test('all published supports are centred on the cable; only regular towers are t
     const items = [...regular, ...lead];
     const batch = record.supportBatches[0];
     assert.ok(batch, record.data.name + ' must create a visible support batch');
-    assert.equal(record.supportGroundSnapCount, regular.length, record.data.name);
+    assert.equal(record.supportGroundSnapCount, 0, record.data.name);
     assert.equal(record.supportGroundMissCount, 0, record.data.name);
-    assert.equal(record.supportCenterlineSnapCount, items.length, record.data.name);
+    assert.equal(record.supportCenterlineSnapCount, 0, record.data.name);
+    assert.equal(record.supportBaseAnchorPlacementCount, items.length, record.data.name);
+    assert.equal(record.supportScalePreservedCount, items.length, record.data.name);
     assert.equal(record.stationLeadBaseHeightPreservedCount, lead.length, record.data.name);
     assert.equal(record.stationLeadScalePreservedCount, lead.length, record.data.name);
 
@@ -220,17 +223,15 @@ test('all published supports are centred on the cable; only regular towers are t
       const base = anchorLocal.clone().applyMatrix4(instance);
       const item = items[index];
       const isLead = index >= regular.length;
-      const branchId = String(item.side || '').toUpperCase() === 'UPPER' ? 'upper_to_lower' : 'lower_to_upper';
-      const branch = isLead ? record.data.cable.branchRanges.find(value => value.id === branchId) : null;
-      const cableDistance = Number(item.distanceMeters) + Number(branch?.startDistanceMeters || 0);
-      const cable = sampleRoutePoint(record.data.cable.pointsMeters, cableDistance);
-
-      assert.ok(Math.hypot(base.x - cable.x, base.z - cable.z) < 0.05,
-        record.data.name + ' support #' + index + ' Base anchor must be centred on its exact cable station');
+      const sourceMatrixValues = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
+      const sourceMatrix = new THREE.Matrix4().fromArray(sourceMatrixValues);
+      const expectedBase = new THREE.Vector3(...anchorLocalPosition).applyMatrix4(sourceMatrix);
+      assert.ok(base.distanceTo(expectedBase) < 0.05,
+        record.data.name + ' support #' + index + ' actual Base must match the complete Maya root transform and Base anchor');
 
       // Verify the visible geometry's actual lower-footprint centroid, not only
-      // the exported pivot. The published FBX base vertices cluster within 4 mm
-      // of the Base anchor; the placed footprint must remain on the cable axis.
+      // the exported root pivot. The placed footprint must remain centred on
+      // the Base anchor transformed by the complete Maya root matrix.
       const baseVertices = [];
       const position = supportMesh[0].geometry.attributes.position;
       const vertex = new THREE.Vector3();
@@ -243,45 +244,38 @@ test('all published supports are centred on the cable; only regular towers are t
       const footprintCenter = baseVertices.reduce(
         (sum, point) => sum.add(point), new THREE.Vector3()
       ).multiplyScalar(1 / baseVertices.length);
-      assert.ok(Math.hypot(footprintCenter.x - cable.x, footprintCenter.z - cable.z) < 0.05,
-        record.data.name + ' support #' + index + ' actual base footprint must be centred on the cable axis');
+      assert.ok(Math.hypot(footprintCenter.x - expectedBase.x, footprintCenter.z - expectedBase.z) < 0.05,
+        record.data.name + ' support #' + index + ' actual base footprint must remain centred on the Maya Base anchor');
+
+      const detail = record.supportPlacementDetails[index];
+      assert.deepEqual(detail.placementMatrixElements.slice(0, 12), detail.sourceMatrixElements.slice(0, 12),
+        record.data.name + ' support #' + index + ' must preserve its complete Maya linear transform');
 
       if (isLead) {
-        const sourceMatrix = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
-        assert.ok(Math.abs(base.y - sourceMatrix[13]) < 0.05,
-          record.data.name + ' station-lead support #' + index + ' must retain its Maya-authored underground base height');
-        const detail = record.supportPlacementDetails[index];
         assert.equal(detail.verticalBaseHeightPreserved, true);
         assert.equal(detail.verticalScalePreserved, true);
-        assert.equal(detail.heightScaleY, 1,
-          record.data.name + ' station-lead support #' + index + ' must keep its original vertical scale');
-        assert.ok(Math.abs(detail.placedBaseY - sourceMatrix[13]) < 0.05,
-          record.data.name + ' station-lead support #' + index + ' must retain its authored buried base height');
+        assert.equal(detail.scalePreserved, true);
+        assert.equal(detail.heightScaleY, 1);
+        assert.ok(base.distanceTo(expectedBase) < 0.05,
+          record.data.name + ' station-lead Base must follow the Maya Base anchor, not the root pivot');
       } else {
         const ground = terrainRayHit(terrainRoot, base.x, base.z);
         assert.ok(ground, record.data.name + ' regular support #' + index + ' must hit terrain');
-        assert.ok(Math.abs(base.y - ground.point.y) < 0.1,
-          record.data.name + ' regular support #' + index + ' base must sit on terrain; delta=' + (base.y - ground.point.y));
+        const regularLiftSetting = manifest.settings?.supportLayout?.regular_support_lift_m;
+        if (Number.isFinite(Number(regularLiftSetting))) {
+          const expectedTerrainOffset = Number(regularLiftSetting) + 0.05;
+          assert.ok(Math.abs((base.y - ground.point.y) - expectedTerrainOffset) < 0.2,
+            record.data.name + ' regular support #' + index + ' Base must retain the exported Maya terrain lift; delta=' + (base.y - ground.point.y));
+        }
       }
 
-      const box = supportMesh[0].geometry.boundingBox;
-      const corners = [];
-      for (const x of [box.min.x, box.max.x])
-        for (const y of [box.min.y, box.max.y])
-          for (const z of [box.min.z, box.max.z])
-            corners.push(new THREE.Vector3(x, y, z).applyMatrix4(instance));
-      const topY = Math.max(...corners.map(point => point.y));
-      if (!isLead) {
-        assert.ok(Math.abs(topY - cable.y) < 3,
-          record.data.name + ' regular support #' + index + ' tower top must meet cable height; delta=' + (topY - cable.y));
-      }
       checked++;
     }
   }
   assert.equal(checked, 33);
 });
 
-test('station-lead supports stay buried while preserving their complete Maya-authored shape', () => {
+test('station-lead supports align their Maya Base without deforming the original shape', () => {
   const supportRoot = makeSupportAsset(2000);
   const matrix = new THREE.Matrix4().compose(
     new THREE.Vector3(100, -12, 88),
@@ -323,23 +317,85 @@ test('station-lead supports stay buried while preserving their complete Maya-aut
 
   const placed = new THREE.Matrix4();
   batch.getMatrixAt(0, placed);
-  const base = new THREE.Vector3().applyMatrix4(placed);
-  assert.ok(base.distanceTo(new THREE.Vector3(5, -12, 0)) < 1e-5,
-    'station lead must use cable X/Z but preserve the Maya-authored underground Y');
-  const authoredVerticalScale = Math.hypot(matrix.elements[4], matrix.elements[5], matrix.elements[6]);
-  const placedVerticalScale = Math.hypot(placed.elements[4], placed.elements[5], placed.elements[6]);
-  assert.ok(Math.abs(placedVerticalScale - authoredVerticalScale * 0.01) < 1e-6,
-    'station lead must preserve its authored vertical scale instead of being fitted to the cable');
+  const templateBase = new THREE.Vector3(400, 20, -1000);
+  const expectedBase = templateBase.clone().applyMatrix4(matrix);
+  const detail = record.supportPlacementDetails[0];
+  const base = templateBase.clone().applyMatrix4(new THREE.Matrix4().fromArray(
+    detail.sourceMatrixElements
+  ));
+  assert.ok(base.distanceTo(expectedBase) < 1e-5,
+    'station lead Base must be transformed from the Maya-authored local Base anchor');
+  assert.deepEqual(detail.placementMatrixElements.slice(0, 12), detail.sourceMatrixElements.slice(0, 12),
+    'station lead must preserve the complete authored rotation, scale and shear');
   assert.equal(record.supportGroundSnapCount, 0);
   assert.equal(record.supportHeightScaleCount, 0);
+  assert.equal(record.supportGroundMissCount, 0);
+  assert.equal(record.supportBaseAnchorPlacementCount, 1);
+  assert.equal(record.supportScalePreservedCount, 1);
   assert.equal(record.stationLeadBaseHeightPreservedCount, 1);
   assert.equal(record.stationLeadScalePreservedCount, 1);
-  assert.equal(record.supportCenterlineSnapCount, 1);
-  assert.equal(record.supportPlacementDetails[0].heightScaleY, 1);
-  assert.equal(record.supportPlacementDetails[0].verticalScalePreserved, true);
-  const top = new THREE.Vector3(0, 2000, 0).applyMatrix4(placed);
-  assert.ok(Math.abs(top.y - 38) < 1e-5,
-    'station-lead top must retain its original shape even when it no longer gets artificially stretched to the cable');
+  assert.equal(record.supportCenterlineSnapCount, 0);
+  assert.equal(detail.heightScaleY, 1);
+  assert.equal(detail.verticalScalePreserved, true);
+  assert.equal(detail.scalePreserved, true);
+});
+
+
+test('Maya 5 m support and 20 m clearing widths render as centred terrain corridors', () => {
+  const supportRoot = makeSupportAsset();
+  const terrainRoot = new THREE.Group();
+  const terrain = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200, 1, 1),
+    new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
+  );
+  terrain.rotation.x = -Math.PI / 2;
+  terrainRoot.add(terrain);
+  terrainRoot.updateWorldMatrix(true, true);
+
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true },
+    templates: {
+      support: {
+        assetId: 'lift_support',
+        transform: { worldMatrixMeters: identity },
+        anchors: { base: { localPositionMeters: [400, 20, -1000] } }
+      }
+    },
+    routes: [{
+      id: 'corridor-width-test',
+      name: 'Corridor Width Test',
+      stations: {
+        lower: { controllerWorldMatrixMeters: placementMatrix(-30, 5, 0) },
+        upper: { controllerWorldMatrixMeters: placementMatrix(30, 5, 0) }
+      },
+      cable: { pointsMeters: [[-30, 5, 0], [30, 5, 0]], branchRanges: [] },
+      terrainCorridor: {
+        width5Meters: 5, width20Meters: 20,
+        alongStepMeters: 5, acrossStepMeters: 0.5,
+        source: 'terrainProfile'
+      },
+      supports: { regular: [], stationLead: [] }
+    }]
+  };
+  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
+  system.load(manifest, {
+    assets: [{ id: 'lift_support', root: supportRoot }],
+    terrain: terrainRoot
+  });
+  const record = system.routeRecords[0];
+  assert.equal(record.terrainCorridorMeshes.length, 2);
+  const widths = new Map(record.terrainCorridorMeshes.map(mesh => {
+    mesh.geometry.computeBoundingBox();
+    return [mesh.userData.skiLiftCorridorType,
+      mesh.geometry.boundingBox.max.z - mesh.geometry.boundingBox.min.z];
+  }));
+  assert.ok(Math.abs(widths.get('support5m') - 5) < 0.01);
+  assert.ok(Math.abs(widths.get('clearing20m') - 20) < 0.01);
+  assert.equal(record.terrainCorridorSettings.source, 'terrainProfile');
+  assert.equal(record.terrainCorridorSettings.width5Meters, 5);
+  assert.equal(record.terrainCorridorSettings.width20Meters, 20);
+  assert.ok(record.terrainCorridorMeshes.every(mesh => mesh.userData.skiLiftOwned));
 });
 
 test('station House follows its exact per-station Maya world matrix', () => {

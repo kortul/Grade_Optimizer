@@ -4249,13 +4249,77 @@ def _build_ski_lifts_manifest(report):
                     "Обнови Lift Station Builder, заново выполни GO DIAGNOSTICS и сохрани JSON."
                     % (pair_name, side)
                 )
+            controller_matrix = (
+                ((record.get("controller") or {}).get("transform") or {}).get("worldMatrixMeters")
+            )
+            if (
+                not isinstance(controller_matrix, list)
+                or len(controller_matrix) != 16
+                or not all(math.isfinite(float(value)) for value in controller_matrix)
+            ):
+                raise RuntimeError(
+                    "%s: GO DIAGNOSTICS не содержит мировую матрицу controller для станции %s. "
+                    "Обнови Lift Station Builder, заново выполни GO DIAGNOSTICS и сохрани JSON."
+                    % (pair_name, side)
+                )
             station_record = {
                 "houseMirrored": bool(record.get("houseMirrored", False)),
                 "worldMatrixMeters": list(record["stationTransform"]["worldMatrixMeters"]),
+                "controllerWorldMatrixMeters": [float(value) for value in controller_matrix],
                 "houseWorldMatrixMeters": house_matrix,
                 "stationRoot": record.get("stationRoot", "")
             }
             stations[side] = station_record
+        terrain_profile = pair.get("terrainProfile") or {}
+        profile_settings = terrain_profile.get("settings") or {}
+        fallback_corridor = settings_source.get("terrainCorridor") or {}
+        profile_assigned = pair.get("terrainProfileId") is not None
+        required_corridor_fields = (
+            "width_5_m", "width_20_m", "along_step_m", "across_step_m"
+        )
+        if profile_assigned:
+            missing = [
+                key for key in required_corridor_fields
+                if key not in profile_settings
+            ]
+            if missing:
+                raise RuntimeError(
+                    "%s: диагностический JSON не содержит сохранённые настройки "
+                    "Terrain Stage (%s). Установи Maya Toolkit Lift Station Builder 1.5.40, "
+                    "повторно выполни GO DIAGNOSTICS и сохрани новый JSON."
+                    % (pair_name, ", ".join(missing))
+                )
+            corridor_source = "terrainProfile"
+            corridor_values = profile_settings
+        else:
+            missing = [
+                key for key in required_corridor_fields
+                if key not in fallback_corridor
+            ]
+            if missing:
+                raise RuntimeError(
+                    "%s: диагностический JSON не содержит активные настройки "
+                    "Terrain Corridor (%s). Установи Maya Toolkit Lift Station Builder 1.5.40, "
+                    "повторно выполни GO DIAGNOSTICS и сохрани новый JSON."
+                    % (pair_name, ", ".join(missing))
+                )
+            corridor_source = "builderUI"
+            corridor_values = fallback_corridor
+        corridor_settings = {
+            "width5Meters": float(corridor_values["width_5_m"]),
+            "width20Meters": float(corridor_values["width_20_m"]),
+            "alongStepMeters": float(corridor_values["along_step_m"]),
+            "acrossStepMeters": float(corridor_values["across_step_m"]),
+            "source": corridor_source,
+        }
+        for key in ("width5Meters", "width20Meters", "alongStepMeters", "acrossStepMeters"):
+            value = corridor_settings[key]
+            if not math.isfinite(value) or value <= 0.0:
+                raise RuntimeError(
+                    "%s: некорректная настройка Terrain Corridor %s=%s."
+                    % (pair_name, key, value)
+                )
+
         supports = pair.get("supports") or {}
         regular = []
         station_lead = []
@@ -4282,6 +4346,7 @@ def _build_ski_lifts_manifest(report):
             "name": pair_name,
             "visible": True,
             "terrainProfileId": pair.get("terrainProfileId"),
+            "terrainCorridor": corridor_settings,
             "stations": stations,
             "supports": {"regular": regular, "stationLead": station_lead},
             "cable": {
@@ -4319,6 +4384,8 @@ def _build_ski_lifts_manifest(report):
         "settings": {
             "visible": True,
             "speedKmh": 18.0,
+            "supportLayout": dict(settings_source.get("supportLayout") or {}),
+            "terrainCorridorDefaults": dict(settings_source.get("terrainCorridor") or {}),
             "distributionMode": first_distribution["mode"],
             "spacingMeters": first_distribution["spacing_m"],
             "countPerBranch": first_distribution["count"],
