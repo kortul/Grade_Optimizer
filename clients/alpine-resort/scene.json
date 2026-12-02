@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-02T11:54:09Z",
+  "updatedAt": "2026-12-02T13:55:09Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -559,7 +559,7 @@
   ],
   "editorSettings": {
     "schemaVersion": "1.0",
-    "savedAt": "2026-12-02T11:48:37.225Z",
+    "savedAt": "2026-12-02T13:44:18.229Z",
     "units": "meters",
     "assets": [
       {
