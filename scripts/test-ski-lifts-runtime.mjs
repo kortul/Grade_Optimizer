@@ -124,6 +124,70 @@ function sampleRoutePoint(points, targetDistance) {
 }
 
 
+function terrainRayHit(terrainRoot, x, z) {
+  const raycaster = new THREE.Raycaster(
+    new THREE.Vector3(x, 1000, z),
+    new THREE.Vector3(0, -1, 0),
+    0,
+    2000
+  );
+  return raycaster.intersectObject(terrainRoot, true)[0] || null;
+}
+
+test('diagnose actual terrain clearance under each published lift support', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
+  const sceneManifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/scene.json', import.meta.url), 'utf8'));
+  const supportItem = sceneManifest.assets.find(item => item.id === 'lift_support');
+  const terrainItem = JSON.parse(readFileSync(new URL('../assets/real-terrain.json', import.meta.url), 'utf8'));
+  const terrainRoot = parsePublishedFbx('../assets/real-terrain.fbx', terrainItem.mayaExport.metersPerUnit);
+  terrainRoot.updateWorldMatrix(true, true);
+  const supportRoot = parsePublishedFbx('../clients/alpine-resort/models/lift_support.fbx',
+    manifest.templates.support.assetUnitScaleToMeters || supportItem.transform.scale[0]);
+  const supportMesh = [];
+  supportRoot.traverse(node => { if (node.isMesh && node.geometry?.attributes?.position) supportMesh.push(node); });
+  assert.equal(supportMesh.length, 1);
+  supportMesh[0].geometry.computeBoundingBox();
+  const anchorTarget = new THREE.Vector3(...manifest.templates.support.anchors.base.localPositionMeters);
+  const anchorHit = nearestLoadedMeshSurfacePoint(supportMesh[0], anchorTarget);
+  assert.ok(anchorHit && anchorHit.distance < 1);
+
+  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
+  system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }] });
+  const result = [];
+  for (const record of system.routeRecords) {
+    const regular = record.data.supports.regular || [];
+    const lead = record.data.supports.stationLead || [];
+    const all = [...regular, ...lead];
+    const batch = record.supportBatches[0];
+    const instance = new THREE.Matrix4();
+    const rows = all.map((item, index) => {
+      batch.getMatrixAt(index, instance);
+      const base = anchorHit.local.clone().applyMatrix4(instance);
+      const ground = terrainRayHit(terrainRoot, base.x, base.z);
+      const box = supportMesh[0].geometry.boundingBox;
+      const corners = [];
+      for (const x of [box.min.x, box.max.x])
+        for (const y of [box.min.y, box.max.y])
+          for (const z of [box.min.z, box.max.z])
+            corners.push(new THREE.Vector3(x, y, z).applyMatrix4(instance));
+      const topY = Math.max(...corners.map(point => point.y));
+      return {
+        kind: index < regular.length ? 'regular' : 'stationLead',
+        side: item.side || null,
+        distanceMeters: item.distanceMeters,
+        base: base.toArray(),
+        groundY: ground ? ground.point.y : null,
+        baseBelowGround: ground ? ground.point.y - base.y : null,
+        towerTopY: topY,
+        topBelowGround: ground ? ground.point.y - topY : null,
+        hitFace: ground?.faceIndex ?? null
+      };
+    });
+    result.push({ route: record.data.name, samples: rows });
+  }
+  console.log('[LIFT-DIAG] terrain-clearance', JSON.stringify(result));
+});
+
 function parsePublishedFbx(path, unitScale) {
   const bytes = readFileSync(new URL(path, import.meta.url));
   const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
