@@ -4232,11 +4232,17 @@ def _build_ski_lifts_manifest(report):
         stations = {}
         for side in ("lower", "upper"):
             record = pair[side]
-            stations[side] = {
+            house_matrix = (
+                ((record.get("house") or {}).get("transform") or {}).get("worldMatrixMeters")
+            )
+            station_record = {
                 "houseMirrored": bool(record.get("houseMirrored", False)),
                 "worldMatrixMeters": list(record["stationTransform"]["worldMatrixMeters"]),
                 "stationRoot": record.get("stationRoot", "")
             }
+            if isinstance(house_matrix, list) and len(house_matrix) == 16:
+                station_record["houseWorldMatrixMeters"] = [float(value) for value in house_matrix]
+            stations[side] = station_record
         supports = pair.get("supports") or {}
         regular = []
         station_lead = []
