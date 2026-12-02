@@ -8192,7 +8192,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       droneController.setTerrain(state.terrain);
     }
     state.skiLiftsData=manifest.skiLifts||null;
-    skiLiftSystem.load(state.skiLiftsData,{assets:state.importedAssets});
+    skiLiftSystem.load(state.skiLiftsData,{assets:state.importedAssets,terrain:state.terrain||state.baseTerrain});
     if(manifest.editorSettings&&(
       (Array.isArray(manifest.editorSettings.assets)&&manifest.editorSettings.assets.length)||
       manifest.editorSettings.visualSettings||manifest.editorSettings.weatherSettings
