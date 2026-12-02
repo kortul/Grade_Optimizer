@@ -93,6 +93,30 @@ test('regular and station-lead supports align their exported base anchor to Maya
   assert.equal(diagnostics.routes[0].supportBatches, 1);
 });
 
+test('global display override hides lift geometry without overwriting user visibility settings', () => {
+  const { system } = makeRuntime();
+  assert.equal(system.root.visible, true);
+
+  system.setDisplayEnabled(false);
+  assert.equal(system.root.visible, false);
+  assert.equal(system.diagnostics().displayEnabled, false);
+  assert.equal(system.diagnostics().effectiveVisible, false);
+
+  // The user's saved lift visibility preference remains independent from the
+  // temporary optimizer-mode display override.
+  system.setSettings({ visible: false }, { persist: false });
+  system.setDisplayEnabled(true);
+  assert.equal(system.root.visible, false);
+
+  system.setSettings({ visible: true }, { persist: false });
+  assert.equal(system.root.visible, true);
+  assert.equal(system.toManifest().settings.visible, true);
+
+  system.setDisplayEnabled(false);
+  assert.equal(system.root.visible, false);
+  assert.equal(system.toManifest().settings.visible, true);
+});
+
 test('cable is built as a high-contrast, diagnostically reported mesh', () => {
   const { system } = makeRuntime();
   const record = system.routeRecords[0];
@@ -437,8 +461,8 @@ test('Maya 5 m support and 20 m clearing widths render as centred terrain corrid
       const sampledTerrainY = system.terrainHeightSampler.sample(
         positions.getX(i), positions.getZ(i)
       );
-      assert.ok(Math.abs(actual - sampledTerrainY - 0.01) < 1e-4,
-        'every corridor vertex must sit 1 cm above the sampled terrain; delta=' +
+      assert.ok(Math.abs(actual - sampledTerrainY - 0.075) < 1e-4,
+        'every corridor vertex must sit 7.5 cm above the sampled terrain; delta=' +
         (actual - sampledTerrainY));
     }
   }

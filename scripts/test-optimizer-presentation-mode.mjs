@@ -27,6 +27,11 @@ assert.ok(
   'entering and leaving optimizer mode must apply and restore the temporary visibility overrides'
 );
 
+assert.ok(
+  source.includes('state.optimizeMode = open;\n  skiLiftSystem.setDisplayEnabled(!open);') &&
+  source.includes('captureOverviewSnapshot();\n    skiLiftSystem.setDisplayEnabled(true);'),
+  'ski lifts must be hidden only in slope optimization and restored in every other scene mode'
+);
 console.log('Optimizer presentation visibility overrides passed.');
 
 assert.ok(

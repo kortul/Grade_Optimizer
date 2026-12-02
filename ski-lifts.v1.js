@@ -323,7 +323,7 @@ function placementsForRoute(route, settings) {
 export class SkiLiftSystem {
   constructor({ scene, onChange = null } = {}) {
     this.scene = scene; this.onChange = onChange; this.manifest = null;
-    this.settings = normalizedSettings(null); this.assetRoots = new Map();
+    this.settings = normalizedSettings(null); this.assetRoots = new Map(); this.displayEnabled = true;
     this.root = new THREE.Group(); this.root.name = 'GradeOptimizer_SkiLifts'; this.scene?.add(this.root);
     this.routeRecords = []; this.chairBatches = []; this.panel = null; this.panelStatus = null;
     this.loadWarnings = [];
@@ -358,7 +358,7 @@ export class SkiLiftSystem {
     this.terrain = terrain || null;
     this.terrainHeightSampler = this.terrain ? buildTerrainHeightSampler(this.terrain) : null;
     this.assetRoots = new Map((assets || []).map(asset => [String(asset.id), asset.root]).filter(item => item[1]));
-    this.root.visible = this.settings.visible;
+    this.root.visible = this.settings.visible && this.displayEnabled;
     const templates = manifest.templates || {};
     const stationRoot = this.assetRoots.get(templates.station?.assetId || 'lift_station') || null;
     const supportRoot = this.assetRoots.get(templates.support?.assetId || 'lift_support') || null;
@@ -617,7 +617,7 @@ export class SkiLiftSystem {
     const sampleCount = Math.max(2, Math.ceil(horizontalLength / alongStep));
     const perpendicularX = -dz / horizontalLength;
     const perpendicularZ = dx / horizontalLength;
-    const surfaceLift = 0.01;
+    const surfaceLift = 0.075;
     // Station-controller Y is not a terrain elevation: it may be many metres
     // above the ground (for example, a station platform or an authored locator).
     // Controllers define only the corridor's horizontal X/Z axis. Every corridor
@@ -842,11 +842,15 @@ export class SkiLiftSystem {
       this._updateRouteChairs(record, record.chairPhase);
     }
   }
+  setDisplayEnabled(enabled) {
+    this.displayEnabled = !!enabled;
+    this.root.visible = this.settings.visible && this.displayEnabled;
+  }
   setSettings(patch, { persist = true } = {}) {
     const rebuildKeys = ['distributionMode', 'spacingMeters', 'countPerBranch', 'endOffsetMeters', 'phaseMeters'];
     const shouldRebuild = rebuildKeys.some(key => Object.prototype.hasOwnProperty.call(patch, key));
     this.settings = normalizedSettings({ ...this.settings, ...patch });
-    this.root.visible = this.settings.visible;
+    this.root.visible = this.settings.visible && this.displayEnabled;
     if (shouldRebuild) this._rebuildAllChairs();
     this._syncPanelValues();
     this._setStatus(this._statusText());
@@ -870,6 +874,7 @@ export class SkiLiftSystem {
   diagnostics() {
     return {
       routeCount: this.routeRecords.length, settings: { ...this.settings },
+      displayEnabled: this.displayEnabled, effectiveVisible: this.root.visible,
       warnings: [...this.loadWarnings],
       routes: this.routeRecords.map(record => ({
         id: record.data.id, name: record.data.name, visible: record.visible,
