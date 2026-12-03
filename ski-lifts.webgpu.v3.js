@@ -1,0 +1,1165 @@
+import * as THREE from 'three';
+import { Line2NodeMaterial } from 'three/webgpu';
+import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+
+const DEFAULT_SETTINGS = {
+  visible: true, speedKmh: 18, distributionMode: 'spacing',
+  spacingMeters: 45, countPerBranch: 24, endOffsetMeters: 15, phaseMeters: 0
+};
+const clamp = (value, min, max, fallback) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+};
+const cloneJson = value => value == null ? value : JSON.parse(JSON.stringify(value));
+
+function matrixFromMeters(values) {
+  if (!Array.isArray(values) || values.length !== 16 || values.some(v => !Number.isFinite(Number(v)))) return new THREE.Matrix4();
+  return new THREE.Matrix4().fromArray(values.map(Number));
+}
+function meshNodes(root) {
+  root.updateWorldMatrix(true, true);
+  const result = [];
+  root.traverse(node => { if (node.isMesh && node.geometry?.attributes?.position) result.push(node); });
+  return result;
+}
+function polylineData(points) {
+  const vectors = (points || []).map(point => new THREE.Vector3(Number(point[0]), Number(point[1]), Number(point[2])));
+  const cumulative = [0];
+  for (let i = 1; i < vectors.length; i++) cumulative.push(cumulative[i - 1] + vectors[i - 1].distanceTo(vectors[i]));
+  return { points: vectors, cumulative, length: cumulative[cumulative.length - 1] || 0 };
+}
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+}
+function estimateSupportFrameOffset(route, cableData) {
+  const offsets = [];
+  for (const item of route.supports?.regular || []) {
+    const distance = Number(item?.distanceMeters);
+    const transform = item?.worldMatrixMeters || item?.transform?.worldMatrixMeters;
+    if (!Number.isFinite(distance) || distance < 0 || distance > cableData.length ||
+        !Array.isArray(transform) || transform.length !== 16) continue;
+    const point = samplePolyline(cableData, distance).position;
+    const matrix = matrixFromMeters(transform);
+    offsets.push({
+      x: point.x - matrix.elements[12],
+      z: point.z - matrix.elements[14]
+    });
+  }
+  if (!offsets.length) return { x: 0, z: 0, sampleCount: 0, maxResidual: 0 };
+  const x = median(offsets.map(value => value.x));
+  const z = median(offsets.map(value => value.z));
+  const maxResidual = Math.max(...offsets.map(value => Math.hypot(value.x - x, value.z - z)));
+  return { x, z, sampleCount: offsets.length, maxResidual };
+}
+function nearestGeometryPoint(mesh, targetWorld) {
+  const geometry = mesh.geometry;
+  const position = geometry?.attributes?.position;
+  if (!position || position.count < 3) return null;
+  // FBX export can triangulate or weld Maya vertices, so an exported vertex
+  // need not remain at the exact source vertex. Resolve the closest point on
+  // the actual triangle surface instead of snapping to its nearest vertex.
+  const index = geometry.index;
+  const triangleCount = index ? Math.floor(index.count / 3) : Math.floor(position.count / 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const closest = new THREE.Vector3();
+  const candidate = new THREE.Triangle();
+  const inverseWorld = mesh.matrixWorld.clone().invert();
+  let bestDistanceSquared = Infinity;
+  let bestWorld = null;
+  for (let triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++) {
+    const ia = index ? index.getX(triangleIndex * 3) : triangleIndex * 3;
+    const ib = index ? index.getX(triangleIndex * 3 + 1) : triangleIndex * 3 + 1;
+    const ic = index ? index.getX(triangleIndex * 3 + 2) : triangleIndex * 3 + 2;
+    a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
+    b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
+    c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
+    candidate.set(a, b, c);
+    candidate.closestPointToPoint(targetWorld, closest);
+    const distanceSquared = closest.distanceToSquared(targetWorld);
+    if (distanceSquared < bestDistanceSquared) {
+      bestDistanceSquared = distanceSquared;
+      bestWorld = closest.clone();
+    }
+  }
+  if (!bestWorld) return null;
+  return {
+    localPoint: bestWorld.clone().applyMatrix4(inverseWorld),
+    worldPoint: bestWorld,
+    residualMeters: Math.sqrt(bestDistanceSquared)
+  };
+}
+function geometryBoundsCenterInLocalSpace(object) {
+  object.updateWorldMatrix(true, true);
+  const inverseObjectWorld = object.matrixWorld.clone().invert();
+  const bounds = new THREE.Box3();
+  const corner = new THREE.Vector3();
+  let found = false;
+  object.traverse(node => {
+    if (!node.isMesh || !node.geometry?.attributes?.position) return;
+    const geometry = node.geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    if (!geometry.boundingBox || geometry.boundingBox.isEmpty()) return;
+    const nodeToObject = inverseObjectWorld.clone().multiply(node.matrixWorld);
+    for (let x = 0; x < 2; x++) {
+      for (let y = 0; y < 2; y++) {
+        for (let z = 0; z < 2; z++) {
+          corner.set(
+            x ? geometry.boundingBox.max.x : geometry.boundingBox.min.x,
+            y ? geometry.boundingBox.max.y : geometry.boundingBox.min.y,
+            z ? geometry.boundingBox.max.z : geometry.boundingBox.min.z
+          ).applyMatrix4(nodeToObject);
+          bounds.expandByPoint(corner);
+          found = true;
+        }
+      }
+    }
+  });
+  return found ? bounds.getCenter(new THREE.Vector3()) : new THREE.Vector3();
+}
+function mirrorObjectAroundLocalPivot(object, pivot) {
+  object.updateMatrix();
+  const mirror = new THREE.Matrix4()
+    .makeTranslation(pivot.x, pivot.y, pivot.z)
+    .multiply(new THREE.Matrix4().makeScale(-1, 1, 1))
+    .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+  object.matrix.multiply(mirror);
+  object.matrix.decompose(object.position, object.quaternion, object.scale);
+  object.matrixWorldNeedsUpdate = true;
+}
+function sampleTerrainHeight(terrain, x, z) {
+  if (!terrain) return null;
+  terrain.updateWorldMatrix(true, true);
+  const bounds = new THREE.Box3().setFromObject(terrain);
+  if (bounds.isEmpty() || x < bounds.min.x || x > bounds.max.x || z < bounds.min.z || z > bounds.max.z) return null;
+  const raycaster = new THREE.Raycaster(
+    new THREE.Vector3(x, bounds.max.y + 100, z),
+    new THREE.Vector3(0, -1, 0),
+    0,
+    bounds.max.y - bounds.min.y + 200
+  );
+  const hit = raycaster.intersectObject(terrain, true)[0];
+  return hit ? hit.point.y : null;
+}
+function samplePolyline(data, distance) {
+  const points = data.points, cumulative = data.cumulative, count = points.length;
+  if (count < 2) return { position: new THREE.Vector3(), tangent: new THREE.Vector3(0, 0, 1) };
+  const target = THREE.MathUtils.clamp(distance, 0, data.length);
+  let lo = 0, hi = cumulative.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (cumulative[mid] < target) lo = mid; else hi = mid;
+  }
+  let index = Math.min(lo, count - 2);
+  while (index < count - 2 && cumulative[index + 1] - cumulative[index] < 1e-8) index++;
+  const span = cumulative[index + 1] - cumulative[index];
+  const t = span > 1e-8 ? THREE.MathUtils.clamp((target - cumulative[index]) / span, 0, 1) : 0;
+  const position = points[index].clone().lerp(points[index + 1], t);
+  const tangent = points[index + 1].clone().sub(points[index]).normalize();
+  return { position, tangent };
+}
+function buildTerrainHeightSampler(root, requestedCellSize = 0) {
+  if (!root) return null;
+  root.updateWorldMatrix(true, true);
+  const meshes = [];
+  root.traverseVisible(node => {
+    if (node.isMesh && node.geometry?.attributes?.position) meshes.push(node);
+  });
+  if (!meshes.length) return null;
+
+  const point = new THREE.Vector3();
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  let vertexCount = 0;
+  for (const mesh of meshes) {
+    mesh.updateWorldMatrix(true, false);
+    const positions = mesh.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+      if (Number.isFinite(point.x) && Number.isFinite(point.z)) {
+        minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x);
+        minZ = Math.min(minZ, point.z); maxZ = Math.max(maxZ, point.z);
+      }
+      vertexCount++;
+    }
+  }
+  if (![minX, minZ, maxX, maxZ].every(Number.isFinite)) return null;
+
+  const spanX = Math.max(1e-4, maxX - minX);
+  const spanZ = Math.max(1e-4, maxZ - minZ);
+  const cellSize = Number.isFinite(requestedCellSize) && requestedCellSize > 0
+    ? requestedCellSize
+    : Math.max(8, Math.min(24, Math.max(spanX, spanZ) / 400));
+  const cols = Math.max(1, Math.ceil(spanX / cellSize) + 1);
+  const rows = Math.max(1, Math.ceil(spanZ / cellSize) + 1);
+  const cells = new Map(), large = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
+  let triangleCount = 0;
+
+  const insertTriangle = triangle => {
+    const ix0 = Math.max(0, Math.floor((Math.min(triangle.ax, triangle.bx, triangle.cx) - minX) / cellSize));
+    const ix1 = Math.min(cols - 1, Math.floor((Math.max(triangle.ax, triangle.bx, triangle.cx) - minX) / cellSize));
+    const iz0 = Math.max(0, Math.floor((Math.min(triangle.az, triangle.bz, triangle.cz) - minZ) / cellSize));
+    const iz1 = Math.min(rows - 1, Math.floor((Math.max(triangle.az, triangle.bz, triangle.cz) - minZ) / cellSize));
+    if (ix1 < ix0 || iz1 < iz0) return;
+    if ((ix1 - ix0 + 1) * (iz1 - iz0 + 1) > 256) {
+      large.push(triangle);
+      return;
+    }
+    for (let iz = iz0; iz <= iz1; iz++) {
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const key = iz * cols + ix;
+        let bucket = cells.get(key);
+        if (!bucket) { bucket = []; cells.set(key, bucket); }
+        bucket.push(triangle);
+      }
+    }
+  };
+
+  for (const mesh of meshes) {
+    mesh.updateWorldMatrix(true, false);
+    const geometry = mesh.geometry;
+    const positions = geometry.attributes.position;
+    const index = geometry.index;
+    const count = index ? index.count : positions.count;
+    const start = Math.max(0, geometry.drawRange?.start || 0);
+    const end = Math.min(count, Number.isFinite(geometry.drawRange?.count)
+      ? start + geometry.drawRange.count : count);
+    for (let offset = start; offset + 2 < end; offset += 3) {
+      const ia = index ? index.getX(offset) : offset;
+      const ib = index ? index.getX(offset + 1) : offset + 1;
+      const ic = index ? index.getX(offset + 2) : offset + 2;
+      a.fromBufferAttribute(positions, ia).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(positions, ib).applyMatrix4(mesh.matrixWorld);
+      d.fromBufferAttribute(positions, ic).applyMatrix4(mesh.matrixWorld);
+      const den = (b.z - d.z) * (a.x - d.x) + (d.x - b.x) * (a.z - d.z);
+      if (Math.abs(den) < 1e-10) continue;
+      insertTriangle({
+        ax: a.x, az: a.z, ay: a.y,
+        bx: b.x, bz: b.z, by: b.y,
+        cx: d.x, cz: d.z, cy: d.y, den
+      });
+      triangleCount++;
+    }
+  }
+
+  const sample = (x, z) => {
+    const ix = Math.floor((x - minX) / cellSize);
+    const iz = Math.floor((z - minZ) / cellSize);
+    if (ix < 0 || iz < 0 || ix >= cols || iz >= rows) return null;
+    const bucket = cells.get(iz * cols + ix) || [];
+    let best = null;
+    const test = triangle => {
+      const wa = ((triangle.bz - triangle.cz) * (x - triangle.cx) +
+        (triangle.cx - triangle.bx) * (z - triangle.cz)) / triangle.den;
+      const wb = ((triangle.cz - triangle.az) * (x - triangle.cx) +
+        (triangle.ax - triangle.cx) * (z - triangle.cz)) / triangle.den;
+      const wc = 1 - wa - wb;
+      if (wa < -1e-5 || wb < -1e-5 || wc < -1e-5) return;
+      const y = wa * triangle.ay + wb * triangle.by + wc * triangle.cy;
+      if (Number.isFinite(y) && (best === null || y > best)) best = y;
+    };
+    for (const triangle of bucket) test(triangle);
+    for (const triangle of large) test(triangle);
+    return best;
+  };
+  return { sample, cellSize, cols, rows, meshCount: meshes.length, vertexCount, triangleCount };
+}
+
+function chairPlacementMatrix(point, tangent, anchors) {
+  const attach = new THREE.Vector3(...anchors.attach);
+  const front = new THREE.Vector3(...anchors.front);
+  const rear = anchors.rear ? new THREE.Vector3(...anchors.rear) : attach.clone();
+  const localForward = front.sub(rear); localForward.y = 0;
+  if (localForward.lengthSq() < 1e-10) localForward.set(0, 0, 1);
+  localForward.normalize();
+  const worldForward = tangent.clone(); worldForward.y = 0;
+  if (worldForward.lengthSq() < 1e-10) worldForward.set(0, 0, 1);
+  worldForward.normalize();
+  const up = new THREE.Vector3(0, 1, 0);
+  const localRight = new THREE.Vector3().crossVectors(up, localForward).normalize();
+  const localUp = new THREE.Vector3().crossVectors(localForward, localRight).normalize();
+  const worldRight = new THREE.Vector3().crossVectors(up, worldForward).normalize();
+  const worldUp = new THREE.Vector3().crossVectors(worldForward, worldRight).normalize();
+  const localBasis = new THREE.Matrix4().makeBasis(localRight, localUp, localForward);
+  const worldBasis = new THREE.Matrix4().makeBasis(worldRight, worldUp, worldForward);
+  const rotation = worldBasis.multiply(localBasis.invert());
+  rotation.setPosition(point.clone().sub(attach.applyMatrix4(rotation)));
+  return rotation;
+}
+function normalizedSettings(input) {
+  const value = { ...DEFAULT_SETTINGS, ...(input || {}) };
+  value.visible = value.visible !== false;
+  value.speedKmh = clamp(value.speedKmh, 0, 60, DEFAULT_SETTINGS.speedKmh);
+  value.distributionMode = value.distributionMode === 'count' ? 'count' : 'spacing';
+  value.spacingMeters = clamp(value.spacingMeters, 3, 250, DEFAULT_SETTINGS.spacingMeters);
+  value.countPerBranch = Math.round(clamp(value.countPerBranch, 1, 500, DEFAULT_SETTINGS.countPerBranch));
+  value.endOffsetMeters = clamp(value.endOffsetMeters, 0, 250, DEFAULT_SETTINGS.endOffsetMeters);
+  value.phaseMeters = clamp(value.phaseMeters, 0, 250, DEFAULT_SETTINGS.phaseMeters);
+  return value;
+}
+function placementsForRoute(route, settings) {
+  const placements = [];
+  for (const branch of (route.cable?.branchRanges || [])) {
+    const start = Number(branch.startDistanceMeters), end = Number(branch.endDistanceMeters);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) continue;
+    const first = start + settings.endOffsetMeters + settings.phaseMeters;
+    const last = end - settings.endOffsetMeters;
+    if (last < first - 1e-6) continue;
+    if (settings.distributionMode === 'count') {
+      const count = settings.countPerBranch;
+      if (count === 1) placements.push(0.5 * (first + last));
+      else {
+        const step = (last - first) / (count - 1);
+        for (let i = 0; i < count; i++) placements.push(first + i * step);
+      }
+    } else {
+      for (let distance = first, guard = 0; distance <= last + 1e-6 && guard < 500; distance += settings.spacingMeters, guard++) placements.push(distance);
+    }
+  }
+  return placements;
+}
+
+export class SkiLiftSystem {
+  constructor({ scene, onChange = null } = {}) {
+    this.scene = scene; this.onChange = onChange; this.manifest = null;
+    this.settings = normalizedSettings(null); this.assetRoots = new Map(); this.displayEnabled = true;
+    this.root = new THREE.Group(); this.root.name = 'GradeOptimizer_SkiLifts'; this.scene?.add(this.root);
+    this.routeRecords = []; this.chairBatches = []; this.panel = null; this.panelStatus = null;
+    this.loadWarnings = [];
+    this._createPanel();
+  }
+  clear() {
+    this.root.traverse(node => {
+      if (!node.userData?.skiLiftOwned) return;
+      node.geometry?.dispose?.();
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      materials.forEach(material => material?.dispose?.());
+    });
+    this.root.clear(); this.routeRecords = []; this.chairBatches = [];
+    this.assetRoots.clear(); this.manifest = null; this.loadWarnings = [];
+    this.terrain = null; this.terrainHeightSampler = null;
+    if (this.panel) {
+      const routes = this.panel.querySelector('[data-role="routes"]');
+      routes?.replaceChildren();
+      this._syncPanelValues();
+      this._setStatus('Подъёмники ещё не загружены.');
+    }
+  }
+  load(manifest, { assets = [], terrain = null } = {}) {
+    this.clear();
+    if (!manifest || !Array.isArray(manifest.routes) || !manifest.routes.length) {
+      this._syncPanelValues();
+      this._setStatus('В выбранном проекте нет данных подъёмников.');
+      return;
+    }
+    this.manifest = cloneJson(manifest);
+    this.settings = normalizedSettings(manifest.settings);
+    this.terrain = terrain || null;
+    this.terrainHeightSampler = this.terrain ? buildTerrainHeightSampler(this.terrain) : null;
+    this.assetRoots = new Map((assets || []).map(asset => [String(asset.id), asset.root]).filter(item => item[1]));
+    this.root.visible = this.settings.visible && this.displayEnabled;
+    const templates = manifest.templates || {};
+    const stationRoot = this.assetRoots.get(templates.station?.assetId || 'lift_station') || null;
+    const supportRoot = this.assetRoots.get(templates.support?.assetId || 'lift_support') || null;
+    const chairRoot = this.assetRoots.get(templates.chair?.assetId || 'lift_chair') || null;
+
+    for (const route of manifest.routes) {
+      if (!Array.isArray(route.cable?.pointsMeters) || route.cable.pointsMeters.length < 2) continue;
+      const record = {
+        data: route, visible: route.visible !== false, cableData: polylineData(route.cable.pointsMeters),
+        branchPlacements: [], chairPhase: 0, group: new THREE.Group(),
+        cableMesh: null, cableLineWidthPixels: 0, stationPlacements: 0,
+        supportPlacements: 0, supportBatches: [], supportCollisionBoxes: [],
+        supportOffset: { x: 0, z: 0, sampleCount: 0, maxResidual: 0 },
+        supportBaseAnchorPlacementCount: 0, supportScalePreservedCount: 0,
+        terrainCorridorMeshes: [], terrainCorridorAxis: null,
+        terrainCorridorVerticalCorrectionsMeters: null, terrainCorridorControllerClearanceMeters: null,
+        terrainCorridorSkipReason: null,
+        supportPlacementDetails: [],
+        verticalDatumCorrectionMeters:0,
+        groundingDiagnostics:{
+          source:'not-evaluated',sampleCount:0,medianResidualMeters:0,
+          maximumDeviationMeters:0,appliedCorrectionMeters:0
+        }
+      };
+      record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
+      record.group.visible = record.visible; this.root.add(record.group); this.routeRecords.push(record);
+      this._resolveVerticalDatumCorrection(record,templates.support);
+      this._buildCable(record);
+      this._buildCorridors(record);
+      if (stationRoot) this._buildStations(record, stationRoot, templates.station);
+      if (supportRoot) this._buildSupports(record, supportRoot, templates.support);
+      if (chairRoot) this._buildChairs(record, chairRoot, templates.chair);
+    }
+    this._renderPanel();
+
+    this._setStatus(this._statusText());
+  }
+  _resolveVerticalDatumCorrection(record,supportTemplate){
+    const supportItems=record.data.supports?.regular||[];
+    const anchorValues=supportTemplate?.anchors?.base?.localPositionMeters;
+    const validAnchor=Array.isArray(anchorValues)&&anchorValues.length===3&&
+      anchorValues.every(value=>Number.isFinite(Number(value)));
+    const baseAnchor=validAnchor
+      ?new THREE.Vector3(Number(anchorValues[0]),Number(anchorValues[1]),Number(anchorValues[2]))
+      :new THREE.Vector3();
+    const supportLiftSetting=Number(this.manifest?.settings?.supportLayout?.regular_support_lift_m??0);
+    const expectedClearance=(Number.isFinite(supportLiftSetting)?supportLiftSetting:0)+0.05;
+    const residuals=[],samples=[];
+    if(this.terrainHeightSampler?.sample){
+      for(const item of supportItems){
+        const values=item?.worldMatrixMeters||item?.transform?.worldMatrixMeters;
+        if(!Array.isArray(values)||values.length!==16||
+           !values.every(value=>Number.isFinite(Number(value))))continue;
+        const sourceMatrix=matrixFromMeters(values);
+        const baseWorld=validAnchor
+          ?baseAnchor.clone().applyMatrix4(sourceMatrix)
+          :new THREE.Vector3().setFromMatrixPosition(sourceMatrix);
+        const terrainY=this.terrainHeightSampler.sample(baseWorld.x,baseWorld.z);
+        if(!Number.isFinite(terrainY))continue;
+        const residual=baseWorld.y-(terrainY+expectedClearance);
+        if(!Number.isFinite(residual))continue;
+        residuals.push(residual);
+        samples.push({
+          distanceMeters:Number.isFinite(Number(item.distanceMeters))?Number(item.distanceMeters):null,
+          baseY:baseWorld.y,terrainY,residualMeters:residual
+        });
+      }
+    }
+    const medianResidual=residuals.length?median(residuals):0;
+    const deviations=residuals.map(value=>Math.abs(value-medianResidual));
+    const maximumDeviation=deviations.length?Math.max(...deviations):0;
+    const proposedCorrection=-medianResidual;
+    // A real vertical datum error is common to the whole lift line. Require at
+    // least three ground-anchored samples and a tight residual cluster; never
+    // auto-move the lift when its support data is sparse or internally mixed.
+    const enoughSamples=residuals.length>=3;
+    const plausibleMagnitude=Math.abs(proposedCorrection)>=0.5&&Math.abs(proposedCorrection)<=50;
+    const consistent=maximumDeviation<=3.0;
+    const accepted=enoughSamples&&plausibleMagnitude&&consistent;
+    record.verticalDatumCorrectionMeters=accepted?proposedCorrection:0;
+    record.groundingDiagnostics={
+      source:this.terrainHeightSampler?'regular-support-base-vs-loaded-terrain':'terrain-sampler-unavailable',
+      sampleCount:residuals.length,
+      expectedSupportClearanceMeters:expectedClearance,
+      medianResidualMeters:medianResidual,
+      maximumDeviationMeters:maximumDeviation,
+      appliedCorrectionMeters:record.verticalDatumCorrectionMeters,
+      accepted,
+      reason:!this.terrainHeightSampler?'terrain-sampler-unavailable':
+        !enoughSamples?'fewer-than-three-grounded-support-samples':
+        !plausibleMagnitude?'within-normal-clearance-or-outside-safe-correction-range':
+        !consistent?'support-samples-do-not-share-a-common-vertical-datum':'common-vertical-datum-corrected',
+      samples
+    };
+    if(accepted){
+      // Cable and chairs share this corrected route data. Terrain-conformed
+      // corridors are created from sampled terrain separately and stay put.
+      for(const point of record.cableData.points)point.y+=record.verticalDatumCorrectionMeters;
+      console.info('[Grade Optimizer WebGPU] Corrected lift vertical datum:',{
+        route:record.data.name||record.data.id,...record.groundingDiagnostics
+      });
+    }else if(!enoughSamples||!consistent){
+      this.loadWarnings.push((record.data.name||record.data.id)+
+        ' vertical grounding was not applied: '+record.groundingDiagnostics.reason+'.');
+      console.warn('[Grade Optimizer WebGPU] Lift vertical grounding skipped:',{
+        route:record.data.name||record.data.id,...record.groundingDiagnostics
+      });
+    }
+  }
+  _buildCable(record) {
+    const pts = record.cableData.points;
+    if (pts.length < 2) return;
+    const positions=[];
+    for(const point of pts)positions.push(point.x,point.y,point.z);
+    const geometry=new LineGeometry();
+    geometry.setPositions(positions);
+    const material=new Line2NodeMaterial({
+      color:0x87939a,
+      linewidth:3,
+      worldUnits:false,
+      transparent:true,
+      alphaToCoverage:true,
+      depthTest:true,
+      depthWrite:false,
+      toneMapped:false
+    });
+    const mesh=new Line2(geometry,material);
+    mesh.computeLineDistances();
+    mesh.name='Lift_Cable_'+(record.data.name||record.data.id);
+    mesh.frustumCulled=false;
+    mesh.userData.skiLiftOwned=true;
+    mesh.userData.cableRepresentation='WebGPU Line2NodeMaterial';
+    mesh.userData.lineWidthPixels=3;
+    record.cableMesh=mesh;
+    record.cableLineWidthPixels=3;
+    record.group.add(mesh);
+  }
+  _findTemplateRoot(sourceRoot, template) {
+    const wanted = String(template?.rootNodeName || '').split(':').pop().trim();
+    if (!wanted) return null;
+    let match = null;
+    sourceRoot.traverse(node => {
+      if (match) return;
+      const name = String(node.name || '').split(':').pop();
+      if (name === wanted) match = node;
+    });
+    return match;
+  }
+  _buildStations(record, sourceRoot, template) {
+    sourceRoot.updateWorldMatrix(true, true);
+    const sourceTemplateRoot = this._findTemplateRoot(sourceRoot, template);
+    if (!sourceTemplateRoot) {
+      this.loadWarnings.push('Не найден узел Station template: ' + String(template?.rootNodeName || '(имя не экспортировано)'));
+      return;
+    }
+    sourceTemplateRoot.updateWorldMatrix(true, false);
+    const inverseSourceTemplate = sourceTemplateRoot.matrixWorld.clone().invert();
+    const unitScale = clamp(template?.assetUnitScaleToMeters, 0.000001, 1000, 0.01);
+    const localUnitsToMeters = new THREE.Matrix4().makeScale(unitScale, unitScale, unitScale);
+    for (const side of ['lower', 'upper']) {
+      const item = record.data.stations?.[side];
+      if (!item?.worldMatrixMeters) continue;
+      const clone = sourceRoot.clone(true);
+      clone.name = 'Lift_' + side.toUpperCase() + '_Station';
+      clone.traverse(node => {
+        node.visible = true;
+        if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; }
+      });
+      // The exported FBX keeps the Maya hierarchy. Match its actual imported template
+      // root, convert the template's local scene units to metres, then apply the
+      // per-station world matrix. This preserves the Station root's scale and pivot.
+      const stationWorld=matrixFromMeters(item.worldMatrixMeters);
+      stationWorld.elements[13]+=record.verticalDatumCorrectionMeters||0;
+      const placement = stationWorld
+        .multiply(localUnitsToMeters)
+        .multiply(inverseSourceTemplate);
+      const wrapper = new THREE.Group();
+      wrapper.name = 'Lift_' + side.toUpperCase() + '_Placement';
+      wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(placement); wrapper.add(clone);
+      record.group.add(wrapper);
+      record.stationPlacements++;
+      const houseWorldValues = item.houseWorldMatrixMeters;
+      const hasHouseWorldMatrix = Array.isArray(houseWorldValues) &&
+        houseWorldValues.length === 16 &&
+        houseWorldValues.every(value => Number.isFinite(Number(value)));
+      clone.updateWorldMatrix(true, true);
+      const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
+      let houseFound = false;
+      clone.traverse(node => {
+        if (String(node.name || '').split(':').pop().toLowerCase() !== 'house') return;
+        houseFound = true;
+        if (hasHouseWorldMatrix) {
+          // The GO DIAGNOSTICS report already contains this station's exact Maya
+          // House world matrix. Apply it directly instead of reconstructing the
+          // cabin from a shared template + a mirror boolean; this preserves any
+          // per-station translation, rotation, scale and mirror state.
+          if (!node.parent) {
+            this.loadWarnings.push('House has no parent transform in ' + side + ' station.');
+            return;
+          }
+          node.parent.updateWorldMatrix(true, false);
+          const desiredWorld = matrixFromMeters(houseWorldValues).multiply(localUnitsToMeters);
+          desiredWorld.elements[13]+=record.verticalDatumCorrectionMeters||0;
+          const localMatrix = node.parent.matrixWorld.clone().invert().multiply(desiredWorld);
+          node.matrixAutoUpdate = false;
+          node.matrix.copy(localMatrix);
+          node.matrixWorldNeedsUpdate = true;
+          node.updateWorldMatrix(false, true);
+          return;
+        }
+        // Backward compatibility for existing ski-lifts.json files which only
+        // contain houseMirrored and predate the authoritative House world matrix.
+        const sign = item.houseMirrored ? -Math.sign(templateHouseScaleX) : Math.sign(templateHouseScaleX);
+        if (Math.sign(node.scale.x || 1) === sign) return;
+        const center = geometryBoundsCenterInLocalSpace(node);
+        mirrorObjectAroundLocalPivot(node, center);
+      });
+      if (hasHouseWorldMatrix && !houseFound) {
+        this.loadWarnings.push('Maya House transform was exported for ' + side + ', but no House node exists in the station FBX.');
+      }
+    }
+  }
+  _buildInstancedTemplate(record, sourceRoot, template, placements, label) {
+    if (!placements.length) return [];
+    sourceRoot.updateWorldMatrix(true, true);
+    // The Maya Base anchor is authoritative. Keep its exact X/Z even when it
+    // lies inside a footprint or between the support feet: snapping to the nearest
+    // triangle surface shifts the whole tower sideways by the anchor-to-foot gap.
+    const values = template?.anchors?.base?.localPositionMeters;
+    const validAnchor = Array.isArray(values) && values.length === 3 &&
+      values.every(value => Number.isFinite(Number(value)));
+    const target = validAnchor
+      ? new THREE.Vector3(Number(values[0]), Number(values[1]), Number(values[2]))
+        .applyMatrix4(matrixFromMeters(template?.transform?.worldMatrixMeters))
+      : null;
+    if (!validAnchor) this.loadWarnings.push(label + ' template has no valid base anchor; placements use the template origin.');
+    const result = [], templates = meshNodes(sourceRoot);
+    if (!templates.length) {
+      this.loadWarnings.push(label + ' template contains no mesh geometry.');
+      return result;
+    }
+    record.supportAnchorResidualMeters = null;
+    record.supportAnchorPointMeters = target?.toArray() || null;
+    for (const sourceMesh of templates) {
+      const meshWorld = sourceMesh.matrixWorld.clone();
+      // Keep the triangle-surface distance as a diagnostic only. It must never
+      // replace the captured centreline anchor used to place the tower.
+      const surfaceHit = target ? nearestGeometryPoint(sourceMesh, target) : null;
+      if (surfaceHit) {
+        record.supportAnchorResidualMeters = Math.min(
+          record.supportAnchorResidualMeters ?? Infinity,
+          surfaceHit.residualMeters
+        );
+        if (surfaceHit.residualMeters > 2) {
+          this.loadWarnings.push(
+            label + ' Maya base anchor is ' + surfaceHit.residualMeters.toFixed(2) +
+            ' m from the nearest loaded FBX surface; the exact anchor is retained.'
+          );
+        }
+      }
+      const anchorWorld = target || new THREE.Vector3();
+      const anchorToOrigin = new THREE.Matrix4().makeTranslation(-anchorWorld.x, -anchorWorld.y, -anchorWorld.z);
+      const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, placements.length);
+      batch.name = 'Lift_' + label;
+      batch.castShadow = true;
+      batch.receiveShadow = true;
+      batch.frustumCulled = false;
+      for (let i = 0; i < placements.length; i++) {
+        batch.setMatrixAt(i, placements[i].clone().multiply(anchorToOrigin).multiply(meshWorld));
+      }
+      batch.instanceMatrix.needsUpdate = true;
+      sourceMesh.geometry.computeBoundingBox?.();
+      sourceMesh.geometry.computeBoundingSphere?.();
+      batch.computeBoundingBox();
+      batch.computeBoundingSphere();
+      record.group.add(batch);
+      result.push(batch);
+    }
+    return result;
+  }
+  _buildCorridors(record) {
+    const terrain = this.terrain;
+    if (!terrain) return;
+    const route = record.data || {};
+    // Terrain Stage in Maya is generated from the LOWER / UPPER controller
+    // transforms, not from the child station-geometry roots. Their pivots can be
+    // tens of metres apart, so never substitute station.worldMatrixMeters here.
+    const lowerValues = route.stations?.lower?.controllerWorldMatrixMeters;
+    const upperValues = route.stations?.upper?.controllerWorldMatrixMeters;
+    const validWorldMatrix = values => Array.isArray(values) && values.length === 16 &&
+      values.every(value => Number.isFinite(Number(value)));
+    if (!validWorldMatrix(lowerValues) || !validWorldMatrix(upperValues)) {
+      const reason = 'missing finite LOWER / UPPER controllerWorldMatrixMeters; ' +
+        're-run GO DIAGNOSTICS with Lift Station Builder 1.5.40 and re-export ski-lifts.json';
+      record.terrainCorridorSkipReason = reason;
+      this.loadWarnings.push((route.name || route.id || 'Lift') +
+        ' terrain corridors skipped: ' + reason + '. Station geometry transforms are not valid substitutes.');
+      return;
+    }
+    const lowerMatrix = matrixFromMeters(lowerValues);
+    const upperMatrix = matrixFromMeters(upperValues);
+    const start = new THREE.Vector3().setFromMatrixPosition(lowerMatrix);
+    const finish = new THREE.Vector3().setFromMatrixPosition(upperMatrix);
+    const dx = finish.x - start.x, dz = finish.z - start.z;
+    const horizontalLength = Math.hypot(dx, dz);
+    if (!(horizontalLength > 1e-5)) {
+      this.loadWarnings.push((route.name || route.id || 'Lift') +
+        ' has coincident station X/Z positions; terrain corridors were skipped.');
+      return;
+    }
+
+    const fallback = this.manifest?.settings?.terrainCorridorDefaults || {};
+    const corridor = route.terrainCorridor || {};
+    const width5 = clamp(corridor.width5Meters ?? fallback.width_5_m, 0.1, 10000, 5);
+    const width20 = clamp(corridor.width20Meters ?? fallback.width_20_m, 0.1, 10000, 20);
+    const alongStep = clamp(corridor.alongStepMeters ?? fallback.along_step_m, 0.5, 100, 5);
+    const acrossStep = clamp(corridor.acrossStepMeters ?? fallback.across_step_m, 0.25, 10, 0.5);
+    if (!this.terrainHeightSampler) {
+      this.loadWarnings.push((route.name || route.id || 'Lift') +
+        ' has no usable terrain height index; terrain corridors were skipped.');
+      return;
+    }
+    const sampleHeight = (x, z) => this.terrainHeightSampler.sample(x, z);
+
+    const lowerTerrainY = sampleHeight(start.x, start.z);
+    const upperTerrainY = sampleHeight(finish.x, finish.z);
+    if (!Number.isFinite(lowerTerrainY) || !Number.isFinite(upperTerrainY)) {
+      this.loadWarnings.push((route.name || route.id || 'Lift') +
+        ' terrain does not cover both station controller endpoints; terrain corridors were skipped.');
+      return;
+    }
+
+    const sampleCount = Math.max(2, Math.ceil(horizontalLength / alongStep));
+    const perpendicularX = -dz / horizontalLength;
+    const perpendicularZ = dx / horizontalLength;
+    const surfaceLift = 0.075;
+    // Station-controller Y is not a terrain elevation: it may be many metres
+    // above the ground (for example, a station platform or an authored locator).
+    // Controllers define only the corridor's horizontal X/Z axis. Every corridor
+    // vertex must conform directly to the sampled terrain surface.
+    record.terrainCorridorAxis = {
+      source: 'mayaStationControllers',
+      lowerControllerMeters: start.toArray(),
+      upperControllerMeters: finish.toArray()
+    };
+    record.terrainCorridorVerticalCorrectionsMeters = [0, 0];
+    record.terrainCorridorControllerClearanceMeters = [
+      start.y+(record.verticalDatumCorrectionMeters||0) - lowerTerrainY,
+      finish.y+(record.verticalDatumCorrectionMeters||0) - upperTerrainY
+    ];
+    const zones = [
+      { key: 'clearing20m', name: '20m_CLEARING_ZONE', width: width20,
+        color: 0x2e9ef3, opacity: 0.30, renderOrder: 20 },
+      { key: 'support5m', name: '5m_SUPPORT_ZONE', width: width5,
+        color: 0xff941f, opacity: 0.48, renderOrder: 21 }
+    ];
+
+    for (const zone of zones) {
+      const acrossCount = Math.max(1, Math.ceil(zone.width / acrossStep));
+      const columns = acrossCount + 1;
+      const positions = [];
+      const valid = [];
+      const indices = [];
+      for (let row = 0; row <= sampleCount; row++) {
+        const t = row / sampleCount;
+        const centerX = start.x + dx * t;
+        const centerZ = start.z + dz * t;
+        for (let column = 0; column <= acrossCount; column++) {
+          const offset = -0.5 * zone.width + zone.width * column / acrossCount;
+          const x = centerX + perpendicularX * offset;
+          const z = centerZ + perpendicularZ * offset;
+          const terrainY = sampleHeight(x, z);
+          const isValid = Number.isFinite(terrainY);
+          valid.push(isValid);
+          positions.push(x, isValid ? terrainY + surfaceLift : 0, z);
+        }
+      }
+      for (let row = 0; row < sampleCount; row++) {
+        for (let column = 0; column < acrossCount; column++) {
+          const a = row * columns + column;
+          const b = (row + 1) * columns + column;
+          const c = a + 1;
+          const d = b + 1;
+          if (!valid[a] || !valid[b] || !valid[c] || !valid[d]) continue;
+          indices.push(a, b, c, c, b, d);
+        }
+      }
+      if (!indices.length) {
+        this.loadWarnings.push((route.name || route.id || 'Lift') +
+          ' has no covered terrain samples for ' + zone.name + '.');
+        continue;
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      const material = new THREE.MeshBasicMaterial({
+        color: zone.color, transparent: true, opacity: zone.opacity,
+        side: THREE.DoubleSide, depthWrite: false, polygonOffset: true,
+        polygonOffsetFactor: -1, polygonOffsetUnits: -1
+      });
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = 'Lift_' + zone.name + '_' + (route.name || route.id || route.pairId);
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = zone.renderOrder;
+      mesh.userData.skiLiftOwned = true;
+      mesh.userData.skiLiftCorridorType = zone.key;
+      mesh.userData.fullWidthMeters = zone.width;
+      record.group.add(mesh);
+      record.terrainCorridorMeshes.push(mesh);
+    }
+    record.terrainCorridorSettings = {
+      width5Meters: width5, width20Meters: width20,
+      alongStepMeters: alongStep, acrossStepMeters: acrossStep,
+      source: corridor.source || 'default'
+    };
+  }
+  _buildSupports(record, sourceRoot, template) {
+    const data = record.data.supports || {};
+    sourceRoot.updateWorldMatrix(true, true);
+    const anchorValues = template?.anchors?.base?.localPositionMeters;
+    const validAnchor = Array.isArray(anchorValues) && anchorValues.length === 3 &&
+      anchorValues.every(value => Number.isFinite(Number(value)));
+    const baseAnchorLocal = validAnchor
+      ? new THREE.Vector3(Number(anchorValues[0]), Number(anchorValues[1]), Number(anchorValues[2]))
+      : new THREE.Vector3();
+    if (!validAnchor) {
+      this.loadWarnings.push((record.data.name || record.data.id) +
+        ' support template has no valid Maya Base anchor; the root origin will be used as a fallback.');
+    }
+
+    const placements = [], details = [];
+    const regular = data.regular || [];
+    const stationLead = data.stationLead || [];
+    record.supportGroundSnapCount = 0;
+    record.supportGroundMissCount = 0;
+    record.supportHeightScaleCount = 0;
+    record.supportCenterlineSnapCount = 0;
+    record.supportBaseAnchorPlacementCount = 0;
+    record.supportScalePreservedCount = 0;
+    record.stationLeadBaseHeightPreservedCount = 0;
+    record.stationLeadScalePreservedCount = 0;
+
+    for (const [kind, items] of [['regular', regular], ['stationLead', stationLead]]) {
+      for (const item of items) {
+        const transform = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
+        if (!Array.isArray(transform) || transform.length !== 16 ||
+            transform.some(value => !Number.isFinite(Number(value)))) {
+          this.loadWarnings.push((record.data.name || record.data.id) +
+            ' has a ' + kind + ' support without a valid Maya world matrix.');
+          continue;
+        }
+
+        // Maya's transform is the support ROOT transform, not the physical Base.
+        // Transform the actual saved Base anchor through that full matrix. Rebase
+        // the instanced FBX at this point while preserving every authored linear
+        // matrix element (rotation, non-uniform scale and shear).
+        const sourceMatrix = matrixFromMeters(transform);
+        sourceMatrix.elements[13]+=record.verticalDatumCorrectionMeters||0;
+        const baseWorld = validAnchor
+          ? baseAnchorLocal.clone().applyMatrix4(sourceMatrix)
+          : new THREE.Vector3().setFromMatrixPosition(sourceMatrix);
+        const placement = sourceMatrix.clone();
+        placement.setPosition(baseWorld);
+        placements.push(placement);
+
+        const sourceScale = [
+          Math.hypot(sourceMatrix.elements[0], sourceMatrix.elements[1], sourceMatrix.elements[2]),
+          Math.hypot(sourceMatrix.elements[4], sourceMatrix.elements[5], sourceMatrix.elements[6]),
+          Math.hypot(sourceMatrix.elements[8], sourceMatrix.elements[9], sourceMatrix.elements[10])
+        ];
+        details.push({
+          kind,
+          side: item.side || null,
+          distanceMeters: Number.isFinite(Number(item.distanceMeters))
+            ? Number(item.distanceMeters) : null,
+          sourceRootOriginMeters: [
+            sourceMatrix.elements[12], sourceMatrix.elements[13], sourceMatrix.elements[14]
+          ],
+          baseAnchorLocalMeters: baseAnchorLocal.toArray(),
+          baseAnchorWorldMeters: baseWorld.toArray(),
+          placedBaseMeters: baseWorld.toArray(),
+          sourceScale,
+          placementMatrixElements: placement.toArray(),
+          sourceMatrixElements: sourceMatrix.toArray(),
+          heightScaleY: 1,
+          verticalBaseHeightPreserved: kind === 'stationLead',
+          verticalScalePreserved: true,
+          scalePreserved: true
+        });
+        record.supportBaseAnchorPlacementCount++;
+        record.supportScalePreservedCount++;
+        if (kind === 'stationLead') {
+          record.stationLeadBaseHeightPreservedCount++;
+          record.stationLeadScalePreservedCount++;
+        }
+      }
+    }
+
+    record.supportPlacementDetails = details;
+    record.supportPlacements = placements.length;
+    record.supportBatches = this._buildInstancedTemplate(record, sourceRoot, template, placements, 'Support');
+
+    // Invisible 3 m collision cubes centred on the authored support Base anchors.
+    const cubeSizeMeters = clamp(template?.collisionCubeSizeMeters, 1, 6, 3);
+    const halfCube = cubeSizeMeters * 0.5;
+    record.supportCollisionBoxes = details.map(detail => {
+      const [x, y, z] = detail.baseAnchorWorldMeters;
+      return {
+        minX: x - halfCube, maxX: x + halfCube,
+        minZ: z - halfCube, maxZ: z + halfCube,
+        minY: y - halfCube, maxY: y + halfCube,
+        center: [x, y, z],
+        sizeMeters: cubeSizeMeters,
+        routeId: String(record.data.id),
+        supportKind: detail.kind
+      };
+    });
+  }
+  _buildChairs(record, sourceRoot, template) {
+    const anchors = template?.anchors || {};
+    const attach = anchors.attach?.localPositionMeters, front = anchors.front?.localPositionMeters, rear = anchors.rear?.localPositionMeters;
+    if (!Array.isArray(attach) || !Array.isArray(front)) return;
+    record.chairAnchors = { attach, front, rear: Array.isArray(rear) ? rear : null };
+    record.chairSeatDropMeters = clamp(template?.passengerSeatDropMeters, 1, 4, 2.1);
+    record.branchPlacements = placementsForRoute(record.data, this.settings);
+    record.chairBatches = [];
+    sourceRoot.updateWorldMatrix(true, true);
+    const inverseTemplate = matrixFromMeters(template?.transform?.worldMatrixMeters).invert();
+    for (const sourceMesh of meshNodes(sourceRoot)) {
+      const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, 1000);
+      batch.name = 'Lift_Chairs_' + (record.data.name || record.data.id);
+      batch.castShadow = true; batch.receiveShadow = true;
+      batch.count = record.branchPlacements.length;
+      record.chairBatches.push({ mesh: batch, inverseTemplate, sourceMeshWorld: sourceMesh.matrixWorld.clone() });
+      record.group.add(batch);
+    }
+    this._updateRouteChairs(record, 0);
+    this.chairBatches.push(record);
+  }
+  _updateRouteChairs(record, travelDistance) {
+    if (!record.chairBatches?.length || !record.chairAnchors) return;
+    const length = record.cableData.length;
+    if (length <= 0) return;
+    const positions = record.branchPlacements || [];
+    for (const batchRecord of record.chairBatches) {
+      const batch = batchRecord.mesh, count = Math.min(positions.length, batch.count);
+      const matrix = new THREE.Matrix4();
+      for (let i = 0; i < count; i++) {
+        const distance = ((positions[i] + travelDistance) % length + length) % length;
+        const sample = samplePolyline(record.cableData, distance);
+        matrix.copy(chairPlacementMatrix(sample.position, sample.tangent, record.chairAnchors))
+          .multiply(batchRecord.inverseTemplate).multiply(batchRecord.sourceMeshWorld);
+        batch.setMatrixAt(i, matrix);
+      }
+      batch.count = count; batch.instanceMatrix.needsUpdate = true;
+    }
+  }
+  _rebuildAllChairs() {
+    for (const record of this.routeRecords) {
+      if (!record.chairBatches?.length) continue;
+      record.branchPlacements = placementsForRoute(record.data, this.settings);
+      if (record.branchPlacements.length > 1000) throw new Error('На одном подъёмнике допустимо не более 500 кресел на каждую ветвь.');
+      record.chairBatches.forEach(item => { item.mesh.count = record.branchPlacements.length; });
+      this._updateRouteChairs(record, record.chairPhase);
+    }
+  }
+  getSupportCollisionBoxes() {
+    if (!this.root.visible) return [];
+    const boxes = [];
+    for (const record of this.routeRecords) {
+      if (!record.visible || !record.group.visible || !record.supportCollisionBoxes?.length) continue;
+      boxes.push(...record.supportCollisionBoxes);
+    }
+    return boxes;
+  }
+  getPassengerPose(ride) {
+    const routeId = String(ride?.routeId || '');
+    const chairIndex = Math.floor(Number(ride?.chairIndex));
+    const record = this.routeRecords.find(item => String(item.data.id) === routeId);
+    if (!record || !record.chairBatches?.length || !record.chairAnchors ||
+        !Number.isInteger(chairIndex) || chairIndex < 0 ||
+        chairIndex >= record.branchPlacements.length || !(record.cableData.length > 0)) return null;
+    const distance = ((record.branchPlacements[chairIndex] + record.chairPhase) % record.cableData.length +
+      record.cableData.length) % record.cableData.length;
+    const sample = samplePolyline(record.cableData, distance);
+    const chairMatrix = chairPlacementMatrix(sample.position, sample.tangent, record.chairAnchors);
+    const attach = new THREE.Vector3(...record.chairAnchors.attach);
+    const seatLocal = attach.clone();
+    seatLocal.y -= Number(record.chairSeatDropMeters) || 2.1;
+    const seatPosition = seatLocal.applyMatrix4(chairMatrix);
+    return {
+      routeId,
+      routeName: record.data.name || record.data.id,
+      chairIndex,
+      stationSide: ride?.stationSide === 'upper' ? 'upper' : 'lower',
+      cableDistanceMeters: distance,
+      cablePosition: sample.position.clone(),
+      seatPosition,
+      tangent: sample.tangent.clone().normalize(),
+      quaternion: new THREE.Quaternion().setFromRotationMatrix(chairMatrix),
+      speedMps: this.settings.speedKmh / 3.6
+    };
+  }
+  findStationBoardingCandidate(worldPosition, {
+    stationRadiusMeters = 10,
+    maxChairDistanceMeters = 70
+  } = {}) {
+    if (!this.root.visible || !worldPosition?.isVector3) return null;
+    const candidates = [];
+    for (const record of this.routeRecords) {
+      if (!record.visible || !record.group.visible || !record.chairBatches?.length ||
+          !record.chairAnchors || !record.branchPlacements.length) continue;
+      for (const side of ['lower', 'upper']) {
+        const station = record.data.stations?.[side] || {};
+        const anchorSources = [
+          ['controller', station.controllerWorldMatrixMeters],
+          ['house', station.houseWorldMatrixMeters],
+          ['stationRoot', station.worldMatrixMeters]
+        ];
+        const anchors = [];
+        for (const [kind, values] of anchorSources) {
+          if (!Array.isArray(values) || values.length !== 16 ||
+              !values.every(value => Number.isFinite(Number(value)))) continue;
+          const position = new THREE.Vector3(Number(values[12]), Number(values[13]), Number(values[14]));
+          position.y+=record.verticalDatumCorrectionMeters||0;
+          if (anchors.some(anchor => anchor.position.distanceToSquared(position) < 0.01)) continue;
+          anchors.push({ kind, position });
+        }
+        let bestAnchorCandidate = null;
+        for (const anchor of anchors) {
+          const stationDistanceMeters = Math.hypot(
+            worldPosition.x - anchor.position.x, worldPosition.z - anchor.position.z
+          );
+          if (stationDistanceMeters > stationRadiusMeters) continue;
+          let nearestChair = null;
+          for (let chairIndex = 0; chairIndex < record.branchPlacements.length; chairIndex++) {
+            const pose = this.getPassengerPose({
+              routeId: record.data.id, chairIndex, stationSide: side
+            });
+            if (!pose) continue;
+            const chairDistanceMeters = pose.cablePosition.distanceTo(anchor.position);
+            if (chairDistanceMeters > maxChairDistanceMeters) continue;
+            if (!nearestChair || chairDistanceMeters < nearestChair.chairDistanceMeters) {
+              nearestChair = { chairIndex, chairDistanceMeters };
+            }
+          }
+          if (!nearestChair) continue;
+          if (!bestAnchorCandidate ||
+              stationDistanceMeters < bestAnchorCandidate.stationDistanceMeters ||
+              (stationDistanceMeters === bestAnchorCandidate.stationDistanceMeters &&
+               nearestChair.chairDistanceMeters < bestAnchorCandidate.chairDistanceMeters)) {
+            bestAnchorCandidate = {
+              routeId: String(record.data.id),
+              routeName: record.data.name || record.data.id,
+              stationSide: side,
+              stationAnchorKind: anchor.kind,
+              stationAnchorPositionMeters: anchor.position.toArray(),
+              stationDistanceMeters,
+              chairDistanceMeters: nearestChair.chairDistanceMeters,
+              chairIndex: nearestChair.chairIndex
+            };
+          }
+        }
+        if (bestAnchorCandidate) candidates.push(bestAnchorCandidate);
+      }
+    }
+    candidates.sort((a, b) =>
+      a.stationDistanceMeters - b.stationDistanceMeters ||
+      a.chairDistanceMeters - b.chairDistanceMeters
+    );
+    return candidates[0] || null;
+  }
+  update(dt) {
+    if (!this.routeRecords.length || !this.root.visible) return;
+    const speed = this.settings.speedKmh / 3.6;
+    if (speed <= 0 || !(dt > 0)) return;
+    for (const record of this.chairBatches) {
+      record.chairPhase = (record.chairPhase + speed * Math.min(dt, 0.1)) % Math.max(record.cableData.length, 1e-6);
+      this._updateRouteChairs(record, record.chairPhase);
+    }
+  }
+  setDisplayEnabled(enabled) {
+    this.displayEnabled = !!enabled;
+    this.root.visible = this.settings.visible && this.displayEnabled;
+  }
+  setSettings(patch, { persist = true } = {}) {
+    const rebuildKeys = ['distributionMode', 'spacingMeters', 'countPerBranch', 'endOffsetMeters', 'phaseMeters'];
+    const shouldRebuild = rebuildKeys.some(key => Object.prototype.hasOwnProperty.call(patch, key));
+    this.settings = normalizedSettings({ ...this.settings, ...patch });
+    this.root.visible = this.settings.visible && this.displayEnabled;
+    if (shouldRebuild) this._rebuildAllChairs();
+    this._syncPanelValues();
+    this._setStatus(this._statusText());
+    if (persist) this._notifyChange();
+  }
+  setRouteVisible(routeId, visible) {
+    const record = this.routeRecords.find(item => String(item.data.id) === String(routeId));
+    if (!record) return;
+    record.visible = !!visible; record.group.visible = record.visible; record.data.visible = record.visible;
+    this._notifyChange();
+  }
+  toManifest() {
+    if (!this.manifest) return null;
+    const result = cloneJson(this.manifest); result.settings = { ...this.settings };
+    for (const route of result.routes || []) {
+      const live = this.routeRecords.find(item => String(item.data.id) === String(route.id));
+      if (live) route.visible = live.visible;
+    }
+    return result;
+  }
+  diagnostics() {
+    return {
+      routeCount: this.routeRecords.length, settings: { ...this.settings },
+      displayEnabled: this.displayEnabled, effectiveVisible: this.root.visible,
+      warnings: [...this.loadWarnings],
+      routes: this.routeRecords.map(record => ({
+        id: record.data.id, name: record.data.name, visible: record.visible,
+        cableVisible: !!record.cableMesh,
+        cablePointCount: record.cableData.points.length,
+        cableLineWidthPixels: record.cableLineWidthPixels,
+        cableLengthMeters: record.cableData.length,
+        stationPlacements: record.stationPlacements,
+        supportPlacements: record.supportPlacements,
+        supportCollisionBoxCount: record.supportCollisionBoxes?.length || 0,
+        supportGroundSnapCount: record.supportGroundSnapCount || 0,
+        supportGroundMissCount: record.supportGroundMissCount || 0,
+        supportHeightScaleCount: record.supportHeightScaleCount || 0,
+        supportCenterlineSnapCount: record.supportCenterlineSnapCount || 0,
+        supportBaseAnchorPlacementCount: record.supportBaseAnchorPlacementCount || 0,
+        supportScalePreservedCount: record.supportScalePreservedCount || 0,
+        stationLeadBaseHeightPreservedCount: record.stationLeadBaseHeightPreservedCount || 0,
+        stationLeadScalePreservedCount: record.stationLeadScalePreservedCount || 0,
+        verticalDatumCorrectionMeters:record.verticalDatumCorrectionMeters||0,
+        groundingDiagnostics:record.groundingDiagnostics||null,
+        terrainCorridorMeshCount: record.terrainCorridorMeshes?.length || 0,
+        terrainCorridorSettings: record.terrainCorridorSettings || null,
+        terrainCorridorAxis: record.terrainCorridorAxis || null,
+        terrainCorridorVerticalCorrectionsMeters: record.terrainCorridorVerticalCorrectionsMeters || null,
+        terrainCorridorControllerClearanceMeters: record.terrainCorridorControllerClearanceMeters || null,
+        terrainCorridorSkipReason: record.terrainCorridorSkipReason || null,
+        supportOffsetMeters: [record.supportOffset.x, 0, record.supportOffset.z],
+        supportOffsetSampleCount: record.supportOffset.sampleCount,
+        supportOffsetMaxResidualMeters: record.supportOffset.maxResidual,
+        supportAnchorPointMeters: record.supportAnchorPointMeters,
+        supportAnchorResidualMeters: record.supportAnchorResidualMeters,
+        supportBatches: record.supportBatches?.length || 0,
+        chairCount: record.branchPlacements.length,
+        chairBatches: record.chairBatches?.length || 0,
+        chairSeatDropMeters: record.chairSeatDropMeters ?? null
+      }))
+    };
+  }
+  _notifyChange() { if (typeof this.onChange === 'function') this.onChange(this.toManifest()); }
+  _statusText() {
+    const missing = ['lift_station', 'lift_support', 'lift_chair'].filter(id => !this.assetRoots.has(id));
+    const totalChairs = this.routeRecords.reduce((sum, route) => sum + (route.branchPlacements?.length || 0), 0);
+    const summary = missing.length
+      ? this.routeRecords.length + ' маршрута · ' + totalChairs + ' кресел. Не найдены шаблоны: ' + missing.join(', ') + '.'
+      : this.routeRecords.length + ' маршрута · ' + totalChairs + ' кресел · модели и анимация загружены.';
+    return this.loadWarnings.length ? summary + ' ' + this.loadWarnings.join(' ') : summary;
+  }
+  _createPanel() {
+    // The controls are declared in index.html inside Inspector > Ski Lifts.
+    // The Scene Editor tab owns visibility and layout; no floating panel is made.
+    if (typeof document === 'undefined') return;
+    this.panel = document.getElementById('skiLiftPanel');
+    if (!this.panel) return;
+    this.panelStatus = this.panel.querySelector('[data-role="status"]');
+    this.panel.querySelector('#liftVisible').addEventListener('change', event => this.setSettings({ visible: event.target.checked }));
+    this.panel.querySelector('#liftSpeed').addEventListener('input', event => this.setSettings({ speedKmh: Number(event.target.value) }, { persist: false }));
+    this.panel.querySelector('#liftSpeed').addEventListener('change', () => this._notifyChange());
+    this.panel.querySelector('#liftDistributionMode').addEventListener('change', event => this.setSettings({ distributionMode: event.target.value }));
+    for (const [id, key] of [['liftSpacing','spacingMeters'],['liftCountPerBranch','countPerBranch'],['liftEndOffset','endOffsetMeters'],['liftPhase','phaseMeters']]) {
+      const input = this.panel.querySelector('#' + id);
+      input.addEventListener('change', () => this.setSettings({ [key]: Number(input.value) }));
+    }
+    this._syncPanelValues();
+  }
+  _renderPanel() {
+    if (!this.panel) return;
+    const routes = this.panel.querySelector('[data-role="routes"]'); routes.replaceChildren();
+    for (const record of this.routeRecords) {
+      const label = document.createElement('label'), checkbox = document.createElement('input'), name = document.createElement('span');
+      checkbox.type = 'checkbox'; checkbox.checked = record.visible;
+      checkbox.addEventListener('change', () => this.setRouteVisible(record.data.id, checkbox.checked));
+      name.textContent = record.data.name || ('Подъёмник ' + record.data.pairId);
+      label.append(checkbox, name); routes.appendChild(label);
+    }
+    this._syncPanelValues();
+  }
+  _syncPanelValues() {
+    if (!this.panel) return;
+    const set = (id, value) => { const input = this.panel.querySelector('#' + id); if (input && document.activeElement !== input) input.value = String(value); };
+    set('liftVisible', this.settings.visible); set('liftSpeed', this.settings.speedKmh);
+    set('liftDistributionMode', this.settings.distributionMode); set('liftSpacing', this.settings.spacingMeters);
+    set('liftCountPerBranch', this.settings.countPerBranch); set('liftEndOffset', this.settings.endOffsetMeters); set('liftPhase', this.settings.phaseMeters);
+    this.panel.querySelectorAll('[data-mode]').forEach(row => { row.hidden = row.dataset.mode !== this.settings.distributionMode; });
+    this.panel.querySelector('#liftSpeedValue').textContent = this.settings.speedKmh + ' км/ч';
+  }
+  _setStatus(message) { if (this.panelStatus) this.panelStatus.textContent = message || ''; }
+}
