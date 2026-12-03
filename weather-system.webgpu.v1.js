@@ -260,7 +260,7 @@ export class WeatherSystem {
       depthWrite:false,depthTest:true,blending:THREE.NormalBlending,
       fog:false,toneMapped:false
     });
-    this.snow=new THREE.Points(this.snowGeometry,this.snowMaterial);    this.snow=new THREE.Mesh(this.snowGeometry,this.snowMaterial);
+    this.snow=new THREE.Points(this.snowGeometry,this.snowMaterial);
     this.snow.name='GO_Snowfall_GPU';
     this.snow.frustumCulled=false;
     this.snow.renderOrder=1000;
@@ -768,9 +768,9 @@ export class WeatherSystem {
     }else{
       const volumetrics=this.params.volumetrics!==false;
       this.cloudVolume.visible=false;
-      this.groundFogVolume.visible=this.sceneReady&&this.params.groundFog&&volumetrics;
-      this.groundFogGroup.visible=this.params.groundFog&&!volumetrics;
-      this.groundFogSprites.forEach(({sprite})=>{sprite.visible=this.params.groundFog&&!volumetrics;});
+      this.groundFogVolume.visible=false;
+      this.groundFogGroup.visible=this.params.groundFog;
+      this.groundFogSprites.forEach(({sprite})=>{sprite.visible=this.params.groundFog;});
     }
     return this.volumetricsVisible;
   }
@@ -808,7 +808,7 @@ export class WeatherSystem {
       this.groundFogAnchor.copy(reference);
       if(reference===cameraPosition)this.groundFogAnchor.y-=18;
       this.groundFogVolume.position.set(this.groundFogAnchor.x,this.groundFogAnchor.y+58,this.groundFogAnchor.z);
-      if(!this.params.volumetrics){
+      {
         for(const layer of this.groundFogSprites){
           layer.offset.x+=dt*(1.2+this.params.wind*0.20)*layer.drift;
           layer.offset.z+=dt*(0.35+this.params.wind*0.08)*layer.drift;
