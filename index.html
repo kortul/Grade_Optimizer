@@ -36,6 +36,41 @@ details summary{cursor:pointer;font-size:13px;color:#9ab;text-transform:uppercas
 #screenshotBtn:hover{background:rgba(74,86,102,.98)}
 #screenshotBtn:disabled{opacity:.55;cursor:progress}
 #measureBtn.active{background:rgba(240,180,30,.95)}
+
+#sceneLayerSwitcher{
+ position:absolute;right:16px;bottom:76px;z-index:8;display:flex;flex-direction:column;
+ align-items:center;gap:7px;pointer-events:none;
+}
+#sceneLayerSwitcher .scene-layer-button{
+ display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+ width:44px;height:44px;min-width:44px;padding:0;margin:0;
+ border:1px solid rgba(202,220,236,.2);border-radius:50%;
+ background:rgba(35,45,57,.94);color:#c9d6e2;
+ box-shadow:0 5px 16px rgba(0,0,0,.32);backdrop-filter:blur(10px);
+ cursor:pointer;pointer-events:auto;
+}
+#sceneLayerSwitcher .scene-layer-button svg{width:23px;height:23px;display:block}
+#sceneLayerSwitcher .scene-layer-button .scene-layer-number{
+ font-size:19px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;
+}
+#sceneLayerSwitcher #sceneLayerOriginal.active{
+ color:#e7f5ff;background:rgba(42,83,111,.98);
+ border:2px solid rgba(155,207,239,.86);
+ box-shadow:0 0 0 3px rgba(94,159,204,.16),0 5px 16px rgba(0,0,0,.32);
+}
+#sceneLayerSwitcher #sceneLayerQueue1.active{
+ color:#effff5;background:rgba(37,103,71,.98);
+ border:2px solid rgba(117,220,164,.84);
+ box-shadow:0 0 0 3px rgba(82,195,131,.15),0 5px 16px rgba(0,0,0,.32);
+}
+#sceneLayerSwitcher .scene-layer-button:disabled{
+ opacity:.34;filter:saturate(.45);cursor:not-allowed;box-shadow:none;
+}
+#sceneLayerSwitcher .scene-layer-button:focus-visible{
+ outline:2px solid #a9d8f6;outline-offset:3px;
+}
+#sceneBar button:disabled{opacity:.42;filter:saturate(.45);cursor:not-allowed}
+
 #modeSwitchFeedback[hidden]{display:none!important}
 #sceneBar{position:absolute;top:12px;left:60px;right:12px;z-index:7;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
 #sceneBar .sceneMode,#sceneBar .dayCycle{display:flex;align-items:center;gap:7px;padding:6px;background:rgba(20,24,32,.84);border:1px solid rgba(255,255,255,.15);border-radius:10px;backdrop-filter:blur(12px);pointer-events:auto}
@@ -2067,6 +2102,23 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div class="optimizer-legend-sun-strength"><span>Сила солнца</span><strong>250%</strong></div>
 </div></div>
 <button id="homeBtn" title="Домой">⌂</button>
+
+<div id="sceneLayerSwitcher" role="group" aria-label="Глобальные слои курорта">
+  <button id="sceneLayerOriginal" class="scene-layer-button" type="button" aria-label="Оригинальный рельеф" aria-pressed="false" title="Оригинальный рельеф">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m2.8 19 6.1-9.2 3.2 4.5 2.8-4 6.3 8.7H2.8Z"/>
+      <path d="m7.2 12.4 1.7-2.6 1.5 2.1M13.5 12.7l1.4-2.1 1.7 2.3"/>
+      <path d="M3 21h18"/>
+    </svg>
+  </button>
+  <button id="sceneLayerQueue1" class="scene-layer-button active" type="button" aria-label="Очередь 1" aria-pressed="true" title="Очередь 1">
+    <span class="scene-layer-number" aria-hidden="true">1</span>
+  </button>
+  <button id="sceneLayerQueue2" class="scene-layer-button" type="button" aria-label="Очередь 2" aria-pressed="false" title="Очередь 2 · пока не настроена" disabled>
+    <span class="scene-layer-number" aria-hidden="true">2</span>
+  </button>
+</div>
+
 <button id="measureBtn" title="Включить линейку">📏</button>
 <button id="screenshotBtn" type="button" title="Сохранить скриншот PNG" aria-label="Сохранить скриншот сцены в PNG">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2079,7 +2131,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
-<script type="module" src="./app.v293.js?v=329"></script>
+<script type="module" src="./app.v294.js?v=330"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2141,7 +2193,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.v292.js?v=328"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.v294.js?v=330"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">
@@ -2793,5 +2845,17 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 #sceneEditorPanel #skiLiftPanel .lift-routes input,#sceneEditorPanel #skiLiftPanel #liftVisible{width:auto;flex:0 0 auto;accent-color:#78b8dc}
 #sceneEditorPanel #skiLiftPanel .lift-foot{margin-top:11px;padding:9px 10px;border:1px solid rgba(113,162,195,.13);border-radius:8px;background:rgba(78,126,158,.075);color:#91aabc;font-size:9px;line-height:1.5}
 @media(max-width:480px){#sceneEditorPanel #skiLiftPanel .lift-row{grid-template-columns:minmax(0,1fr) minmax(96px,40%);gap:7px}}
+
+#app.mobile-mode #sceneLayerSwitcher{
+ position:absolute!important;z-index:42!important;
+ right:10px!important;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)!important;
+ gap:6px!important;
+}
+#app.mobile-mode #sceneLayerSwitcher .scene-layer-button{
+ width:40px!important;height:40px!important;min-width:40px!important;
+}
+#app.mobile-mode.skier-mode #sceneLayerSwitcher,
+#app.mobile-mode.drone-mode #sceneLayerSwitcher{display:none!important}
+
 </style>
 </body></html>
