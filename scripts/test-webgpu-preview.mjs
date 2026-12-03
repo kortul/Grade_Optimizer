@@ -80,9 +80,11 @@ test('WebGPU camera optics keeps the legacy performance-pass contract',()=>{
 });
 
 test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',()=>{
-  assert.ok(lifts.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(lifts.includes("from 'three/addons/lines/LineGeometry.js'"));
-  assert.ok(lifts.includes('new Line2NodeMaterial'));
+  assert.ok(lifts.includes('new this.Line2NodeMaterialClass'));
+  assert.ok(lifts.includes('new this.Line2Class'));
+  assert.ok(app.includes('Line2NodeMaterialClass:THREE.Line2NodeMaterial'));
+  assert.ok(app.includes('Line2Class:Line2'));
   assert.ok(lifts.includes('linewidth:3'));
   assert.ok(lifts.includes("cableRepresentation='WebGPU Line2NodeMaterial'"));
   assert.ok(!lifts.includes('new THREE.TubeGeometry'));
