@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const html=readFileSync(new URL('../webgpu-test.html',import.meta.url),'utf8');
 const app=readFileSync(new URL('../app.webgpu.v2.js',import.meta.url),'utf8');
 const weather=readFileSync(new URL('../weather-system.webgpu.v2.js',import.meta.url),'utf8');
-const optics=readFileSync(new URL('../camera-optics.webgpu.v1.js',import.meta.url),'utf8');
+const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
 const lifts=readFileSync(new URL('../ski-lifts.webgpu.v2.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
@@ -24,7 +24,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('await renderer.init()'));
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
   assert.ok(app.includes("from './weather-system.webgpu.v2.js'"));
-  assert.ok(app.includes("from './camera-optics.webgpu.v1.js'"));
+  assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
@@ -58,12 +58,21 @@ test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
   assert.ok(!weather.includes('.uniforms.'));
 });
 
-test('WebGPU camera pipeline uses TSL bloom and velocity motion blur',()=>{
+test('WebGPU camera optics keeps the legacy performance-pass contract',()=>{
   assert.ok(optics.includes("from 'three/tsl'"));
   assert.ok(optics.includes('motionBlur('));
   assert.ok(optics.includes('bloom('));
   assert.ok(optics.includes('new RenderPipeline(renderer)'));
+  assert.ok(optics.includes('this.bloomPass={enabled:true}'));
+  assert.ok(optics.includes('this.bokehPass={enabled:false}'));
+  assert.ok(optics.includes('this.lensPass={enabled:false}'));
+  assert.ok(optics.includes('qualityPixelRatio()'));
+  assert.ok(optics.includes('composerFailed=false'));
+  assert.ok(optics.includes('this.bloomPass.enabled?this._bloomBaseStrength:0'));
   assert.ok(app.includes('cameraOptics.setMotionBlurSpeed'));
+  assert.ok(app.includes('function resolveOptimizerTerrainRoot()'));
+  assert.ok(app.includes('grade_optimizer_webgpu_trees_visible_v1'));
+  assert.ok(app.includes('__GRADE_OPTIMIZER_WEBGPU_DIAGNOSTICS__'));
 });
 
 test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',()=>{
