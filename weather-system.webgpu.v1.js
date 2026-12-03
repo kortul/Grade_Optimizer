@@ -1,3 +1,124 @@
+import {
+  Fn, float, vec2, vec3, vec4, floor, fract, dot, mix, smoothstep,
+  abs, exp, max, normalize, positionWorld, uniform
+} from 'three/tsl';
+
+// TSL port of the original weather volume fields. The cloud plane integrates
+// six vertical density samples and preserves the original coverage / wind /
+// solar-light controls without ShaderMaterial or custom GLSL.
+const hash21 = Fn(([p]) => {
+  const q = fract(vec3(p.x,p.y,p.x).mul(0.1031)).toVar();
+  q.addAssign(dot(q,q.yzx.add(33.33)));
+  return fract(q.x.add(q.y).mul(q.z));
+});
+
+const noise2 = Fn(([p]) => {
+  const i = floor(p);
+  const f = fract(p).toVar();
+  f.assign(f.mul(f).mul(float(3).sub(f.mul(2))));
+  const a = hash21(i);
+  const b = hash21(i.add(vec2(1,0)));
+  const c = hash21(i.add(vec2(0,1)));
+  const d = hash21(i.add(vec2(1,1)));
+  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+});
+
+function buildCloudVolumeNode(u){
+  return Fn(() => {
+    const drift=vec2(
+      u.time.mul(float(0.014).add(u.wind.mul(0.00020))),
+      u.time.mul(float(0.006).add(u.wind.mul(0.00010)))
+    );
+    const p=positionWorld.xz.mul(0.00029).sub(drift);
+    const broad=noise2(p);
+    const medium=noise2(p.mul(2.03).add(vec2(17.1,9.2)));
+    const fine=noise2(p.mul(4.13).add(vec2(-8.4,13.7)));
+    const fbm=broad.mul(0.54).add(medium.mul(0.30)).add(fine.mul(0.16));
+    const detail=noise2(p.mul(3.25).add(vec2(11.7,-4.1)));
+    const erosion=noise2(p.mul(7.1).sub(drift.mul(1.45)).add(vec2(4.8,16.2)));
+    const threshold=float(0.72).sub(u.coverage.mul(0.43));
+    const carved=fbm.add(detail.sub(0.5).mul(0.19)).sub(erosion.sub(0.5).mul(0.10));
+    const field=smoothstep(threshold,threshold.add(0.21),carved);
+    const wisps=float(1).sub(smoothstep(0.24,0.52,fbm))
+      .mul(smoothstep(0.60,0.91,detail))
+      .mul(smoothstep(0.035,0.30,u.coverage));
+    const baseHeight=float(0.11).add(noise2(p.mul(0.34).add(vec2(3.4,8.1))).mul(0.13));
+    const topHeight=float(0.75).add(noise2(p.mul(0.47).add(vec2(-7.3,4.8))).mul(0.21));
+    const integratedDensity=float(0).toVar();
+    const upperLit=float(0).toVar();
+    for(let i=0;i<6;i++){
+      const h=float((i+0.5)/6);
+      const lowerShape=smoothstep(baseHeight,baseHeight.add(0.16),h);
+      const upperShape=float(1).sub(smoothstep(topHeight.sub(0.15),topHeight,h));
+      const verticalShape=lowerShape.mul(upperShape);
+      const billow=float(0.80).add(detail.mul(0.30))
+        .add(float(1).sub(abs(h.sub(0.52))).mul(0.12));
+      const mainLayer=field.mul(verticalShape).mul(billow);
+      const cirrusLayer=wisps.mul(smoothstep(0.56,0.82,h))
+        .mul(float(1).sub(smoothstep(0.91,0.99,h))).mul(0.16);
+      const sampleDensity=mainLayer.add(cirrusLayer);
+      integratedDensity.addAssign(sampleDensity.div(6));
+      upperLit.addAssign(sampleDensity.mul(smoothstep(0.42,0.88,h)).div(6));
+    }
+    const shadowA=mix(fbm,detail,0.32);
+    const shadowB=mix(detail,erosion,0.46);
+    const shadowDensity=smoothstep(threshold,threshold.add(0.16),shadowA)
+      .add(smoothstep(threshold,threshold.add(0.16),shadowB).mul(0.55));
+    const sunlightTransmittance=exp(shadowDensity.mul(-0.24));
+    const alpha=float(1).sub(exp(integratedDensity.mul(-13.5)))
+      .mul(float(0.23).add(u.coverage.mul(0.46))).clamp(0,0.72);
+    const viewDirection=normalize(u.cameraPosition.sub(positionWorld));
+    const lightDirection=normalize(u.sunDirection).negate();
+    const forwardScatter=max(viewDirection.dot(lightDirection),0).pow(7);
+    const topLighting=upperLit.div(max(integratedDensity,0.001)).clamp(0,1);
+    const edge=smoothstep(0.015,0.20,field)
+      .mul(float(1).sub(smoothstep(0.60,0.98,field)));
+    const rimLight=edge.mul(float(0.18).add(forwardScatter.mul(0.82)))
+      .mul(float(0.20).add(u.daylight.mul(0.80)));
+    const underside=mix(vec3(0.055,0.080,0.135),vec3(0.27,0.34,0.43),u.daylight);
+    const sunlit=u.sunColor.mul(float(0.40).add(sunlightTransmittance.mul(0.66)));
+    const lightingBlend=float(0.16).add(u.daylight.mul(0.48))
+      .add(topLighting.mul(0.28)).clamp(0,0.94);
+    const cloudColor=mix(underside,sunlit,lightingBlend).mul(
+      float(0.72).add(sunlightTransmittance.mul(0.38))
+    ).add(u.sunColor.mul(
+      rimLight.mul(0.32).add(forwardScatter.mul(u.rayStrength).mul(1.45))
+    ));
+    const twilightColor=mix(cloudColor,vec3(1.0,0.48,0.42),
+      u.twilight.mul(float(0.08).add(field.mul(0.14))));
+    return vec4(twilightColor,alpha);
+  })();
+}
+
+function buildGroundFogVolumeNode(u){
+  return Fn(() => {
+    const drift=vec2(
+      u.time.mul(float(0.020).add(u.wind.mul(0.00026))),
+      u.time.mul(float(0.009).add(u.wind.mul(0.00012)))
+    );
+    const p=positionWorld.xz.mul(0.00105).sub(drift);
+    const broad=noise2(p.mul(0.82));
+    const detail=noise2(p.mul(3.2).add(vec2(7.4,2.2)));
+    const patches=smoothstep(0.28,0.68,broad.add(detail.sub(0.5).mul(0.17)));
+    const integratedDensity=patches.mul(0.302).mul(float(0.88).add(detail.mul(0.12)));
+    const lightA=noise2(p.add(u.sunDirection.xz.mul(0.20)));
+    const lightB=noise2(p.add(u.sunDirection.xz.mul(0.44)));
+    const transmittance=exp(lightA.add(lightB).mul(-0.22));
+    const alpha=float(1).sub(exp(integratedDensity.mul(-15.0)))
+      .mul(u.density).clamp(0,0.46);
+    const viewDirection=normalize(u.cameraPosition.sub(positionWorld));
+    const lightDirection=normalize(u.sunDirection).negate();
+    const viewSun=max(viewDirection.dot(lightDirection),0).pow(2);
+    const nightFog=vec3(0.14,0.19,0.28);
+    const dayFog=vec3(0.72,0.81,0.86);
+    const baseColor=mix(nightFog,dayFog,u.daylight);
+    const sunlitColor=u.sunColor.mul(float(0.72).add(transmittance.mul(0.22)));
+    const fogColor=mix(baseColor,sunlitColor,
+      u.twilight.mul(0.24).add(viewSun.mul(0.08)));
+    return vec4(fogColor,alpha);
+  })();
+}
+
 /*
  * Grade Optimizer — sky, AI cloud atlas and volumetric weather.
  * Volumetric clouds retain the original activation threshold for all cloud presets.
@@ -171,13 +292,21 @@ export class WeatherSystem {
       this.clouds.push({sprite,offset,baseX:offset.x,baseZ:offset.z,phase:random()*Math.PI*2,cloudType});
     }
 
-    // WebGPU preview uses the existing cloud-atlas sprites instead of the
-    // legacy GLSL ray-marched volume. This keeps weather controls functional.
+    this.cloudVolumeUniforms={
+      time:uniform(0),coverage:uniform(this.params.clouds),wind:uniform(this.params.wind),
+      daylight:uniform(1),twilight:uniform(0),rayStrength:uniform(0),
+      sunDirection:uniform(this.sunDirection.clone()),
+      sunColor:uniform(new THREE.Color(0xfff0d1)),
+      cameraPosition:uniform(camera.position.clone())
+    };
     this.cloudVolumeGeometry=new THREE.PlaneGeometry(24000,24000);
-    this.cloudVolumeMaterial=new THREE.MeshBasicMaterial({
-      color:0xffffff,transparent:true,opacity:0,depthWrite:false,depthTest:true,
-      side:THREE.DoubleSide,toneMapped:false
+    this.cloudVolumeMaterial=new THREE.MeshBasicNodeMaterial({
+      transparent:true,depthWrite:false,depthTest:true,
+      side:THREE.DoubleSide,toneMapped:false,alphaTest:0.008
     });
+    const cloudOutput=buildCloudVolumeNode(this.cloudVolumeUniforms);
+    this.cloudVolumeMaterial.colorNode=cloudOutput.rgb;
+    this.cloudVolumeMaterial.opacityNode=cloudOutput.a;
     this.cloudVolume=new THREE.Mesh(this.cloudVolumeGeometry,this.cloudVolumeMaterial);
     this.cloudVolume.name='GO_VolumetricCloudLayer';
     this.cloudVolume.rotation.x=-Math.PI/2;
@@ -213,12 +342,21 @@ export class WeatherSystem {
       this.groundFogSprites.push({ sprite, offset, drift: 0.08 + random() * 0.14 });
     }
 
-    // The WebGPU preview renders ground mist with the native fog sprite atlas.
+    this.groundFogVolumeUniforms={
+      time:uniform(0),density:uniform(0.46),wind:uniform(this.params.wind),
+      daylight:uniform(1),twilight:uniform(0),
+      sunDirection:uniform(this.sunDirection.clone()),
+      sunColor:uniform(new THREE.Color(0xfff0d1)),
+      cameraPosition:uniform(camera.position.clone())
+    };
     this.groundFogVolumeGeometry=new THREE.PlaneGeometry(9000,9000);
-    this.groundFogVolumeMaterial=new THREE.MeshBasicMaterial({
-      color:0xffffff,transparent:true,opacity:0,depthWrite:false,depthTest:true,
-      side:THREE.DoubleSide,toneMapped:false
+    this.groundFogVolumeMaterial=new THREE.MeshBasicNodeMaterial({
+      transparent:true,depthWrite:false,depthTest:true,side:THREE.DoubleSide,
+      toneMapped:false,alphaTest:0.008
     });
+    const groundFogOutput=buildGroundFogVolumeNode(this.groundFogVolumeUniforms);
+    this.groundFogVolumeMaterial.colorNode=groundFogOutput.rgb;
+    this.groundFogVolumeMaterial.opacityNode=groundFogOutput.a;
     this.groundFogVolume=new THREE.Mesh(this.groundFogVolumeGeometry,this.groundFogVolumeMaterial);
     this.groundFogVolume.name='GO_VolumetricGroundFog';
     this.groundFogVolume.rotation.x=-Math.PI/2;
@@ -657,9 +795,20 @@ export class WeatherSystem {
       const cover=this.cloudsVisible?this.params.clouds:0;
       const cloudGate=this.THREE.MathUtils.smoothstep(cover,0.07,0.34)*(1-this.THREE.MathUtils.smoothstep(cover,0.76,0.96));
       this.volumetricRayStrength=this.THREE.MathUtils.clamp(cloudGate*sunStrength*normalizedSunPower*(0.42+twilight*0.55),0,0.82);
-      // Cloud and ground-fog atlas sprites are updated independently of solar state.
+      const cloudUniforms=this.cloudVolumeUniforms;
+      cloudUniforms.sunDirection.value.copy(this.sunDirection);
+      cloudUniforms.sunColor.value.copy(sunColor);
+      cloudUniforms.daylight.value=sunStrength;
+      cloudUniforms.twilight.value=twilight;
+      cloudUniforms.rayStrength.value=this.params.volumetrics&&this.volumetricsVisible?this.volumetricRayStrength:0;
+      const fogUniforms=this.groundFogVolumeUniforms;
+      fogUniforms.sunDirection.value.copy(this.sunDirection);
+      fogUniforms.sunColor.value.copy(sunColor);
+      fogUniforms.daylight.value=sunStrength;
+      fogUniforms.twilight.value=twilight;
     }else{
       this.sunGlow.visible=false;this.volumetricRayStrength=0;
+      this.cloudVolumeUniforms.rayStrength.value=0;
     }
     this.moon.visible=nightStrength>0.04&&this.moonDirection.y>-0.02;
     this.moonGlow.visible=this.moon.visible;
@@ -698,8 +847,11 @@ export class WeatherSystem {
     const coverage=this.params.clouds,volumetrics=this.params.volumetrics;
     const active=Math.round(coverage*this.clouds.length);
     this.clouds.forEach((cloud,index)=>{cloud.sprite.visible=this.cloudsVisible&&index<active;});
-    this.cloudMaterials.forEach(material=>{material.opacity=0.42+coverage*0.34;});
-    this.cloudVolume.visible=false;
+    this.cloudMaterials.forEach(material=>{material.opacity=volumetrics?0.12+coverage*0.12:0.50+coverage*0.30;});
+    this.cloudVolumeUniforms.coverage.value=coverage;
+    this.cloudVolumeUniforms.wind.value=this.params.wind;
+    this.cloudVolume.visible=this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&
+      shouldRenderVolumetricClouds(coverage,volumetrics);
 
     const snowfallIntensity=calculateSnowfallVisualIntensity(this.params.snowfall);
     const flakes=calculateSnowParticleCount(this.params.snowfall,this.snowCount);
@@ -714,9 +866,12 @@ export class WeatherSystem {
     this.streakGeometry.setDrawRange(0,this.activeStreaks*2);
     this.streakMaterial.opacity=0.18+streakFactor*0.36;
 
-    this.groundFogGroup.visible=this.volumetricsVisible&&this.params.groundFog;
-    this.groundFogSprites.forEach(({sprite})=>{sprite.visible=this.volumetricsVisible&&this.params.groundFog;});
-    this.groundFogVolume.visible=false;
+    this.groundFogGroup.visible=this.volumetricsVisible&&this.params.groundFog&&!volumetrics;
+    this.groundFogSprites.forEach(({sprite})=>{sprite.visible=this.volumetricsVisible&&this.params.groundFog&&!volumetrics;});
+    this.groundFogMaterial.opacity=volumetrics?0.16:0.24;
+    this.groundFogVolumeUniforms.density.value=0.38+coverage*0.16;
+    this.groundFogVolumeUniforms.wind.value=this.params.wind;
+    this.groundFogVolume.visible=this.volumetricsVisible&&this.sceneReady&&this.params.groundFog&&volumetrics;
     const fog=this.scene.fog;
     if(fog&&fog.isFog){
       const visibility=this.params.visibility*(1-coverage*0.12)*(1-this.params.snowfall*0.42);
@@ -744,8 +899,10 @@ export class WeatherSystem {
 
   setSceneReady(ready) {
     this.sceneReady = !!ready;
-    this.cloudVolume.visible=false;
-    this.groundFogVolume.visible=false;
+    const volumetrics=this.params.volumetrics!==false;
+    this.cloudVolume.visible=this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&
+      shouldRenderVolumetricClouds(this.params.clouds,volumetrics);
+    this.groundFogVolume.visible=this.volumetricsVisible&&this.sceneReady&&this.params.groundFog&&volumetrics;
   }
 
   setCloudsVisible(visible) {
@@ -754,7 +911,9 @@ export class WeatherSystem {
     this.clouds.forEach((cloud,index) => {
       cloud.sprite.visible = this.cloudsVisible && index < active;
     });
-    this.cloudVolume.visible=false;
+    const volumetrics=this.params.volumetrics!==false;
+    this.cloudVolume.visible=this.volumetricsVisible&&this.sceneReady&&
+      shouldRenderVolumetricClouds(this.params.clouds,volumetrics);
     return this.cloudsVisible;
   }
 
@@ -767,10 +926,12 @@ export class WeatherSystem {
       this.groundFogSprites.forEach(({sprite})=>{sprite.visible=false;});
     }else{
       const volumetrics=this.params.volumetrics!==false;
-      this.cloudVolume.visible=false;
-      this.groundFogVolume.visible=false;
-      this.groundFogGroup.visible=this.params.groundFog;
-      this.groundFogSprites.forEach(({sprite})=>{sprite.visible=this.params.groundFog;});
+      const volumetrics=this.params.volumetrics!==false;
+      this.cloudVolume.visible=this.cloudsVisible&&this.sceneReady&&
+        shouldRenderVolumetricClouds(this.params.clouds,volumetrics);
+      this.groundFogVolume.visible=this.sceneReady&&this.params.groundFog&&volumetrics;
+      this.groundFogGroup.visible=this.params.groundFog&&!volumetrics;
+      this.groundFogSprites.forEach(({sprite})=>{sprite.visible=this.params.groundFog&&!volumetrics;});
     }
     return this.volumetricsVisible;
   }
@@ -802,13 +963,20 @@ export class WeatherSystem {
     
     if(this.cloudVolume.visible){
       this.cloudVolume.position.set(this.cameraPosition.x,Math.max(this.cameraPosition.y+1900,2450),this.cameraPosition.z);
+      this.cloudVolumeUniforms.time.value=this.elapsed;
+      this.cloudVolumeUniforms.wind.value=this.params.wind;
+      this.cloudVolumeUniforms.coverage.value=this.params.clouds;
+      this.cloudVolumeUniforms.cameraPosition.value.copy(this.cameraPosition);
     }
     if(this.volumetricsVisible&&this.params.groundFog){
       const reference=groundReference||this.cameraPosition;
       this.groundFogAnchor.copy(reference);
       if(reference===cameraPosition)this.groundFogAnchor.y-=18;
       this.groundFogVolume.position.set(this.groundFogAnchor.x,this.groundFogAnchor.y+58,this.groundFogAnchor.z);
-      {
+      this.groundFogVolumeUniforms.time.value=this.elapsed;
+      this.groundFogVolumeUniforms.wind.value=this.params.wind;
+      this.groundFogVolumeUniforms.cameraPosition.value.copy(this.cameraPosition);
+      if(!this.params.volumetrics){
         for(const layer of this.groundFogSprites){
           layer.offset.x+=dt*(1.2+this.params.wind*0.20)*layer.drift;
           layer.offset.z+=dt*(0.35+this.params.wind*0.08)*layer.drift;
