@@ -155,13 +155,15 @@ test('Safety fences find Stage 1 by stable asset id and retry after client asset
 test('WebGPU v5 corrects a shared lift vertical datum against multiple terrain-grounded supports',()=>{
   assert.ok(app.includes("from './ski-lifts.webgpu.v3.js'"));
   assert.ok(lifts.includes('function buildTerrainHeightSampler('));
-  assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support)'));
+  assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support,templates.station)'));
   assert.ok(lifts.includes('medianResidualMeters'));
   assert.ok(lifts.includes('maximumDeviationMeters'));
-  assert.ok(lifts.includes('record.cableData.points)point.y+=record.verticalDatumCorrectionMeters'));
-  assert.ok(lifts.includes('stationWorld.elements[13]+=record.verticalDatumCorrectionMeters'));
-  assert.ok(lifts.includes('desiredWorld.elements[13]+=record.verticalDatumCorrectionMeters'));
-  assert.ok(lifts.includes('sourceMatrix.elements[13]+=record.verticalDatumCorrectionMeters'));
+  assert.ok(lifts.includes('record.cableVerticalCorrectionProfile=profile'));
+  assert.ok(lifts.includes('record.cableData.points[index].y+=correction'));
+  assert.ok(lifts.includes('stationWorld.elements[13]+=record.stationVerticalCorrections?.[side]||0'));
+  assert.ok(lifts.includes('desiredWorld.elements[13]+=record.houseVerticalCorrections?.[side]'));
+  assert.ok(lifts.includes('sourceMatrix.elements[13]+=itemCorrection'));
   assert.ok(lifts.includes('groundingDiagnostics:record.groundingDiagnostics||null'));
+  assert.ok(lifts.includes('supportVerticalCorrections:record.supportVerticalCorrections||null'));
   assert.ok(lifts.includes('const surfaceLift = 0.075;'));
 });
