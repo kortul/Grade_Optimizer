@@ -109,6 +109,7 @@ test('WebGPU mode switching awaits errors and keeps CameraOptics pass handles de
   assert.ok(app.includes('await setSceneMode(mode);'));
   assert.ok(app.includes('lastModeSwitchError'));
   assert.ok(app.includes("function getCameraOpticsPassHandle(name,defaultEnabled)"));
+  assert.doesNotMatch(app,/cameraOptics\\.(?:bloomPass|bokehPass|lensPass)\\.enabled/);
   assert.ok(html.includes('const actual=await api.set(mode);'));
   assert.ok(html.includes('const actual=await api.toggle();'));
   assert.ok(html.includes('Непойманная асинхронная ошибка:'));
