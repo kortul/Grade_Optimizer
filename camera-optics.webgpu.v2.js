@@ -1,7 +1,6 @@
 import { RenderPipeline } from 'three/webgpu';
 import {
-  pass, mrt, output, velocity, uniform, vec4, int,
-  mix, smoothstep, uv, vec2, vec3, float, sin, dot, pow, max, min, clamp, fract
+  pass, mrt, output, velocity, uniform, vec4, int
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
