@@ -6,7 +6,7 @@ const html=readFileSync(new URL('../webgpu-test.html',import.meta.url),'utf8');
 const app=readFileSync(new URL('../app.webgpu.v2.js',import.meta.url),'utf8');
 const weather=readFileSync(new URL('../weather-system.webgpu.v2.js',import.meta.url),'utf8');
 const optics=readFileSync(new URL('../camera-optics.webgpu.v1.js',import.meta.url),'utf8');
-const lifts=readFileSync(new URL('../ski-lifts.webgpu.v1.js',import.meta.url),'utf8');
+const lifts=readFileSync(new URL('../ski-lifts.webgpu.v2.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 test('WebGPU preview is isolated from the production entrypoint',()=>{
@@ -25,10 +25,15 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
   assert.ok(app.includes("from './weather-system.webgpu.v2.js'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v1.js'"));
-  assert.ok(app.includes("from './ski-lifts.webgpu.v1.js'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v2.js'"));
+  assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
+  assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
+  assert.ok(app.includes('new THREE.Line2NodeMaterial'));
+  assert.ok(app.includes('linewidth:SLOPE_ANALYSIS_LINE_WIDTH_PX'));
+  assert.ok(app.includes('geometry.setColors(curveColors)'));
+  assert.ok(app.includes('new Line2(geometry,material)'));
   assert.ok(!app.includes("from 'three/addons/lines/LineMaterial.js'"));
-  assert.ok(!app.includes('new LineMaterial('));
-  assert.ok(!app.includes('new Line2'));
+  assert.ok(!app.includes('new THREE.LineBasicMaterial({\n        vertexColors:true'));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
@@ -61,10 +66,13 @@ test('WebGPU camera pipeline uses TSL bloom and velocity motion blur',()=>{
   assert.ok(app.includes('cameraOptics.setMotionBlurSpeed'));
 });
 
-test('ski-lift cables use renderer-compatible geometry',()=>{
-  assert.ok(lifts.includes('new THREE.TubeGeometry'));
-  assert.ok(!lifts.includes('LineMaterial'));
-  assert.ok(!lifts.includes('new Line2'));
+test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',()=>{
+  assert.ok(lifts.includes("from 'three/addons/lines/webgpu/Line2.js'"));
+  assert.ok(lifts.includes("from 'three/addons/lines/LineGeometry.js'"));
+  assert.ok(lifts.includes('new Line2NodeMaterial'));
+  assert.ok(lifts.includes('linewidth:3'));
+  assert.ok(lifts.includes("cableRepresentation='WebGPU Line2NodeMaterial'"));
+  assert.ok(!lifts.includes('new THREE.TubeGeometry'));
 });
 
 console.log('WebGPU test-copy wiring checks passed.');
