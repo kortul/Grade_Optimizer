@@ -49,13 +49,14 @@ test('published WebGPU lift stations and regular support Bases are grounded to O
   const supportBase=manifest.templates.support.anchors.base.localPositionMeters||[0,0,0];
   let stationCount=0,supportCount=0;
   for(const record of system.routeRecords){
-    const correction=record.verticalDatumCorrectionMeters;
-    assert.ok(Number.isFinite(correction),record.data.name+' must report a finite datum correction');
-    assert.ok(Math.abs(correction)>10&&Math.abs(correction)<30,
-      record.data.name+' should identify the published ~20 m Maya elevation datum error; actual '+correction);
-    assert.ok(record.groundingDiagnostics.sampleCount>=3,record.data.name);
-    assert.ok(record.groundingDiagnostics.maximumDeviationMeters<3,record.data.name+
-      ' support anchors must share one common vertical datum');
+    assert.ok(Number.isFinite(record.verticalDatumCorrectionMeters),record.data.name+' must report a finite legacy route correction');
+    assert.ok(record.groundingDiagnostics.supportSamples.length>=3,record.data.name);
+    const regularCorrections=record.supportVerticalCorrections.regular||[];
+    assert.equal(regularCorrections.length,(record.data.supports.regular||[]).length,record.data.name);
+    assert.ok(regularCorrections.some(value=>Math.abs(value)>10),
+      record.data.name+' must correct its locally displaced upper support rather than shifting the whole line');
+    assert.ok(record.cableVerticalCorrectionProfile.length>=4,
+      record.data.name+' cable/chair vertical correction profile must include station and support anchors');
     assert.ok(record.stationPlacements>=2,record.data.name+' must instantiate both stations');
 
     for(const side of ['LOWER','UPPER']){
