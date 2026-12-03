@@ -807,8 +807,8 @@ export class SkiLiftSystem {
     };
     record.terrainCorridorVerticalCorrectionsMeters = [0, 0];
     record.terrainCorridorControllerClearanceMeters = [
-      start.y+(record.verticalDatumCorrectionMeters||0) - lowerTerrainY,
-      finish.y+(record.verticalDatumCorrectionMeters||0) - upperTerrainY
+      start.y+(record.stationVerticalCorrections?.lower||0) - lowerTerrainY,
+      finish.y+(record.stationVerticalCorrections?.upper||0) - upperTerrainY
     ];
     const zones = [
       { key: 'clearing20m', name: '20m_CLEARING_ZONE', width: width20,
