@@ -2542,6 +2542,61 @@ function normalizeStageOneMayaHierarchy(root){
   return result;
 }
 
+const webGpuFallbackMaterials=new Map();
+let webGpuMaterialAudit={visited:0,supported:0,converted:0,unsupported:[]};
+function ensureWebGpuCompatibleMaterials(root){
+  if(!root?.traverse)return webGpuMaterialAudit;
+  const library=renderer.library;
+  root.traverse(object=>{
+    if(!object.isMesh||!object.material)return;
+    const convert=source=>{
+      if(!source)return source;
+      webGpuMaterialAudit.visited++;
+      if(source.isNodeMaterial||library?.getMaterialNodeClass?.(source.type)){
+        webGpuMaterialAudit.supported++;
+        return source;
+      }
+      if(webGpuFallbackMaterials.has(source))return webGpuFallbackMaterials.get(source);
+      // WebGPU cannot compile arbitrary ShaderMaterial/RawShaderMaterial GLSL.
+      // Keep the source's standard PBR inputs and use a renderer-supported
+      // material so imported infrastructure remains visible and editable.
+      const material=new THREE.MeshStandardMaterial({
+        color:source.color?.clone?.()||new THREE.Color(0xffffff),
+        map:source.map||null,
+        alphaMap:source.alphaMap||null,
+        normalMap:source.normalMap||null,
+        bumpMap:source.bumpMap||null,
+        roughnessMap:source.roughnessMap||null,
+        metalnessMap:source.metalnessMap||null,
+        emissiveMap:source.emissiveMap||null,
+        emissive:source.emissive?.clone?.()||new THREE.Color(0x000000),
+        emissiveIntensity:Number.isFinite(Number(source.emissiveIntensity))?Number(source.emissiveIntensity):1,
+        roughness:Number.isFinite(Number(source.roughness))?source.roughness:0.85,
+        metalness:Number.isFinite(Number(source.metalness))?source.metalness:0,
+        opacity:Number.isFinite(Number(source.opacity))?source.opacity:1,
+        transparent:!!source.transparent,
+        alphaTest:Number(source.alphaTest)||0,
+        side:source.side??THREE.FrontSide,
+        depthTest:source.depthTest!==false,
+        depthWrite:source.depthWrite!==false,
+        vertexColors:!!source.vertexColors,
+        wireframe:!!source.wireframe,
+        fog:source.fog!==false
+      });
+      material.name=source.name||'WebGPU-compatible material';
+      material.userData={
+        ...(source.userData||{}),
+        gradeOptimizerWebGpuFallbackFrom:source.type||'unknown'
+      };
+      webGpuFallbackMaterials.set(source,material);
+      webGpuMaterialAudit.converted++;
+      webGpuMaterialAudit.unsupported.push({name:source.name||'',type:source.type||'unknown'});
+      return material;
+    };
+    object.material=Array.isArray(object.material)?object.material.map(convert):convert(object.material);
+  });
+  return webGpuMaterialAudit;
+}
 function disableMaterialEmissionByDefault(root){
   if(!root||typeof root.traverse!=='function')return 0;
   let affected=0;
@@ -6202,6 +6257,8 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
       root=gltf.scene;
     }
     state.canonicalTerrainLoaded=!!canonicalTerrain;
+    webGpuMaterialAudit={visited:0,supported:0,converted:0,unsupported:[]};
+    ensureWebGpuCompatibleMaterials(root);
     disableMaterialEmissionByDefault(root);
     scene.add(root);state.root=root;
     root.updateMatrixWorld(true);
@@ -10774,7 +10831,7 @@ window.__GRADE_OPTIMIZER_WEBGPU_DIAGNOSTICS__=()=>({
   backend:renderer.backend?.isWebGPUBackend===true?'WebGPU':(renderer.backend?.isWebGLBackend===true?'WebGL fallback':'unknown'),
   scene:{slope:state.slope,rootLoaded:!!state.root,canonicalTerrainLoaded:state.canonicalTerrainLoaded,canonicalTerrainError:state.canonicalTerrainError||'',terrain:state.terrain?.name||null,baseTerrain:state.baseTerrain?.name||null},
   forest:{visible:!!state.forestGroup?.visible,treesVisible:state.treesVisible,treeCount:state.billboardTrees?.length||0,...(state.forestBuildDiagnostics||{})},
-  materials:{terrainMaterialCount:state.terrainMats?.length||0,editorMaterialCount:editorMaterialTargets?.length||0},
+  materials:{terrainMaterialCount:state.terrainMats?.length||0,editorMaterialCount:editorMaterialTargets?.length||0,...webGpuMaterialAudit},
   optics:{enabled:cameraOptics.enabled,composerFailed:cameraOptics.composerFailed,quality:cameraOptics.quality,bloom:cameraOptics.bloomPass.enabled,dof:cameraOptics.bokehPass.enabled,lens:cameraOptics.lensPass.enabled},
   renderer:{pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info?.render?.calls,triangles:renderer.info?.render?.triangles}
 });
