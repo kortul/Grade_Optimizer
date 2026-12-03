@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
-import { SkiLiftSystem } from '../ski-lifts.webgpu.v3.js';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v4.js';
 
 const readJson=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
 function loadFbx(path,unitScale){
@@ -14,8 +14,7 @@ function loadFbx(path,unitScale){
   root.updateWorldMatrix(true,true);
   return root;
 }
-function terrainHit(terrain,x,z){
-  const bounds=new THREE.Box3().setFromObject(terrain);
+function terrainHit(terrain,x,z,bounds=new THREE.Box3().setFromObject(terrain)){
   const raycaster=new THREE.Raycaster(
     new THREE.Vector3(x,bounds.max.y+100,z),new THREE.Vector3(0,-1,0),
     0,bounds.max.y-bounds.min.y+200
@@ -27,8 +26,41 @@ function findNode(root,nodeName){
   root.traverse(node=>{if(!match&&node.name.split(':').pop()===nodeName)match=node;});
   return match;
 }
+function median(values){
+  const sorted=values.slice().sort((a,b)=>a-b);
+  if(!sorted.length)return null;
+  const middle=Math.floor(sorted.length/2);
+  return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])*0.5;
+}
+function houseBottomClearance(terrain,houseRoot){
+  houseRoot.updateWorldMatrix(true,true);
+  const vertices=[];
+  const point=new THREE.Vector3();
+  let minY=Infinity;
+  const maxVertices=4096;
+  houseRoot.traverse(node=>{
+    if(!node.isMesh||!node.geometry?.attributes?.position||vertices.length>=maxVertices)return;
+    node.updateWorldMatrix(true,false);
+    const position=node.geometry.attributes.position;
+    const stride=Math.max(1,Math.ceil(position.count/Math.max(1,maxVertices-vertices.length)));
+    for(let i=0;i<position.count&&vertices.length<maxVertices;i+=stride){
+      point.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld);
+      if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!Number.isFinite(point.z))continue;
+      vertices.push({x:point.x,y:point.y,z:point.z});
+      minY=Math.min(minY,point.y);
+    }
+  });
+  const bounds=new THREE.Box3().setFromObject(terrain);
+  const clearances=[];
+  for(const vertex of vertices){
+    if(vertex.y>minY+0.75)continue;
+    const ground=terrainHit(terrain,vertex.x,vertex.z,bounds);
+    if(ground)clearances.push(vertex.y-ground.point.y);
+  }
+  return {median:median(clearances),count:clearances.length,min:minY,clearances};
+}
 
-test('published WebGPU lift stations and regular support Bases are grounded to Original Terrain',()=>{
+test('published WebGPU lift station entrances, House bottom geometry and regular supports are grounded to Original Terrain',()=>{
   const manifest=readJson('../clients/alpine-resort/data/ski-lifts.json');
   const terrainMeta=readJson('../assets/real-terrain.json');
   const terrain=loadFbx('../assets/real-terrain.fbx',terrainMeta.mayaExport.metersPerUnit);
@@ -45,7 +77,6 @@ test('published WebGPU lift stations and regular support Bases are grounded to O
     {id:'lift_chair',root:chair}
   ]});
   assert.equal(system.routeRecords.length,manifest.routes.length);
-  const stationBase=manifest.templates.station.anchors.base.localPositionMeters||[0,0,0];
   const supportBase=manifest.templates.support.anchors.base.localPositionMeters||[0,0,0];
   let stationCount=0,supportCount=0;
   for(const record of system.routeRecords){
@@ -66,11 +97,24 @@ test('published WebGPU lift stations and regular support Bases are grounded to O
       wrapper.updateWorldMatrix(true,true);
       const placedStation=findNode(wrapper,manifest.templates.station.rootNodeName);
       assert.ok(placedStation,record.data.name+' '+side+' station template root should exist');
-      const anchor=new THREE.Vector3(...stationBase).applyMatrix4(placedStation.matrixWorld);
-      const ground=terrainHit(terrain,anchor.x,anchor.z);
-      assert.ok(ground,record.data.name+' '+side+' station anchor must hit Original Terrain');
-      assert.ok(Math.abs(anchor.y-ground.point.y-0.05)<0.35,
-        record.data.name+' '+side+' station Base must sit 5 cm above terrain; delta='+(anchor.y-ground.point.y));
+      const stationData=record.data.stations[side.toLowerCase()];
+      const controller=stationData.controllerWorldMatrixMeters;
+      assert.ok(Array.isArray(controller)&&controller.length===16,
+        record.data.name+' '+side+' station must export its entrance controller matrix');
+      const entrance=new THREE.Vector3(
+        controller[12],
+        controller[13]+(record.stationVerticalCorrections[side.toLowerCase()]||0),
+        controller[14]
+      );
+      const entranceGround=terrainHit(terrain,entrance.x,entrance.z);
+      assert.ok(entranceGround,record.data.name+' '+side+' entrance controller must hit Original Terrain');
+      assert.ok(Math.abs(entrance.y-entranceGround.point.y-0.05)<0.35,
+        record.data.name+' '+side+' entrance level must be 5 cm above terrain; delta='+(entrance.y-entranceGround.point.y));
+      const entranceDiagnostic=record.groundingDiagnostics.entranceSamples.find(
+        item=>item.label===side.toLowerCase()+'-entrance-controller'
+      );
+      assert.ok(entranceDiagnostic?.valid,
+        record.data.name+' '+side+' entrance controller must be sampled against Original Terrain');
 
       const houseNodes=[];
       placedStation.traverse(node=>{
@@ -78,13 +122,18 @@ test('published WebGPU lift stations and regular support Bases are grounded to O
       });
       assert.ok(houseNodes.length>0,record.data.name+' '+side+' house node must be present in the station template');
       for(const house of houseNodes){
-        house.updateWorldMatrix(true,false);
-        const houseAnchor=new THREE.Vector3().setFromMatrixPosition(house.matrixWorld);
-        const houseGround=terrainHit(terrain,houseAnchor.x,houseAnchor.z);
-        assert.ok(houseGround,record.data.name+' '+side+' House anchor must hit Original Terrain');
-        assert.ok(Math.abs(houseAnchor.y-houseGround.point.y-0.05)<0.5,
-          record.data.name+' '+side+' House must be grounded above terrain; delta='+(houseAnchor.y-houseGround.point.y));
+        house.updateWorldMatrix(true,true);
+        const bottom=houseBottomClearance(terrain,house);
+        assert.ok(bottom.count>=3,
+          record.data.name+' '+side+' House must expose sampled bottom geometry over Original Terrain');
+        assert.ok(Math.abs(bottom.median-0.05)<0.75,
+          record.data.name+' '+side+' House bottom geometry must sit near terrain; median clearance='+(bottom.median));
       }
+      const houseGeometryDiagnostic=record.groundingDiagnostics.houseGeometrySamples.find(
+        item=>item.side===side.toLowerCase()
+      );
+      assert.ok(houseGeometryDiagnostic?.valid,
+        record.data.name+' '+side+' House bottom geometry must be independently sampled');
       stationCount++;
     }
 

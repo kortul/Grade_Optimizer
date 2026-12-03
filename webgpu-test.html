@@ -2145,7 +2145,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
   }
 }</script>
-<script type="module" src="./app.webgpu.v5.js?v=5"></script>
+<script type="module" src="./app.webgpu.v6.js?v=6"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2207,7 +2207,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Непойманная асинхронная ошибка: '+(event.reason?.stack||event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.webgpu.v3.js?v=3"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.webgpu.v6.js?v=6"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">

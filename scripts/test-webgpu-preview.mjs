@@ -3,16 +3,16 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../webgpu-test.html',import.meta.url),'utf8');
-const app=readFileSync(new URL('../app.webgpu.v5.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
 const weather=readFileSync(new URL('../weather-system.webgpu.v3.js',import.meta.url),'utf8');
 const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
-const lifts=readFileSync(new URL('../ski-lifts.webgpu.v3.js',import.meta.url),'utf8');
+const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 test('WebGPU preview is isolated from the production entrypoint',()=>{
   assert.ok(html.includes('three@0.187.0/build/three.webgpu.js'));
   assert.ok(html.includes('three@0.187.0/build/three.tsl.js'));
-  assert.ok(html.includes('./app.webgpu.v5.js?v=5'));
+  assert.ok(html.includes('./app.webgpu.v6.js?v=6'));
   assert.ok(!html.includes('app.v295.js'));
   assert.ok(productionHtml.includes('./app.v295.js?v=331'));
   assert.ok(!productionHtml.includes('three@0.187.0'));
@@ -25,7 +25,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
   assert.ok(app.includes("from './weather-system.webgpu.v3.js'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
-  assert.ok(app.includes("from './ski-lifts.webgpu.v3.js'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
   assert.ok(app.includes('new THREE.Line2NodeMaterial'));
@@ -152,11 +152,16 @@ test('Safety fences find Stage 1 by stable asset id and retry after client asset
   assert.ok(app.includes('curveCount:getSafetyFenceCenterlineRecords().length'));
 });
 
-test('WebGPU v5 corrects a shared lift vertical datum against multiple terrain-grounded supports',()=>{
-  assert.ok(app.includes("from './ski-lifts.webgpu.v3.js'"));
+test('WebGPU v6 grounds station entrances and House bottom geometry independently',()=>{
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js'"));
   assert.ok(lifts.includes('function buildTerrainHeightSampler('));
   assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support,templates.station)'));
-  assert.ok(lifts.includes('supportSamples,stationSamples,houseSamples'));
+  assert.ok(lifts.includes('supportSamples,stationSamples,entranceSamples,houseSamples'));
+  assert.ok(lifts.includes("side+'-entrance-controller'"));
+  assert.ok(lifts.includes('_sampleHouseGeometryGrounding(node,0.05)'));
+  assert.ok(lifts.includes('houseGeometrySamples.push'));
+  assert.ok(lifts.includes('record.entranceVerticalCorrections[side]'));
+  assert.ok(lifts.includes('record.houseGeometryVerticalCorrections[side]'));
   assert.ok(lifts.includes('appliedCorrectionMeters:correction'));
   assert.ok(lifts.includes('const correctionAt=distance=>'));
   assert.ok(lifts.includes('record.cableVerticalCorrectionProfile=profile'));
