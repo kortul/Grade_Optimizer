@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../webgpu-test.html',import.meta.url),'utf8');
-const app=readFileSync(new URL('../app.webgpu.v2.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../app.webgpu.v3.js',import.meta.url),'utf8');
 const weather=readFileSync(new URL('../weather-system.webgpu.v2.js',import.meta.url),'utf8');
 const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
 const lifts=readFileSync(new URL('../ski-lifts.webgpu.v2.js',import.meta.url),'utf8');
@@ -12,7 +12,7 @@ const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8
 test('WebGPU preview is isolated from the production entrypoint',()=>{
   assert.ok(html.includes('three@0.187.0/build/three.webgpu.js'));
   assert.ok(html.includes('three@0.187.0/build/three.tsl.js'));
-  assert.ok(html.includes('./app.webgpu.v2.js?v=2'));
+  assert.ok(html.includes('./app.webgpu.v3.js?v=3'));
   assert.ok(!html.includes('app.v295.js'));
   assert.ok(productionHtml.includes('./app.v295.js?v=331'));
   assert.ok(!productionHtml.includes('three@0.187.0'));
@@ -89,3 +89,36 @@ test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',
 });
 
 console.log('WebGPU test-copy wiring checks passed.');
+
+
+test('WebGPU uses the r187 anisotropy API for snow, trees, fences and editor textures',()=>{
+  assert.ok(app.includes('function getRendererMaxAnisotropy()'));
+  assert.ok(app.includes("typeof renderer.getMaxAnisotropy==='function'"));
+  assert.ok(!app.includes('renderer.capabilities.getMaxAnisotropy()'));
+  assert.equal((app.match(/getRendererMaxAnisotropy\(\)/g)||[]).length,6);
+});
+
+test('All parsed FBX/GLTF and URL-loaded GLTF materials receive WebGPU compatibility conversion',()=>{
+  assert.ok(app.includes('ensureWebGpuCompatibleMaterials(root);\n    return {scene:root};'));
+  assert.ok(app.includes('ensureWebGpuCompatibleMaterials(sceneRoot);\n    resolve(gltf);'));
+  assert.ok(app.includes('ensureWebGpuCompatibleMaterials(sceneRoot);\n  resolve(gltf);'));
+});
+
+test('WebGPU mode switching awaits errors and keeps CameraOptics pass handles defined',()=>{
+  assert.ok(app.includes('async set(mode){'));
+  assert.ok(app.includes('await setSceneMode(mode);'));
+  assert.ok(app.includes('lastModeSwitchError'));
+  assert.ok(app.includes("function getCameraOpticsPassHandle(name,defaultEnabled)"));
+  assert.doesNotMatch(app,/cameraOptics\\.(?:bloomPass|bokehPass|lensPass)\\.enabled/);
+  assert.ok(html.includes('const actual=await api.set(mode);'));
+  assert.ok(html.includes('const actual=await api.toggle();'));
+  assert.ok(html.includes('Непойманная асинхронная ошибка:'));
+});
+
+test('Optimizer and forest can recover the canonical terrain and report missing terrain explicitly',()=>{
+  assert.ok(app.includes("reason:'terrain-not-found'"));
+  assert.ok(app.includes('if(!state.root?.isObject3D)return null;'));
+  assert.match(app,/reason:candidates\.length\s*\?\s*'ambiguous-root-without-terrain-name'\s*:\s*'root-has-no-meshes'/);
+  assert.ok(app.includes('treeCount:trees.length'));
+  assert.ok(app.includes('sampledCandidates:sampledCandidateCount'));
+});

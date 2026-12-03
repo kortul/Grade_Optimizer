@@ -2145,7 +2145,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
   }
 }</script>
-<script type="module" src="./app.webgpu.v2.js?v=2"></script>
+<script type="module" src="./app.webgpu.v3.js?v=3"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const notice=document.getElementById('modeSwitchFeedback');
@@ -2156,14 +2156,14 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   function hide(){
     if(notice){notice.hidden=true;notice.style.display='none';}
   }
-  function setMode(mode){
+  async function setMode(mode){
     const api=window.__GRADE_OPTIMIZER_MODE_API;
     if(!api||typeof api.set!=='function'){
       show('Событие получено, но 3D-модуль не запустился. Проверь загрузку JavaScript в консоли браузера.');
       return;
     }
     try{
-      const actual=api.set(mode);
+      const actual=await api.set(mode);
       requestAnimationFrame(()=>{
         if(actual==='pending')hide();
         else if(typeof actual==='string'&&actual.startsWith('failed:'))show('Режим '+mode+' не запущен. '+actual.slice(7));
@@ -2171,7 +2171,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
         else hide();
       });
     }catch(error){
-      show('Ошибка переключения: '+(error?.stack||error?.message||String(error)));
+      show('Ошибка переключения режима: '+(error?.stack||error?.message||String(error)));
     }
   }
   document.addEventListener('click',event=>{
@@ -2181,7 +2181,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     event.stopImmediatePropagation();
     setMode(button.id==='skierMode'?'skier':'drone');
   },true);
-  document.addEventListener('keydown',event=>{
+  document.addEventListener('keydown',async event=>{
     if(event.code!=='KeyV'||event.repeat)return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -2191,7 +2191,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
       return;
     }
     try{
-      const actual=api.toggle();
+      const actual=await api.toggle();
       requestAnimationFrame(()=>{
         if(typeof actual==='string'&&actual.startsWith('failed:'))show('Переключение V не удалось. '+actual.slice(7));
         else if(actual!=='skier'&&actual!=='drone'&&actual!=='pending')show('V обработана, но приложение осталось в режиме '+actual+'.');
@@ -2205,9 +2205,9 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     show('Ошибка JavaScript: '+(event.message||event.error?.message||'Неизвестная ошибка'));
   });
   window.addEventListener('unhandledrejection',event=>{
-    show('Ошибка загрузки модуля: '+(event.reason?.message||String(event.reason||'unknown')));
+    show('Непойманная асинхронная ошибка: '+(event.reason?.stack||event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.webgpu.v2.js?v=2"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.webgpu.v3.js?v=3"]');
   moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
 })();
 </script><style id="inspector-vertical-and-combined-lens">
