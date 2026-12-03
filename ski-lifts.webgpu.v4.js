@@ -419,7 +419,7 @@ export class SkiLiftSystem {
       ?new THREE.Vector3(...supportBaseValues.map(Number)):new THREE.Vector3();
     const stationBase=validPoint(stationBaseValues)
       ?new THREE.Vector3(...stationBaseValues.map(Number)):new THREE.Vector3();
-    const sampleMatrix=(values,localPoint,clearance,label)=>{
+    const sampleMatrix=(values,localPoint,clearance,label,minimumCorrection=0.5)=>{
       if(!terrain?.sample||!Array.isArray(values)||values.length!==16||
          !values.every(value=>Number.isFinite(Number(value)))){
         return {correction:0,valid:false,label,reason:'missing-matrix-or-terrain'};
@@ -434,7 +434,7 @@ export class SkiLiftSystem {
       // Do not make extreme corrections from an out-of-bounds or mismatched
       // terrain sample. A route may legitimately have no terrain below a bridge.
       const safeRange=Math.abs(requested)<=50;
-      const correction=Math.abs(requested)>=0.5&&safeRange?requested:0;
+      const correction=Math.abs(requested)>=minimumCorrection&&safeRange?requested:0;
       return {
         correction,valid:true,safeRange,label,base:base.toArray(),terrainY,
         requestedCorrectionMeters:requested,
@@ -454,7 +454,7 @@ export class SkiLiftSystem {
         station.worldMatrixMeters,stationBase,stationClearance,side+'-station-base'
       );
       const entranceSample=sampleMatrix(
-        station.controllerWorldMatrixMeters,new THREE.Vector3(),stationClearance,side+'-entrance-controller'
+        station.controllerWorldMatrixMeters,new THREE.Vector3(),stationClearance,side+'-entrance-controller',0.1
       );
       const houseSample=sampleMatrix(
         station.houseWorldMatrixMeters,new THREE.Vector3(),stationClearance,side+'-house-pivot'
