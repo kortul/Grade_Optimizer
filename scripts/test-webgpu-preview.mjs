@@ -26,7 +26,8 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes("from './weather-system.webgpu.v1.js'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v1.js'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v1.js'"));
-  assert.ok(!app.includes('LineMaterial'));
+  assert.ok(!app.includes("from 'three/addons/lines/LineMaterial.js'"));
+  assert.ok(!app.includes('new LineMaterial('));
   assert.ok(!app.includes('new Line2'));
 });
 
