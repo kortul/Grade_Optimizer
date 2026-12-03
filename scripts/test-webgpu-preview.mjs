@@ -156,8 +156,9 @@ test('WebGPU v5 corrects a shared lift vertical datum against multiple terrain-g
   assert.ok(app.includes("from './ski-lifts.webgpu.v3.js'"));
   assert.ok(lifts.includes('function buildTerrainHeightSampler('));
   assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support,templates.station)'));
-  assert.ok(lifts.includes('medianResidualMeters'));
-  assert.ok(lifts.includes('maximumDeviationMeters'));
+  assert.ok(lifts.includes('supportSamples,stationSamples,houseSamples'));
+  assert.ok(lifts.includes('appliedCorrectionMeters:correction'));
+  assert.ok(lifts.includes('const correctionAt=distance=>'));
   assert.ok(lifts.includes('record.cableVerticalCorrectionProfile=profile'));
   assert.ok(lifts.includes('record.cableData.points[index].y+=correction'));
   assert.ok(lifts.includes('stationWorld.elements[13]+=record.stationVerticalCorrections?.[side]||0'));
