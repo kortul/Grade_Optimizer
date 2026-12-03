@@ -381,9 +381,13 @@ export class SkiLiftSystem {
         terrainCorridorSkipReason: null,
         supportPlacementDetails: [],
         verticalDatumCorrectionMeters:0,
+        stationVerticalCorrections:{lower:0,upper:0},
+        houseVerticalCorrections:{lower:0,upper:0},
+        supportVerticalCorrections:{regular:[],stationLead:[]},
+        cableVerticalCorrectionProfile:[],
         groundingDiagnostics:{
-          source:'not-evaluated',sampleCount:0,medianResidualMeters:0,
-          maximumDeviationMeters:0,appliedCorrectionMeters:0
+          source:'not-evaluated',supportSamples:[],stationSamples:[],
+          houseSamples:[],cableProfileSampleCount:0
         }
       };
       record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
@@ -399,77 +403,165 @@ export class SkiLiftSystem {
 
     this._setStatus(this._statusText());
   }
-  _resolveVerticalDatumCorrection(record,supportTemplate){
-    const supportItems=record.data.supports?.regular||[];
-    const anchorValues=supportTemplate?.anchors?.base?.localPositionMeters;
-    const validAnchor=Array.isArray(anchorValues)&&anchorValues.length===3&&
-      anchorValues.every(value=>Number.isFinite(Number(value)));
-    const baseAnchor=validAnchor
-      ?new THREE.Vector3(Number(anchorValues[0]),Number(anchorValues[1]),Number(anchorValues[2]))
-      :new THREE.Vector3();
-    const supportLiftSetting=Number(this.manifest?.settings?.supportLayout?.regular_support_lift_m??0);
-    const expectedClearance=(Number.isFinite(supportLiftSetting)?supportLiftSetting:0)+0.05;
-    const residuals=[],samples=[];
-    if(this.terrainHeightSampler?.sample){
-      for(const item of supportItems){
+  _resolveVerticalDatumCorrection(record,supportTemplate,stationTemplate){
+    const terrain=this.terrainHeightSampler;
+    const supportClearanceSetting=Number(this.manifest?.settings?.supportLayout?.regular_support_lift_m??0);
+    const supportClearance=(Number.isFinite(supportClearanceSetting)?supportClearanceSetting:0)+0.05;
+    const stationClearance=0.05;
+    const supportBaseValues=supportTemplate?.anchors?.base?.localPositionMeters;
+    const stationBaseValues=stationTemplate?.anchors?.base?.localPositionMeters;
+    const validPoint=value=>Array.isArray(value)&&value.length===3&&
+      value.every(item=>Number.isFinite(Number(item)));
+    const supportBase=validPoint(supportBaseValues)
+      ?new THREE.Vector3(...supportBaseValues.map(Number)):new THREE.Vector3();
+    const stationBase=validPoint(stationBaseValues)
+      ?new THREE.Vector3(...stationBaseValues.map(Number)):new THREE.Vector3();
+    const sampleMatrix=(values,localPoint,clearance,label)=>{
+      if(!terrain?.sample||!Array.isArray(values)||values.length!==16||
+         !values.every(value=>Number.isFinite(Number(value)))){
+        return {correction:0,valid:false,label,reason:'missing-matrix-or-terrain'};
+      }
+      const matrix=matrixFromMeters(values);
+      const base=localPoint.clone().applyMatrix4(matrix);
+      const terrainY=terrain.sample(base.x,base.z);
+      if(!Number.isFinite(terrainY)){
+        return {correction:0,valid:false,label,base:base.toArray(),terrainY:null,reason:'terrain-sample-missed'};
+      }
+      const requested=terrainY+clearance-base.y;
+      // Do not make extreme corrections from an out-of-bounds or mismatched
+      // terrain sample. A route may legitimately have no terrain below a bridge.
+      const correction=Math.abs(requested)>=0.5&&Math.abs(requested)<=50?requested:0;
+      return {
+        correction,valid:true,label,base:base.toArray(),terrainY,
+        residualMeters:base.y-(terrainY+clearance),
+        appliedCorrectionMeters:correction,
+        reason:correction?'local-ground-clearance-corrected':'already-grounded-or-outside-safe-correction-range'
+      };
+    };
+
+    const stationSamples=[];
+    const houseSamples=[];
+    for(const side of ['lower','upper']){
+      const station=record.data.stations?.[side]||{};
+      const stationSample=sampleMatrix(
+        station.worldMatrixMeters,stationBase,stationClearance,side+'-station'
+      );
+      const houseSample=sampleMatrix(
+        station.houseWorldMatrixMeters,new THREE.Vector3(),stationClearance,side+'-house'
+      );
+      record.stationVerticalCorrections[side]=stationSample.correction;
+      record.houseVerticalCorrections[side]=houseSample.valid
+        ?houseSample.correction:stationSample.correction;
+      stationSamples.push(stationSample);
+      houseSamples.push(houseSample);
+    }
+
+    const supportSamples=[];
+    const supportProfile=[];
+    const branchRanges=record.data.cable?.branchRanges||[];
+    const forward=branchRanges.find(item=>String(item.id||'').toLowerCase()==='lower_to_upper')||branchRanges[0]||null;
+    const reverse=branchRanges.find(item=>String(item.id||'').toLowerCase()==='upper_to_lower')||branchRanges[1]||null;
+    const forwardStart=Number(forward?.startDistanceMeters)||0;
+    const forwardEnd=Number(forward?.endDistanceMeters)||record.cableData.length;
+    const reverseStart=Number(reverse?.startDistanceMeters);
+    const reverseEnd=Number(reverse?.endDistanceMeters);
+    const reverseOffset=Number.isFinite(reverseStart)?reverseStart-forwardStart:null;
+    const addProfile=(distance,correction,source)=>{
+      const value=Number(distance);
+      if(!Number.isFinite(value)||!Number.isFinite(correction))return;
+      supportProfile.push({distanceMeters:value,correctionMeters:correction,source});
+    };
+    addProfile(forwardStart,record.stationVerticalCorrections.lower,'lower-station');
+    addProfile(forwardEnd,record.stationVerticalCorrections.upper,'upper-station');
+    if(Number.isFinite(reverseStart))addProfile(reverseStart,record.stationVerticalCorrections.upper,'upper-station-return');
+    if(Number.isFinite(reverseEnd))addProfile(reverseEnd,record.stationVerticalCorrections.lower,'lower-station-return');
+
+    for(const [kind,items] of [
+      ['regular',record.data.supports?.regular||[]],
+      ['stationLead',record.data.supports?.stationLead||[]]
+    ]){
+      const corrections=[];
+      for(let index=0;index<items.length;index++){
+        const item=items[index];
         const values=item?.worldMatrixMeters||item?.transform?.worldMatrixMeters;
-        if(!Array.isArray(values)||values.length!==16||
-           !values.every(value=>Number.isFinite(Number(value))))continue;
-        const sourceMatrix=matrixFromMeters(values);
-        const baseWorld=validAnchor
-          ?baseAnchor.clone().applyMatrix4(sourceMatrix)
-          :new THREE.Vector3().setFromMatrixPosition(sourceMatrix);
-        const terrainY=this.terrainHeightSampler.sample(baseWorld.x,baseWorld.z);
-        if(!Number.isFinite(terrainY))continue;
-        const residual=baseWorld.y-(terrainY+expectedClearance);
-        if(!Number.isFinite(residual))continue;
-        residuals.push(residual);
-        samples.push({
-          distanceMeters:Number.isFinite(Number(item.distanceMeters))?Number(item.distanceMeters):null,
-          baseY:baseWorld.y,terrainY,residualMeters:residual
+        const sample=sampleMatrix(values,supportBase,supportClearance,kind+'-'+(index+1));
+        corrections.push(sample.correction);
+        supportSamples.push({...sample,kind,index,side:item?.side||null,
+          distanceMeters:Number.isFinite(Number(item?.distanceMeters))?Number(item.distanceMeters):null});
+        const distance=Number(item?.distanceMeters);
+        if(kind==='regular'&&Number.isFinite(distance)){
+          const mainDistance=forwardStart+distance;
+          addProfile(mainDistance,sample.correction,'regular-support-'+(index+1));
+          if(reverseOffset!==null)addProfile(mainDistance+reverseOffset,sample.correction,'regular-support-return-'+(index+1));
+        }else if(kind==='stationLead'&&Number.isFinite(distance)){
+          const side=String(item?.side||'').toLowerCase();
+          if(side==='lower'){
+            addProfile(forwardStart+distance,sample.correction,'lower-station-lead');
+            if(Number.isFinite(reverseEnd))addProfile(reverseEnd-distance,sample.correction,'lower-station-lead-return');
+          }else if(side==='upper'){
+            addProfile(forwardEnd-distance,sample.correction,'upper-station-lead');
+            if(Number.isFinite(reverseStart))addProfile(reverseStart+distance,sample.correction,'upper-station-lead-return');
+          }
+        }
+      }
+      record.supportVerticalCorrections[kind]=corrections;
+    }
+
+    // Mirror each tower's local correction onto the return cable branch, then
+    // interpolate the offsets along the closed cable polyline. Chairs and cables
+    // therefore follow the corrected tower/station heights without shifting
+    // already-grounded sections of the route.
+    supportProfile.sort((a,b)=>a.distanceMeters-b.distanceMeters);
+    const profile=[];
+    for(const item of supportProfile){
+      const previous=profile[profile.length-1];
+      if(previous&&Math.abs(previous.distanceMeters-item.distanceMeters)<0.05){
+        previous.correctionMeters=(previous.correctionMeters+item.correctionMeters)*0.5;
+        previous.sources.push(item.source);
+      }else{
+        profile.push({
+          distanceMeters:item.distanceMeters,
+          correctionMeters:item.correctionMeters,
+          sources:[item.source]
         });
       }
     }
-    const medianResidual=residuals.length?median(residuals):0;
-    const deviations=residuals.map(value=>Math.abs(value-medianResidual));
-    const maximumDeviation=deviations.length?Math.max(...deviations):0;
-    const proposedCorrection=-medianResidual;
-    // A real vertical datum error is common to the whole lift line. Require at
-    // least three ground-anchored samples and a tight residual cluster; never
-    // auto-move the lift when its support data is sparse or internally mixed.
-    const enoughSamples=residuals.length>=3;
-    const plausibleMagnitude=Math.abs(proposedCorrection)>=0.5&&Math.abs(proposedCorrection)<=50;
-    const consistent=maximumDeviation<=3.0;
-    const accepted=enoughSamples&&plausibleMagnitude&&consistent;
-    record.verticalDatumCorrectionMeters=accepted?proposedCorrection:0;
-    record.groundingDiagnostics={
-      source:this.terrainHeightSampler?'regular-support-base-vs-loaded-terrain':'terrain-sampler-unavailable',
-      sampleCount:residuals.length,
-      expectedSupportClearanceMeters:expectedClearance,
-      medianResidualMeters:medianResidual,
-      maximumDeviationMeters:maximumDeviation,
-      appliedCorrectionMeters:record.verticalDatumCorrectionMeters,
-      accepted,
-      reason:!this.terrainHeightSampler?'terrain-sampler-unavailable':
-        !enoughSamples?'fewer-than-three-grounded-support-samples':
-        !plausibleMagnitude?'within-normal-clearance-or-outside-safe-correction-range':
-        !consistent?'support-samples-do-not-share-a-common-vertical-datum':'common-vertical-datum-corrected',
-      samples
+    const correctionAt=distance=>{
+      if(!profile.length)return 0;
+      if(distance<=profile[0].distanceMeters)return profile[0].correctionMeters;
+      const last=profile[profile.length-1];
+      if(distance>=last.distanceMeters)return last.correctionMeters;
+      let lo=0,hi=profile.length-1;
+      while(lo+1<hi){
+        const mid=(lo+hi)>>1;
+        if(profile[mid].distanceMeters<distance)lo=mid;else hi=mid;
+      }
+      const a=profile[lo],b=profile[hi];
+      const span=b.distanceMeters-a.distanceMeters;
+      const t=span>1e-8?(distance-a.distanceMeters)/span:0;
+      return a.correctionMeters+(b.correctionMeters-a.correctionMeters)*t;
     };
-    if(accepted){
-      // Cable and chairs share this corrected route data. Terrain-conformed
-      // corridors are created from sampled terrain separately and stay put.
-      for(const point of record.cableData.points)point.y+=record.verticalDatumCorrectionMeters;
-      console.info('[Grade Optimizer WebGPU] Corrected lift vertical datum:',{
-        route:record.data.name||record.data.id,...record.groundingDiagnostics
-      });
-    }else if(!enoughSamples||!consistent){
-      this.loadWarnings.push((record.data.name||record.data.id)+
-        ' vertical grounding was not applied: '+record.groundingDiagnostics.reason+'.');
-      console.warn('[Grade Optimizer WebGPU] Lift vertical grounding skipped:',{
-        route:record.data.name||record.data.id,...record.groundingDiagnostics
-      });
+    for(let index=0;index<record.cableData.points.length;index++){
+      const correction=correctionAt(record.cableData.cumulative[index]||0);
+      record.cableData.points[index].y+=correction;
     }
+    record.cableVerticalCorrectionProfile=profile;
+    record.verticalDatumCorrectionMeters=0;
+    record.groundingDiagnostics={
+      source:terrain?.sample?'per-anchor-original-terrain-sampling':'terrain-sampler-unavailable',
+      expectedSupportClearanceMeters:supportClearance,
+      expectedStationClearanceMeters:stationClearance,
+      supportSamples,stationSamples,houseSamples,
+      cableProfileSampleCount:profile.length,
+      cableProfile:profile
+    };
+    console.info('[Grade Optimizer WebGPU] Lift grounding by anchor:',{
+      route:record.data.name||record.data.id,
+      supportCorrections: supportSamples.map(item=>({label:item.label,correctionMeters:item.appliedCorrectionMeters,terrainY:item.terrainY})),
+      stationCorrections:stationSamples.map(item=>({label:item.label,correctionMeters:item.appliedCorrectionMeters,terrainY:item.terrainY})),
+      houseCorrections:houseSamples.map(item=>({label:item.label,correctionMeters:item.appliedCorrectionMeters,terrainY:item.terrainY})),
+      cableProfile:profile
+    });
   }
   _buildCable(record) {
     const pts = record.cableData.points;
@@ -540,7 +632,7 @@ export class SkiLiftSystem {
       // root, convert the template's local scene units to metres, then apply the
       // per-station world matrix. This preserves the Station root's scale and pivot.
       const stationWorld=matrixFromMeters(item.worldMatrixMeters);
-      stationWorld.elements[13]+=record.verticalDatumCorrectionMeters||0;
+      stationWorld.elements[13]+=record.stationVerticalCorrections?.[side]||0;
       const placement = stationWorld
         .multiply(localUnitsToMeters)
         .multiply(inverseSourceTemplate);
@@ -570,7 +662,7 @@ export class SkiLiftSystem {
           }
           node.parent.updateWorldMatrix(true, false);
           const desiredWorld = matrixFromMeters(houseWorldValues).multiply(localUnitsToMeters);
-          desiredWorld.elements[13]+=record.verticalDatumCorrectionMeters||0;
+          desiredWorld.elements[13]+=record.houseVerticalCorrections?.[side]??record.stationVerticalCorrections?.[side]??0;
           const localMatrix = node.parent.matrixWorld.clone().invert().multiply(desiredWorld);
           node.matrixAutoUpdate = false;
           node.matrix.copy(localMatrix);
@@ -814,7 +906,8 @@ export class SkiLiftSystem {
     record.stationLeadScalePreservedCount = 0;
 
     for (const [kind, items] of [['regular', regular], ['stationLead', stationLead]]) {
-      for (const item of items) {
+      for (let itemIndex=0;itemIndex<items.length;itemIndex++) {
+        const item=items[itemIndex];
         const transform = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
         if (!Array.isArray(transform) || transform.length !== 16 ||
             transform.some(value => !Number.isFinite(Number(value)))) {
@@ -828,7 +921,8 @@ export class SkiLiftSystem {
         // the instanced FBX at this point while preserving every authored linear
         // matrix element (rotation, non-uniform scale and shear).
         const sourceMatrix = matrixFromMeters(transform);
-        sourceMatrix.elements[13]+=record.verticalDatumCorrectionMeters||0;
+        const itemCorrection=record.supportVerticalCorrections?.[kind]?.[itemIndex]||0;
+        sourceMatrix.elements[13]+=itemCorrection;
         const baseWorld = validAnchor
           ? baseAnchorLocal.clone().applyMatrix4(sourceMatrix)
           : new THREE.Vector3().setFromMatrixPosition(sourceMatrix);
@@ -852,11 +946,12 @@ export class SkiLiftSystem {
           baseAnchorLocalMeters: baseAnchorLocal.toArray(),
           baseAnchorWorldMeters: baseWorld.toArray(),
           placedBaseMeters: baseWorld.toArray(),
+          verticalGroundCorrectionMeters:itemCorrection,
           sourceScale,
           placementMatrixElements: placement.toArray(),
           sourceMatrixElements: sourceMatrix.toArray(),
           heightScaleY: 1,
-          verticalBaseHeightPreserved: kind === 'stationLead',
+          verticalBaseHeightPreserved: Math.abs(itemCorrection)<0.001,
           verticalScalePreserved: true,
           scalePreserved: true
         });
@@ -995,7 +1090,9 @@ export class SkiLiftSystem {
           if (!Array.isArray(values) || values.length !== 16 ||
               !values.every(value => Number.isFinite(Number(value)))) continue;
           const position = new THREE.Vector3(Number(values[12]), Number(values[13]), Number(values[14]));
-          position.y+=record.verticalDatumCorrectionMeters||0;
+          position.y+=kind==='house'
+            ?(record.houseVerticalCorrections?.[side]??record.stationVerticalCorrections?.[side]??0)
+            :(record.stationVerticalCorrections?.[side]||0);
           if (anchors.some(anchor => anchor.position.distanceToSquared(position) < 0.01)) continue;
           anchors.push({ kind, position });
         }
@@ -1104,6 +1201,9 @@ export class SkiLiftSystem {
         stationLeadBaseHeightPreservedCount: record.stationLeadBaseHeightPreservedCount || 0,
         stationLeadScalePreservedCount: record.stationLeadScalePreservedCount || 0,
         verticalDatumCorrectionMeters:record.verticalDatumCorrectionMeters||0,
+        stationVerticalCorrections:record.stationVerticalCorrections||null,
+        houseVerticalCorrections:record.houseVerticalCorrections||null,
+        supportVerticalCorrections:record.supportVerticalCorrections||null,
         groundingDiagnostics:record.groundingDiagnostics||null,
         terrainCorridorMeshCount: record.terrainCorridorMeshes?.length || 0,
         terrainCorridorSettings: record.terrainCorridorSettings || null,
