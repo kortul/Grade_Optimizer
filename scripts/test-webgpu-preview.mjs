@@ -73,6 +73,10 @@ test('WebGPU camera optics keeps the legacy performance-pass contract',()=>{
   assert.ok(app.includes('function resolveOptimizerTerrainRoot()'));
   assert.ok(app.includes('grade_optimizer_webgpu_trees_visible_v1'));
   assert.ok(app.includes('__GRADE_OPTIMIZER_WEBGPU_DIAGNOSTICS__'));
+  assert.ok(app.includes('function ensureWebGpuCompatibleMaterials(root)'));
+  assert.ok(app.includes('library?.getMaterialNodeClass?.(source.type)'));
+  assert.ok(app.includes('gradeOptimizerWebGpuFallbackFrom'));
+  assert.ok(app.includes('state.canonicalTerrainError=String(realTerrainError?.message||realTerrainError)'));
 });
 
 test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',()=>{
