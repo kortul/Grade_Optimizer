@@ -31,11 +31,20 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(!app.includes('new Line2'));
 });
 
-test('WebGPU weather does not instantiate legacy GLSL ShaderMaterials',()=>{
+test('WebGPU weather uses TSL volume materials and native snow/star materials',()=>{
+  assert.ok(weather.includes("from 'three/tsl'"));
   assert.ok(!weather.includes('new THREE.ShaderMaterial'));
+  assert.ok(!weather.includes('vertexShader:'));
+  assert.ok(!weather.includes('fragmentShader:'));
+  assert.equal((weather.match(/new THREE.MeshBasicNodeMaterial/g)||[]).length,2);
+  assert.ok(weather.includes('buildCloudVolumeNode'));
+  assert.ok(weather.includes('buildGroundFogVolumeNode'));
+  assert.ok(weather.includes('cloudVolumeMaterial.colorNode=cloudOutput.rgb'));
+  assert.ok(weather.includes('groundFogVolumeMaterial.colorNode=groundFogOutput.rgb'));
   assert.ok(weather.includes('new THREE.PointsMaterial'));
   assert.ok(weather.includes('this.snowGeometry.attributes.position.needsUpdate=true'));
   assert.ok(weather.includes('cloud-atlas'));
+  assert.ok(!weather.includes('.uniforms.'));
 });
 
 test('WebGPU camera pipeline uses TSL bloom and velocity motion blur',()=>{

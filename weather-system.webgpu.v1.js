@@ -314,7 +314,7 @@ export class WeatherSystem {
     this.cloudVolume.frustumCulled=false;
     this.cloudVolume.renderOrder=-900;
     this.scene.add(this.cloudVolume);
-    // Optional low-altitude mist.    // Optional low-altitude mist. The group starts hidden and follows the scene focus.
+    // Optional low-altitude mist. The group starts hidden and follows the scene focus.
     this.groundFogTexture = this.makeGroundFogTexture();
     this.groundFogMaterial = new THREE.SpriteMaterial({
       map: this.groundFogTexture, color: 0xd6e4eb, transparent: true,
@@ -385,7 +385,6 @@ export class WeatherSystem {
       this.snowVelocity[i * 2] = 0.55 + random() * 0.8;
       this.snowVelocity[i * 2 + 1] = (random() - 0.5) * 0.45;
     }
-    // Static instance attributes are animated in the vertex shader; no per-flake CPU matrix writes.
     // Native PointsMaterial replaces the legacy instanced GLSL snow quads.
     // Positions are integrated in camera space each frame; flake texture, count,
     // wind, fall rate and streaks remain controlled by the original weather UI.
@@ -815,7 +814,9 @@ export class WeatherSystem {
     const moonFade=this.THREE.MathUtils.smoothstep(this.moonDirection.y,-0.02,0.16);
     this.moonMaterial.opacity=nightStrength*moonFade*0.95;
     this.moonGlowMaterial.opacity=nightStrength*moonFade*0.62;
-    this.cloudVolume.visible=false;
+    const volumetrics=this.params.volumetrics!==false;
+    this.cloudVolume.visible=this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&
+      shouldRenderVolumetricClouds(this.params.clouds,volumetrics);
   }
 
   getLighting() {
@@ -925,7 +926,6 @@ export class WeatherSystem {
       this.groundFogGroup.visible=false;
       this.groundFogSprites.forEach(({sprite})=>{sprite.visible=false;});
     }else{
-      const volumetrics=this.params.volumetrics!==false;
       const volumetrics=this.params.volumetrics!==false;
       this.cloudVolume.visible=this.cloudsVisible&&this.sceneReady&&
         shouldRenderVolumetricClouds(this.params.clouds,volumetrics);
