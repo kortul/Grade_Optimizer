@@ -204,6 +204,8 @@ jobs:
         run: node --test scripts/test-ski-lift-passenger.mjs
       - name: Test skier E-key lift interaction wiring
         run: node scripts/test-ski-lift-passenger-wiring.mjs
+      - name: Test Original Terrain hides slope angle labels
+        run: node --test scripts/test-original-terrain-angle-labels.mjs
       - name: Test ski-lift support anchors, cable geometry and runtime diagnostics
         run: node --test scripts/test-ski-lifts-runtime.mjs
       - name: Test shared imported material consolidation
@@ -216,8 +218,6 @@ jobs:
         run: node --test scripts/test-skier-terrain-contact.mjs scripts/test-skier-custom-spawn.mjs scripts/test-skier-surface-physics.mjs scripts/test-skier-view-presentation.mjs
       - name: Test slope angle label spatial culling
         run: node --test scripts/test-slope-label-index.mjs
-      - name: Test Original Terrain hides slope angle labels
-        run: node --test scripts/test-original-terrain-angle-labels.mjs
       - name: Test render performance fallbacks
         run: node --test scripts/test-render-performance.mjs
       - name: Test automatic steep-edge safety fence placement
