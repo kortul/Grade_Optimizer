@@ -70,6 +70,20 @@ test('published WebGPU lift stations and regular support Bases are grounded to O
       assert.ok(ground,record.data.name+' '+side+' station anchor must hit Original Terrain');
       assert.ok(Math.abs(anchor.y-ground.point.y-0.05)<0.35,
         record.data.name+' '+side+' station Base must sit 5 cm above terrain; delta='+(anchor.y-ground.point.y));
+
+      const houseNodes=[];
+      placedStation.traverse(node=>{
+        if(node.name.split(':').pop().toLowerCase()==='house')houseNodes.push(node);
+      });
+      assert.ok(houseNodes.length>0,record.data.name+' '+side+' house node must be present in the station template');
+      for(const house of houseNodes){
+        house.updateWorldMatrix(true,false);
+        const houseAnchor=new THREE.Vector3().setFromMatrixPosition(house.matrixWorld);
+        const houseGround=terrainHit(terrain,houseAnchor.x,houseAnchor.z);
+        assert.ok(houseGround,record.data.name+' '+side+' House anchor must hit Original Terrain');
+        assert.ok(Math.abs(houseAnchor.y-houseGround.point.y-0.05)<0.5,
+          record.data.name+' '+side+' House must be grounded above terrain; delta='+(houseAnchor.y-houseGround.point.y));
+      }
       stationCount++;
     }
 
