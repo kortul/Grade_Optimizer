@@ -153,7 +153,7 @@ test('Safety fences find Stage 1 by stable asset id and retry after client asset
 });
 
 test('WebGPU v6 grounds station entrances and House bottom geometry independently',()=>{
-  assert.ok(app.includes("from './ski-lifts.webgpu.v3.js'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js'"));
   assert.ok(lifts.includes('function buildTerrainHeightSampler('));
   assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support,templates.station)'));
   assert.ok(lifts.includes('supportSamples,stationSamples,entranceSamples,houseSamples'));
