@@ -41,7 +41,7 @@ test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
   assert.ok(!weather.includes('new THREE.ShaderMaterial'));
   assert.ok(!weather.includes('vertexShader:'));
   assert.ok(!weather.includes('fragmentShader:'));
-  assert.equal((weather.match(/new THREE.MeshBasicNodeMaterial/g)||[]).length,3);
+  assert.equal((weather.match(/new THREE.MeshBasicNodeMaterial/g)||[]).length,4);
   assert.ok(weather.includes('buildCloudVolumeNode'));
   assert.ok(weather.includes('buildGroundFogVolumeNode'));
   assert.ok(weather.includes('cloudVolumeMaterial.colorNode=cloudOutput.rgb'));
