@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import { Line2NodeMaterial } from 'three/webgpu';
-import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 
 const DEFAULT_SETTINGS = {
@@ -321,8 +319,13 @@ function placementsForRoute(route, settings) {
 }
 
 export class SkiLiftSystem {
-  constructor({ scene, onChange = null } = {}) {
+  constructor({ scene, onChange = null, Line2Class = null, Line2NodeMaterialClass = null } = {}) {
     this.scene = scene; this.onChange = onChange; this.manifest = null;
+    // Rendering classes are injected by the active renderer. This keeps the
+    // terrain-placement runtime testable with regular Three.js in Node while
+    // the browser preview supplies the r187 WebGPU Line2 / NodeMaterial types.
+    this.Line2Class = Line2Class;
+    this.Line2NodeMaterialClass = Line2NodeMaterialClass;
     this.settings = normalizedSettings(null); this.assetRoots = new Map(); this.displayEnabled = true;
     this.root = new THREE.Group(); this.root.name = 'GradeOptimizer_SkiLifts'; this.scene?.add(this.root);
     this.routeRecords = []; this.chairBatches = []; this.panel = null; this.panelStatus = null;
@@ -471,11 +474,17 @@ export class SkiLiftSystem {
   _buildCable(record) {
     const pts = record.cableData.points;
     if (pts.length < 2) return;
+    if(typeof this.Line2Class!=='function'||typeof this.Line2NodeMaterialClass!=='function'){
+      record.cableBuildSkipReason='renderer-line-classes-not-injected';
+      this.loadWarnings.push((record.data.name||record.data.id)+
+        ' cable mesh skipped because the active renderer did not supply Line2 / Line2NodeMaterial.');
+      return;
+    }
     const positions=[];
     for(const point of pts)positions.push(point.x,point.y,point.z);
     const geometry=new LineGeometry();
     geometry.setPositions(positions);
-    const material=new Line2NodeMaterial({
+    const material=new this.Line2NodeMaterialClass({
       color:0x87939a,
       linewidth:3,
       worldUnits:false,
@@ -485,7 +494,7 @@ export class SkiLiftSystem {
       depthWrite:false,
       toneMapped:false
     });
-    const mesh=new Line2(geometry,material);
+    const mesh=new this.Line2Class(geometry,material);
     mesh.computeLineDistances();
     mesh.name='Lift_Cable_'+(record.data.name||record.data.id);
     mesh.frustumCulled=false;
