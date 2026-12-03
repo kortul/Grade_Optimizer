@@ -161,5 +161,5 @@ test('WebGPU v5 corrects a shared lift vertical datum against multiple terrain-g
   assert.ok(lifts.includes('desiredWorld.elements[13]+=record.verticalDatumCorrectionMeters'));
   assert.ok(lifts.includes('sourceMatrix.elements[13]+=record.verticalDatumCorrectionMeters'));
   assert.ok(lifts.includes('groundingDiagnostics:record.groundingDiagnostics||null'));
-  assert.ok(lifts.includes('Terrain-conformed corridors are created from sampled terrain separately and stay put.'));
+  assert.ok(lifts.includes('const surfaceLift = 0.075;'));
 });
