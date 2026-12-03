@@ -49,7 +49,7 @@ test('browser slope labels and route centerline use the shared difficulty classi
   assert.match(app, /const routeColor=new THREE\.Color\(SLOPE_ANALYSIS_PALETTE\[routeDifficulty\]/);
   assert.ok(app.includes("SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v5'"));
   assert.ok(!app.includes('SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT'));
-  assert.ok(html.includes('./app.v295.js?v=330'));
+  assert.ok(html.includes('./app.v295.js?v=331'));
 });
 
 console.log('Unified ski-slope difficulty thresholds and route colors passed.');

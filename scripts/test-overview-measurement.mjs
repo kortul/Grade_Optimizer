@@ -53,7 +53,7 @@ test('Overview ruler raycasts the complete visible geometry set, including impor
     'only actual mesh-surface hits should create ruler points');
   assert.ok(pointerHandler.includes('const p=hit.point.clone();'),
     'the nearest valid mesh hit must be used instead of the first unfiltered hit');
-  assert.ok(html.includes('./app.v295.js?v=330'),
+  assert.ok(html.includes('./app.v295.js?v=331'),
     'index.html must activate the fixed ruler implementation');
 });
 

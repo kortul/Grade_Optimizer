@@ -33,7 +33,7 @@ assert.ok(app.includes('skierController.disembarkFromLiftChair(pose)'));
 assert.ok(app.includes('skierController.updateLiftRide(passengerPose)'));
 assert.ok(app.includes('НА ПОДЪЁМНИКЕ'));
 assert.ok(app.includes('setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes())'));
-assert.ok(html.includes('./app.v295.js?v=330'));
+assert.ok(html.includes('./app.v295.js?v=331'));
 assert.ok(workflow.includes('scripts/test-ski-lift-passenger.mjs'));
 
 console.log('Skier E-key lift boarding, upper/lower station access and passenger disembark wiring passed.');
