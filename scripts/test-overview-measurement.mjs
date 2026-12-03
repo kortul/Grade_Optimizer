@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v294.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
 const multiplayer = readFileSync(new URL('../multiplayer.v19.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
@@ -53,7 +53,7 @@ test('Overview ruler raycasts the complete visible geometry set, including impor
     'only actual mesh-surface hits should create ruler points');
   assert.ok(pointerHandler.includes('const p=hit.point.clone();'),
     'the nearest valid mesh hit must be used instead of the first unfiltered hit');
-  assert.ok(html.includes('./app.v294.js?v=330'),
+  assert.ok(html.includes('./app.v295.js?v=330'),
     'index.html must activate the fixed ruler implementation');
 });
 
