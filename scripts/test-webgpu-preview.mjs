@@ -3,8 +3,8 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../webgpu-test.html',import.meta.url),'utf8');
-const app=readFileSync(new URL('../app.webgpu.v3.js',import.meta.url),'utf8');
-const weather=readFileSync(new URL('../weather-system.webgpu.v2.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../app.webgpu.v4.js',import.meta.url),'utf8');
+const weather=readFileSync(new URL('../weather-system.webgpu.v3.js',import.meta.url),'utf8');
 const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
 const lifts=readFileSync(new URL('../ski-lifts.webgpu.v2.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
@@ -12,7 +12,7 @@ const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8
 test('WebGPU preview is isolated from the production entrypoint',()=>{
   assert.ok(html.includes('three@0.187.0/build/three.webgpu.js'));
   assert.ok(html.includes('three@0.187.0/build/three.tsl.js'));
-  assert.ok(html.includes('./app.webgpu.v3.js?v=3'));
+  assert.ok(html.includes('./app.webgpu.v4.js?v=4'));
   assert.ok(!html.includes('app.v295.js'));
   assert.ok(productionHtml.includes('./app.v295.js?v=331'));
   assert.ok(!productionHtml.includes('three@0.187.0'));
@@ -23,7 +23,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('new THREE.WebGPURenderer'));
   assert.ok(app.includes('await renderer.init()'));
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
-  assert.ok(app.includes("from './weather-system.webgpu.v2.js'"));
+  assert.ok(app.includes("from './weather-system.webgpu.v3.js'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
@@ -121,4 +121,31 @@ test('Optimizer and forest can recover the canonical terrain and report missing 
   assert.match(app,/reason:candidates\.length\s*\?\s*'ambiguous-root-without-terrain-name'\s*:\s*'root-has-no-meshes'/);
   assert.ok(app.includes('treeCount:trees.length'));
   assert.ok(app.includes('sampledCandidates:sampledCandidateCount'));
+});
+
+test('WebGPU v4 uses a native TSL sky gradient instead of a CanvasTexture fallback',()=>{
+  assert.ok(weather.includes('new THREE.MeshBasicNodeMaterial'));
+  assert.ok(weather.includes('this.skyDomeMaterial.colorNode'));
+  assert.ok(weather.includes('this.skyColorUniforms.top.value.copy(top)'));
+  assert.ok(weather.includes('normalize(positionLocal).y'));
+  assert.ok(!weather.includes('this.skyDomeMaterial = new THREE.MeshBasicMaterial'));
+  assert.ok(!weather.includes('skyTexture'));
+});
+
+test('Stage 1 AngledSlopes stay dark at long range without atmospheric fog',()=>{
+  assert.ok(app.includes('function configureWebGpuStageOneMaterialProfiles(root)'));
+  assert.ok(app.includes('material.fog=false'));
+  assert.ok(app.includes("gradeOptimizerWebGpuFogOverride:'disabled'"));
+  assert.ok(app.includes('configureWebGpuStageOneMaterialProfiles(root);'));
+  assert.ok(app.includes('configureWebGpuStageOneMaterialProfiles(sceneRoot);'));
+});
+
+test('Safety fences find Stage 1 by stable asset id and retry after client assets load',()=>{
+  assert.ok(app.includes('asset.id,asset.name,asset.root.name,asset.meta?.id'));
+  assert.ok(app.includes('grade_optimizer_webgpu_safety_fences_visible_v1'));
+  assert.ok(app.includes('function resumeSafetyFenceBuildAfterAssetsReady('));
+  assert.ok(app.includes("resumeSafetyFenceBuildAfterAssetsReady('client-workspace-assets')"));
+  assert.ok(app.includes("'stage-one-asset-not-found'"));
+  assert.ok(app.includes('count:state.safetyFenceCount'));
+  assert.ok(app.includes('curveCount:getSafetyFenceCenterlineRecords().length'));
 });
