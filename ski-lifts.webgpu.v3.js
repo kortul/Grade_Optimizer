@@ -392,7 +392,7 @@ export class SkiLiftSystem {
       };
       record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
       record.group.visible = record.visible; this.root.add(record.group); this.routeRecords.push(record);
-      this._resolveVerticalDatumCorrection(record,templates.support);
+      this._resolveVerticalDatumCorrection(record,templates.support,templates.station);
       this._buildCable(record);
       this._buildCorridors(record);
       if (stationRoot) this._buildStations(record, stationRoot, templates.station);
