@@ -483,6 +483,8 @@ scene.fog = new THREE.Fog(0x9bb4c8, 1800, 9000);
 
 const skiLiftSystem = new SkiLiftSystem({
   scene,
+  Line2Class:Line2,
+  Line2NodeMaterialClass:THREE.Line2NodeMaterial,
   onChange: manifest => {
     state.skiLiftsData = manifest;
     if (typeof skierController !== 'undefined') {
