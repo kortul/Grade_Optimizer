@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-03T06:54:35Z",
+  "updatedAt": "2026-12-03T07:00:57Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -465,9 +465,9 @@
         "metersPerUnit": 0.01,
         "templateRole": "station",
         "templatePath": "|Lift_Ref_Assets|Lift_Station_TEMPLATE_GRP",
-        "templateUuid": "A91672D4-4B43-8E2E-2560-D0BEBB388C32",
+        "templateUuid": "B98CAA67-4DC9-0BA9-BA19-9E83B70A1840",
         "meshComponentCount": 7,
-        "modelSizeBytes": 6514048
+        "modelSizeBytes": 6514192
       }
     },
     {
