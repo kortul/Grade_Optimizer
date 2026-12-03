@@ -8,7 +8,7 @@ import {
   SLOPE_DIFFICULTY_THRESHOLDS_DEGREES
 } from '../slope-difficulty.v1.js';
 
-const app = readFileSync(new URL('../app.v293.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v294.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('local angle categories use the requested inclusive degree limits', () => {
@@ -49,7 +49,7 @@ test('browser slope labels and route centerline use the shared difficulty classi
   assert.match(app, /const routeColor=new THREE\.Color\(SLOPE_ANALYSIS_PALETTE\[routeDifficulty\]/);
   assert.ok(app.includes("SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v5'"));
   assert.ok(!app.includes('SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT'));
-  assert.ok(html.includes('./app.v293.js?v=329'));
+  assert.ok(html.includes('./app.v294.js?v=330'));
 });
 
 console.log('Unified ski-slope difficulty thresholds and route colors passed.');
