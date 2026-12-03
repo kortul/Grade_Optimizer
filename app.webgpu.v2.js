@@ -14,7 +14,7 @@ import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStage
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from './stage-one-shadow-proxies.v2.js';
 import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from './render-performance.v1.js';
-import { CameraOptics } from './camera-optics.webgpu.v1.js';
+import { CameraOptics } from './camera-optics.webgpu.v2.js';
 import { buildSlopeAngleSpatialIndex, forEachSlopeAngleSpatialCandidate } from './slope-label-index.v1.js';
 import {
   classifySlopeDifficulty,
@@ -62,7 +62,7 @@ const FOREST_BACKGROUND_TREE_MIN_SPACING=19;
 const FOREST_EDGE_TREE_TARGET_PER_100_PERCENT=1100;
 const FOREST_EDGE_MIN_DISTANCE_METERS=4;
 const FOREST_EDGE_MAX_DISTANCE_METERS=85;
-const TREE_VISIBILITY_STORAGE_KEY='grade_optimizer_trees_visible_v1';
+const TREE_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_trees_visible_v1';
 const SAFETY_FENCE_VISIBILITY_STORAGE_KEY='grade_optimizer_safety_fences_enabled_v7';
 let initialTreesVisible=true;
 // All piste safety fences are enabled by default. They are rendered only
@@ -93,7 +93,7 @@ const state = {
 usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:0.2, stageOneGeometryOpacity:0,
   terrainVisible:true, terrainOpacity:0.1, designVisible:true, gridVisible:true,
   labelsVisible:true, terrainLabelsVisible:true, terrainSlopesVisible:false,
-  root:null, terrain:null, terrainMats:[], curves:null, canonicalTerrainLoaded:false,
+  root:null, terrain:null, terrainMats:[], curves:null, canonicalTerrainLoaded:false, canonicalTerrainError:'',
   designGroup:null, labelsGroup:null, terrainLabelsGroup:null,
   homePos:null, homeTarget:null, savedOverviewCameras:{}, mode:'overview', dayTime:15.75, autoTime:false, optimizeMode:false, optimizerSunRotation:0,
   forestGroup:null, billboardMesh:null, billboardMeshes:[], billboardTrees:[],
@@ -2656,9 +2656,47 @@ async function ensureTerrainHeightLookup(root,options={}){
   sharedTerrainHeightLookupPromiseRoot=root;
   return buildPromise;
 }
+function resolveOptimizerTerrainRoot(){
+  const active=state.terrain;
+  if(active?.isObject3D)return active;
+  const base=state.baseTerrain;
+  if(base?.isObject3D)return base;
+  if(!state.canonicalTerrainLoaded||!state.root?.isObject3D)return null;
+
+  const candidates=[];
+  state.root.updateWorldMatrix(true,true);
+  state.root.traverse(object=>{
+    if(!object.isMesh||!object.geometry?.attributes?.position)return;
+    object.updateWorldMatrix(true,false);
+    const bounds=new THREE.Box3().setFromObject(object);
+    if(bounds.isEmpty())return;
+    const size=bounds.getSize(new THREE.Vector3());
+    candidates.push({
+      object,
+      area:Math.max(0,size.x)*Math.max(0,size.z),
+      vertices:object.geometry.attributes.position.count||0
+    });
+  });
+  candidates.sort((a,b)=>b.area-a.area||b.vertices-a.vertices);
+  const recovered=candidates[0]?.object||null;
+  if(recovered){
+    state.terrain=recovered;
+    state.baseTerrain=state.baseTerrain||recovered;
+    if(!state.baseTerrainMats.length)state.baseTerrainMats=collectTerrainMaterials(recovered);
+    console.warn('[Grade Optimizer WebGPU] Recovered terrain mesh from canonical FBX root:',{
+      name:recovered.name,vertices:recovered.geometry.attributes.position.count
+    });
+  }
+  return recovered;
+}
 async function ensureSlopeOptimizerHeightLookup(){
-  const root=state.terrain;
-  if(!root)throw new Error('Исходный рельеф ещё не загружен.');
+  const root=resolveOptimizerTerrainRoot();
+  if(!root){
+    const detail=state.canonicalTerrainError
+      ?' Ошибка Original Terrain FBX: '+state.canonicalTerrainError
+      :'';
+    throw new Error('Исходный рельеф ещё не загружен.'+detail);
+  }
   if(root===slopeOptimizerHeightLookupRoot&&slopeOptimizerHeightLookup)return slopeOptimizerHeightLookup;
   if(root===slopeOptimizerHeightLookupPromiseRoot&&slopeOptimizerHeightLookupPromise)return slopeOptimizerHeightLookupPromise;
   const buildPromise=ensureTerrainHeightLookup(root,{
@@ -3450,7 +3488,11 @@ function buildTestForest({reusePlacements=false}={}) {
     const meshes=[];
     forestTerrain.traverse(object=>{if(object.isMesh&&object.geometry?.attributes?.position)meshes.push(object);});
     const totalVertices=meshes.reduce((sum,mesh)=>sum+mesh.geometry.attributes.position.count,0);
-    if(!totalVertices)return;
+    if(!totalVertices){
+      state.forestBuildDiagnostics={reason:'terrain-has-no-vertices',meshCount:meshes.length,totalVertices};
+      console.warn('[Grade Optimizer WebGPU] Forest build skipped: terrain has no vertices.',state.forestBuildDiagnostics);
+      return;
+    }
     const stride=Math.max(1,Math.ceil(totalVertices/24000));
     const candidates=[],vertex=new THREE.Vector3();
     for(const mesh of meshes){
@@ -3494,6 +3536,15 @@ function buildTestForest({reusePlacements=false}={}) {
   }
   const baseTreeCount=trees.length;
   const edgeTrees=buildSlopeEdgeTreePlacements(edgeCandidates,state.forestEdgeDensity,trees,bounds.max.y);
+  state.forestBuildDiagnostics={
+    reason:trees.length?'ready':'no-valid-tree-placements',
+    terrain:forestTerrain.name||'terrain',
+    bounds:{minY:bounds.min.y,maxY:bounds.max.y,spanX,spanZ},
+    sampledCandidates:typeof candidates!=='undefined'?candidates.length:0,
+    baseTreeCount,edgeTreeCount:edgeTrees.length,
+    hasTreeAreas,treesVisible:state.treesVisible,optimizeMode:state.optimizeMode
+  };
+  if(!trees.length)console.warn('[Grade Optimizer WebGPU] Forest has no valid placements:',state.forestBuildDiagnostics);
   trees=trees.concat(edgeTrees);
   // Fence generation includes every A/B/C/G/U/T/H piste centerline in the manifest.
   // Stage 1 remains the shared surface and its mesh child names are irrelevant.
@@ -6108,6 +6159,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
   const loadSequence=++slopeLoadSequence;
   const isCurrentLoad=()=>loadSequence===slopeLoadSequence;
   state.canonicalTerrainLoaded=false;
+  state.canonicalTerrainError='';
   clearSlopeBoundaryPreview();
   safetyFenceAutoStartAllowed=false;
   weatherSystem.setSceneReady(false);
@@ -6136,7 +6188,10 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
       canonicalTerrain=await loadCanonicalTerrainFbx(isCurrentLoad);
     }catch(realTerrainError){
       if(!isCurrentLoad())return;
-      dbg('Канонический Original Terrain недоступен — использую резервную модель склона '+id+'.gltf: '+(realTerrainError?.message||realTerrainError));
+      state.canonicalTerrainError=String(realTerrainError?.message||realTerrainError);
+      dbg('ОШИБКА загрузки Original Terrain FBX: '+state.canonicalTerrainError);
+      console.error('[Grade Optimizer WebGPU] Canonical Original Terrain FBX failed:',realTerrainError);
+      dbg('Пробую резервную модель склона '+id+'.gltf.');
     }
     if(!isCurrentLoad())return;
     if(canonicalTerrain){
@@ -10715,6 +10770,15 @@ document.addEventListener('keydown',e=>{
 updateModeSwitcher();
 updateTreeAreaPanel();
 renderTreeAreaOverlays();
+window.__GRADE_OPTIMIZER_WEBGPU_DIAGNOSTICS__=()=>({
+  backend:renderer.backend?.isWebGPUBackend===true?'WebGPU':(renderer.backend?.isWebGLBackend===true?'WebGL fallback':'unknown'),
+  scene:{slope:state.slope,rootLoaded:!!state.root,canonicalTerrainLoaded:state.canonicalTerrainLoaded,canonicalTerrainError:state.canonicalTerrainError||'',terrain:state.terrain?.name||null,baseTerrain:state.baseTerrain?.name||null},
+  forest:{visible:!!state.forestGroup?.visible,treesVisible:state.treesVisible,treeCount:state.billboardTrees?.length||0,...(state.forestBuildDiagnostics||{})},
+  materials:{terrainMaterialCount:state.terrainMats?.length||0,editorMaterialCount:editorMaterialTargets?.length||0},
+  optics:{enabled:cameraOptics.enabled,composerFailed:cameraOptics.composerFailed,quality:cameraOptics.quality,bloom:cameraOptics.bloomPass.enabled,dof:cameraOptics.bokehPass.enabled,lens:cameraOptics.lensPass.enabled},
+  renderer:{pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info?.render?.calls,triangles:renderer.info?.render?.triangles}
+});
+
 updateSkierSpawnPanel();
 renderSkierSpawnOverlays();
 
