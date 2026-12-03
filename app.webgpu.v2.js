@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { SkierController } from './skier-controller.v110.js?v=110';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v2.js';
@@ -29,7 +31,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v19.js';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v1.js';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v2.js';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;
@@ -584,7 +586,6 @@ function applySlopeAnalysisLayerVisibility(){
   }
   state.slopeAnalysisLineMaterials.forEach(material=>{
     material.opacity=state.slopeAnalysisOpacity.difficulty;
-    material.needsUpdate=true;
   });
 
   // The layers button and its panel are available in Overview, Skier and Drone.
@@ -1051,22 +1052,26 @@ function renderSlopeAnalysisOverlays(data){
       }
     }
 
-    // Native LineBasicMaterial is compatible with WebGPURenderer. WebGPU's
-    // NodeMaterial line pipeline keeps the centreline functional; line width is 1 px.
+    // WebGPU counterpart of the original Line2 overlay. Line2NodeMaterial
+    // restores screen-space width and supports opacity through viewport compositing.
     if(curvePositions.length>=6){
-      const geometry=new THREE.BufferGeometry();
-      geometry.setAttribute('position',new THREE.Float32BufferAttribute(curvePositions,3));
-      geometry.setAttribute('color',new THREE.Float32BufferAttribute(curveColors,3));
-      const material=new THREE.LineBasicMaterial({
+      const geometry=new LineGeometry();
+      geometry.setPositions(curvePositions);
+      geometry.setColors(curveColors);
+      const material=new THREE.Line2NodeMaterial({
+        color:0xffffff,
         vertexColors:true,
+        linewidth:SLOPE_ANALYSIS_LINE_WIDTH_PX,
+        worldUnits:false,
         transparent:true,
-        opacity:state.slopeAnalysisOpacity.difficulty,
+        alphaToCoverage:true,
         depthTest:true,
         depthWrite:false,
         toneMapped:false
       });
       state.slopeAnalysisLineMaterials.push(material);
-      const lines=new THREE.Line(geometry,material);
+      const lines=new Line2(geometry,material);
+      lines.computeLineDistances();
       lines.name='SlopeAnalysis_ColoredCenterline_'+String(curve.id||curve.name||'slope');
       lines.frustumCulled=false;
       lines.renderOrder=1000;
