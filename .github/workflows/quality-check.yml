@@ -177,6 +177,14 @@ jobs:
           node --input-type=module --check < drone-controller.v79.js
           node --input-type=module --check < ski-lifts.v1.js
           node --input-type=module --check < skier-controller.v107.js
+      - name: Check isolated WebGPU test-copy modules
+        run: |
+          node --input-type=module --check < app.webgpu.v1.js
+          node --input-type=module --check < weather-system.webgpu.v1.js
+          node --input-type=module --check < camera-optics.webgpu.v1.js
+          node --input-type=module --check < ski-lifts.webgpu.v1.js
+      - name: Test isolated WebGPU site wiring
+        run: node --test scripts/test-webgpu-preview.mjs
       - name: Check standalone WebGPU lab modules
         run: |
           node --input-type=module --check < alpine-lab.v1.js

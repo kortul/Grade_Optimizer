@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+
+const html=readFileSync(new URL('../webgpu-test.html',import.meta.url),'utf8');
+const app=readFileSync(new URL('../app.webgpu.v1.js',import.meta.url),'utf8');
+const weather=readFileSync(new URL('../weather-system.webgpu.v1.js',import.meta.url),'utf8');
+const optics=readFileSync(new URL('../camera-optics.webgpu.v1.js',import.meta.url),'utf8');
+const lifts=readFileSync(new URL('../ski-lifts.webgpu.v1.js',import.meta.url),'utf8');
+const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+
+test('WebGPU preview is isolated from the production entrypoint',()=>{
+  assert.ok(html.includes('three@0.187.0/build/three.webgpu.js'));
+  assert.ok(html.includes('three@0.187.0/build/three.tsl.js'));
+  assert.ok(html.includes('./app.webgpu.v1.js?v=1'));
+  assert.ok(!html.includes('app.v295.js'));
+  assert.ok(productionHtml.includes('./app.v295.js?v=331'));
+  assert.ok(!productionHtml.includes('three@0.187.0'));
+});
+
+test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer',()=>{
+  assert.ok(app.includes("import * as THREE from 'three/webgpu'"));
+  assert.ok(app.includes('new THREE.WebGPURenderer'));
+  assert.ok(app.includes('await renderer.init()'));
+  assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
+  assert.ok(app.includes("from './weather-system.webgpu.v1.js'"));
+  assert.ok(app.includes("from './camera-optics.webgpu.v1.js'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v1.js'"));
+  assert.ok(!app.includes('LineMaterial'));
+  assert.ok(!app.includes('new Line2'));
+});
+
+test('WebGPU weather does not instantiate legacy GLSL ShaderMaterials',()=>{
+  assert.ok(!weather.includes('new THREE.ShaderMaterial'));
+  assert.ok(weather.includes('new THREE.PointsMaterial'));
+  assert.ok(weather.includes('this.snowGeometry.attributes.position.needsUpdate=true'));
+  assert.ok(weather.includes('cloud-atlas'));
+});
+
+test('WebGPU camera pipeline uses TSL bloom and velocity motion blur',()=>{
+  assert.ok(optics.includes("from 'three/tsl'"));
+  assert.ok(optics.includes('motionBlur('));
+  assert.ok(optics.includes('bloom('));
+  assert.ok(optics.includes('new RenderPipeline(renderer)'));
+  assert.ok(app.includes('cameraOptics.setMotionBlurSpeed'));
+});
+
+test('ski-lift cables use renderer-compatible geometry',()=>{
+  assert.ok(lifts.includes('new THREE.TubeGeometry'));
+  assert.ok(!lifts.includes('LineMaterial'));
+  assert.ok(!lifts.includes('new Line2'));
+});
+
+console.log('WebGPU test-copy wiring checks passed.');

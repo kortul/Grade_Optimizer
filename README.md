@@ -4,6 +4,8 @@ Interactive 3D ski-resort viewer with terrain optimization tools, terrain-follow
 
 **Live site:** https://kortul.github.io/Grade_Optimizer/
 
+**WebGPU test copy:** https://kortul.github.io/Grade_Optimizer/webgpu-test.html (isolated copy of the current viewer on Three.js r187; does not replace the production WebGL site).
+
 
 ## Описание платформы
 
@@ -153,6 +155,10 @@ You are the only Scene Editor administrator. Viewers only need the generated vie
 - Browser IndexedDB remains a fallback backup. It is local to that browser and can be lost if site data is cleared; it is not cross-device sync.
 - The runtime needs `scene.json` plus separate binary GLB model files under `clients/<project-id>/models/`. The app writes them automatically; you do not manage them manually.
 - Keep individual model files below 90 MiB for the current regular-Git workflow. Larger assets require Git LFS or another storage strategy.
+
+## WebGPU test copy (isolated)
+
+`webgpu-test.html` is a separate copy of the full current viewer UI, based on `app.v295.js`, using Three.js r187 `WebGPURenderer`. It requires an actual WebGPU backend and reports an error instead of silently accepting the renderer's WebGL fallback. It reuses production terrain, slope, skier, drone, multiplayer, optimizer and editor modules; WebGPU-specific copies replace the renderer, weather materials, camera pipeline and lift-cable geometry. The original `index.html` and WebGL production entrypoint remain unchanged. The WebGPU preview uses native cloud/fog atlas sprites instead of the legacy GLSL volumetric passes; snow/star effects use native point materials. Camera optics run through TSL `RenderPipeline` with bloom and velocity-based motion blur.
 
 ## Alpine Lab (isolated)
 
