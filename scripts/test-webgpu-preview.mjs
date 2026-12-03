@@ -3,16 +3,16 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../webgpu-test.html',import.meta.url),'utf8');
-const app=readFileSync(new URL('../app.webgpu.v4.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../app.webgpu.v5.js',import.meta.url),'utf8');
 const weather=readFileSync(new URL('../weather-system.webgpu.v3.js',import.meta.url),'utf8');
 const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
-const lifts=readFileSync(new URL('../ski-lifts.webgpu.v2.js',import.meta.url),'utf8');
+const lifts=readFileSync(new URL('../ski-lifts.webgpu.v3.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 test('WebGPU preview is isolated from the production entrypoint',()=>{
   assert.ok(html.includes('three@0.187.0/build/three.webgpu.js'));
   assert.ok(html.includes('three@0.187.0/build/three.tsl.js'));
-  assert.ok(html.includes('./app.webgpu.v4.js?v=4'));
+  assert.ok(html.includes('./app.webgpu.v5.js?v=5'));
   assert.ok(!html.includes('app.v295.js'));
   assert.ok(productionHtml.includes('./app.v295.js?v=331'));
   assert.ok(!productionHtml.includes('three@0.187.0'));
@@ -25,7 +25,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
   assert.ok(app.includes("from './weather-system.webgpu.v3.js'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
-  assert.ok(app.includes("from './ski-lifts.webgpu.v2.js'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v3.js'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
   assert.ok(app.includes('new THREE.Line2NodeMaterial'));
@@ -80,9 +80,11 @@ test('WebGPU camera optics keeps the legacy performance-pass contract',()=>{
 });
 
 test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',()=>{
-  assert.ok(lifts.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(lifts.includes("from 'three/addons/lines/LineGeometry.js'"));
-  assert.ok(lifts.includes('new Line2NodeMaterial'));
+  assert.ok(lifts.includes('new this.Line2NodeMaterialClass'));
+  assert.ok(lifts.includes('new this.Line2Class'));
+  assert.ok(app.includes('Line2NodeMaterialClass:THREE.Line2NodeMaterial'));
+  assert.ok(app.includes('Line2Class:Line2'));
   assert.ok(lifts.includes('linewidth:3'));
   assert.ok(lifts.includes("cableRepresentation='WebGPU Line2NodeMaterial'"));
   assert.ok(!lifts.includes('new THREE.TubeGeometry'));
@@ -148,4 +150,21 @@ test('Safety fences find Stage 1 by stable asset id and retry after client asset
   assert.ok(app.includes("'stage-one-asset-not-found'"));
   assert.ok(app.includes('count:state.safetyFenceCount'));
   assert.ok(app.includes('curveCount:getSafetyFenceCenterlineRecords().length'));
+});
+
+test('WebGPU v5 corrects a shared lift vertical datum against multiple terrain-grounded supports',()=>{
+  assert.ok(app.includes("from './ski-lifts.webgpu.v3.js'"));
+  assert.ok(lifts.includes('function buildTerrainHeightSampler('));
+  assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support,templates.station)'));
+  assert.ok(lifts.includes('supportSamples,stationSamples,houseSamples'));
+  assert.ok(lifts.includes('appliedCorrectionMeters:correction'));
+  assert.ok(lifts.includes('const correctionAt=distance=>'));
+  assert.ok(lifts.includes('record.cableVerticalCorrectionProfile=profile'));
+  assert.ok(lifts.includes('record.cableData.points[index].y+=correction'));
+  assert.ok(lifts.includes('stationWorld.elements[13]+=record.stationVerticalCorrections?.[side]||0'));
+  assert.ok(lifts.includes('desiredWorld.elements[13]+=record.houseVerticalCorrections?.[side]'));
+  assert.ok(lifts.includes('sourceMatrix.elements[13]+=itemCorrection'));
+  assert.ok(lifts.includes('groundingDiagnostics:record.groundingDiagnostics||null'));
+  assert.ok(lifts.includes('supportVerticalCorrections:record.supportVerticalCorrections||null'));
+  assert.ok(lifts.includes('const surfaceLift = 0.075;'));
 });
