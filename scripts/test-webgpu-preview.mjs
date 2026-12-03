@@ -3,16 +3,16 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../webgpu-test.html',import.meta.url),'utf8');
-const app=readFileSync(new URL('../app.webgpu.v1.js',import.meta.url),'utf8');
-const weather=readFileSync(new URL('../weather-system.webgpu.v1.js',import.meta.url),'utf8');
-const optics=readFileSync(new URL('../camera-optics.webgpu.v1.js',import.meta.url),'utf8');
-const lifts=readFileSync(new URL('../ski-lifts.webgpu.v1.js',import.meta.url),'utf8');
+const app=readFileSync(new URL('../app.webgpu.v2.js',import.meta.url),'utf8');
+const weather=readFileSync(new URL('../weather-system.webgpu.v2.js',import.meta.url),'utf8');
+const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
+const lifts=readFileSync(new URL('../ski-lifts.webgpu.v2.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 test('WebGPU preview is isolated from the production entrypoint',()=>{
   assert.ok(html.includes('three@0.187.0/build/three.webgpu.js'));
   assert.ok(html.includes('three@0.187.0/build/three.tsl.js'));
-  assert.ok(html.includes('./app.webgpu.v1.js?v=1'));
+  assert.ok(html.includes('./app.webgpu.v2.js?v=2'));
   assert.ok(!html.includes('app.v295.js'));
   assert.ok(productionHtml.includes('./app.v295.js?v=331'));
   assert.ok(!productionHtml.includes('three@0.187.0'));
@@ -23,42 +23,69 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('new THREE.WebGPURenderer'));
   assert.ok(app.includes('await renderer.init()'));
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
-  assert.ok(app.includes("from './weather-system.webgpu.v1.js'"));
-  assert.ok(app.includes("from './camera-optics.webgpu.v1.js'"));
-  assert.ok(app.includes("from './ski-lifts.webgpu.v1.js'"));
+  assert.ok(app.includes("from './weather-system.webgpu.v2.js'"));
+  assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v2.js'"));
+  assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
+  assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
+  assert.ok(app.includes('new THREE.Line2NodeMaterial'));
+  assert.ok(app.includes('linewidth:SLOPE_ANALYSIS_LINE_WIDTH_PX'));
+  assert.ok(app.includes('geometry.setColors(curveColors)'));
+  assert.ok(app.includes('new Line2(geometry,material)'));
   assert.ok(!app.includes("from 'three/addons/lines/LineMaterial.js'"));
-  assert.ok(!app.includes('new LineMaterial('));
-  assert.ok(!app.includes('new Line2'));
+  assert.ok(!app.includes('new THREE.LineBasicMaterial({\n        vertexColors:true'));
 });
 
-test('WebGPU weather uses TSL volume materials and native snow/star materials',()=>{
+test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
   assert.ok(weather.includes("from 'three/tsl'"));
   assert.ok(!weather.includes('new THREE.ShaderMaterial'));
   assert.ok(!weather.includes('vertexShader:'));
   assert.ok(!weather.includes('fragmentShader:'));
-  assert.equal((weather.match(/new THREE.MeshBasicNodeMaterial/g)||[]).length,2);
+  assert.equal((weather.match(/new THREE.MeshBasicNodeMaterial/g)||[]).length,3);
   assert.ok(weather.includes('buildCloudVolumeNode'));
   assert.ok(weather.includes('buildGroundFogVolumeNode'));
   assert.ok(weather.includes('cloudVolumeMaterial.colorNode=cloudOutput.rgb'));
   assert.ok(weather.includes('groundFogVolumeMaterial.colorNode=groundFogOutput.rgb'));
-  assert.ok(weather.includes('new THREE.PointsMaterial'));
-  assert.ok(weather.includes('this.snowGeometry.attributes.position.needsUpdate=true'));
+  assert.ok(weather.includes('new THREE.InstancedBufferGeometry()'));
+  assert.ok(weather.includes("instancedBufferAttribute(snowCenterAttribute,'vec3')"));
+  assert.ok(weather.includes('snowMaterial.positionNode=snowPositionNode'));
+  assert.ok(weather.includes('snowMaterial.opacityNode=snowTextureNode.a'));
+  assert.ok(weather.includes('this.snowGeometry.instanceCount=flakes'));
+  assert.ok(weather.includes('this.snowUniforms.time.value=this.elapsed'));
+  assert.ok(!weather.includes('this.snowMaterial=new THREE.PointsMaterial'));
+  assert.ok(!weather.includes('this.snowGeometry.attributes.position.needsUpdate'));
   assert.ok(weather.includes('cloud-atlas'));
   assert.ok(!weather.includes('.uniforms.'));
 });
 
-test('WebGPU camera pipeline uses TSL bloom and velocity motion blur',()=>{
+test('WebGPU camera optics keeps the legacy performance-pass contract',()=>{
   assert.ok(optics.includes("from 'three/tsl'"));
   assert.ok(optics.includes('motionBlur('));
   assert.ok(optics.includes('bloom('));
   assert.ok(optics.includes('new RenderPipeline(renderer)'));
+  assert.ok(optics.includes('this.bloomPass={enabled:true}'));
+  assert.ok(optics.includes('this.bokehPass={enabled:false}'));
+  assert.ok(optics.includes('this.lensPass={enabled:false}'));
+  assert.ok(optics.includes('qualityPixelRatio()'));
+  assert.ok(optics.includes('composerFailed=false'));
+  assert.ok(optics.includes('this.bloomPass.enabled?this._bloomBaseStrength:0'));
   assert.ok(app.includes('cameraOptics.setMotionBlurSpeed'));
+  assert.ok(app.includes('function resolveOptimizerTerrainRoot()'));
+  assert.ok(app.includes('grade_optimizer_webgpu_trees_visible_v1'));
+  assert.ok(app.includes('__GRADE_OPTIMIZER_WEBGPU_DIAGNOSTICS__'));
+  assert.ok(app.includes('function ensureWebGpuCompatibleMaterials(root)'));
+  assert.ok(app.includes('library?.getMaterialNodeClass?.(source.type)'));
+  assert.ok(app.includes('gradeOptimizerWebGpuFallbackFrom'));
+  assert.ok(app.includes('state.canonicalTerrainError=String(realTerrainError?.message||realTerrainError)'));
 });
 
-test('ski-lift cables use renderer-compatible geometry',()=>{
-  assert.ok(lifts.includes('new THREE.TubeGeometry'));
-  assert.ok(!lifts.includes('LineMaterial'));
-  assert.ok(!lifts.includes('new Line2'));
+test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',()=>{
+  assert.ok(lifts.includes("from 'three/addons/lines/webgpu/Line2.js'"));
+  assert.ok(lifts.includes("from 'three/addons/lines/LineGeometry.js'"));
+  assert.ok(lifts.includes('new Line2NodeMaterial'));
+  assert.ok(lifts.includes('linewidth:3'));
+  assert.ok(lifts.includes("cableRepresentation='WebGPU Line2NodeMaterial'"));
+  assert.ok(!lifts.includes('new THREE.TubeGeometry'));
 });
 
 console.log('WebGPU test-copy wiring checks passed.');
