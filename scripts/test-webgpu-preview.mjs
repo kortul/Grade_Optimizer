@@ -117,7 +117,7 @@ test('WebGPU mode switching awaits errors and keeps CameraOptics pass handles de
 test('Optimizer and forest can recover the canonical terrain and report missing terrain explicitly',()=>{
   assert.ok(app.includes("reason:'terrain-not-found'"));
   assert.ok(app.includes('if(!state.root?.isObject3D)return null;'));
-  assert.ok(app.includes("reason:'ambiguous-root-without-terrain-name'"));
+  assert.match(app,/reason:candidates\.length\s*\?\s*'ambiguous-root-without-terrain-name'\s*:\s*'root-has-no-meshes'/);
   assert.ok(app.includes('treeCount:trees.length'));
   assert.ok(app.includes('sampledCandidates:sampledCandidateCount'));
 });
