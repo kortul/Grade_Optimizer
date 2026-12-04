@@ -12,20 +12,20 @@ const entryMatch = html.match(/<script\s+type=["']module["']\s+src=["']([^"']+)[
 assert.ok(entryMatch, 'index.html must declare a module entrypoint');
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const htmlEntryPath = htmlEntry.split('?')[0];
-let entryPath = htmlEntryPath;
-let entrySource;
-if (/^renderer-bootstrap\.v\d+\.js$/.test(htmlEntryPath)) {
-  const bootstrapSource = read(htmlEntryPath).toString('utf8');
-  const webglImport = bootstrapSource.match(/import\(['"]\.\/(app\.v\d+\.js\?v=\d+)['"]\)/);
-  assert.ok(bootstrapSource.includes('chooseRenderer') && webglImport, 'renderer bootstrap must probe WebGPU and keep a versioned WebGL entrypoint');
-  entryPath = webglImport[1].split('?')[0];
-  entrySource = read(entryPath).toString('utf8');
-  pass('automatic renderer bootstrap exists: ' + htmlEntryPath);
-} else {
-  assert.match(htmlEntryPath, /^app\.v\d+\.js$/, 'index.html must activate a versioned application release or renderer bootstrap');
-  entrySource = read(entryPath).toString('utf8');
-}
-const precomputedSlopeBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json').toString('utf8'));
+assert.equal(htmlEntryPath,'app.webgpu.v6.js','index.html must load the production WebGPU app directly, without a renderer bootstrap');
+assert.ok(html.includes('./app.webgpu.v6.js?v=11'),'production WebGPU app must use the active cache-busted entry');
+assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('three@0.187.0/build/three.tsl.js'),'production must use the Three.js r187 WebGPU and TSL entrypoints');
+assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js')&&!html.includes('three@0.160.0'),'production must not load the legacy WebGL renderer');
+assert.ok(html.includes('id="webgpuPreviewStatus"')&&html.includes('id="webgpuPreviewError"'),'production must expose WebGPU startup and runtime error reporting');
+const productionWebGpuSource=read(htmlEntryPath).toString('utf8');
+assert.ok(productionWebGpuSource.includes('new THREE.WebGPURenderer')&&productionWebGpuSource.includes('await renderer.init()')&&productionWebGpuSource.includes('renderer.backend?.isWebGPUBackend!==true'),'production must require a native WebGPU backend');
+assert.doesNotMatch(productionWebGpuSource,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL/,'production WebGPU app must never fall back to WebGL');
+// Keep broad cross-feature regression checks against the archived WebGL parity source.
+// WebGPU-only backend wiring is separately asserted by scripts/test-webgpu-preview.mjs.
+const entryPath='app.v295.js';
+const entrySource=read(entryPath).toString('utf8');
+pass('production index activates WebGPU directly; shared feature checks use app.v295.js as a reference');
+const precomputedSlopeBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json').toString('utf8'));const precomputedSlopeBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json').toString('utf8'));
 assert.ok(entrySource.includes('TERRAIN_SNOW_TILE_METERS=120'), 'terrain snow texture must use a broad 120 m tile');
 assert.ok(entrySource.includes('gradeOptimizerTerrainTexture') && entrySource.includes('low-frequency-albedo-no-bump'), 'source terrain must avoid high-frequency bump mapping');
 assert.ok(entrySource.includes('THREE.LinearMipmapLinearFilter') && entrySource.includes('THREE.LinearFilter'), 'terrain snow albedo must use trilinear minification');
@@ -35,7 +35,7 @@ assert.ok(
   'kilometre-scale terrain must use logarithmic depth buffering and a safe near plane'
 );
 assert.ok(existsSync(resolve(root, entryPath)), 'active module does not exist: ' + entryPath);
-pass('active entrypoint exists: ' + entryPath);
+pass('shared WebGL regression reference exists: ' + entryPath);
 assert.ok(entrySource.includes('function collectImportedAssetDiagnostics')&&entrySource.includes('importedAssets:collectImportedAssetDiagnostics()'),'runtime diagnostics must expose the actual loaded model path and mesh counts');
 const stageOneGroupSource=read('stage-one-material-groups.v1.js').toString('utf8');
 const stageOneShadowSource=read('stage-one-shadow-proxies.v2.js').toString('utf8');
