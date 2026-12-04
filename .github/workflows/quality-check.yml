@@ -203,9 +203,12 @@ jobs:
           node --input-type=module --check < app.webgpu.v5.js
           node --input-type=module --check < ski-lifts.webgpu.v3.js
           node --input-type=module --check < app.webgpu.v6.js
+          node --input-type=module --check < ski-snow-trails.v1.js
           node --input-type=module --check < ski-lifts.webgpu.v4.js
       - name: Test isolated WebGPU site wiring
         run: node --test scripts/test-webgpu-preview.mjs
+      - name: Test WebGPU skier snow trails
+        run: node --test scripts/test-ski-snow-trails.mjs
       - name: Test WebGPU lift stations and supports are grounded to terrain
         run: node --test scripts/test-webgpu-lift-grounding.mjs
       - name: Check standalone WebGPU lab modules
