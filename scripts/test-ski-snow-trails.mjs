@@ -59,6 +59,10 @@ test('breaks the trail across jumps and lift rides instead of drawing a connecti
   skier.position.z = -5.2;
   trails.update(skier);
   assert.equal(trails.getStats().sampleCount, beforeBreak + 1);
+  assert.equal(trails.getStats().disconnectedSegments, 1);
+  const indices = trails.geometry.getIndex().array;
+  const breakOffset = (beforeBreak - 1) * 24;
+  assert.ok(indices.slice(breakOffset, breakOffset + 24).every(index => index === indices[breakOffset]));
 
   const afterLanding = trails.getStats().sampleCount;
   skier.liftRide = { liftId: 'chair-1' };
