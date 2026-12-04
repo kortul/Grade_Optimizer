@@ -448,6 +448,13 @@ try{
   }
   throw error;
 }
+const originalOnDeviceLost=renderer.onDeviceLost.bind(renderer);
+renderer.onDeviceLost=info=>{
+  originalOnDeviceLost(info);
+  if(typeof window!=='undefined'&&typeof window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL==='function'){
+    window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL('device-lost');
+  }
+};
 renderer.setPixelRatio(resolveViewportPixelRatio(view.clientWidth,view.clientHeight));
 renderer.setSize(view.clientWidth, view.clientHeight);
 renderer.info.autoReset = false;

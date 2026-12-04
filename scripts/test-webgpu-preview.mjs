@@ -185,3 +185,8 @@ test('WebGPU initialization and module-load failures return users to WebGL',()=>
   assert.ok(html.includes('window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL=fallbackToWebGL'));
   assert.ok(html.includes("fallbackToWebGL('module-load')"));
 });
+
+test('runtime WebGPU device loss returns the session to the WebGL compatibility app',()=>{
+  assert.ok(app.includes('const originalOnDeviceLost=renderer.onDeviceLost.bind(renderer)'));
+  assert.ok(app.includes("window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL('device-lost')"));
+});
