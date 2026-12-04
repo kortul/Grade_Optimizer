@@ -450,7 +450,7 @@ assert.ok(entrySource.includes("window.matchMedia('(pointer: coarse) and (max-wi
 assert.ok(entrySource.includes('controls.enableZoom=enabled'), 'mobile overview must support pinch zoom');
 assert.ok(entrySource.includes('function bindMobileStick(')&&entrySource.includes('updateMobileMoveKeys(dx,dy)'), 'virtual movement and look sticks must be wired');
 assert.ok(entrySource.includes('mobileTouch.lookX*0.55*dt')&&entrySource.includes('mobileTouch.lookX*0.8*dt'), 'right mobile stick must drive drone and skier camera direction');
-assert.ok(read('skier-controller.v106.js').toString('utf8').includes('this.touchMode = false')&&read('skier-controller.v106.js').toString('utf8').includes('if(requestPointerLock&&!this.touchMode){'), 'skier Pointer Lock must be disabled on mobile and deferable during async preparation');
+assert.ok(read('skier-controller.v110.js').toString('utf8').includes('this.touchMode = false')&&read('skier-controller.v110.js').toString('utf8').includes('if(requestPointerLock&&!this.touchMode){'), 'skier Pointer Lock must be disabled on mobile and deferable during async preparation');
 assert.ok(read('drone-controller.v79.js').toString('utf8').includes('this.touchMode=false')&&read('drone-controller.v79.js').toString('utf8').includes('if(!this.touchMode){'), 'drone Pointer Lock must be disabled on mobile');
 pass('mobile-only 3-mode navigation, touch sticks, action buttons and Pointer Lock-free controls are present');
 
@@ -523,8 +523,8 @@ assert.ok(droneSource.includes('clampToTerrainBounds(this.camera.position)'), 'd
 assert.ok(droneSource.includes('clampToTerrainBounds(nextPosition)'), 'drone movement is not clamped to the terrain bounds');
 assert.ok(entrySource.includes('function fitModeHudToViewport(){'), 'viewport-aware HUD fitting function missing');
 assert.ok(entrySource.includes('new ResizeObserver(scheduleModeHudFit)'), 'HUD resize observer missing');
-assert.ok(entrySource.includes('skier-controller.v106.js'), 'active app must use the overview-visible, unified-physics skier controller');
-const skierSource = read('skier-controller.v106.js').toString('utf8');
+assert.ok(entrySource.includes('skier-controller.v110.js'), 'active app must use the overview-visible, unified-physics skier controller');
+const skierSource = read('skier-controller.v110.js').toString('utf8');
 const skierContactUtils = read('skier-terrain-contact.v4.js').toString('utf8');
 const skierViewUtils = read('skier-view-presentation.v1.js').toString('utf8');
 const skierContactTests = read('scripts/test-skier-terrain-contact.mjs').toString('utf8');
