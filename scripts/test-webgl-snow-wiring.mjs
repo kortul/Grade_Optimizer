@@ -22,7 +22,7 @@ assert.ok(terrainMaterialFactory.length>0);
 assert.ok(!terrainMaterialFactory.includes('bumpMap'),
   'Original Terrain must remain a smooth snow surface without corduroy bump');
 
-assert.ok(bootstrap.includes("await import('./app.v295.js?v=333')"),
+assert.ok(bootstrap.includes("await import('./app.v295.js?v=334')"),
   'WebGL fallback must activate the cache-busted app containing the same snow improvements');
 
 console.log('WebGL fallback: Slopes-only corduroy, Original Terrain without bump and dynamic skier grooves are wired.');

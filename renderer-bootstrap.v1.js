@@ -67,6 +67,6 @@ if (selection.redirectUrl) {
   } else {
     document.documentElement.dataset.gradeOptimizerRenderer = 'webgl';
     console.info('[Grade Optimizer] Renderer: WebGL compatibility mode (' + selection.reason + ')');
-    await import('./app.v295.js?v=333');
+    await import('./app.v295.js?v=334');
   }
 }

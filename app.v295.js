@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { calculateSolarPosition, kelvinToLinearRgb, geographicSunToSceneDirection } from './solar-position.v1.js?v=1';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
@@ -1302,7 +1303,18 @@ const opticsFocusPoint = new THREE.Vector3();
 const opticsFocusDirection = new THREE.Vector3();
 
 const lightingCenter = new THREE.Vector3();
-let sunAzimuthOffset = 0;
+const RESORT_SOLAR=Object.freeze({
+ latitude:60.52372,longitude:29.80154,timezoneOffsetHours:3,
+ year:2026,dayOfMonth:15,northOffsetDegrees:254,
+ sunTemperatureKelvin:5600,sunIlluminanceLux:100000
+});
+const SOLAR_CALENDAR_STORAGE_KEY='grade_optimizer_solar_calendar_v1';
+let solarMonth=3;
+try{
+ const savedMonth=Number(localStorage.getItem(SOLAR_CALENDAR_STORAGE_KEY));
+ if(Number.isInteger(savedMonth)&&savedMonth>=1&&savedMonth<=12)solarMonth=savedMonth;
+}catch(error){console.warn('Не удалось восстановить месяц солнечного расчёта:',error);}
+let sunAzimuthOffset = 254;
 let sunEnabled = true;
 let ambientFillScale = 1;
 const moonLight = new THREE.DirectionalLight(0x9aafd7,0);
@@ -1316,73 +1328,71 @@ const daylightColors = {
   nightHemisphere:new THREE.Color(0x172238),dayHemisphere:new THREE.Color(0xc7dfff),
   warmSun:new THREE.Color(0xffad70),daySun:new THREE.Color(0xfff2d9)
 };
-function getEffectiveSunIntensityPercent(){return state.optimizeMode?250:100;}
+function getEffectiveSunIntensityLux(){return RESORT_SOLAR.sunIlluminanceLux;}
 function syncEffectiveSunIntensityControls(){
-  const value=getEffectiveSunIntensityPercent();
-  const title='Сила солнца задаётся автоматически: 100% в обычных режимах и 250% в оптимизации склонов.';
-  for(const id of ['weatherSunIntensity','sceneSunIntensity']){
-    const input=document.getElementById(id);
-    if(input){
-      input.value=String(value);
-      input.disabled=true;
-      input.title=title;
-      input.setAttribute('aria-label',title);
-    }
-    const readout=document.getElementById(id+'Value');
-    if(readout)readout.textContent=value+'%';
-  }
+ const value=getEffectiveSunIntensityLux();
+ const display=value.toLocaleString('ru-RU')+' lux';
+ const title='Освещённость прямого солнца: 100 000 lux. Фотометрическое значение не меняется между режимами.';
+ for(const id of ['weatherSunIntensity','sceneSunIntensity']){
+  const input=document.getElementById(id);
+  if(input){input.value=String(value);input.disabled=true;input.title=title;input.setAttribute('aria-label',title);}
+  const readout=document.getElementById(id+'Value');
+  if(readout)readout.textContent=display;
+ }
 }
 const smooth01 = (a,b,x) => { const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
 function updateDaylight(hours = state.dayTime) {
-  const phase=(hours-6)/12*Math.PI;
-  const altitude=Math.sin(phase)*1.25;
-  const optimizerPresentation=state.optimizeMode;
-  const effectiveSunRotation=optimizerPresentation?state.optimizerSunRotation:sunAzimuthOffset;
-  const effectiveSunIntensityScale=optimizerPresentation?2.5:1;
-  const effectiveSunEnabled=optimizerPresentation?true:sunEnabled;
-  const azimuth=phase-Math.PI/2+THREE.MathUtils.degToRad(effectiveSunRotation);
-  const sunDir=new THREE.Vector3(Math.cos(altitude)*Math.cos(azimuth),Math.sin(altitude),Math.cos(altitude)*Math.sin(azimuth)).normalize();
-  const daylight=smooth01(-0.08,0.22,sunDir.y);
-  const sunrise=Math.exp(-Math.pow((hours-6.85)/1.45,2));
-  const sunset=Math.exp(-Math.pow((hours-18.10)/1.55,2));
-  const warm=THREE.MathUtils.clamp(Math.max(sunrise,sunset),0,1);
-  const nightStrength=1-smooth01(-0.10,0.18,sunDir.y);
-  const twilight=THREE.MathUtils.clamp(warm*(0.58+(1-daylight)*0.42),0,1);
-  const top=daylightColors.nightTop.clone().lerp(daylightColors.dayTop,daylight).lerp(daylightColors.warmTop,warm*0.56);
-  const horizon=daylightColors.nightHorizon.clone().lerp(daylightColors.dayHorizon,daylight).lerp(daylightColors.warmHorizon,warm*0.92);
-  const bottom=daylightColors.nightBottom.clone().lerp(daylightColors.dayBottom,daylight).lerp(daylightColors.warmBottom,warm*0.56);
-  const sunColor=daylightColors.warmSun.clone().lerp(daylightColors.daySun,1-warm*0.82);
-  const weatherLighting=weatherSystem.getLighting();
-  // Keep the real time-of-day and sun direction in the optimizer. Only sky/fog
-  // colors are darkened; the sun itself is temporarily boosted to 250%.
-  const optimizerSkyDarkening=optimizerPresentation?0.025:1;
-  const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight;
-  weatherSystem.drawSky({
-    top:top.clone().multiplyScalar(optimizerSkyDarkening),
-    horizon:horizon.clone().multiplyScalar(optimizerSkyDarkening),
-    bottom:bottom.clone().multiplyScalar(optimizerSkyDarkening),
-    sunColor,
-    sunDirection:sunDir,
-    sunStrength:daylight,
-    sunPower:effectiveSunEnabled?effectiveSunIntensityScale:0,
-    sunVisible:effectiveSunEnabled&&effectiveSunIntensityScale>0,
-    twilight:effectiveSkyTwilight,
-    atmosphereStrength:optimizerPresentation?0:1
-  });
-  sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
-  sun.target.position.copy(lightingCenter);
-  sun.intensity=effectiveSunEnabled?daylight*effectiveSunIntensityScale*weatherLighting.direct:0;
-  sun.visible=effectiveSunEnabled&&daylight>0.01;
-  sun.castShadow=effectiveSunEnabled&&effectiveSunIntensityScale>0&&daylight>0.08;
-  const moonDirection=sunDir.clone().negate();
-  moonLight.position.copy(lightingCenter).addScaledVector(moonDirection,1400);
-  moonLight.target.position.copy(lightingCenter);
-  moonLight.intensity=nightStrength*0.34*ambientFillScale;
-  moonLight.visible=nightStrength>0.02;
-  hemisphere.color.copy(daylightColors.nightHemisphere).lerp(daylightColors.dayHemisphere,daylight);
-  hemisphere.groundColor.copy(daylightColors.nightGround).lerp(daylightColors.dayGround,daylight);
-  hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale;
-  scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon);
+ const optimizerPresentation=state.optimizeMode;
+ const northOffset=Number.isFinite(Number(sunAzimuthOffset))?Number(sunAzimuthOffset):RESORT_SOLAR.northOffsetDegrees;
+ const optimizerNorthAdjustment=optimizerPresentation?(Number(state.optimizerSunRotation)||0):0;
+ const solar=calculateSolarPosition({
+  year:RESORT_SOLAR.year,month:solarMonth,day:RESORT_SOLAR.dayOfMonth,
+  hour:THREE.MathUtils.clamp(Number(hours)||0,0,24),
+  latitude:RESORT_SOLAR.latitude,longitude:RESORT_SOLAR.longitude,
+  timeZoneOffsetHours:RESORT_SOLAR.timezoneOffsetHours
+ });
+ const sunDir=geographicSunToSceneDirection(THREE,solar.azimuthDegrees,solar.elevationDegrees,northOffset+optimizerNorthAdjustment);
+ const elevationDegrees=solar.elevationDegrees;
+ const daylight=smooth01(-6,8,elevationDegrees);
+ const sunHorizonFade=smooth01(-0.75,0.75,elevationDegrees);
+ const warm=1-smooth01(1,19,elevationDegrees);
+ const nightStrength=1-smooth01(-6,1.5,elevationDegrees);
+ const twilight=THREE.MathUtils.clamp(
+  smooth01(-12,-1,elevationDegrees)*(1-daylight)+(1-smooth01(-2,5,elevationDegrees))*warm*0.34,0,1
+ );
+ const top=daylightColors.nightTop.clone().lerp(daylightColors.dayTop,daylight).lerp(daylightColors.warmTop,warm*0.56);
+ const horizon=daylightColors.nightHorizon.clone().lerp(daylightColors.dayHorizon,daylight).lerp(daylightColors.warmHorizon,warm*0.92);
+ const bottom=daylightColors.nightBottom.clone().lerp(daylightColors.dayBottom,daylight).lerp(daylightColors.warmBottom,warm*0.56);
+ const sunColor=new THREE.Color().setRGB(...kelvinToLinearRgb(RESORT_SOLAR.sunTemperatureKelvin));
+ const weatherLighting=weatherSystem.getLighting();
+ const effectiveSunEnabled=optimizerPresentation?true:sunEnabled;
+ const optimizerSkyDarkening=optimizerPresentation?0.025:1;
+ const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight;
+ weatherSystem.drawSky({
+  top:top.clone().multiplyScalar(optimizerSkyDarkening),
+  horizon:horizon.clone().multiplyScalar(optimizerSkyDarkening),
+  bottom:bottom.clone().multiplyScalar(optimizerSkyDarkening),
+  sunColor,sunDirection:sunDir,sunStrength:daylight,
+  sunPower:effectiveSunEnabled?1:0,
+  sunVisible:effectiveSunEnabled&&sunHorizonFade>0.001,
+  twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1
+ });
+ sun.color.copy(sunColor);
+ sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
+ sun.target.position.copy(lightingCenter);
+ sun.intensity=effectiveSunEnabled?RESORT_SOLAR.sunIlluminanceLux*sunHorizonFade*weatherLighting.direct:0;
+ sun.visible=effectiveSunEnabled&&sunHorizonFade>0.001;
+ sun.castShadow=effectiveSunEnabled&&sunHorizonFade>0.04;
+ const moonDirection=sunDir.clone().negate();
+ moonLight.position.copy(lightingCenter).addScaledVector(moonDirection,1400);
+ moonLight.target.position.copy(lightingCenter);
+ moonLight.intensity=nightStrength*0.34*ambientFillScale;
+ moonLight.visible=nightStrength>0.02;
+ hemisphere.color.copy(daylightColors.nightHemisphere).lerp(daylightColors.dayHemisphere,daylight);
+ hemisphere.groundColor.copy(daylightColors.nightGround).lerp(daylightColors.dayGround,daylight);
+ // Scale daylight fill alongside the photometric sun; keep moonlit night sub-lux.
+ hemisphere.intensity=(0.4+daylight*12000)*weatherLighting.ambient*ambientFillScale;
+ scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon);
 }
 function formatClock(hours) {
   const total = Math.round(hours*60);
@@ -1392,6 +1402,7 @@ const timeSlider = document.getElementById('timeOfDay');
 const timeValue = document.getElementById('timeValue');
 const autoDayButton = document.getElementById('autoDay');
 const dayCyclePanel=document.getElementById('dayCycle');
+const sunMonthInput=document.getElementById('sunMonth');
 const timeToggleButton=document.getElementById('timeToggle');
 timeToggleButton.addEventListener('click',()=>{
   const expanded=dayCyclePanel.classList.toggle('expanded');
@@ -1399,6 +1410,29 @@ timeToggleButton.addEventListener('click',()=>{
   timeToggleButton.title=expanded?'Свернуть управление временем':'Показать управление временем';
   syncSlopeLayersPanelPosition();
 });
+function syncSolarCalendarControls(){
+ const shortMonths=['ЯНВ','ФЕВ','МАР','АПР','МАЙ','ИЮН','ИЮЛ','АВГ','СЕН','ОКТ','НОЯ','ДЕК'];
+ if(sunMonthInput)sunMonthInput.value=String(solarMonth);
+ const dateValue=document.getElementById('sunDateValue');
+ if(dateValue)dateValue.textContent=RESORT_SOLAR.dayOfMonth+' '+shortMonths[solarMonth-1]+' '+RESORT_SOLAR.year;
+ const northValue=document.getElementById('weatherNorthOffsetValue');
+ if(northValue)northValue.textContent=Math.round(sunAzimuthOffset)+'°';
+ const dateInfo=document.getElementById('weatherSolarDateValue');
+ if(dateInfo)dateInfo.textContent=RESORT_SOLAR.dayOfMonth+' '+shortMonths[solarMonth-1]+' '+RESORT_SOLAR.year;
+}
+function setSolarMonth(month,{persist=true}={}){
+ const next=Number(month);
+ if(!Number.isInteger(next)||next<1||next>12)return;
+ solarMonth=next;
+ if(sunMonthInput)sunMonthInput.value=String(solarMonth);
+ if(persist){
+  try{localStorage.setItem(SOLAR_CALENDAR_STORAGE_KEY,String(solarMonth));}
+  catch(error){console.warn('Не удалось сохранить месяц солнечного расчёта:',error);}
+ }
+ syncSolarCalendarControls();
+ updateDaylight(state.dayTime);
+}
+sunMonthInput?.addEventListener('change',()=>setSolarMonth(sunMonthInput.value));
 function setTimeOfDay(value) {
   state.dayTime = THREE.MathUtils.clamp(value, 0, 24);
   timeSlider.value = String(state.dayTime);
@@ -1418,6 +1452,7 @@ autoDayButton.addEventListener('click', () => {
   autoDayButton.textContent = state.autoTime ? 'Ⅱ' : '▶';
 });
 setTimeOfDay(state.dayTime);
+syncSolarCalendarControls();
 syncEffectiveSunIntensityControls();
 if(showFpsToggleButton&&fpsHudElement){
   const syncFpsToggle=()=>{
@@ -1785,7 +1820,7 @@ const opticsSettings = {
   shadowLift:12, highlightCompression:18, focusMode:'target',
   temperature:6500, tint:0, contrast:104, saturation:104, exposure:0,
   cameraFov:55, toneMapping:'aces', quality:'balanced',
-  sunIntensity:100, sunRotation:0, ambientFill:100, sunEnabled:true, shadowQuality:1
+  sunIntensity:100, sunRotation:254, ambientFill:100, sunEnabled:true, shadowQuality:1
 };
 try {
   const currentOptics=localStorage.getItem(OPTICS_STORAGE_KEY);
@@ -1798,11 +1833,14 @@ try {
       grain:[0,100],sharpness:[0,100],distortion:[0,100],shadowLift:[0,100],
       highlightCompression:[0,100],temperature:[3200,9000],tint:[-100,100],
       contrast:[60,160],saturation:[0,160],exposure:[-2,2],cameraFov:[30,90],
-      sunIntensity:[0,300],sunRotation:[0,360],ambientFill:[0,200],shadowQuality:[0,2]
+      sunIntensity:[0,300],ambientFill:[0,200],shadowQuality:[0,2]
     };
     Object.entries(numericKeys).forEach(([key,[min,max]])=>{
       if(Number.isFinite(Number(savedOptics[key])))opticsSettings[key]=THREE.MathUtils.clamp(Number(savedOptics[key]),min,max);
     });
+    opticsSettings.sunRotation=Number.isFinite(Number(savedOptics.northOffset))
+      ?THREE.MathUtils.clamp(Number(savedOptics.northOffset),0,360)
+      :RESORT_SOLAR.northOffsetDegrees;
     // Migrate prior camera preferences, but ignore their old Bokeh toggle.
     // Only an explicit v3 preference is allowed to restore DOF as enabled.
     const booleanKeys=currentOptics?['enabled','flare','bokeh','sunEnabled']:['enabled','flare','sunEnabled'];
@@ -1818,7 +1856,7 @@ try {
   console.warn('Не удалось восстановить настройки камеры; используются стандартные.', error);
 }
 function persistOpticsSettings() {
-  try { localStorage.setItem(OPTICS_STORAGE_KEY, JSON.stringify(opticsSettings)); }
+  try { localStorage.setItem(OPTICS_STORAGE_KEY, JSON.stringify({...opticsSettings,northOffset:opticsSettings.sunRotation})); }
   catch (error) { console.warn('Не удалось сохранить настройки камеры:', error); }
 }
 function updateSceneLookRangeFill(){
@@ -1855,7 +1893,7 @@ function syncSceneLookControls() {
   setValue('sceneAperture',opticsSettings.aperture);
   setValue('sceneQuality',opticsSettings.quality);
   setValue('sceneToneMapping',opticsSettings.toneMapping);
-  setValue('sceneSunIntensity',getEffectiveSunIntensityPercent());
+  setValue('sceneSunIntensity',getEffectiveSunIntensityLux());
   setValue('sceneSunRotation',opticsSettings.sunRotation);
   setValue('sceneAmbientFill',opticsSettings.ambientFill);
   setValue('sceneShadowQuality',opticsSettings.shadowQuality);
@@ -1883,7 +1921,7 @@ function syncSceneLookControls() {
     sceneHighlightCompressionValue:Math.round(opticsSettings.highlightCompression)+'%',
     sceneFocusDistanceValue:Math.round(opticsSettings.focusDistance)+' m',
     sceneApertureValue:'f/'+Number(opticsSettings.aperture).toFixed(1),
-    sceneSunIntensityValue:getEffectiveSunIntensityPercent()+'%',
+    sceneSunIntensityValue:getEffectiveSunIntensityLux().toLocaleString('ru-RU')+' lux',
     sceneSunRotationValue:Math.round(opticsSettings.sunRotation)+'°',
     sceneAmbientFillValue:Math.round(opticsSettings.ambientFill)+'%'
   };
@@ -1907,8 +1945,9 @@ function updateOpticsControls() {
     reinhard:THREE.ReinhardToneMapping,
     linear:THREE.LinearToneMapping
   }[opticsSettings.toneMapping]??THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);
+  renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure)/RESORT_SOLAR.sunIlluminanceLux;
   sunAzimuthOffset=opticsSettings.sunRotation;
+  syncSolarCalendarControls();
   ambientFillScale=opticsSettings.ambientFill/100;
   sunEnabled=opticsSettings.sunEnabled;
   const shadowSizes=[1024,2048,4096];
@@ -2057,11 +2096,14 @@ function applyOpticsSettingsFromProject(saved) {
     grain:[0,100],sharpness:[0,100],distortion:[0,100],shadowLift:[0,100],
     highlightCompression:[0,100],temperature:[3200,9000],tint:[-100,100],
     contrast:[60,160],saturation:[0,160],exposure:[-2,2],cameraFov:[30,90],
-    sunIntensity:[0,300],sunRotation:[0,360],ambientFill:[0,200],shadowQuality:[0,2]
+    sunIntensity:[0,300],ambientFill:[0,200],shadowQuality:[0,2]
   };
   Object.entries(numericKeys).forEach(([key,[min,max]])=>{
     if(Number.isFinite(Number(saved[key])))opticsSettings[key]=THREE.MathUtils.clamp(Number(saved[key]),min,max);
   });
+  if(Number.isFinite(Number(saved.northOffset))){
+    opticsSettings.sunRotation=THREE.MathUtils.clamp(Number(saved.northOffset),0,360);
+  }
   ['enabled','flare','bokeh','sunEnabled'].forEach(key=>{if(typeof saved[key]==='boolean')opticsSettings[key]=saved[key];});
   if(['aces','agx','reinhard','linear'].includes(saved.toneMapping))opticsSettings.toneMapping=saved.toneMapping;
   if(['target','manual'].includes(saved.focusMode))opticsSettings.focusMode=saved.focusMode;
@@ -2081,7 +2123,7 @@ document.getElementById('sceneLookReset').addEventListener('click',()=>{
     bokeh:false,focusDistance:48,focusMode:'target',aperture:4,vignette:24,chromatic:18,grain:4,sharpness:14,
     distortion:6,shadowLift:12,highlightCompression:18,
     temperature:6500,tint:0,contrast:104,saturation:104,exposure:0,cameraFov:55,
-    toneMapping:'aces',quality:'balanced',sunIntensity:100,sunRotation:0,
+    toneMapping:'aces',quality:'balanced',sunIntensity:100,sunRotation:254,
     ambientFill:100,sunEnabled:true,shadowQuality:1
   });
   applyOpticsSettings();

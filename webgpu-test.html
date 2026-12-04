@@ -353,6 +353,14 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 #sceneBar .dayCycle .timeControls .timeValue{min-width:42px}
 #sceneBar .dayCycle .timeControls input[type=range]{flex:1;min-width:85px;width:auto}
 #sceneBar .dayCycle .timeControls #autoDay{flex:0 0 32px}
+#sceneBar .dayCycle.expanded{width:min(560px,calc(100vw - 80px))}
+#sceneBar .dayCycle .sunMonthControl{display:none;align-items:center;gap:6px;flex:0 0 auto;color:#a8bed1;font-size:9px;font-weight:750;letter-spacing:.5px}
+#sceneBar .dayCycle.expanded .sunMonthControl{display:grid;grid-template-columns:auto 112px;gap:3px 6px}
+#sceneBar .dayCycle .sunMonthControl select{min-width:0;width:112px;height:29px;padding:4px 6px;border:1px solid rgba(207,227,245,.16);border-radius:7px;background:#263746;color:#eef6fc;font:700 10px system-ui,sans-serif}
+#sceneBar .dayCycle .sunMonthControl small{grid-column:2;color:#8da5b8;font-size:8px;font-weight:650;letter-spacing:.3px}
+#weatherPanel .solar-reference{margin:8px 0 10px;padding:9px 10px;border:1px solid rgba(137,181,209,.16);border-radius:8px;background:rgba(95,137,165,.07);color:#9db4c5;font-size:9px;line-height:1.55}
+#weatherPanel .solar-reference strong{color:#d8e8f3;font-weight:750}
+
 #sceneBar #skierMode{display:flex;align-items:center;justify-content:center;gap:6px;min-width:100px;width:auto;height:40px;padding:8px 10px}
 #sceneBar #droneModeButton{display:flex;align-items:center;justify-content:center;gap:6px;min-width:100px;width:auto;height:40px;padding:8px 10px}
 #sceneBar #droneModeButton.active{background:linear-gradient(135deg,#3579b6,#579bd4);box-shadow:0 3px 12px rgba(65,140,220,.25)}
@@ -1230,7 +1238,18 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
       </div>
   <div class="dayCycle" id="dayCycle">
     <button id="timeToggle" type="button" aria-expanded="false" aria-label="Показать управление временем" title="Время суток"><span aria-hidden="true">◷</span><strong id="timeCompactValue">15:45</strong></button>
-    <div class="timeControls"><span>ВРЕМЯ</span><span class="timeValue" id="timeValue">15:45</span><input id="timeOfDay" type="range" min="0" max="24" step="0.25" value="15.75" aria-label="Время суток"/><button id="autoDay" type="button" title="Автоматическая смена времени">▶</button></div>
+    <div class="timeControls"><span>ВРЕМЯ</span><span class="timeValue" id="timeValue">15:45</span><input id="timeOfDay" type="range" min="0" max="24" step="0.25" value="15.75" aria-label="Время суток"/><button id="autoDay" type="button" title="Автоматическая смена времени">▶</button><label class="sunMonthControl" for="sunMonth">
+        <span>МЕСЯЦ</span>
+        <select id="sunMonth" aria-label="Месяц солнечного положения">
+          <option value="1">Январь</option><option value="2">Февраль</option>
+          <option value="3" selected>Март</option><option value="4">Апрель</option>
+          <option value="5">Май</option><option value="6">Июнь</option>
+          <option value="7">Июль</option><option value="8">Август</option>
+          <option value="9">Сентябрь</option><option value="10">Октябрь</option>
+          <option value="11">Ноябрь</option><option value="12">Декабрь</option>
+        </select>
+        <small id="sunDateValue">15 МАР 2026</small>
+      </label></div>
   </div>
 </div>
 
@@ -1290,8 +1309,13 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     <button class="weather-preset" data-weather-preset="blizzard" type="button">🌨 Метель</button>
   </div>
   <div class="weather-control">
-    <label for="weatherSunIntensity">Сила солнца <strong id="weatherSunIntensityValue">100%</strong></label>
-    <input id="weatherSunIntensity" type="range" disabled min="0" max="300" step="1" value="100"/>
+    <label for="weatherSunIntensity">Освещённость прямого солнца <strong id="weatherSunIntensityValue">100 000 lux</strong></label>
+    <input id="weatherSunIntensity" type="range" disabled min="0" max="150000" step="1000" value="100000"/>
+  <div class="solar-reference" id="solarReference">
+    <strong>КООРДИНАТЫ</strong> · 60.52372° N, 29.80154° E · UTC+3<br/>
+    <strong>ДАТА</strong> · <span id="weatherSolarDateValue">15 МАР 2026</span> · 15-е число выбранного месяца<br/>
+    <strong>NORTH OFFSET</strong> · <span id="weatherNorthOffsetValue">254°</span> · <strong>5600 K</strong> · <strong>100 000 lux</strong>
+  </div>
   </div>
   <div class="weather-control">
     <label for="weatherClouds">Облачность <strong id="weatherCloudsValue">0%</strong></label>
@@ -1577,12 +1601,12 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
             <input id="sceneWind" type="range" min="0" max="60" step="1" value="3"/>
           </div>
           <div class="scene-look-control">
-            <label for="sceneSunIntensity">Sun intensity <strong id="sceneSunIntensityValue">100%</strong></label>
-            <input id="sceneSunIntensity" type="range" disabled min="0" max="300" step="1" value="100"/>
+            <label for="sceneSunIntensity">Sun illuminance <strong id="sceneSunIntensityValue">100 000 lux</strong></label>
+            <input id="sceneSunIntensity" type="range" disabled min="0" max="150000" step="1000" value="100000"/>
           </div>
           <div class="scene-look-control">
-            <label for="sceneSunRotation">Sun rotation <strong id="sceneSunRotationValue">0°</strong></label>
-            <input id="sceneSunRotation" type="range" min="0" max="360" step="1" value="0"/>
+            <label for="sceneSunRotation">North offset <strong id="sceneSunRotationValue">254°</strong></label>
+            <input id="sceneSunRotation" type="range" min="0" max="360" step="1" value="254"/>
           </div>
           <div class="scene-look-control wide">
             <label for="sceneAmbientFill">Ambient fill <strong id="sceneAmbientFillValue">100%</strong></label>
@@ -2145,7 +2169,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
   }
 }</script>
-<script type="module" src="./app.webgpu.v6.js?v=9"></script>
+<script type="module" src="./app.webgpu.v6.js?v=10"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   let webGpuFallbackStarted=false;
@@ -2220,7 +2244,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Непойманная асинхронная ошибка: '+(event.reason?.stack||event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.webgpu.v6.js?v=9"]');
+  const moduleScript=document.querySelector('script[type="module"][src="./app.webgpu.v6.js?v=10"]');
   moduleScript?.addEventListener('error',()=>{
     show('Браузер не смог загрузить WebGPU-приложение или один из его модулей. Переключаюсь на WebGL.');
     fallbackToWebGL('module-load');
