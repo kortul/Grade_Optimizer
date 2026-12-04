@@ -24,42 +24,54 @@ export async function detectWebGPU({
 
   let timeoutHandle = null;
   const probe = (async () => {
-    let adapter = null;
-    try {
-      adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
-    } catch (error) {
-      return { available: false, reason: 'adapter-request-failed', error: String(error?.message || error) };
-    }
-
-    // Some integrated/older GPUs only expose an adapter for the low-power
-    // preference. Try it before deciding that this machine needs WebGL.
-    if (!adapter) {
+    // Older drivers may reject a powerPreference they do not recognize.
+    // Try high-performance, low-power, and finally the browser default before
+    // deciding that this computer must use the WebGL compatibility app.
+    const attempts = [
+      { label: 'high-performance', options: { powerPreference: 'high-performance' } },
+      { label: 'low-power', options: { powerPreference: 'low-power' } },
+      { label: 'default', options: undefined }
+    ];
+    let lastError = null;
+    for (const attempt of attempts) {
+      let adapter = null;
       try {
-        adapter = await gpu.requestAdapter({ powerPreference: 'low-power' });
+        adapter = attempt.options
+          ? await gpu.requestAdapter(attempt.options)
+          : await gpu.requestAdapter();
       } catch (error) {
-        return { available: false, reason: 'adapter-request-failed', error: String(error?.message || error) };
+        lastError = error;
+        continue;
+      }
+      if (!adapter) continue;
+      if (typeof adapter.requestDevice !== 'function') {
+        lastError = new Error('GPUAdapter.requestDevice is unavailable');
+        continue;
+      }
+
+      let device = null;
+      try {
+        device = await adapter.requestDevice();
+        if (!device) {
+          lastError = new Error('GPUAdapter returned no device');
+          continue;
+        }
+        // The renderer creates its own device after navigation. Release this
+        // short-lived preflight device so we do not keep two devices alive.
+        try { device.destroy?.(); } catch {}
+        return { available: true, reason: 'device-ready', adapterPreference: attempt.label };
+      } catch (error) {
+        lastError = error;
+      } finally {
+        try { device?.destroy?.(); } catch {}
       }
     }
-    if (!adapter) {
-      return { available: false, reason: 'adapter-unavailable' };
-    }
-    if (typeof adapter.requestDevice !== 'function') {
-      return { available: false, reason: 'device-api-unavailable' };
-    }
 
-    let device = null;
-    try {
-      device = await adapter.requestDevice();
-      if (!device) return { available: false, reason: 'device-unavailable' };
-    } catch (error) {
-      return { available: false, reason: 'device-request-failed', error: String(error?.message || error) };
-    } finally {
-      // The renderer creates its own device after navigation. Release this
-      // short-lived preflight device so we do not keep two devices alive.
-      try { device?.destroy?.(); } catch {}
-    }
-
-    return { available: true, reason: 'device-ready' };
+    return {
+      available: false,
+      reason: lastError ? 'device-request-failed' : 'adapter-unavailable',
+      error: lastError ? String(lastError?.message || lastError) : undefined
+    };
   })();
 
   const timeout = new Promise(resolve => {

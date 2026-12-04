@@ -5257,7 +5257,7 @@ class Engine{
       for(let index=0;index<allSamplePoints.length;index++){
         const point=allSamplePoints[index];
         const key=Math.round(point.x*100)+'_'+Math.round(point.z*100);
-        if(seededKeys.has(key))continue;
+        if(seededKeys.has(key)||this._originalTerrainCache.has(key))continue;
         seededKeys.add(key);
         this._originalTerrainCache.set(key,Number.isFinite(gpuHeights[index])?gpuHeights[index]:null);
       }

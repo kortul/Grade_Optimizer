@@ -79,6 +79,25 @@ test('low-power adapter is tried when high-performance adapter is unavailable', 
   assert.equal(destination.hash, '#overview');
 });
 
+test('an adapter that rejects high-performance can still use low-power or default', async () => {
+  const calls = [];
+  const result = await chooseRenderer({
+    gpu: {
+      requestAdapter: async options => {
+        calls.push(options?.powerPreference || 'default');
+        if (options?.powerPreference === 'high-performance') throw new Error('old driver');
+        if (options?.powerPreference === 'low-power') return null;
+        return { requestDevice: async () => ({ destroy() {} }) };
+      }
+    },
+    secureContext: true,
+    search: '',
+    href
+  });
+  assert.equal(result.renderer, 'webgpu');
+  assert.deepEqual(calls, ['high-performance', 'low-power', 'default']);
+});
+
 test('a hanging GPU probe times out and selects WebGL', async () => {
   const result = await chooseRenderer({
     gpu: { requestAdapter: () => new Promise(() => {}) },
