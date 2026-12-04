@@ -66,9 +66,12 @@ test('WebGPU compute kernel uses storage buffers, TSL loops, computeAsync and CP
   assert.ok(compute.includes('renderer.computeAsync(computeNode)'));
   assert.ok(compute.includes('renderer.getArrayBufferAsync(attributes.output)'));
   assert.ok(compute.includes('error > 0.03'));
+  assert.ok(compute.includes('terrainGpuResourceCache'));
+  assert.ok(compute.includes('buffersReused: true'));
   assert.ok(app.includes('await eng.makeRays(limitPoly)'));
   assert.ok(app.includes('sampleTerrainHeightsGpu(THREE,renderer,this.heightLookup,allSamplePoints'));
   assert.ok(app.includes('this._originalTerrainCache.set(key'));
+  assert.ok(app.includes('const seededKeys=new Set()'));
   assert.ok(app.includes('if(rebuildSequence!==optimizerRebuildSequence)return'));
 });
 

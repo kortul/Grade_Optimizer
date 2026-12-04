@@ -1,5 +1,3 @@
-import { sampleTerrainHeight } from './safety-fences.v1.js';
-
 const EMPTY_HEIGHT = -3.402823466e+38;
 const GPU_SAMPLE_MIN_POINTS = 1024;
 const MAX_GPU_QUERY_POINTS = 65536;

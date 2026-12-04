@@ -5251,9 +5251,14 @@ class Engine{
       });
     }
     if(gpuHeights&&gpuHeights.length===allSamplePoints.length){
+      // Engine.originalS caches to centimetre-rounded XZ keys. Preserve the
+      // original CPU first-sample-wins rule when several ray points map to one key.
+      const seededKeys=new Set();
       for(let index=0;index<allSamplePoints.length;index++){
         const point=allSamplePoints[index];
         const key=Math.round(point.x*100)+'_'+Math.round(point.z*100);
+        if(seededKeys.has(key))continue;
+        seededKeys.add(key);
         this._originalTerrainCache.set(key,Number.isFinite(gpuHeights[index])?gpuHeights[index]:null);
       }
       const diagnostic=gpuDiagnostics||{};

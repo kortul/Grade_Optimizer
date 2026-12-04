@@ -3,7 +3,7 @@ import {
   instanceIndex, storage
 } from 'three/tsl';
 import { packTerrainHeightLookup } from './terrain-height-compute-core.v1.js';
-import { sampleTerrainHeight } from './safety-fences.v1.js';
+import { sampleTerrainHeight } from './safety-fences.v1.js?v=6';
 
 const EMPTY_HEIGHT = -3.402823466e+38;
 const GPU_SAMPLE_MIN_POINTS = 1024;
@@ -78,6 +78,42 @@ function buildComputeNode(attributes, pack, pointCount) {
   return compute;
 }
 
+const terrainGpuResourceCache = new WeakMap();
+
+function getPersistentTerrainGpuResources(THREE, renderer, lookup) {
+  let perRenderer = terrainGpuResourceCache.get(lookup);
+  if (!perRenderer) {
+    perRenderer = new WeakMap();
+    terrainGpuResourceCache.set(lookup, perRenderer);
+  }
+
+  let resources = perRenderer.get(renderer);
+  if (resources) return resources;
+
+  const pack = packTerrainHeightLookup(lookup);
+  resources = { pack, attributes: null, disabled: false };
+  if (!pack.triangleCount || !pack.offsets.length) {
+    resources.disabled = true;
+    perRenderer.set(renderer, resources);
+    return resources;
+  }
+
+  resources.attributes = {
+    offsets: makeAttribute(THREE, pack.offsets, 1),
+    cellTriangleIds: makeAttribute(THREE, pack.cellTriangleIds.length ? pack.cellTriangleIds : new Uint32Array([0]), 1),
+    largeTriangleIds: makeAttribute(THREE, pack.largeTriangleIds.length ? pack.largeTriangleIds : new Uint32Array([0]), 1),
+    triangleA: makeAttribute(THREE, pack.triangleA, 4),
+    triangleB: makeAttribute(THREE, pack.triangleB, 4),
+    triangleC: makeAttribute(THREE, pack.triangleC, 4)
+  };
+  resources.dispose = () => {
+    for (const attribute of Object.values(resources.attributes || {})) attribute.dispose?.();
+    resources.attributes = null;
+  };
+  perRenderer.set(renderer, resources);
+  return resources;
+}
+
 export async function sampleTerrainHeightsGpu(THREE, renderer, lookup, points, {
   minimumPoints = GPU_SAMPLE_MIN_POINTS,
   maxBatchPoints = MAX_GPU_QUERY_POINTS,
@@ -90,22 +126,21 @@ export async function sampleTerrainHeightsGpu(THREE, renderer, lookup, points, {
       typeof THREE?.StorageBufferAttribute !== 'function') {
     return null;
   }
-  if (points.length < minimumPoints) return null;
+  if (points.length < minimumPoints || !lookup) return null;
 
-  const pack = packTerrainHeightLookup(lookup);
-  if (!pack.triangleCount || !pack.offsets.length) return null;
+  let resources;
+  try {
+    resources = getPersistentTerrainGpuResources(THREE, renderer, lookup);
+  } catch (error) {
+    console.warn('[Grade Optimizer WebGPU Compute] Could not prepare terrain buffers; using the CPU sampler.', error);
+    return null;
+  }
+  if (!resources || resources.disabled || !resources.attributes) return null;
 
+  const { pack, attributes: packedAttributes } = resources;
   const values = new Float32Array(points.length);
   const batchSize = Math.max(1, Math.min(MAX_GPU_QUERY_POINTS, Math.floor(maxBatchPoints) || MAX_GPU_QUERY_POINTS));
   let elapsedComputeMs = 0, readbackMs = 0, validationMaxErrorMeters = 0;
-  const packedAttributes = {
-    offsets: makeAttribute(THREE, pack.offsets, 1),
-    cellTriangleIds: makeAttribute(THREE, pack.cellTriangleIds.length ? pack.cellTriangleIds : new Uint32Array([0]), 1),
-    largeTriangleIds: makeAttribute(THREE, pack.largeTriangleIds.length ? pack.largeTriangleIds : new Uint32Array([0]), 1),
-    triangleA: makeAttribute(THREE, pack.triangleA, 4),
-    triangleB: makeAttribute(THREE, pack.triangleB, 4),
-    triangleC: makeAttribute(THREE, pack.triangleC, 4)
-  };
 
   try {
     for (let start = 0; start < points.length; start += batchSize) {
@@ -119,12 +154,12 @@ export async function sampleTerrainHeightsGpu(THREE, renderer, lookup, points, {
       }
 
       const attributes = {
-        ...packedAttributes,
         points: makeAttribute(THREE, queryData, 2),
         output: new THREE.StorageBufferAttribute(count, 1, Float32Array)
       };
-      const computeNode = buildComputeNode(attributes, pack, count);
+      let computeNode = null;
       try {
+        computeNode = buildComputeNode({ ...packedAttributes, ...attributes }, pack, count);
         const computeStarted = performance.now();
         await renderer.computeAsync(computeNode);
         elapsedComputeMs += performance.now() - computeStarted;
@@ -137,7 +172,7 @@ export async function sampleTerrainHeightsGpu(THREE, renderer, lookup, points, {
           values[start + index] = output[index] <= EMPTY_HEIGHT * 0.5 ? NaN : output[index];
         }
       } finally {
-        computeNode.dispose?.();
+        computeNode?.dispose?.();
         attributes.points.dispose?.();
         attributes.output.dispose?.();
       }
@@ -173,14 +208,15 @@ export async function sampleTerrainHeightsGpu(THREE, renderer, lookup, points, {
       computeMs: elapsedComputeMs,
       readbackMs,
       validationSamples: validationCount,
-      validationMaxErrorMeters
+      validationMaxErrorMeters,
+      buffersReused: true
     });
     return values;
   } catch (error) {
-    console.warn('[Grade Optimizer WebGPU Compute] Terrain-height batch failed; using the CPU sampler for this rebuild.', error);
+    resources.disabled = true;
+    resources.dispose?.();
+    console.warn('[Grade Optimizer WebGPU Compute] Terrain-height batch failed; using the CPU sampler for this rebuild and disabling this kernel for the current terrain.', error);
     return null;
-  } finally {
-    for (const attribute of Object.values(packedAttributes)) attribute.dispose?.();
   }
 }
 
