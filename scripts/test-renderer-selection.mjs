@@ -106,3 +106,5 @@ test('explicit WebGPU selection routes to the preview without a capability probe
 });
 
 console.log('Renderer selection and WebGPU fallback tests passed.');
+
+// Keep this test module in CI when renderer selection changes.
