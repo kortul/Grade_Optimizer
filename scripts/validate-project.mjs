@@ -10,10 +10,21 @@ const pass = message => console.log('✓ ' + message);
 const html = read('index.html').toString('utf8');
 const entryMatch = html.match(/<script\s+type=["']module["']\s+src=["']([^"']+)["']/i);
 assert.ok(entryMatch, 'index.html must declare a module entrypoint');
-const entry = entryMatch[1].replace(/^\.\//, '');
-const entryPath = entry.split('?')[0];
-assert.match(entryPath, /^app\.v\d+\.js$/, 'index.html must activate a versioned application release');
-const entrySource = read(entryPath).toString('utf8');
+const htmlEntry = entryMatch[1].replace(/^\.\//, '');
+const htmlEntryPath = htmlEntry.split('?')[0];
+let entryPath = htmlEntryPath;
+let entrySource;
+if (/^renderer-bootstrap\.v\d+\.js$/.test(htmlEntryPath)) {
+  const bootstrapSource = read(htmlEntryPath).toString('utf8');
+  const webglImport = bootstrapSource.match(/import\(['"]\.\/(app\.v\d+\.js\?v=\d+)['"]\)/);
+  assert.ok(bootstrapSource.includes('chooseRenderer') && webglImport, 'renderer bootstrap must probe WebGPU and keep a versioned WebGL entrypoint');
+  entryPath = webglImport[1].split('?')[0];
+  entrySource = read(entryPath).toString('utf8');
+  pass('automatic renderer bootstrap exists: ' + htmlEntryPath);
+} else {
+  assert.match(htmlEntryPath, /^app\.v\d+\.js$/, 'index.html must activate a versioned application release or renderer bootstrap');
+  entrySource = read(entryPath).toString('utf8');
+}
 const precomputedSlopeBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json').toString('utf8'));
 assert.ok(entrySource.includes('TERRAIN_SNOW_TILE_METERS=120'), 'terrain snow texture must use a broad 120 m tile');
 assert.ok(entrySource.includes('gradeOptimizerTerrainTexture') && entrySource.includes('low-frequency-albedo-no-bump'), 'source terrain must avoid high-frequency bump mapping');

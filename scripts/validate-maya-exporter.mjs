@@ -7,8 +7,17 @@ const skiLifts = read('ski-lifts.v1.js');
 const html = read('index.html');
 const entryMatch = html.match(/<script\s+type=["']module["']\s+src=["']([^"']+)["']/i);
 assert.ok(entryMatch, 'index.html must declare its active app module');
-const entryPath = entryMatch[1].replace(/^\.\//, '').split('?')[0];
-assert.match(entryPath, /^app\.v\d+\.js$/, 'index.html must activate a versioned app module');
+const htmlEntry = entryMatch[1].replace(/^\.\//, '');
+const htmlEntryPath = htmlEntry.split('?')[0];
+let entryPath = htmlEntryPath;
+if (/^renderer-bootstrap\.v\d+\.js$/.test(htmlEntryPath)) {
+  const bootstrap = read(htmlEntryPath);
+  const webglImport = bootstrap.match(/import\(['"]\.\/(app\.v\d+\.js\?v=\d+)['"]\)/);
+  assert.ok(bootstrap.includes('chooseRenderer') && webglImport, 'renderer bootstrap must keep the versioned WebGL fallback entrypoint');
+  entryPath = webglImport[1].split('?')[0];
+} else {
+  assert.match(entryPath, /^app\.v\d+\.js$/, 'index.html must activate a versioned app module or renderer bootstrap');
+}
 const app = read(entryPath);
 const terrain = JSON.parse(read('assets/real-terrain.json'));
 const clientScene = JSON.parse(read('clients/alpine-resort/scene.json'));

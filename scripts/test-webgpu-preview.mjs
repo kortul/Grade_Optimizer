@@ -8,13 +8,18 @@ const weather=readFileSync(new URL('../weather-system.webgpu.v3.js',import.meta.
 const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
 const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const productionBootstrap=readFileSync(new URL('../renderer-bootstrap.v1.js',import.meta.url),'utf8');
+const rendererSelection=readFileSync(new URL('../renderer-selection.v1.js',import.meta.url),'utf8');
 
 test('WebGPU preview is isolated from the production entrypoint',()=>{
   assert.ok(html.includes('three@0.187.0/build/three.webgpu.js'));
   assert.ok(html.includes('three@0.187.0/build/three.tsl.js'));
-  assert.ok(html.includes('./app.webgpu.v6.js?v=6'));
+  assert.ok(html.includes('./app.webgpu.v6.js?v=7'));
   assert.ok(!html.includes('app.v295.js'));
-  assert.ok(productionHtml.includes('./app.v295.js?v=331'));
+  assert.ok(productionHtml.includes('./renderer-bootstrap.v1.js?v=1'));
+  assert.ok(productionBootstrap.includes("await import('./app.v295.js?v=331')"));
+  assert.ok(productionBootstrap.includes('supportsWebGL2'));
+  assert.ok(rendererSelection.includes('requestAdapter'));
   assert.ok(!productionHtml.includes('three@0.187.0'));
 });
 
@@ -97,7 +102,7 @@ test('WebGPU uses the r187 anisotropy API for snow, trees, fences and editor tex
   assert.ok(app.includes('function getRendererMaxAnisotropy()'));
   assert.ok(app.includes("typeof renderer.getMaxAnisotropy==='function'"));
   assert.ok(!app.includes('renderer.capabilities.getMaxAnisotropy()'));
-  assert.equal((app.match(/getRendererMaxAnisotropy\(\)/g)||[]).length,6);
+  assert.equal((app.match(/getRendererMaxAnisotropy\(\)/g)||[]).length,7);
 });
 
 test('All parsed FBX/GLTF and URL-loaded GLTF materials receive WebGPU compatibility conversion',()=>{
@@ -172,4 +177,27 @@ test('WebGPU v6 grounds station entrances and House bottom geometry independentl
   assert.ok(lifts.includes('groundingDiagnostics:record.groundingDiagnostics||null'));
   assert.ok(lifts.includes('supportVerticalCorrections:record.supportVerticalCorrections||null'));
   assert.ok(lifts.includes('const surfaceLift = 0.075;'));
+});
+
+test('WebGPU initialization and module-load failures return users to WebGL',()=>{
+  assert.ok(app.includes('window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL'));
+  assert.ok(app.includes("('renderer-init')"));
+  assert.ok(html.includes('window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL=fallbackToWebGL'));
+  assert.ok(html.includes("fallbackToWebGL('module-load')"));
+});
+
+test('runtime WebGPU device loss returns the session to the WebGL compatibility app',()=>{
+  assert.ok(app.includes('const originalOnDeviceLost=renderer.onDeviceLost.bind(renderer)'));
+  assert.ok(app.includes("window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL('device-lost')"));
+});
+
+test('WebGPU skiing renders procedural corduroy and dynamic UV-free ski grooves',()=>{
+  assert.ok(app.includes("from './ski-snow-trails.v1.js'"));
+  assert.ok(app.includes('new SkiSnowTrailSystem(scene'));
+  assert.ok(app.includes('skierSnowTrails.update(skierController'));
+  assert.ok(app.includes('skierSnowTrails.setVisible'));
+  assert.ok(app.includes("bump.name='GO_Terrain_Snow_Corduroy_Bump'"));
+  assert.ok(app.includes('bumpMap:tex.bump'));
+  assert.ok(app.includes('bump.repeat.set(24,24)'));
+  assert.ok(app.includes("gradeOptimizerTerrainTexture:'low-frequency-albedo-with-procedural-corduroy'"));
 });

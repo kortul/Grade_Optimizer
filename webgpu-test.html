@@ -2145,9 +2145,22 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
   }
 }</script>
-<script type="module" src="./app.webgpu.v6.js?v=6"></script>
+<script type="module" src="./app.webgpu.v6.js?v=7"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
+  let webGpuFallbackStarted=false;
+  const fallbackToWebGL=reason=>{
+    if(webGpuFallbackStarted)return;
+    webGpuFallbackStarted=true;
+    const target=new URL('./index.html',window.location.href);
+    const params=new URLSearchParams(window.location.search);
+    params.set('renderer','webgl');
+    params.set('webgpu-fallback',String(reason||'startup-failed'));
+    target.search=params.toString();
+    target.hash=window.location.hash;
+    window.location.replace(target.href);
+  };
+  window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL=fallbackToWebGL;
   const notice=document.getElementById('modeSwitchFeedback');
   function show(message){
     if(notice){notice.textContent=message;notice.hidden=false;notice.style.display='block';}
@@ -2207,8 +2220,11 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     show('Непойманная асинхронная ошибка: '+(event.reason?.stack||event.reason?.message||String(event.reason||'unknown')));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.webgpu.v6.js?v=6"]');
-  moduleScript?.addEventListener('error',()=>show('Браузер не смог загрузить приложение или один из его модулей.'));
+  const moduleScript=document.querySelector('script[type="module"][src="./app.webgpu.v6.js?v=7"]');
+  moduleScript?.addEventListener('error',()=>{
+    show('Браузер не смог загрузить WebGPU-приложение или один из его модулей. Переключаюсь на WebGL.');
+    fallbackToWebGL('module-load');
+  });
 })();
 </script><style id="inspector-vertical-and-combined-lens">
 /* Inspector vertical workspace: use the full viewport height */
