@@ -9,14 +9,15 @@ const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.ur
 const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const productionBootstrap=readFileSync(new URL('../renderer-bootstrap.v1.js',import.meta.url),'utf8');
+const webglApp=readFileSync(new URL('../app.v295.js',import.meta.url),'utf8');
 const rendererSelection=readFileSync(new URL('../renderer-selection.v1.js',import.meta.url),'utf8');
 
 test('WebGPU preview is isolated from the production entrypoint',()=>{
   assert.ok(html.includes('three@0.187.0/build/three.webgpu.js'));
   assert.ok(html.includes('three@0.187.0/build/three.tsl.js'));
-  assert.ok(html.includes('./app.webgpu.v6.js?v=9'));
+  assert.ok(html.includes('./app.webgpu.v6.js?v=10'));
   assert.ok(!html.includes('app.v295.js'));
-  assert.ok(productionHtml.includes('./renderer-bootstrap.v1.js?v=2'));
+  assert.ok(productionHtml.includes('./renderer-bootstrap.v1.js?v=3'));
   assert.match(productionBootstrap,/await import\('\.\/app\.v295\.js\?v=\d+'\)/,
     'production bootstrap must load a cache-busted active WebGL compatibility app');
   assert.ok(productionBootstrap.includes('supportsWebGL2'));
@@ -40,6 +41,26 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('new Line2(geometry,material)'));
   assert.ok(!app.includes("from 'three/addons/lines/LineMaterial.js'"));
   assert.ok(!app.includes('new THREE.LineBasicMaterial({\n        vertexColors:true'));
+});
+
+test('realistic resort sun uses calendar date, geographic position, lux and color temperature in both renderers',()=>{
+  for(const source of [app,webglApp]){
+    assert.ok(source.includes("from './solar-position.v1.js?v=1'"));
+    assert.ok(source.includes('latitude:60.52372'));
+    assert.ok(source.includes('longitude:29.80154'));
+    assert.ok(source.includes('timezoneOffsetHours:3'));
+    assert.ok(source.includes('northOffsetDegrees:254'));
+    assert.ok(source.includes('sunTemperatureKelvin:5600'));
+    assert.ok(source.includes('sunIlluminanceLux:100000'));
+    assert.ok(source.includes('function setSolarMonth(month'));
+    assert.ok(source.includes('calculateSolarPosition({'));
+  }
+  assert.ok(html.includes('id="sunMonth"'));
+  assert.ok(html.includes('15 МАР 2026'));
+  assert.ok(html.includes('100 000 lux'));
+  assert.ok(productionHtml.includes('id="sunMonth"'));
+  assert.ok(productionHtml.includes('100 000 lux'));
+  assert.ok(productionBootstrap.includes("./app.v295.js?v=334"));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
