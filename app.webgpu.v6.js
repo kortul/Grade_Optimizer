@@ -8652,7 +8652,15 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       droneController.setTerrain(state.terrain);
     }
     state.skiLiftsData=manifest.skiLifts||null;
-    skiLiftSystem.load(state.skiLiftsData,{assets:state.importedAssets,terrain:state.terrain||state.baseTerrain});
+    // Lift bases may be authored against either the visible Stage 1 piste
+    // mesh or the canonical Original Terrain. Sample the combined visible
+    // skiing surface so a tower on Stage 1 is not snapped ~20 m down to the
+    // lower terrain underneath it.
+    const liftGroundTerrain=resolveSkierTerrain()||state.terrain||state.baseTerrain;
+    skiLiftSystem.load(state.skiLiftsData,{assets:state.importedAssets,terrain:liftGroundTerrain});
+    if(liftGroundTerrain?.userData?.isSkierPhysicsComposite){
+      dbg('Подъёмники: grounding использует объединённую поверхность Stage 1 + активный Original Terrain.');
+    }
     skierController.setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes());
     if(manifest.editorSettings&&(
       (Array.isArray(manifest.editorSettings.assets)&&manifest.editorSettings.assets.length)||
