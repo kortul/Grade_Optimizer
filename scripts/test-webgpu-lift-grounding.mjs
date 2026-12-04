@@ -14,6 +14,52 @@ function loadFbx(path,unitScale){
   root.updateWorldMatrix(true,true);
   return root;
 }
+
+function prepareStageOneMayaGround(path, asset) {
+  const root=loadFbx(path,1);
+  const sketchfabGroup=root.getObjectByName('ToSketchfab');
+  root.traverse(node=>{if(node!==root)node.scale.set(1,1,1);});
+  if(sketchfabGroup)sketchfabGroup.position.set(0,0,0);
+  root.updateWorldMatrix(true,true);
+  const bridge=asset.mayaExport?.cadBridge;
+  if(bridge?.inverseApplied===true){
+    const record=(bridge.workingGroups||[]).find(item=>
+      Array.isArray(item?.originalOffset)&&item.originalOffset.length===3&&
+      Number.isFinite(Number(item?.originalScale))&&Number(item.originalScale)>0
+    );
+    assert.ok(record,'Stage 1 CAD Bridge metadata must include its original offset and scale');
+    const offset=record.originalOffset.map(Number);
+    const scale=Number(record.originalScale);
+    assert.ok(offset.every(Number.isFinite),'Stage 1 CAD Bridge offset must be finite');
+    const processed=new Set();
+    root.traverse(object=>{
+      const geometry=object.geometry,position=geometry?.attributes?.position;
+      if(!object.isMesh||!position||processed.has(geometry))return;
+      processed.add(geometry);
+      for(let index=0;index<position.count;index++){
+        position.setXYZ(index,
+          (position.getX(index)-offset[0])*scale,
+          (position.getY(index)-offset[1])*scale,
+          (position.getZ(index)-offset[2])*scale
+        );
+      }
+      position.needsUpdate=true;
+      geometry.boundingBox=null;geometry.boundingSphere=null;
+      geometry.computeBoundingBox();geometry.computeBoundingSphere();
+    });
+  }
+  const transform=asset.transform||{};
+  const position=Array.isArray(transform.position)?transform.position:[0,0,0];
+  const rotation=Array.isArray(transform.rotation)?transform.rotation:[0,0,0];
+  const scale=Array.isArray(transform.scale)?transform.scale:[0.01,0.01,0.01];
+  // The scene's +10 cm display separation is not baked into Maya's source datum.
+  root.position.set(Number(position[0])||0,0,Number(position[2])||0);
+  root.rotation.set(Number(rotation[0])||0,Number(rotation[1])||0,Number(rotation[2])||0);
+  root.scale.fromArray(scale.map(Number));
+  root.updateWorldMatrix(true,true);
+  return root;
+}
+
 function terrainHit(terrain,x,z,bounds=new THREE.Box3().setFromObject(terrain)){
   const raycaster=new THREE.Raycaster(
     new THREE.Vector3(x,bounds.max.y+100,z),new THREE.Vector3(0,-1,0),
@@ -60,10 +106,18 @@ function houseBottomClearance(terrain,houseRoot){
   return {median:median(clearances),count:clearances.length,min:minY,clearances};
 }
 
-test('published WebGPU lift station entrances, House bottom geometry and regular supports are grounded to Original Terrain',()=>{
+test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain without false 20 m snaps',()=>{
   const manifest=readJson('../clients/alpine-resort/data/ski-lifts.json');
   const terrainMeta=readJson('../assets/real-terrain.json');
-  const terrain=loadFbx('../assets/real-terrain.fbx',terrainMeta.mayaExport.metersPerUnit);
+  const sceneManifest=readJson('../clients/alpine-resort/scene.json');
+  const stageOneAsset=sceneManifest.assets.find(asset=>asset.id==='slopes_stage1');
+  assert.ok(stageOneAsset,'published scene must identify the Stage 1 piste surface');
+  const originalTerrain=loadFbx('../assets/real-terrain.fbx',terrainMeta.mayaExport.metersPerUnit);
+  const stageOneTerrain=prepareStageOneMayaGround('../clients/alpine-resort/models/slopes_stage1.fbx',stageOneAsset);
+  const terrain=new THREE.Group();
+  terrain.name='GO_LiftGround_SurfaceComposite';
+  terrain.add(originalTerrain,stageOneTerrain);
+  terrain.updateWorldMatrix(true,true);
   const station=loadFbx('../clients/alpine-resort/models/lift_station.fbx',
     manifest.templates.station.assetUnitScaleToMeters||0.01);
   const support=loadFbx('../clients/alpine-resort/models/lift_support.fbx',
@@ -84,8 +138,13 @@ test('published WebGPU lift station entrances, House bottom geometry and regular
     assert.ok(record.groundingDiagnostics.supportSamples.length>=3,record.data.name);
     const regularCorrections=record.supportVerticalCorrections.regular||[];
     assert.equal(regularCorrections.length,(record.data.supports.regular||[]).length,record.data.name);
-    assert.ok(regularCorrections.some(value=>Math.abs(value)>10),
-      record.data.name+' must correct its locally displaced upper support rather than shifting the whole line');
+    assert.ok(regularCorrections.every(value=>Number.isFinite(value)&&Math.abs(value)<1),
+      record.data.name+' regular supports must not be snapped between layered Stage 1 / Original Terrain surfaces');
+    if(record.data.name==='Stage1_Center_Left'){
+      assert.ok(regularCorrections.length>=4,'Stage1_Center_Left must include the fourth regular support');
+      assert.ok(Math.abs(regularCorrections[3])<0.5,
+        'Stage1_Center_Left regular support #4 must keep its Maya Stage 1 height; correction='+regularCorrections[3]);
+    }
     assert.ok(record.cableVerticalCorrectionProfile.length>=4,
       record.data.name+' cable/chair vertical correction profile must include station and support anchors');
     assert.ok(record.stationPlacements>=2,record.data.name+' must instantiate both stations');
@@ -107,14 +166,14 @@ test('published WebGPU lift station entrances, House bottom geometry and regular
         controller[14]
       );
       const entranceGround=terrainHit(terrain,entrance.x,entrance.z);
-      assert.ok(entranceGround,record.data.name+' '+side+' entrance controller must hit Original Terrain');
+      assert.ok(entranceGround,record.data.name+' '+side+' entrance controller must hit the visible piste / terrain composite');
       assert.ok(Math.abs(entrance.y-entranceGround.point.y-0.05)<0.35,
-        record.data.name+' '+side+' entrance level must be 5 cm above terrain; delta='+(entrance.y-entranceGround.point.y));
+        record.data.name+' '+side+' entrance level must be 5 cm above the visible piste / terrain; delta='+(entrance.y-entranceGround.point.y));
       const entranceDiagnostic=record.groundingDiagnostics.entranceSamples.find(
         item=>item.label===side.toLowerCase()+'-entrance-controller'
       );
       assert.ok(entranceDiagnostic?.valid,
-        record.data.name+' '+side+' entrance controller must be sampled against Original Terrain');
+        record.data.name+' '+side+' entrance controller must be sampled against the visible piste / terrain composite');
 
       const houseNodes=[];
       placedStation.traverse(node=>{
@@ -127,7 +186,7 @@ test('published WebGPU lift station entrances, House bottom geometry and regular
         assert.ok(bottom.count>=3,
           record.data.name+' '+side+' House must expose sampled bottom geometry over Original Terrain');
         assert.ok(Math.abs(bottom.median-0.05)<0.75,
-          record.data.name+' '+side+' House bottom geometry must sit near terrain; median clearance='+(bottom.median));
+          record.data.name+' '+side+' House bottom geometry must sit near the visible piste / terrain; median clearance='+(bottom.median));
       }
       const houseGeometryDiagnostic=record.groundingDiagnostics.houseGeometrySamples.find(
         item=>item.side===side.toLowerCase()
@@ -144,9 +203,9 @@ test('published WebGPU lift station entrances, House bottom geometry and regular
       const detail=details[i];
       const base=new THREE.Vector3(...detail.baseAnchorWorldMeters);
       const ground=terrainHit(terrain,base.x,base.z);
-      assert.ok(ground,record.data.name+' regular support #'+(i+1)+' must hit Original Terrain');
+      assert.ok(ground,record.data.name+' regular support #'+(i+1)+' must hit the visible piste / terrain composite');
       assert.ok(Math.abs(base.y-ground.point.y-0.05)<0.35,
-        record.data.name+' regular support #'+(i+1)+' Base must sit 5 cm above terrain; delta='+(base.y-ground.point.y));
+        record.data.name+' regular support #'+(i+1)+' Base must sit 5 cm above the visible piste / terrain; delta='+(base.y-ground.point.y));
       supportCount++;
     }
   }
