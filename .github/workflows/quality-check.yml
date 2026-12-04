@@ -57,6 +57,7 @@ jobs:
           node scripts/test-stage-one-materials.mjs
           node --input-type=module --check < stage-one-snow-materials.v1.js
           node scripts/test-stage-one-snow-materials.mjs
+          node scripts/test-webgl-snow-wiring.mjs
           node scripts/test-forest-pbr-materials.mjs
       - name: Check Maya exporter Python syntax
         run: |
