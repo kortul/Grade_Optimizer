@@ -54,7 +54,7 @@ test('Overview ruler raycasts the complete visible geometry set, including impor
     'only actual mesh-surface hits should create ruler points');
   assert.ok(pointerHandler.includes('const p=hit.point.clone();'),
     'the nearest valid mesh hit must be used instead of the first unfiltered hit');
-  assert.match(html,/\.\/renderer-bootstrap\.v1\.js\?v=\d+/),
+  assert.match(html,/\.\/renderer-bootstrap\.v1\.js\?v=\d+/,
     'index.html must activate the renderer bootstrap');
   assert.match(bootstrap,/await import\('\.\/app\.v295\.js\?v=\d+'\)/,
     'renderer bootstrap must load the active ruler implementation with a cache-busted app URL');
