@@ -102,7 +102,7 @@ test('WebGPU uses the r187 anisotropy API for snow, trees, fences and editor tex
   assert.ok(app.includes('function getRendererMaxAnisotropy()'));
   assert.ok(app.includes("typeof renderer.getMaxAnisotropy==='function'"));
   assert.ok(!app.includes('renderer.capabilities.getMaxAnisotropy()'));
-  assert.equal((app.match(/getRendererMaxAnisotropy\(\)/g)||[]).length,6);
+  assert.equal((app.match(/getRendererMaxAnisotropy\(\)/g)||[]).length,7);
 });
 
 test('All parsed FBX/GLTF and URL-loaded GLTF materials receive WebGPU compatibility conversion',()=>{
