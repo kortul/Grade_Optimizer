@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const bootstrap = readFileSync(new URL('../renderer-bootstrap.v1.js', import.meta.url), 'utf8');
 
 test('Original Terrain removes slope angle labels and Queue 1 restores their normal eligibility', () => {
   const updateStart = app.indexOf('function updateSlopeAnalysisAngleLabelVisibility(force=false){');
@@ -29,7 +30,9 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     /syncGlobalSceneLayerVisibility\(\);\s*updateSlopeAnalysisAngleLabelVisibility\(true\);/,
     'switching scene layers must immediately refresh and remove stale angle labels'
   );
-  assert.ok(html.includes('./app.v295.js?v=331'), 'index.html must load the updated application module');
+  assert.ok(html.includes('./renderer-bootstrap.v1.js?v=2'), 'index.html must load the renderer bootstrap');
+  assert.match(bootstrap,/await import\('\.\/app\.v295\.js\?v=\d+'\)/,
+    'renderer bootstrap must load the current cache-busted app module');
 });
 
 console.log('Original Terrain angle-label visibility regression passed.');
