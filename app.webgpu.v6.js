@@ -24,6 +24,7 @@ import {
   SLOPE_DIFFICULTY_THRESHOLDS_DEGREES
 } from './slope-difficulty.v1.js';
 import { buildTerrainHeightLookup, sampleTerrainHeight } from './safety-fences.v1.js?v=6';
+import { sampleTerrainHeightsGpu } from './terrain-height-compute.webgpu.v1.js';
 import { buildStageOneSlopeSurfaceLookup, sampleStageOneSurfaceHeight, findCenterlineSafetyFencePlacements, selectPisteSafetyFenceCurves, buildSafetyFenceGroup, dedupeSafetyFencePlacements } from './safety-fences.v9.js?v=10';
 import { activeEarthworkFraction, findFirstExistingFillStation, resolveExistingFillScanDirection, normalizeStageOneHeightForEarthwork, resolveOptimizerGroundHeight, sampleStageOneLookupHeight, STAGE_ONE_WEB_RENDER_LIFT_METERS } from './optimizer-existing-fill-mask.v1.js';
 import { evaluateSoilBalanceCandidate, getMinimumRetainedEarthwork, isEarthworkCandidateEligible } from './optimizer-soil-balance.v1.js';
@@ -4926,11 +4927,12 @@ function pointInTri(q,a,b,c){
 }
 const unit=v=>{const l=Math.hypot(v[0],v[1]);return l<1e-12?[0,0]:[v[0]/l,v[1]/l];};
 class Engine{
-  constructor(P,up=1,stageOneSurface=null){
+  constructor(P,up=1,stageOneSurface=null,heightLookup=null){
     this._rcHit=0;this._rcMiss=0;
     this._cache=new Map();
     this._originalTerrainCache=new Map();
     this.stageOneSurface=stageOneSurface;
+    this.heightLookup=heightLookup;
     this._stageOneHeightCache=new Map();
     this._stageOneGroundSampleCount=0;
     this._stageOneMaxRaisedMeters=0;
@@ -5171,7 +5173,7 @@ class Engine{
     dbg('Станции с уклоном профиля >25°: '+(steep.length?steep.slice(0,15).join(', ')+(steep.length>15?' …':''):'нет'));
     dbg('--- КОНЕЦ ДИАГНОСТИКИ ---');
   }
-  makeRays(limitPoly){
+  async makeRays(limitPoly){
     const P=this.P,n=this.n,m=this.m;
     const loop=[];
     for(let i=0;i<n;i++)loop.push([i,0]);
@@ -5214,7 +5216,12 @@ class Engine{
       const kap=st/Math.max(sd,1e-9);
       if(kap<-1e-6)clamp[k]=P.curv_factor/Math.abs(kap);
     }
+
+    // Gather ray samples first so WebGPU can evaluate independent terrain
+    // queries in parallel. The established CPU sampler remains the fallback.
     const kmax=Math.floor(P.max_skirt/this.step);
+    const raySampleRuns=[];
+    const allSamplePoints=[];
     for(const ray of rays){
       const px=ray.p[0],pz=ray.p[1],nx=ray.n[0],nz=ray.n[1];
       const forwardComponent=nx*terminalTangent[0]+nz*terminalTangent[1];
@@ -5222,20 +5229,51 @@ class Engine{
         const remaining=(terminalPoint[0]-px)*terminalTangent[0]+(terminalPoint[1]-pz)*terminalTangent[1];
         ray.endCapDistance=Math.max(0,remaining/forwardComponent);
       }
-      let T=[];
-      // Keep regularly spaced samples for Engine.tget, but never let the
-      // allowable ray distance cross the terminal cut plane.
       const rayMaxSteps=Number.isFinite(ray.endCapDistance)
         ?Math.min(kmax,Math.ceil((ray.endCapDistance-1e-8)/this.step))
         :kmax;
+      const samples=[];
       for(let kk=0;kk<=rayMaxSteps;kk++){
-        const s=kk*this.step,x=px+nx*s,z=pz+nz*s;
+        const distance=kk*this.step;
+        const x=px+nx*distance,z=pz+nz*distance;
         if(limitPoly&&!pointInPoly(x,z,limitPoly))break;
-        const h=this.S(x,z);
+        const point={x,z};
+        samples.push(point);
+        allSamplePoints.push(point);
+      }
+      raySampleRuns.push(samples);
+    }
+
+    let gpuHeights=null,gpuDiagnostics=null;
+    if(allSamplePoints.length>=1024&&this.heightLookup&&renderer.backend?.isWebGPUBackend===true){
+      gpuHeights=await sampleTerrainHeightsGpu(THREE,renderer,this.heightLookup,allSamplePoints,{
+        onDiagnostics:diagnostics=>{gpuDiagnostics=diagnostics;}
+      });
+    }
+    if(gpuHeights&&gpuHeights.length===allSamplePoints.length){
+      for(let index=0;index<allSamplePoints.length;index++){
+        const point=allSamplePoints[index];
+        const key=Math.round(point.x*100)+'_'+Math.round(point.z*100);
+        this._originalTerrainCache.set(key,Number.isFinite(gpuHeights[index])?gpuHeights[index]:null);
+      }
+      const diagnostic=gpuDiagnostics||{};
+      dbg('WEBGPU COMPUTE: высоты '+allSamplePoints.length+' точек рассчитаны параллельно; GPU '+
+        Number(diagnostic.computeMs||0).toFixed(1)+' мс, readback '+
+        Number(diagnostic.readbackMs||0).toFixed(1)+' мс, CPU-проверка '+
+        Number(diagnostic.validationMaxErrorMeters||0).toFixed(4)+' м макс. ошибка.');
+    }else if(allSamplePoints.length>=1024&&renderer.backend?.isWebGPUBackend===true){
+      dbg('WEBGPU COMPUTE: пакетная выборка не прошла проверку; для этого расчёта используется точный CPU-сэмплер.');
+    }
+
+    for(let rayIndex=0;rayIndex<rays.length;rayIndex++){
+      const ray=rays[rayIndex];
+      const T=[];
+      for(const point of raySampleRuns[rayIndex]){
+        const h=this.S(point.x,point.z);
         if(h===null)break;
         T.push(h);
       }
-      if(!T.length)T=[this.TG[loop[ray.k][0]][loop[ray.k][1]]];
+      if(!T.length)T.push(this.TG[loop[ray.k][0]][loop[ray.k][1]]);
       ray.T=T;
       const sampledDistance=(T.length-1)*this.step;
       let dcl=Math.min(sampledDistance,clamp[ray.k]);
@@ -5489,7 +5527,9 @@ function optimizerHasRenderedGeometry(){
   return hasTriangles;
 }
 
-function rebuild(){
+let optimizerRebuildSequence=0;
+async function rebuild(){
+  const rebuildSequence=++optimizerRebuildSequence;
   if(!state.terrain||!state.curves) return;
   clearMeasure();
   state.designGroup=clearGroup(state.designGroup);
@@ -5518,7 +5558,7 @@ function rebuild(){
     fill_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang)),
     cut_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang))
   };
-  const eng=new Engine(P,terrainUp,slopeOptimizerStageOneSurfaceLookup);
+  const eng=new Engine(P,terrainUp,slopeOptimizerStageOneSurfaceLookup,heightLookup);
   let C=cv.centre.map(p=>[p[0],p[1],p[2]]);
   let L=alignDir(C,cv.left.map(p=>[p[0],p[1],p[2]]));
   let R=alignDir(C,cv.right.map(p=>[p[0],p[1],p[2]]));
@@ -5589,7 +5629,8 @@ function rebuild(){
   eng.prepare(C,L,R);
   renderSlopeBoundaryPreview(state.slope,eng.previewLeft,eng.previewRight);
   const limitPoly=(cv.limit&&cv.limit.length)?cv.limit.map(p=>[p[0],p[2]]):null;
-  eng.makeRays(limitPoly);
+  await eng.makeRays(limitPoly);
+  if(rebuildSequence!==optimizerRebuildSequence)return;
   const endCapRayCount=eng.rays.filter(ray=>ray.endCapClamped).length;
   dbg('Лучей: '+eng.rays.length+' · лучей, ограниченных торцевой плоскостью перед насыпью: '+endCapRayCount);
   const best=state.optimize===true?eng.optimize():eng.evaluate(state.off,state.cross/100,P.fill_n,P.cut_n);
@@ -6334,7 +6375,7 @@ async function switchSlopeWithoutReload(id){
     await ensureSlopeOptimizerStageOneSurfaceLookup();
     if(!isCurrentLoad())return;
     await new Promise(resolve=>requestAnimationFrame(resolve));
-    rebuild();
+    await rebuild();
     if(!optimizerHasRenderedGeometry()){
       throw new Error('Расчёт завершился без треугольников проектной геометрии.');
     }
@@ -6490,7 +6531,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     if(state.optimizeMode){
       await new Promise(r=>setTimeout(r,50));
       if(!isCurrentLoad())return;
-      try{ rebuild(); }
+      try{ await rebuild(); }
       catch(e){
         dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));
         console.error(e);
@@ -6560,7 +6601,7 @@ function scheduleRebuild(delay=150){
         await ensureSlopeOptimizerStageOneSurfaceLookup();
         setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
         await new Promise(resolve=>requestAnimationFrame(resolve));
-        rebuild();
+        await rebuild();
       }catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
       finally{loadingEl.style.display='none';}
     },30);
@@ -6588,7 +6629,7 @@ document.getElementById('apply').addEventListener('click',()=>{
       await ensureSlopeOptimizerStageOneSurfaceLookup();
       setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
       await new Promise(resolve=>requestAnimationFrame(resolve));
-      rebuild();
+      await rebuild();
     }catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
     finally{loadingEl.style.display='none';}
   },30);
@@ -6803,7 +6844,7 @@ async function setOptimizerOpen(open) {
     await ensureSlopeOptimizerStageOneSurfaceLookup();
     setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
     await new Promise(resolve=>requestAnimationFrame(resolve));
-    rebuild();
+    await rebuild();
     focusCameraOnSelectedSlope();
     if(!optimizerHasRenderedGeometry()){
       throw new Error('Расчёт завершился без треугольников проектной геометрии. Открой раздел Debug и проверь диагностику границ и Terrain.');

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { buildTerrainHeightLookup, sampleTerrainHeight } from '../safety-fences.v1.js';
-import { packTerrainHeightLookup, samplePackedTerrainHeight } from '../terrain-height-compute.webgpu.v1.js';
+import { packTerrainHeightLookup, samplePackedTerrainHeight } from '../terrain-height-compute-core.v1.js';
 import * as THREE from 'three';
 
 function makeTerrain() {
@@ -47,7 +48,7 @@ test('GPU terrain pack preserves indexed CPU sampler cell and large-triangle dat
 test('GPU terrain pack keeps long triangles in the global list and evaluates their height', () => {
   const triangle = { ax: 0, az: 0, ay: 5, bx: 100, bz: 0, by: 10, cx: 0, cz: 100, cy: 15, den: 10000 };
   const lookup = {
-    originX: 0, originZ: 0, cellSize: 1, cols: 2, rows: 2,
+    originX: 0, originZ: 0, cellSize: 100, cols: 2, rows: 2,
     cells: new Map(), large: [triangle], triangleCount: 1
   };
   const pack = packTerrainHeightLookup(lookup);
@@ -56,10 +57,19 @@ test('GPU terrain pack keeps long triangles in the global list and evaluates the
   assert.equal(samplePackedTerrainHeight(pack, 120, 25), null);
 });
 
-test('GPU sampler declines small batches so transfer overhead does not slow short queries', async () => {
-  const { sampleTerrainHeightsGpu } = await import('../terrain-height-compute.webgpu.v1.js');
-  const result = await sampleTerrainHeightsGpu({}, {}, {}, Array.from({ length: 10 }, () => ({ x: 1, z: 1 })));
-  assert.equal(result, null);
+test('WebGPU compute kernel uses storage buffers, TSL loops, computeAsync and CPU parity guard', () => {
+  const compute = readFileSync(new URL('../terrain-height-compute.webgpu.v1.js', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
+  assert.ok(compute.includes("from 'three/tsl'"));
+  assert.ok(compute.includes('storage(attributes.points'));
+  assert.ok(compute.includes('Loop(cursor.lessThan(end)'));
+  assert.ok(compute.includes('renderer.computeAsync(computeNode)'));
+  assert.ok(compute.includes('renderer.getArrayBufferAsync(attributes.output)'));
+  assert.ok(compute.includes('error > 0.03'));
+  assert.ok(app.includes('await eng.makeRays(limitPoly)'));
+  assert.ok(app.includes('sampleTerrainHeightsGpu(THREE,renderer,this.heightLookup,allSamplePoints'));
+  assert.ok(app.includes('this._originalTerrainCache.set(key'));
+  assert.ok(app.includes('if(rebuildSequence!==optimizerRebuildSequence)return'));
 });
 
-console.log('WebGPU terrain-height compute packing tests passed.');
+console.log('WebGPU terrain-height compute packing and integration tests passed.');

@@ -182,6 +182,11 @@ jobs:
           node --input-type=module --check < renderer-selection.v1.js
           node --input-type=module --check < renderer-bootstrap.v1.js
           node --test scripts/test-renderer-selection.mjs
+      - name: Check WebGPU terrain-height compute kernel
+        run: |
+          node --input-type=module --check < terrain-height-compute-core.v1.js
+          node --input-type=module --check < terrain-height-compute.webgpu.v1.js
+          node --test scripts/test-webgpu-terrain-compute.mjs
       - name: Check isolated WebGPU test-copy modules
         run: |
           node --input-type=module --check < app.webgpu.v1.js
