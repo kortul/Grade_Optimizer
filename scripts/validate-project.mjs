@@ -353,7 +353,7 @@ for (const preset of ['clear','light','snow','blizzard']) {
   assert.ok(html.includes('data-weather-preset="' + preset + '"'), 'weather preset button missing from UI: ' + preset);
 }
 assert.equal((html.match(/data-weather-preset=/g)||[]).length,4,'Weather UI must expose exactly four presets');
-assert.ok(html.includes('id="weatherSunIntensity"')&&entrySource.includes('weatherSunIntensityInput.addEventListener')&&entrySource.includes('sunPower:effectiveSunEnabled?effectiveSunIntensityScale:0'), 'weather tab must control the solar disk and direct sunlight');
+assert.ok(html.includes('id="weatherSunIntensity"')&&entrySource.includes('weatherSunIntensityInput.addEventListener')&&entrySource.includes('sunPower:effectiveSunEnabled?1:0')&&entrySource.includes('sun.intensity=effectiveSunEnabled?RESORT_SOLAR.sunIlluminanceLux*sunHorizonFade*weatherLighting.direct:0')&&entrySource.includes('sun.color.copy(sunColor)'), 'weather tab must control the solar disk and the 100,000 lux / 5600 K direct sunlight');
 assert.ok(entrySource.includes('function applyModeWeatherDefault(){')&&!entrySource.includes("snowfall:mode==='overview'?0:0.16"), 'switching modes must preserve selected weather');
 const modeWeatherStart=entrySource.indexOf('function applyModeWeatherDefault(){');
 const modeWeatherEnd=entrySource.indexOf('\n}',modeWeatherStart);
