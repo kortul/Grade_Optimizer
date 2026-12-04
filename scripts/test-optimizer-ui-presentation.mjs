@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v288.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('visual defaults are 10% Original Terrain, 20% labels and 0% Queue 1 geometry', () => {
@@ -131,10 +131,10 @@ test('Scene Editor gear remembers a successful PIN in browser storage', () => {
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v286\.js\?v=\d+/, 'active app entrypoint must include a numeric cache-busting version');
+  assert.match(html, /app\.v295\.js\?v=\d+/, 'active app entrypoint must include a numeric cache-busting version');
   assert.match(app, /optimize:true/, 'soil-balance auto-pick must be enabled by default');
   assert.match(html, /id="pOptimize" checked/, 'auto-pick checkbox must start checked');
-  assert.match(html, /src="\.\/app\.v286\.js\?v=\d+"/);
+  assert.match(html, /src="\.\/app\.v295\.js\?v=\d+"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
