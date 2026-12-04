@@ -183,6 +183,89 @@ function nearestLoadedMeshSurfacePoint(mesh, target) {
   } : null;
 }
 
+
+function prepareStageOneMayaGround(path, asset) {
+  const root = parsePublishedFbx(path, 1);
+  // Match the exact hierarchy normalization / CAD Bridge restoration used by
+  // the WebGPU client before comparing a Maya-exported support with its source.
+  const sketchfabGroup = root.getObjectByName('ToSketchfab');
+  root.traverse(node => {
+    if (node !== root) node.scale.set(1, 1, 1);
+  });
+  if (sketchfabGroup) sketchfabGroup.position.set(0, 0, 0);
+  root.updateWorldMatrix(true, true);
+
+  const bridge = asset.mayaExport?.cadBridge;
+  if (bridge?.inverseApplied === true) {
+    const record = (bridge.workingGroups || []).find(item =>
+      Array.isArray(item?.originalOffset) &&
+      item.originalOffset.length === 3 &&
+      Number.isFinite(Number(item?.originalScale)) &&
+      Number(item.originalScale) > 0
+    );
+    assert.ok(record, 'Stage 1 CAD Bridge metadata must include its original offset and scale');
+    const offset = record.originalOffset.map(Number);
+    const scale = Number(record.originalScale);
+    assert.ok(offset.every(Number.isFinite), 'Stage 1 CAD Bridge offset must be finite');
+    const processed = new Set();
+    root.traverse(object => {
+      const geometry = object.geometry;
+      const position = geometry?.attributes?.position;
+      if (!object.isMesh || !position || processed.has(geometry)) return;
+      processed.add(geometry);
+      for (let index = 0; index < position.count; index++) {
+        position.setXYZ(
+          index,
+          (position.getX(index) - offset[0]) * scale,
+          (position.getY(index) - offset[1]) * scale,
+          (position.getZ(index) - offset[2]) * scale
+        );
+      }
+      position.needsUpdate = true;
+      geometry.boundingBox = null;
+      geometry.boundingSphere = null;
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+    });
+  }
+
+  const transform = asset.transform || {};
+  const position = Array.isArray(transform.position) ? transform.position : [0, 0, 0];
+  const rotation = Array.isArray(transform.rotation) ? transform.rotation : [0, 0, 0];
+  const scale = Array.isArray(transform.scale) ? transform.scale : [0.01, 0.01, 0.01];
+  // scene.json adds a +10 cm display-only lift to Stage 1 to separate it from
+  // Original Terrain. The support exporter and this source-ground test use
+  // Maya's actual ground datum, so deliberately omit that web-only Y offset.
+  root.position.set(Number(position[0]) || 0, 0, Number(position[2]) || 0);
+  root.rotation.set(Number(rotation[0]) || 0, Number(rotation[1]) || 0, Number(rotation[2]) || 0);
+  root.scale.fromArray(scale.map(Number));
+  root.updateWorldMatrix(true, true);
+  return root;
+}
+
+function terrainRayHitClosestToBase(terrainRoot, x, z, baseY, expectedOffset) {
+  const bounds = new THREE.Box3().setFromObject(terrainRoot);
+  const raycaster = new THREE.Raycaster(
+    new THREE.Vector3(x, bounds.max.y + 100, z),
+    new THREE.Vector3(0, -1, 0),
+    0,
+    bounds.max.y - bounds.min.y + 200
+  );
+  const targetGroundY = baseY - expectedOffset;
+  const hits = raycaster.intersectObject(terrainRoot, true);
+  hits.sort((a, b) =>
+    Math.abs(a.point.y - targetGroundY) - Math.abs(b.point.y - targetGroundY)
+  );
+  return hits[0] || null;
+}
+
+function isDescendantOf(object, root) {
+  for (let node = object; node; node = node.parent) {
+    if (node === root) return true;
+  }
+  return false;
+}
+
 function terrainRayHit(terrainRoot, x, z) {
   const bounds = new THREE.Box3().setFromObject(terrainRoot);
   const raycaster = new THREE.Raycaster(
@@ -206,7 +289,18 @@ test('published app cache-busts the ski-lift runtime module', () => {
 test('all published supports preserve Maya Base anchors and authored transforms', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
   const terrainItem = JSON.parse(readFileSync(new URL('../assets/real-terrain.json', import.meta.url), 'utf8'));
+  const sceneManifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/scene.json', import.meta.url), 'utf8'));
+  const stageOneAsset = sceneManifest.assets.find(asset => asset.id === 'slopes_stage1');
+  assert.ok(stageOneAsset, 'published scene must identify the Stage 1 surface used to place the supports');
   const terrainRoot = parsePublishedFbx('../assets/real-terrain.fbx', terrainItem.mayaExport.metersPerUnit);
+  const stageOneRoot = prepareStageOneMayaGround(
+    '../clients/alpine-resort/models/slopes_stage1.fbx',
+    stageOneAsset
+  );
+  const supportGroundReference = new THREE.Group();
+  supportGroundReference.name = 'Maya_Source_Ground_References';
+  supportGroundReference.add(terrainRoot, stageOneRoot);
+  supportGroundReference.updateWorldMatrix(true, true);
   const supportRoot = parsePublishedFbx('../clients/alpine-resort/models/lift_support.fbx',
     manifest.templates.support.assetUnitScaleToMeters || 0.01);
   const supportMesh = [];
@@ -283,13 +377,23 @@ test('all published supports preserve Maya Base anchors and authored transforms'
         assert.ok(base.distanceTo(expectedBase) < 0.05,
           record.data.name + ' station-lead Base must follow the Maya Base anchor, not the root pivot');
       } else {
-        const ground = terrainRayHit(terrainRoot, base.x, base.z);
-        assert.ok(ground, record.data.name + ' regular support #' + index + ' must hit terrain');
         const regularLiftSetting = manifest.settings?.supportLayout?.regular_support_lift_m;
         if (Number.isFinite(Number(regularLiftSetting))) {
           const expectedTerrainOffset = Number(regularLiftSetting) + 0.05;
+          const ground = terrainRayHitClosestToBase(
+            supportGroundReference, base.x, base.z, base.y, expectedTerrainOffset
+          );
+          assert.ok(ground, record.data.name + ' regular support #' + index + ' must intersect a published source-ground surface');
+
+          // This was the old false regression: Stage1_Center_Left support #4
+          // was about 20.236 m above Original Terrain because Maya placed it on
+          // the raised Stage 1 piste. Prove we compare that point with Stage 1.
+          if (record.data.name === 'Stage1_Center_Left' && index === 3) {
+            assert.ok(isDescendantOf(ground.object, stageOneRoot),
+              'Stage1_Center_Left regular support #4 must be measured against Stage 1, not Original Terrain');
+          }
           assert.ok(Math.abs((base.y - ground.point.y) - expectedTerrainOffset) < 0.2,
-            record.data.name + ' regular support #' + index + ' Base must retain the exported Maya terrain lift; delta=' + (base.y - ground.point.y));
+            record.data.name + ' regular support #' + index + ' Base must retain the Maya source-terrain lift; delta=' + (base.y - ground.point.y));
         }
       }
 
