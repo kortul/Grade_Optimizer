@@ -388,7 +388,7 @@ test('all published supports preserve Maya Base anchors and authored transforms'
           // This was the old false regression: Stage1_Center_Left support #4
           // was about 20.236 m above Original Terrain because Maya placed it on
           // the raised Stage 1 piste. Prove we compare that point with Stage 1.
-          if (record.data.name === 'Stage1_Center_Left' && index === 3) {
+          if (record.data.name === 'Stage1_Center_Left' && index === 4) {
             const referenceBounds = new THREE.Box3().setFromObject(supportGroundReference);
             const diagnosticRay = new THREE.Raycaster(
               new THREE.Vector3(base.x, referenceBounds.max.y + 100, base.z),
