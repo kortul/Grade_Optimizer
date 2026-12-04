@@ -50,7 +50,7 @@ test('browser slope labels and route centerline use the shared difficulty classi
   assert.match(app, /const routeColor=new THREE\.Color\(SLOPE_ANALYSIS_PALETTE\[routeDifficulty\]/);
   assert.ok(app.includes("SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v5'"));
   assert.ok(!app.includes('SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT'));
-  assert.match(html,/\.\/renderer-bootstrap\.v1\.js\?v=\d+/);
+  assert.ok(html.includes('./app.webgpu.v6.js?v=11')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app directly');
   assert.match(bootstrap,/await import\('\.\/app\.v295\.js\?v=\d+'\)/);
 });
 
