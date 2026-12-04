@@ -177,6 +177,11 @@ jobs:
           node --input-type=module --check < drone-controller.v79.js
           node --input-type=module --check < ski-lifts.v1.js
           node --input-type=module --check < skier-controller.v107.js
+      - name: Check renderer selection and legacy fallback
+        run: |
+          node --input-type=module --check < renderer-selection.v1.js
+          node --input-type=module --check < renderer-bootstrap.v1.js
+          node --test scripts/test-renderer-selection.mjs
       - name: Check isolated WebGPU test-copy modules
         run: |
           node --input-type=module --check < app.webgpu.v1.js

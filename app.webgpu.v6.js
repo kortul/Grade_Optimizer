@@ -442,6 +442,9 @@ try{
     webgpuPreviewError.style.display='block';
     webgpuPreviewError.textContent=(error?.message||String(error))+'\nПроверьте поддержку WebGPU, secure context, браузер и GPU-драйвер.';
   }
+  if(typeof window!=='undefined'&&typeof window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL==='function'){
+    window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL('renderer-init');
+  }
   throw error;
 }
 renderer.setPixelRatio(resolveViewportPixelRatio(view.clientWidth,view.clientHeight));
