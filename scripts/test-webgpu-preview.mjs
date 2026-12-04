@@ -14,7 +14,7 @@ const rendererSelection=readFileSync(new URL('../renderer-selection.v1.js',impor
 test('WebGPU preview is isolated from the production entrypoint',()=>{
   assert.ok(html.includes('three@0.187.0/build/three.webgpu.js'));
   assert.ok(html.includes('three@0.187.0/build/three.tsl.js'));
-  assert.ok(html.includes('./app.webgpu.v6.js?v=8'));
+  assert.ok(html.includes('./app.webgpu.v6.js?v=9'));
   assert.ok(!html.includes('app.v295.js'));
   assert.ok(productionHtml.includes('./renderer-bootstrap.v1.js?v=1'));
   assert.match(productionBootstrap,/await import\('\.\/app\.v295\.js\?v=\d+'\)/,
