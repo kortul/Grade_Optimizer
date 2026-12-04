@@ -8315,7 +8315,10 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       droneController.setTerrain(state.terrain);
     }
     state.skiLiftsData=manifest.skiLifts||null;
-    skiLiftSystem.load(state.skiLiftsData,{assets:state.importedAssets,terrain:state.terrain||state.baseTerrain});
+    // Lift corridors and supports may sit on the raised Stage 1 piste rather
+    // than Original Terrain. Use the same visible multi-surface ground as the skier.
+    const liftGroundTerrain=resolveSkierTerrain()||state.terrain||state.baseTerrain;
+    skiLiftSystem.load(state.skiLiftsData,{assets:state.importedAssets,terrain:liftGroundTerrain});
     skierController.setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes());
     if(manifest.editorSettings&&(
       (Array.isArray(manifest.editorSettings.assets)&&manifest.editorSettings.assets.length)||
