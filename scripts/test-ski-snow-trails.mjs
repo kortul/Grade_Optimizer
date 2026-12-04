@@ -74,12 +74,12 @@ test('breaks the trail across jumps and lift rides instead of drawing a connecti
 
 test('grows its dynamic buffers when a long descent exceeds initial capacity', () => {
   const scene = new THREE.Scene();
-  const trails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters: 0.2, initialCapacity: 16 });
+  const trails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters: 0.25, initialCapacity: 16 });
   const skier = createSkier();
 
   trails.update(skier);
   for (let index = 1; index <= 30; index++) {
-    skier.position.z = -index * 0.2;
+    skier.position.z = -index * 0.25;
     trails.update(skier);
   }
 
@@ -87,5 +87,8 @@ test('grows its dynamic buffers when a long descent exceeds initial capacity', (
   assert.equal(stats.sampleCount, 31);
   assert.ok(stats.capacity >= 32);
   assert.equal(trails.geometry.getAttribute('position').count, stats.capacity * 6);
+  trails.clear();
+  assert.equal(trails.getStats().sampleCount, 0);
+  assert.equal(trails.getStats().disconnectedSegments, 0);
   trails.dispose();
 });
