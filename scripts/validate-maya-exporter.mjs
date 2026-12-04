@@ -76,7 +76,12 @@ assert.ok(app.includes('indexedDB.open(\'grade-optimizer-slope-analysis\',1)') &
 assert.ok(app.includes('slopeAnalysis:state.slopeAnalysisData||undefined') && app.includes('slopeCurves:state.slopeCurvesData||undefined'), 'raw curves and derived analysis must both survive client scene autosave');
 assert.ok(html.includes('id="slopeLayersToggle"') && html.includes('id="slopeLayer_angles"') && html.includes('id="slopeLayer_difficulty"') && html.includes('id="slopeLayer_names"'), 'overview layers panel must expose all three independent toggles');
 
-assert.ok(app.includes("gradeOptimizerTerrainTexture:'low-frequency-snow-albedo-only'") && app.includes("gradeOptimizerSnowSurface: 'corduroy'"), 'WebGPU terrain must keep low-frequency albedo-only snow while assigning corduroy bump only to Slopes');
+const snowMaterialHelper = read('stage-one-snow-materials.v1.js');
+assert.ok(app.includes("gradeOptimizerTerrainTexture:'low-frequency-snow-albedo-only'") &&
+          app.includes("from './stage-one-snow-materials.v1.js'") &&
+          snowMaterialHelper.includes("gradeOptimizerSnowSurface: 'corduroy'") &&
+          snowMaterialHelper.includes("return semanticKind === 'slopes'"),
+          'WebGPU terrain must keep low-frequency albedo-only snow and assign corduroy bump only to Slopes via the active shared helper');
 
 assert.ok(app.includes('camera.far=Math.max(20000,diagonal*4)')&&app.includes('camera.far=Math.max(camera.far||0,20000,distance+radius*20)')&&app.includes('MAX_RENDER_WIDTH = 1920')&&app.includes('MAX_RENDER_HEIGHT = 1080'), 'WebGPU large-scale terrain must preserve 20 km sky depth and the FHD drawing-buffer cap');
 
