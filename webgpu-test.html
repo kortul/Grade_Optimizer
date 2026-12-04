@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Grade Optimizer · Resort Viewer</title>
+<title>Grade Optimizer · Resort Viewer · WebGPU</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#141418;color:#eee}
 #app{display:flex;height:100vh;min-width:0}#panel{display:none;width:380px;padding:16px;background:#1c1c22;overflow-y:auto;flex-shrink:0}#app.optimizer-open #panel{display:block}#app.optimizer-open #panel #optimizerDisplayPanel{display:none!important}#view{flex:1;position:relative}
@@ -33,6 +33,7 @@ details summary{cursor:pointer;font-size:13px;color:#9ab;text-transform:uppercas
 #measureBtn{position:absolute;bottom:16px;right:16px;width:46px;height:46px;padding:0;border:0;border-radius:8px;background:rgba(58,58,68,.92);color:#fff;font-size:22px;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center}
 #screenshotBtn{position:absolute;bottom:16px;right:70px;width:46px;height:46px;margin:0;padding:0;border:0;border-radius:8px;background:rgba(58,58,68,.92);color:#fff;cursor:pointer;z-index:5;display:flex;align-items:center;justify-content:center}
 #screenshotBtn svg{display:block;width:24px;height:24px}
+#screenshotStatus{position:absolute;z-index:9;right:16px;bottom:72px;max-width:min(360px,calc(100% - 32px));padding:9px 12px;border:1px solid rgba(135,190,220,.35);border-radius:8px;background:rgba(20,29,39,.94);color:#eaf4fb;font:12px/1.45 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);pointer-events:none}
 #screenshotBtn:hover{background:rgba(74,86,102,.98)}
 #screenshotBtn:disabled{opacity:.55;cursor:progress}
 #measureBtn.active{background:rgba(240,180,30,.95)}
@@ -2157,9 +2158,10 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     <path d="M18 8.2h.01"/>
   </svg>
 </button>
+<div id="screenshotStatus" role="status" hidden></div>
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
 <div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
-<div id="webgpuPreviewStatus" data-state="starting">WEBGPU PREVIEW · INITIALIZING</div>
+<div id="webgpuPreviewStatus" data-state="starting">WEBGPU · INITIALIZING</div>
 <div id="webgpuPreviewError" role="alert"></div>
 <script type="importmap">{
   "imports":{
@@ -2169,46 +2171,59 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
   }
 }</script>
-<script type="module" src="./app.webgpu.v6.js?v=10"></script>
+<script type="module" src="./app.webgpu.v6.js?v=11"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
-  let webGpuFallbackStarted=false;
-  const fallbackToWebGL=reason=>{
-    if(webGpuFallbackStarted)return;
-    webGpuFallbackStarted=true;
-    const target=new URL('./index.html',window.location.href);
-    const params=new URLSearchParams(window.location.search);
-    params.set('renderer','webgl');
-    params.set('webgpu-fallback',String(reason||'startup-failed'));
-    target.search=params.toString();
-    target.hash=window.location.hash;
-    window.location.replace(target.href);
-  };
-  window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL=fallbackToWebGL;
-  const notice=document.getElementById('modeSwitchFeedback');
-  function show(message){
+  const status=document.getElementById('webgpuPreviewStatus');
+  const errorBox=document.getElementById('webgpuPreviewError');
+  const moduleUrl='./app.webgpu.v6.js?v=11';
+  function showError(message){
+    if(status){status.textContent='WEBGPU ERROR';status.dataset.state='error';}
+    if(errorBox){errorBox.style.display='block';errorBox.textContent=String(message||'Unknown WebGPU error')+'\nWebGPU-only mode: WebGL fallback is disabled. Check browser support, secure context and GPU drivers.';}
+    console.error('[Grade Optimizer WebGPU]',message);
+  }
+  function showModeMessage(message){
+    const notice=document.getElementById('modeSwitchFeedback');
     if(notice){notice.textContent=message;notice.hidden=false;notice.style.display='block';}
     console.error('[Grade Optimizer mode]',message);
   }
-  function hide(){
+  function hideModeMessage(){
+    const notice=document.getElementById('modeSwitchFeedback');
     if(notice){notice.hidden=true;notice.style.display='none';}
   }
   async function setMode(mode){
     const api=window.__GRADE_OPTIMIZER_MODE_API;
     if(!api||typeof api.set!=='function'){
-      show('Событие получено, но 3D-модуль не запустился. Проверь загрузку JavaScript в консоли браузера.');
+      showModeMessage('3D-модуль ещё не готов. Проверь состояние WebGPU и консоль браузера.');
       return;
     }
     try{
       const actual=await api.set(mode);
       requestAnimationFrame(()=>{
-        if(actual==='pending')hide();
-        else if(typeof actual==='string'&&actual.startsWith('failed:'))show('Режим '+mode+' не запущен. '+actual.slice(7));
-        else if(actual!==mode)show('Запрос режима '+mode+' принят, но приложение осталось в режиме '+actual+'.');
-        else hide();
+        if(actual==='pending')hideModeMessage();
+        else if(typeof actual==='string'&&actual.startsWith('failed:'))showModeMessage('Режим '+mode+' не запущен. '+actual.slice(7));
+        else if(actual!==mode)showModeMessage('Запрос режима '+mode+' принят, но приложение осталось в режиме '+actual+'.');
+        else hideModeMessage();
       });
     }catch(error){
-      show('Ошибка переключения режима: '+(error?.stack||error?.message||String(error)));
+      showModeMessage('Ошибка переключения режима: '+(error?.stack||error?.message||String(error)));
+    }
+  }
+  async function toggleMode(){
+    const api=window.__GRADE_OPTIMIZER_MODE_API;
+    if(!api||typeof api.toggle!=='function'){
+      showModeMessage('3D-модуль ещё не готов. Проверь состояние WebGPU и консоль браузера.');
+      return;
+    }
+    try{
+      const actual=await api.toggle();
+      requestAnimationFrame(()=>{
+        if(typeof actual==='string'&&actual.startsWith('failed:'))showModeMessage('Переключение V не удалось. '+actual.slice(7));
+        else if(actual!=='skier'&&actual!=='drone'&&actual!=='pending')showModeMessage('V обработана, но приложение осталось в режиме '+actual+'.');
+        else hideModeMessage();
+      });
+    }catch(error){
+      showModeMessage('Ошибка переключения V: '+(error?.stack||error?.message||String(error)));
     }
   }
   document.addEventListener('click',event=>{
@@ -2218,39 +2233,26 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     event.stopImmediatePropagation();
     setMode(button.id==='skierMode'?'skier':'drone');
   },true);
-  document.addEventListener('keydown',async event=>{
+  document.addEventListener('keydown',event=>{
     if(event.code!=='KeyV'||event.repeat)return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const api=window.__GRADE_OPTIMIZER_MODE_API;
-    if(!api||typeof api.toggle!=='function'){
-      show('Клавиша V получена, но 3D-модуль не запустился. Проверь JavaScript в консоли браузера.');
-      return;
-    }
-    try{
-      const actual=await api.toggle();
-      requestAnimationFrame(()=>{
-        if(typeof actual==='string'&&actual.startsWith('failed:'))show('Переключение V не удалось. '+actual.slice(7));
-        else if(actual!=='skier'&&actual!=='drone'&&actual!=='pending')show('V обработана, но приложение осталось в режиме '+actual+'.');
-        else hide();
-      });
-    }catch(error){
-      show('Ошибка переключения V: '+(error?.stack||error?.message||String(error)));
-    }
+    toggleMode();
   },true);
   window.addEventListener('error',event=>{
-    show('Ошибка JavaScript: '+(event.message||event.error?.message||'Неизвестная ошибка'));
+    const message=event.message||event.error?.message||'Unknown JavaScript error';
+    if(String(message).toLowerCase().includes('webgpu')||!status?.dataset?.state||status.dataset.state!=='active')showError(message);
+    else showModeMessage('JavaScript error: '+message);
   });
   window.addEventListener('unhandledrejection',event=>{
-    show('Непойманная асинхронная ошибка: '+(event.reason?.stack||event.reason?.message||String(event.reason||'unknown')));
+    showError(event.reason?.stack||event.reason?.message||String(event.reason||'Unknown async error'));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="./app.webgpu.v6.js?v=10"]');
+  const moduleScript=document.querySelector('script[type="module"][src="'+moduleUrl+'"]');
   moduleScript?.addEventListener('error',()=>{
-    show('Браузер не смог загрузить WebGPU-приложение или один из его модулей. Переключаюсь на WebGL.');
-    fallbackToWebGL('module-load');
+    showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl);
   });
 })();
-</script><style id="inspector-vertical-and-combined-lens">
+</script></script><style id="inspector-vertical-and-combined-lens">
 /* Inspector vertical workspace: use the full viewport height */
 #sceneEditorPanel{
   top:12px!important;
