@@ -17,7 +17,8 @@ test('WebGPU preview is isolated from the production entrypoint',()=>{
   assert.ok(html.includes('./app.webgpu.v6.js?v=8'));
   assert.ok(!html.includes('app.v295.js'));
   assert.ok(productionHtml.includes('./renderer-bootstrap.v1.js?v=1'));
-  assert.ok(productionBootstrap.includes("await import('./app.v295.js?v=332')"));
+  assert.match(productionBootstrap,/await import\('\.\/app\.v295\.js\?v=\d+'\)/,
+    'production bootstrap must load a cache-busted active WebGL compatibility app');
   assert.ok(productionBootstrap.includes('supportsWebGL2'));
   assert.ok(rendererSelection.includes('requestAdapter'));
   assert.ok(!productionHtml.includes('three@0.187.0'));
