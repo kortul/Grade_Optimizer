@@ -55,7 +55,7 @@ test('low-power adapter is tried when high-performance adapter is unavailable', 
   const result = await chooseRenderer({
     gpu: {
       requestAdapter: async options => {
-        preferences.push(options.powerPreference);
+        preferences.push([options.featureLevel, options.powerPreference]);
         if (options.powerPreference === 'high-performance') return null;
         return {
           requestDevice: async () => ({ destroy: () => { destroyed = true; } })
@@ -69,7 +69,10 @@ test('low-power adapter is tried when high-performance adapter is unavailable', 
 
   assert.equal(result.renderer, 'webgpu');
   assert.equal(result.reason, 'webgpu-device-ready');
-  assert.deepEqual(preferences, ['high-performance', 'low-power']);
+  assert.deepEqual(preferences, [
+    ['compatibility', 'high-performance'],
+    ['compatibility', 'low-power']
+  ]);
   assert.equal(destroyed, true);
 
   const destination = new URL(result.redirectUrl);
@@ -79,12 +82,12 @@ test('low-power adapter is tried when high-performance adapter is unavailable', 
   assert.equal(destination.hash, '#overview');
 });
 
-test('an adapter that rejects high-performance can still use low-power or default', async () => {
+test('compatibility-mode adapter can use low-power or default when high-performance is rejected', async () => {
   const calls = [];
   const result = await chooseRenderer({
     gpu: {
       requestAdapter: async options => {
-        calls.push(options?.powerPreference || 'default');
+        calls.push([options?.featureLevel, options?.powerPreference || 'default']);
         if (options?.powerPreference === 'high-performance') throw new Error('old driver');
         if (options?.powerPreference === 'low-power') return null;
         return { requestDevice: async () => ({ destroy() {} }) };
@@ -95,7 +98,11 @@ test('an adapter that rejects high-performance can still use low-power or defaul
     href
   });
   assert.equal(result.renderer, 'webgpu');
-  assert.deepEqual(calls, ['high-performance', 'low-power', 'default']);
+  assert.deepEqual(calls, [
+    ['compatibility', 'high-performance'],
+    ['compatibility', 'low-power'],
+    ['compatibility', 'default']
+  ]);
 });
 
 test('a hanging GPU probe times out and selects WebGL', async () => {

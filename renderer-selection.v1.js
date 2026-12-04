@@ -24,21 +24,20 @@ export async function detectWebGPU({
 
   let timeoutHandle = null;
   const probe = (async () => {
-    // Older drivers may reject a powerPreference they do not recognize.
-    // Try high-performance, low-power, and finally the browser default before
-    // deciding that this computer must use the WebGL compatibility app.
+    // Match Three.js r187 WebGPUBackend: it requests featureLevel
+    // 'compatibility', which permits older Direct3D 11 / OpenGL ES 3.1 stacks
+    // where the browser exposes that mode. Try several power preferences
+    // without accidentally probing a stricter core-only adapter first.
     const attempts = [
-      { label: 'high-performance', options: { powerPreference: 'high-performance' } },
-      { label: 'low-power', options: { powerPreference: 'low-power' } },
-      { label: 'default', options: undefined }
+      { label: 'high-performance', options: { featureLevel: 'compatibility', powerPreference: 'high-performance' } },
+      { label: 'low-power', options: { featureLevel: 'compatibility', powerPreference: 'low-power' } },
+      { label: 'default', options: { featureLevel: 'compatibility' } }
     ];
     let lastError = null;
     for (const attempt of attempts) {
       let adapter = null;
       try {
-        adapter = attempt.options
-          ? await gpu.requestAdapter(attempt.options)
-          : await gpu.requestAdapter();
+        adapter = await gpu.requestAdapter(attempt.options);
       } catch (error) {
         lastError = error;
         continue;
