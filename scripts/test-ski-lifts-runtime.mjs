@@ -389,6 +389,29 @@ test('all published supports preserve Maya Base anchors and authored transforms'
           // was about 20.236 m above Original Terrain because Maya placed it on
           // the raised Stage 1 piste. Prove we compare that point with Stage 1.
           if (record.data.name === 'Stage1_Center_Left' && index === 3) {
+            const referenceBounds = new THREE.Box3().setFromObject(supportGroundReference);
+            const diagnosticRay = new THREE.Raycaster(
+              new THREE.Vector3(base.x, referenceBounds.max.y + 100, base.z),
+              new THREE.Vector3(0, -1, 0), 0,
+              referenceBounds.max.y - referenceBounds.min.y + 200
+            );
+            const diagnosticHits = diagnosticRay.intersectObject(supportGroundReference, true)
+              .map(hit => ({
+                name: hit.object.name,
+                y: Number(hit.point.y.toFixed(4)),
+                deltaToExpectedGround: Number((hit.point.y - (base.y - expectedTerrainOffset)).toFixed(4)),
+                stageOne: isDescendantOf(hit.object, stageOneRoot),
+                objectPosition: hit.object.getWorldPosition(new THREE.Vector3()).toArray().map(value => Number(value.toFixed(3)))
+              }));
+            const stageBounds = new THREE.Box3().setFromObject(stageOneRoot);
+            console.log('[Lift support #4 source-ground diagnostic]', JSON.stringify({
+              base:base.toArray().map(value=>Number(value.toFixed(4))),
+              expectedGroundY:base.y-expectedTerrainOffset,
+              originalTerrainBounds:new THREE.Box3().setFromObject(terrainRoot).min.toArray(),
+              stageOneBounds:{min:stageBounds.min.toArray(),max:stageBounds.max.toArray()},
+              hits:diagnosticHits.slice(0,20),
+              hitCount:diagnosticHits.length
+            }));
             assert.ok(isDescendantOf(ground.object, stageOneRoot),
               'Stage1_Center_Left regular support #4 must be measured against Stage 1, not Original Terrain');
           }
