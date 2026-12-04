@@ -20,9 +20,20 @@ assert.equal((app.match(/camera\.far=Math\.max\(camera\.far\|\|0,20000,distance\
 assert.match(weather, /this\.skyDomeGeometry = new THREE\.SphereGeometry\(16000/);
 assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.025:1'));
 assert.ok(app.includes('const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight'));
+assert.ok(app.includes('latitude:60.52372')&&app.includes('longitude:29.80154'));
+assert.ok(app.includes('timezoneOffsetHours:3')&&app.includes('northOffsetDegrees:254'));
+assert.ok(app.includes('sunTemperatureKelvin:5600')&&app.includes('sunIlluminanceLux:100000'));
+assert.ok(app.includes('function getEffectiveSunIntensityLux(){return RESORT_SOLAR.sunIlluminanceLux;}'));
+assert.ok(app.includes('const optimizerNorthAdjustment=optimizerPresentation?(Number(state.optimizerSunRotation)||0):0'));
+assert.ok(app.includes('geographicSunToSceneDirection(THREE,solar.azimuthDegrees,solar.elevationDegrees,northOffset+optimizerNorthAdjustment)'));
+assert.ok(app.includes('sun.color.copy(sunColor)'));
+assert.ok(app.includes('sunPower:effectiveSunEnabled?1:0'));
+assert.ok(app.includes('sun.intensity=effectiveSunEnabled?RESORT_SOLAR.sunIlluminanceLux*sunHorizonFade*weatherLighting.direct:0'));
+assert.ok(app.includes('function setSolarMonth(month'));
+assert.doesNotMatch(app,/effectiveSunIntensityScale|250%/);
 assert.ok(app.includes('twilight:effectiveSkyTwilight'));
-assert.ok(app.includes('const effectiveSunIntensityScale=optimizerPresentation?2.5:1'));
-assert.ok(app.includes('function getEffectiveSunIntensityPercent(){return state.optimizeMode?250:100;}'));
+
+
 assert.ok(app.includes('function syncEffectiveSunIntensityControls()'));
 assert.ok(app.includes('input.disabled=true;'));
 assert.ok(app.includes("weatherSunIntensityInput.addEventListener('input',()=>syncEffectiveSunIntensityControls())"));
@@ -30,11 +41,11 @@ assert.doesNotMatch(app,/sunIntensityScale/);
 assert.match(html,/id="weatherSunIntensity"[^>]*disabled/);
 assert.match(html,/id="sceneSunIntensity"[^>]*disabled/);
 assert.ok(app.includes("syncEffectiveSunIntensityControls();"));
-assert.ok(app.includes('const effectiveSunRotation=optimizerPresentation?state.optimizerSunRotation:sunAzimuthOffset'));
+
 assert.ok(app.includes('sunDirection:sunDir'));
 assert.ok(app.includes('sunStrength:daylight'));
-assert.ok(app.includes('sunPower:effectiveSunEnabled?effectiveSunIntensityScale:0'));
-assert.ok(app.includes('sun.intensity=effectiveSunEnabled?daylight*effectiveSunIntensityScale*weatherLighting.direct:0'));
+
+
 assert.doesNotMatch(app, /optimizerNightSky|optimizerNightSkyDirection/);
 assert.ok(app.includes('scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon)'));
 assert.ok(app.includes('weatherSystem.setCloudsVisible(!open);'));
@@ -69,4 +80,4 @@ assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
 assert.match(html, /app\.v295\.js\?v=\d+/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
-console.log('Optimizer near-black sky without atmospheric haze, fixed 100% normal / 250% optimizer sun and temporary weather overrides passed.');
+console.log('Optimizer near-black presentation, geographic solar calendar, fixed 100,000 lux photometric sun, 5600 K key light and temporary weather overrides passed.');
