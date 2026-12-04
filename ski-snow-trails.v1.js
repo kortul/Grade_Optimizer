@@ -34,6 +34,10 @@ export class SkiSnowTrailSystem {
     this.capacity = Math.max(16, Math.floor(Number(initialCapacity) || 1024));
     this.sampleCount = 0;
     this._hasLastSample = false;
+    this._connectNext = true;
+    this.disconnectedSegments.clear();
+    this._connectNext = true;
+    this.disconnectedSegments = new Set();
     this._lastPosition = new THREE.Vector3();
     this._lastNormal = new THREE.Vector3(0, 1, 0);
 
@@ -87,6 +91,11 @@ export class SkiSnowTrailSystem {
         }
       }
     }
+    for (const segmentStart of this.disconnectedSegments) {
+      const offset = segmentStart * INDICES_PER_SEGMENT;
+      const degenerateVertex = (segmentStart + 1) * VERTICES_PER_SAMPLE;
+      indices.fill(degenerateVertex, offset, offset + INDICES_PER_SEGMENT);
+    }
     return indices;
   }
 
@@ -110,7 +119,8 @@ export class SkiSnowTrailSystem {
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setAttribute('normal', new THREE.BufferAttribute(this.normals, 3).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3).setUsage(THREE.DynamicDrawUsage));
-    this.geometry.setIndex(new THREE.BufferAttribute(this._buildIndices(capacity), 1).setUsage(THREE.StaticDrawUsage));
+    this.indices = this._buildIndices(capacity);
+    this.geometry.setIndex(new THREE.BufferAttribute(this.indices, 1).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setDrawRange(0, Math.max(0, this.sampleCount - 1) * INDICES_PER_SEGMENT);
 
     if (this.mesh) this.mesh.geometry = this.geometry;
@@ -127,6 +137,16 @@ export class SkiSnowTrailSystem {
   _writeSample(position, normal, forward) {
     const sampleIndex = this.sampleCount;
     this._ensureCapacity(sampleIndex + 1);
+    if (sampleIndex > 0 && !this._connectNext) {
+      const segmentStart = sampleIndex - 1;
+      this.disconnectedSegments.add(segmentStart);
+      const indexOffset = segmentStart * INDICES_PER_SEGMENT;
+      const degenerateVertex = sampleIndex * VERTICES_PER_SAMPLE;
+      this.indices.fill(degenerateVertex, indexOffset, indexOffset + INDICES_PER_SEGMENT);
+      const indexAttribute = this.geometry.getIndex();
+      indexAttribute.addUpdateRange(indexOffset, INDICES_PER_SEGMENT);
+      indexAttribute.needsUpdate = true;
+    }
 
     const normalizedNormal = normal.clone();
     if (!Number.isFinite(normalizedNormal.lengthSq()) || normalizedNormal.lengthSq() < 1e-8) {
@@ -177,6 +197,7 @@ export class SkiSnowTrailSystem {
     }
 
     this.sampleCount++;
+    this._connectNext = true;
     this.geometry.setDrawRange(0, Math.max(0, this.sampleCount - 1) * INDICES_PER_SEGMENT);
   }
 
@@ -195,6 +216,7 @@ export class SkiSnowTrailSystem {
       skier.velocity?.isVector3;
 
     if (!canDraw) {
+      if (this._hasLastSample) this._connectNext = false;
       this._hasLastSample = false;
       return;
     }
@@ -206,6 +228,7 @@ export class SkiSnowTrailSystem {
 
     const speed = skier.velocity.clone().projectOnPlane(normal).length();
     if (speed < 0.85) {
+      if (this._hasLastSample) this._connectNext = false;
       this._hasLastSample = false;
       return;
     }
@@ -230,6 +253,7 @@ export class SkiSnowTrailSystem {
     const distance = travel.length();
     // Respawns / teleports should start a new path rather than draw a long chord.
     if (distance > 12) {
+      this._connectNext = false;
       this._lastPosition.copy(currentPosition);
       this._lastNormal.copy(normal);
       this._writeSample(currentPosition, normal, velocityForward);
@@ -254,8 +278,8 @@ export class SkiSnowTrailSystem {
     }
 
     if (lastAlpha > 0) {
-      this._lastPosition.lerpVectors(this._lastPosition, currentPosition, lastAlpha);
-      this._lastNormal.lerpVectors(this._lastNormal, normal, lastAlpha).normalize();
+      this._lastPosition.copy(samplePosition);
+      this._lastNormal.copy(sampleNormal);
     }
   }
 
@@ -275,7 +299,8 @@ export class SkiSnowTrailSystem {
       segmentCount: Math.max(0, this.sampleCount - 1),
       capacity: this.capacity,
       vertices: this.sampleCount * VERTICES_PER_SAMPLE,
-      indices: Math.max(0, this.sampleCount - 1) * INDICES_PER_SEGMENT
+      indices: Math.max(0, this.sampleCount - 1) * INDICES_PER_SEGMENT,
+      disconnectedSegments: this.disconnectedSegments.size
     };
   }
 
