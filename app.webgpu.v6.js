@@ -7,6 +7,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { SkierController } from './skier-controller.v110.js?v=110';
+import { SkiSnowTrailSystem } from './ski-snow-trails.v1.js';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
@@ -3285,6 +3286,32 @@ function makeSnowTextures() {
   }
   colorCtx.putImageData(colorImage,0,0);
 
+  const bumpCanvas=document.createElement('canvas');
+  bumpCanvas.width=bumpCanvas.height=size;
+  const bumpCtx=bumpCanvas.getContext('2d');
+  const bumpImage=bumpCtx.createImageData(size,size);
+  // Coherent, seamless 8-pixel corduroy ribs (about 9 cm on the ground).
+  // This is a deterministic texture, not stochastic high-frequency grain;
+  // mipmaps naturally soften it at distance to avoid the old snow shimmer.
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    const ridge=Math.cos(2*Math.PI*y/8);
+    const subtleVariation=Math.sin(2*Math.PI*x/64+2*Math.PI*y/8)*0.12;
+    const value=Math.max(0,Math.min(255,128+22*ridge+3*subtleVariation));
+    bumpImage.data[i]=bumpImage.data[i+1]=bumpImage.data[i+2]=value;
+    bumpImage.data[i+3]=255;
+  }
+  bumpCtx.putImageData(bumpImage,0,0);
+  const bump=new THREE.CanvasTexture(bumpCanvas);
+  bump.name='GO_Terrain_Snow_Corduroy_Bump';
+  bump.colorSpace=THREE.NoColorSpace;
+  bump.wrapS=bump.wrapT=THREE.RepeatWrapping;
+  bump.repeat.set(24,24);
+  bump.generateMipmaps=true;
+  bump.minFilter=THREE.LinearMipmapLinearFilter;
+  bump.magFilter=THREE.LinearFilter;
+  bump.anisotropy=Math.min(8,getRendererMaxAnisotropy());
+
   const map=new THREE.CanvasTexture(colorCanvas);
   map.name='GO_Terrain_Snow_LowFrequency_Albedo';
   map.colorSpace=THREE.SRGBColorSpace;
@@ -3296,7 +3323,7 @@ function makeSnowTextures() {
 
   // No bump map: the previous high-frequency stochastic bump was the main
   // source of distance-dependent surface sparkle / temporal aliasing.
-  snowTextures={map,bump:null};
+  snowTextures={map,bump};
   return snowTextures;
 }
 
@@ -3315,6 +3342,8 @@ function setTerrainSnowMaterial(mesh, metersPerLocalUnit = 1) {
   const material=new THREE.MeshStandardMaterial({
     color:0xffffff,
     map:tex.map,
+    bumpMap:tex.bump,
+    bumpScale:0.008,
     roughness:1,
     metalness:0,
     side:THREE.DoubleSide,
@@ -3324,7 +3353,7 @@ function setTerrainSnowMaterial(mesh, metersPerLocalUnit = 1) {
   material.userData={
     gradeOptimizerEmissiveEnabled:false,
     gradeOptimizerEmissiveStrength:1,
-    gradeOptimizerTerrainTexture:'low-frequency-albedo-no-bump'
+    gradeOptimizerTerrainTexture:'low-frequency-albedo-with-procedural-corduroy'
   };
   mesh.material=material;
   mesh.receiveShadow=true;
@@ -9757,6 +9786,7 @@ const skierController = new SkierController({
   },
   onLiftInteract: () => handleSkierLiftInteraction()
 });
+const skierSnowTrails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters:0.30 });
 function handleSkierLiftInteraction(){
   if(state.mode!=='skier'||!skierController.active||skierModePreparing)return;
   if(skierController.liftRide){
@@ -11205,6 +11235,8 @@ const framePerformanceSamples=[];
     updatePisteTitleTracker();
     runtimePerformance.skierUpdateMs=performance.now()-skierUpdateStarted;
   }else runtimePerformance.skierUpdateMs=0;
+  skierSnowTrails.update(skierController, { enabled:state.mode==='skier'&&!state.optimizeMode });
+  skierSnowTrails.setVisible(!state.optimizeMode&&['overview','skier','drone'].includes(state.mode));
   if(state.mode==='drone')droneController.update(dt);
   if(modeCameraTransition)advanceModeCameraTransition(dt);
   if(state.mode === 'overview' && targetDist!==null){
