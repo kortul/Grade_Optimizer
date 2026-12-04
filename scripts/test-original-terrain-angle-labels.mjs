@@ -30,7 +30,7 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     /syncGlobalSceneLayerVisibility\(\);\s*updateSlopeAnalysisAngleLabelVisibility\(true\);/,
     'switching scene layers must immediately refresh and remove stale angle labels'
   );
-  assert.match(html,/\.\/renderer-bootstrap\.v1\.js\?v=\d+/, 'index.html must load the renderer bootstrap with a cache-busted URL');
+  assert.ok(html.includes('./app.webgpu.v6.js?v=11')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app directly');
   assert.match(bootstrap,/await import\('\.\/app\.v295\.js\?v=\d+'\)/,
     'renderer bootstrap must load the current cache-busted app module');
 });
