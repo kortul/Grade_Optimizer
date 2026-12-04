@@ -828,7 +828,16 @@ assert.ok(entrySource.includes('const appliedOffset=state.optimize===true?best.o
 assert.ok(entrySource.includes('for(let [o,c,f,cu] of cands){') && !entrySource.includes('for(const [o,c,f,cu] of cands){'), 'optimizer refinement candidates must use mutable bindings for clamped offset and crossfall values');
 assert.ok(entrySource.includes("getElementById('pOptimize')") && html.includes('id="pOptimize"'), 'optimizer automatic balance control must be connected to the engine');
 assert.ok(entrySource.includes('Math.atan2(vertical,horizontal)') && entrySource.includes('SLOPE_ANALYSIS_ANGLE_LIMITS'), 'browser-side section grade calculation / difficulty thresholds are missing');
-assert.ok(entrySource.includes('function classifySlopeAnalysisRoute(') && entrySource.includes('harderShare<=SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT+1e-9') && entrySource.includes('const SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT = 20.0;'), 'browser-side route classification must sum all harder-category shares against the 20% upgrade allowance');
+const slopeDifficultySource=read('slope-difficulty.v1.js').toString('utf8');
+assert.ok(
+  entrySource.includes("function classifySlopeAnalysisRoute(shares,averageDifficulty='green'){") &&
+  entrySource.includes('return classifySlopeRouteDifficulty(shares,averageDifficulty);') &&
+  entrySource.includes('const SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT = SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT;') &&
+  slopeDifficultySource.includes('SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT = 20.0;') &&
+  slopeDifficultySource.includes('const harderShare=harder.reduce(') &&
+  slopeDifficultySource.includes('harderShare<=SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT+1e-9'),
+  'browser-side route classification must delegate to the shared classifier that sums all harder-category shares against the 20% upgrade allowance'
+);
 assert.ok(entrySource.includes('indexedDB.open(\'grade-optimizer-slope-analysis\',1)') && entrySource.includes('curve.sourceDigest'), 'unchanged curve analysis must be cached persistently by Maya geometry digest');
 assert.ok(entrySource.includes('await buildSlopeAnalysisFromManifest(manifest)') && entrySource.includes('manifest?.slopeCurves'), 'raw Maya centerlines must be analyzed when the project scene is loaded');
 assert.ok(entrySource.includes('new THREE.LineSegments') && entrySource.includes('new CSS2DObject'), 'slope overlays must use line segments and CSS2D labels rather than meshes');
