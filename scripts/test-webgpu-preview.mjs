@@ -144,7 +144,7 @@ test('WebGPU mode switching awaits errors and keeps CameraOptics pass handles de
   assert.doesNotMatch(app,/cameraOptics\\.(?:bloomPass|bokehPass|lensPass)\\.enabled/);
   assert.ok(html.includes('const actual=await api.set(mode);'));
   assert.ok(html.includes('const actual=await api.toggle();'));
-  assert.ok(html.includes('Непойманная асинхронная ошибка:'));
+  assert.ok(html.includes("showError(event.reason?.stack||event.reason?.message||String(event.reason||'Unknown async error'))"));
 });
 
 test('Optimizer and forest can recover the canonical terrain and report missing terrain explicitly',()=>{
