@@ -12,6 +12,8 @@ import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.v17.js';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind } from './stage-one-materials.v1.js';
+import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js';
+import { SkiSnowTrailSystem } from './ski-snow-trails.v1.js';
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from './stage-one-shadow-proxies.v2.js';
 import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from './render-performance.v1.js';
@@ -3081,6 +3083,30 @@ function makeSnowTextures() {
   }
   colorCtx.putImageData(colorImage,0,0);
 
+  const bumpCanvas=document.createElement('canvas');
+  bumpCanvas.width=bumpCanvas.height=size;
+  const bumpCtx=bumpCanvas.getContext('2d');
+  const bumpImage=bumpCtx.createImageData(size,size);
+  // 8-pixel coherent ribs become 7.8 cm on the piste after world-space UV tiling.
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    const ridge=Math.cos(2*Math.PI*y/8);
+    const subtleVariation=Math.sin(2*Math.PI*x/64+2*Math.PI*y/8)*0.12;
+    const value=Math.max(0,Math.min(255,128+42*ridge+6*subtleVariation));
+    bumpImage.data[i]=bumpImage.data[i+1]=bumpImage.data[i+2]=value;
+    bumpImage.data[i+3]=255;
+  }
+  bumpCtx.putImageData(bumpImage,0,0);
+  const bump=new THREE.CanvasTexture(bumpCanvas);
+  bump.name='GO_Stage1_Slopes_Corduroy_Bump';
+  bump.colorSpace=THREE.NoColorSpace;
+  bump.wrapS=bump.wrapT=THREE.RepeatWrapping;
+  bump.repeat.set(24,24);
+  bump.generateMipmaps=true;
+  bump.minFilter=THREE.LinearMipmapLinearFilter;
+  bump.magFilter=THREE.LinearFilter;
+  bump.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+
   const map=new THREE.CanvasTexture(colorCanvas);
   map.name='GO_Terrain_Snow_LowFrequency_Albedo';
   map.colorSpace=THREE.SRGBColorSpace;
@@ -3090,9 +3116,9 @@ function makeSnowTextures() {
   map.magFilter=THREE.LinearFilter;
   map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 
-  // No bump map: the previous high-frequency stochastic bump was the main
-  // source of distance-dependent surface sparkle / temporal aliasing.
-  snowTextures={map,bump:null};
+  // The bump is kept separate and assigned only to Stage 1 Slopes material;
+  // Original Terrain remains a smooth snow surface.
+  snowTextures={map,bump};
   return snowTextures;
 }
 
@@ -3125,6 +3151,20 @@ function setTerrainSnowMaterial(mesh, metersPerLocalUnit = 1) {
   mesh.material=material;
   mesh.receiveShadow=true;
   state.terrainMats.push(material);
+}
+
+function applySnowCorduroyToStageOneAsset(root) {
+  const textures=makeSnowTextures();
+  const report=applyStageOneSnowCorduroy(THREE,root,{
+    map:textures.map,
+    bumpMap:textures.bump,
+    bumpScale:0.045,
+    tileMeters:TERRAIN_SNOW_TILE_METERS
+  });
+  if(report.meshCount){
+    console.info('[Grade Optimizer] Snow corduroy assigned to Stage 1 Slopes material only:',report);
+  }
+  return report;
 }
 
 function makePineTextures() {
@@ -7728,6 +7768,10 @@ async function importGlbFiles(files){
         sourcePath:currentClientSlug?'models/'+id+'.'+extension:null
       };
       scene.add(root);
+      root.updateMatrixWorld(true);
+      if(category==='slope'&&isMayaStageOneFbx(root,file.name)){
+        applySnowCorduroyToStageOneAsset(root);
+      }
       state.importedAssets.push(asset);
       syncStageOneShadowCasterOverrides();
       markClientProjectDirty('импорт новой модели');
@@ -8253,6 +8297,10 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       if(stageOneShadowAsset)console.info('[Grade Optimizer] Stage1 shadow casters configured:',shadowParticipation);
       const asset={id:item.id,name:root.name,root,meta,sourceType:'imported',sourceBuffer:buffer.slice(0),sourcePath};
       scene.add(root);
+      root.updateMatrixWorld(true);
+      if(stageOneShadowAsset){
+        applySnowCorduroyToStageOneAsset(root);
+      }
       state.importedAssets.push(asset);
       syncStageOneShadowCasterOverrides();
       if(meta.category==='slope')applyImportedSlopeDepthBias(root,-1,-1);
@@ -8267,7 +8315,10 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       droneController.setTerrain(state.terrain);
     }
     state.skiLiftsData=manifest.skiLifts||null;
-    skiLiftSystem.load(state.skiLiftsData,{assets:state.importedAssets,terrain:state.terrain||state.baseTerrain});
+    // Lift corridors and supports may sit on the raised Stage 1 piste rather
+    // than Original Terrain. Use the same visible multi-surface ground as the skier.
+    const liftGroundTerrain=resolveSkierTerrain()||state.terrain||state.baseTerrain;
+    skiLiftSystem.load(state.skiLiftsData,{assets:state.importedAssets,terrain:liftGroundTerrain});
     skierController.setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes());
     if(manifest.editorSettings&&(
       (Array.isArray(manifest.editorSettings.assets)&&manifest.editorSettings.assets.length)||
@@ -9421,6 +9472,7 @@ const skierController = new SkierController({
   },
   onLiftInteract: () => handleSkierLiftInteraction()
 });
+const skierSnowTrails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters:0.30 });
 function handleSkierLiftInteraction(){
   if(state.mode!=='skier'||!skierController.active||skierModePreparing)return;
   if(skierController.liftRide){
@@ -10818,6 +10870,8 @@ const framePerformanceSamples=[];
     updatePisteTitleTracker();
     runtimePerformance.skierUpdateMs=performance.now()-skierUpdateStarted;
   }else runtimePerformance.skierUpdateMs=0;
+  skierSnowTrails.update(skierController,{enabled:state.mode==='skier'&&!state.optimizeMode});
+  skierSnowTrails.setVisible(!state.optimizeMode&&['overview','skier','drone'].includes(state.mode));
   if(state.mode==='drone')droneController.update(dt);
   if(modeCameraTransition)advanceModeCameraTransition(dt);
   if(state.mode === 'overview' && targetDist!==null){

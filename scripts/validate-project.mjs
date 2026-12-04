@@ -93,7 +93,7 @@ pass('startup camera/workspace readiness barrier and menu-aware slope-label visi
 assert.ok(entrySource.includes("labelRenderer.domElement.className='slope-label-renderer'"),'CSS2D slope labels must use a dedicated renderer class');
 assert.ok(!entrySource.includes('slopeAnalysisOcclusionRaycaster')&&!entrySource.includes('function updateSlopeAnalysisLabelOcclusion('),'slope-label update must not raycast every visible CSS2D label against full terrain meshes');
 assert.ok(entrySource.includes('function updateSlopeAnalysisAngleLabelVisibility(force=false){')&&entrySource.includes('forEachSlopeAngleSpatialCandidate(slopeAnalysisAngleLabelIndex'),'angle labels must retain the spatial-index distance culling from the fast v198 path');
-assert.ok(!entrySource.includes('const SLOPE_LABEL_MENU_CLASSES=')&&entrySource.includes("const hidden=state.optimizeMode||state.mode==='skier'||appRoot.classList.contains('skier-mode')")&&entrySource.includes('root.visible=(overview||rideMode)&&!state.optimizeMode')&&entrySource.includes('queueMicrotask(syncSlopeAnalysisLabelRendererVisibility)'),'optimizer and skier modes must auto-hide slope analysis geometry and CSS2D angle/name labels');
+assert.ok(!entrySource.includes('const SLOPE_LABEL_MENU_CLASSES=')&&entrySource.includes("const hidden=state.optimizeMode||state.mode==='skier'||appRoot.classList.contains('skier-mode')")&&entrySource.includes("root.visible=state.sceneLayer==='queue1'&&(overview||rideMode)&&!state.optimizeMode")&&entrySource.includes('queueMicrotask(syncSlopeAnalysisLabelRendererVisibility)'),'optimizer and skier modes must auto-hide slope analysis geometry and CSS2D angle/name labels');
 assert.ok(!entrySource.includes("labelRenderer.domElement.style.display='';")&&!entrySource.includes("labelRenderer.domElement.style.display='none';"),'mode changes must not bypass centralized label-layer visibility');
 assert.ok(html.includes('#view > .slope-label-renderer{z-index:4;pointer-events:none}')&&html.includes('#app.skier-mode #view > .slope-label-renderer{display:none!important}'),'CSS2D labels must stay below menus and hide only in skier mode');
 for(const menuClass of ['optimizer-open','editor-open','weather-open','slope-layers-open','material-library-open']){
@@ -450,7 +450,7 @@ assert.ok(entrySource.includes("window.matchMedia('(pointer: coarse) and (max-wi
 assert.ok(entrySource.includes('controls.enableZoom=enabled'), 'mobile overview must support pinch zoom');
 assert.ok(entrySource.includes('function bindMobileStick(')&&entrySource.includes('updateMobileMoveKeys(dx,dy)'), 'virtual movement and look sticks must be wired');
 assert.ok(entrySource.includes('mobileTouch.lookX*0.55*dt')&&entrySource.includes('mobileTouch.lookX*0.8*dt'), 'right mobile stick must drive drone and skier camera direction');
-assert.ok(read('skier-controller.v106.js').toString('utf8').includes('this.touchMode = false')&&read('skier-controller.v106.js').toString('utf8').includes('if(requestPointerLock&&!this.touchMode){'), 'skier Pointer Lock must be disabled on mobile and deferable during async preparation');
+assert.ok(read('skier-controller.v110.js').toString('utf8').includes('this.touchMode = false')&&read('skier-controller.v110.js').toString('utf8').includes('if(requestPointerLock&&!this.touchMode){'), 'skier Pointer Lock must be disabled on mobile and deferable during async preparation');
 assert.ok(read('drone-controller.v79.js').toString('utf8').includes('this.touchMode=false')&&read('drone-controller.v79.js').toString('utf8').includes('if(!this.touchMode){'), 'drone Pointer Lock must be disabled on mobile');
 pass('mobile-only 3-mode navigation, touch sticks, action buttons and Pointer Lock-free controls are present');
 
@@ -523,8 +523,8 @@ assert.ok(droneSource.includes('clampToTerrainBounds(this.camera.position)'), 'd
 assert.ok(droneSource.includes('clampToTerrainBounds(nextPosition)'), 'drone movement is not clamped to the terrain bounds');
 assert.ok(entrySource.includes('function fitModeHudToViewport(){'), 'viewport-aware HUD fitting function missing');
 assert.ok(entrySource.includes('new ResizeObserver(scheduleModeHudFit)'), 'HUD resize observer missing');
-assert.ok(entrySource.includes('skier-controller.v106.js'), 'active app must use the overview-visible, unified-physics skier controller');
-const skierSource = read('skier-controller.v106.js').toString('utf8');
+assert.ok(entrySource.includes('skier-controller.v110.js'), 'active app must use the overview-visible, unified-physics skier controller');
+const skierSource = read('skier-controller.v110.js').toString('utf8');
 const skierContactUtils = read('skier-terrain-contact.v4.js').toString('utf8');
 const skierViewUtils = read('skier-view-presentation.v1.js').toString('utf8');
 const skierContactTests = read('scripts/test-skier-terrain-contact.mjs').toString('utf8');
@@ -828,7 +828,16 @@ assert.ok(entrySource.includes('const appliedOffset=state.optimize===true?best.o
 assert.ok(entrySource.includes('for(let [o,c,f,cu] of cands){') && !entrySource.includes('for(const [o,c,f,cu] of cands){'), 'optimizer refinement candidates must use mutable bindings for clamped offset and crossfall values');
 assert.ok(entrySource.includes("getElementById('pOptimize')") && html.includes('id="pOptimize"'), 'optimizer automatic balance control must be connected to the engine');
 assert.ok(entrySource.includes('Math.atan2(vertical,horizontal)') && entrySource.includes('SLOPE_ANALYSIS_ANGLE_LIMITS'), 'browser-side section grade calculation / difficulty thresholds are missing');
-assert.ok(entrySource.includes('function classifySlopeAnalysisRoute(') && entrySource.includes('harderShare<=SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT+1e-9') && entrySource.includes('const SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT = 20.0;'), 'browser-side route classification must sum all harder-category shares against the 20% upgrade allowance');
+const slopeDifficultySource=read('slope-difficulty.v1.js').toString('utf8');
+assert.ok(
+  entrySource.includes("function classifySlopeAnalysisRoute(shares,averageDifficulty='green'){") &&
+  entrySource.includes('return classifySlopeRouteDifficulty(shares,averageDifficulty);') &&
+  entrySource.includes('const SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT = SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT;') &&
+  slopeDifficultySource.includes('SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT = 20.0;') &&
+  slopeDifficultySource.includes('const harderShare=harder.reduce(') &&
+  slopeDifficultySource.includes('harderShare<=SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT+1e-9'),
+  'browser-side route classification must delegate to the shared classifier that sums all harder-category shares against the 20% upgrade allowance'
+);
 assert.ok(entrySource.includes('indexedDB.open(\'grade-optimizer-slope-analysis\',1)') && entrySource.includes('curve.sourceDigest'), 'unchanged curve analysis must be cached persistently by Maya geometry digest');
 assert.ok(entrySource.includes('await buildSlopeAnalysisFromManifest(manifest)') && entrySource.includes('manifest?.slopeCurves'), 'raw Maya centerlines must be analyzed when the project scene is loaded');
 assert.ok(entrySource.includes('new THREE.LineSegments') && entrySource.includes('new CSS2DObject'), 'slope overlays must use line segments and CSS2D labels rather than meshes');

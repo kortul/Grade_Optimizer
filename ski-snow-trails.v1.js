@@ -3,12 +3,14 @@ import * as THREE from 'three';
 const VERTICES_PER_SAMPLE = 6;
 const INDICES_PER_SEGMENT = 24;
 const TRACK_SEPARATION_METERS = 0.36;
-const TRACK_HALF_WIDTH_METERS = 0.055;
-const SAMPLE_HEIGHTS_METERS = [0.010, 0.004, 0.010];
+const TRACK_HALF_WIDTH_METERS = 0.065;
+// Keep the full ribbon a few millimetres above the piste to avoid z-fighting;
+// the darker centre sits below the bright lips and reads as a pressed groove.
+const SAMPLE_HEIGHTS_METERS = [0.012, 0.004, 0.012];
 const SAMPLE_OFFSETS_METERS = [-TRACK_HALF_WIDTH_METERS, 0, TRACK_HALF_WIDTH_METERS];
 
-const EDGE_COLOR = new THREE.Color(0xe5f0f6);
-const GROOVE_COLOR = new THREE.Color(0xa6bac8);
+const EDGE_COLOR = new THREE.Color(0xf7fbff);
+const GROOVE_COLOR = new THREE.Color(0x536e82);
 
 /**
  * Lightweight, UV-free ski grooves for the WebGPU resort preview.
@@ -50,7 +52,7 @@ export class SkiSnowTrailSystem {
       metalness: 0,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.76,
+      opacity: 0.94,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
@@ -63,7 +65,7 @@ export class SkiSnowTrailSystem {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = false;
     this.mesh.receiveShadow = false;
-    this.mesh.renderOrder = 3;
+    this.mesh.renderOrder = 4;
     this.group.add(this.mesh);
     this.scene.add(this.group);
   }

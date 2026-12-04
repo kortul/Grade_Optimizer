@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v288.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('Stage 1 mesh casters are temporarily disabled only while optimization is open', () => {
@@ -19,7 +19,7 @@ test('optimizer entry, exit and view-mode transitions restore original shadow st
   const start = app.indexOf('async function setOptimizerOpen(open)');
   const end = app.indexOf('optimizerToggleButton.addEventListener', start);
   const toggle = app.slice(start, end);
-  assert.match(toggle, /state\.optimizeMode = open;\s*syncEffectiveSunIntensityControls\(\);\s*syncStageOneShadowCasterOverrides\(\)/);
+  assert.match(toggle, /state\.optimizeMode = open;\s*skiLiftSystem\.setDisplayEnabled\(!open\);\s*syncEffectiveSunIntensityControls\(\);\s*syncStageOneShadowCasterOverrides\(\)/);
   assert.match(app, /state\.optimizeMode=false;\s*syncEffectiveSunIntensityControls\(\);\s*updateDaylight\(state\.dayTime\);\s*syncStageOneShadowCasterOverrides\(\);\s*syncSlopeBoundaryPreviewVisibility\(\)/);
 });
 
@@ -36,8 +36,8 @@ test('Stage 1 shadow receiving remains unchanged', () => {
 });
 
 test('index loads the shadow-fix release', () => {
-  assert.match(html, /app\.v286\.js\?v=\d+/, 'index must load the active browser module with a numeric cache-busting version');
-  assert.match(html, /src="\.\/app\.v286\.js\?v=\d+"/);
+  assert.match(html, /app\.v295\.js\?v=\d+/, 'index must load the active browser module with a numeric cache-busting version');
+  assert.match(html, /src="\.\/app\.v295\.js\?v=\d+"/);
 });
 
 console.log('Stage 1 shadow-caster override tests passed.');

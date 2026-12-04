@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
 const multiplayer = readFileSync(new URL('../multiplayer.v19.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const bootstrap = readFileSync(new URL('../renderer-bootstrap.v1.js', import.meta.url), 'utf8');
 
 test('local and shared ruler labels keep a fixed 95% opacity', () => {
   const opacityStart = app.indexOf('function applyLabelOpacity(){');
@@ -53,8 +54,10 @@ test('Overview ruler raycasts the complete visible geometry set, including impor
     'only actual mesh-surface hits should create ruler points');
   assert.ok(pointerHandler.includes('const p=hit.point.clone();'),
     'the nearest valid mesh hit must be used instead of the first unfiltered hit');
-  assert.ok(html.includes('./app.v295.js?v=331'),
-    'index.html must activate the fixed ruler implementation');
+  assert.ok(html.includes('./renderer-bootstrap.v1.js?v=2'),
+    'index.html must activate the renderer bootstrap');
+  assert.match(bootstrap,/await import\('\.\/app\.v295\.js\?v=\d+'\)/,
+    'renderer bootstrap must load the active ruler implementation with a cache-busted app URL');
 });
 
 console.log('Overview ruler opacity and Stage 1 geometry-picking regressions passed.');
