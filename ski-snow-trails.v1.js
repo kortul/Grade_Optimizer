@@ -35,8 +35,6 @@ export class SkiSnowTrailSystem {
     this.sampleCount = 0;
     this._hasLastSample = false;
     this._connectNext = true;
-    this.disconnectedSegments.clear();
-    this._connectNext = true;
     this.disconnectedSegments = new Set();
     this._lastPosition = new THREE.Vector3();
     this._lastNormal = new THREE.Vector3(0, 1, 0);
@@ -290,7 +288,9 @@ export class SkiSnowTrailSystem {
   clear() {
     this.sampleCount = 0;
     this._hasLastSample = false;
-    this.geometry.setDrawRange(0, 0);
+    this._connectNext = true;
+    this.disconnectedSegments.clear();
+    this._allocateGeometry(this.capacity, false);
   }
 
   getStats() {
