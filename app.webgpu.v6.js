@@ -3321,8 +3321,8 @@ function makeSnowTextures() {
   map.magFilter=THREE.LinearFilter;
   map.anisotropy=Math.min(8,getRendererMaxAnisotropy());
 
-  // No bump map: the previous high-frequency stochastic bump was the main
-  // source of distance-dependent surface sparkle / temporal aliasing.
+  // The coherent corduroy bump below is periodic and subtle; unlike the old
+  // stochastic grain it has mipmaps and fades naturally at distance.
   snowTextures={map,bump};
   return snowTextures;
 }
