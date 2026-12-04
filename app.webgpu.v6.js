@@ -1386,7 +1386,7 @@ function syncEffectiveSunIntensityControls(){
 const smooth01 = (a,b,x) => { const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
 function updateDaylight(hours = state.dayTime) {
  const optimizerPresentation=state.optimizeMode;
- const northOffset=Number(sunAzimuthOffset)||RESORT_SOLAR.northOffsetDegrees;
+ const northOffset=Number.isFinite(Number(sunAzimuthOffset))?Number(sunAzimuthOffset):RESORT_SOLAR.northOffsetDegrees;
  const optimizerNorthAdjustment=optimizerPresentation?(Number(state.optimizerSunRotation)||0):0;
  const solar=calculateSolarPosition({
   year:RESORT_SOLAR.year,month:solarMonth,day:RESORT_SOLAR.dayOfMonth,
@@ -1420,6 +1420,7 @@ function updateDaylight(hours = state.dayTime) {
   sunVisible:effectiveSunEnabled&&sunHorizonFade>0.001,
   twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1
  });
+ sun.color.copy(sunColor);
  sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
  sun.target.position.copy(lightingCenter);
  sun.intensity=effectiveSunEnabled?RESORT_SOLAR.sunIlluminanceLux*sunHorizonFade*weatherLighting.direct:0;
