@@ -208,5 +208,8 @@ test('WebGPU skiing renders procedural corduroy and dynamic UV-free ski grooves'
   );
   assert.ok(terrainMaterialFactory.length>0);
   assert.ok(!terrainMaterialFactory.includes('bumpMap'), 'Original Terrain must remain free of corduroy bump');
-  assert.ok(app.includes("gradeOptimizerSnowSurface: 'corduroy'"), 'only the semantic Slopes helper labels corduroy materials');
+  const snowMaterialHelper=readFileSync(new URL('../stage-one-snow-materials.v1.js',import.meta.url),'utf8');
+  assert.ok(snowMaterialHelper.includes("gradeOptimizerSnowSurface: 'corduroy'"));
+  assert.ok(snowMaterialHelper.includes("return semanticKind === 'slopes'"));
+  assert.ok(snowMaterialHelper.includes("return String(material?.name || '').trim().toLowerCase() === 'slopes'"));
 });
