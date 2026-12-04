@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
 import { applyStageOneSnowCorduroy } from '../stage-one-snow-materials.v1.js';
+import { shareStageOneMaterialsByKind } from '../stage-one-materials.v1.js';
 
 function triangleGeometry() {
   const geometry = new THREE.BufferGeometry();
@@ -79,4 +82,37 @@ test('material name Slopes is accepted without semantic metadata but unrelated m
   assert.equal(slopesMaterial.bumpMap, bump);
   assert.equal(otherMaterial.bumpMap, null);
   assert.equal(otherMesh.geometry.getAttribute('uv'), undefined);
+});
+
+test('published Stage 1 FBX receives corduroy on Slopes and not AngledSlopes',()=>{
+  const bytes=readFileSync(new URL('../clients/alpine-resort/models/slopes_stage1.fbx',import.meta.url));
+  const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+  const root=new FBXLoader().parse(buffer,'../clients/alpine-resort/models/');
+  const materials=shareStageOneMaterialsByKind(root);
+  assert.equal(materials.materialCount,2,'published Stage 1 FBX must expose its two semantic snow surfaces');
+  assert.ok(materials.materialNames.includes('Slopes'));
+  assert.ok(materials.materialNames.includes('AngledSlopes'));
+
+  const bump=new THREE.Texture();
+  const report=applyStageOneSnowCorduroy(THREE,root,{bumpMap:bump,bumpScale:0.045,tileMeters:120});
+  assert.ok(report.meshCount>0,'published Stage 1 FBX must contain meshes assigned to Slopes');
+  assert.ok(report.materialCount>0,'published Stage 1 FBX must contain Slopes material slots');
+
+  const seen={slopes:0,angled:0};
+  root.traverse(object=>{
+    if(!object.isMesh||!object.material)return;
+    const entries=Array.isArray(object.material)?object.material:[object.material];
+    for(const material of entries){
+      const kind=material?.userData?.gradeOptimizerStageOneSurfaceKind;
+      if(kind==='slopes'){
+        seen.slopes++;
+        assert.equal(material.bumpMap,bump,'Slopes must receive the corduroy bump');
+      }else if(kind==='angled'){
+        seen.angled++;
+        assert.notEqual(material.bumpMap,bump,'AngledSlopes must not receive corduroy');
+      }
+    }
+  });
+  assert.ok(seen.slopes>0);
+  assert.ok(seen.angled>0);
 });
