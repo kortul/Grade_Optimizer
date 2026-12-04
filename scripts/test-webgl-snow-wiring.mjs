@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app=readFileSync(new URL('../app.v295.js',import.meta.url),'utf8');
-const bootstrap=readFileSync(new URL('../renderer-bootstrap.v1.js',import.meta.url),'utf8');
+const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 
 assert.ok(app.includes("from './stage-one-snow-materials.v1.js'"));
 assert.ok(app.includes("from './ski-snow-trails.v1.js'"));
@@ -22,7 +22,8 @@ assert.ok(terrainMaterialFactory.length>0);
 assert.ok(!terrainMaterialFactory.includes('bumpMap'),
   'Original Terrain must remain a smooth snow surface without corduroy bump');
 
-assert.ok(bootstrap.includes("await import('./app.v295.js?v=334')"),
-  'WebGL fallback must activate the cache-busted app containing the same snow improvements');
+assert.ok(productionHtml.includes('./app.webgpu.v6.js?v=11'));
+assert.ok(!productionHtml.includes('app.v295.js')&&!productionHtml.includes('renderer-bootstrap.v1.js'),
+  'production must not load the archived WebGL app or its renderer bootstrap');
 
-console.log('WebGL fallback: Slopes-only corduroy, Original Terrain without bump and dynamic skier grooves are wired.');
+console.log('Archived WebGL snow implementation remains checked but is not loaded by production; WebGPU is the active renderer.');

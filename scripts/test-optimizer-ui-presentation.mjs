@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('visual defaults are 10% Original Terrain, 20% labels and 0% Queue 1 geometry', () => {
@@ -53,7 +53,9 @@ test('optimizer display switches and sun rotation are mirrored in the legend', (
     assert.ok(legend.includes(label), label + ' must be shown in the legend');
   }
   assert.match(legend, /id="optimizerSunRotation"[^>]*min="0"[^>]*max="360"/);
-  assert.ok(legend.includes('Сила солнца</span><strong>250%</strong>'));
+  assert.ok(legend.includes('Освещённость солнца</span><strong>100 000 lux</strong>'));
+  assert.ok(legend.includes('Коррекция North offset'));
+  assert.ok(legend.includes('aria-label="Коррекция North offset"'));
   assert.ok(html.includes('#app.optimizer-open #legend .optimizer-legend-display{display:block}'));
   for (const [panel,mirror] of [
     ['pTerrain','legendPTerrain'],['pDesign','legendPDesign'],['pLabels','legendPLabels'],
@@ -131,10 +133,11 @@ test('Scene Editor gear remembers a successful PIN in browser storage', () => {
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.v295\.js\?v=\d+/, 'active app entrypoint must include a numeric cache-busting version');
+  assert.match(html, /app\.webgpu\.v6\.js\?v=11/, 'active app entrypoint must load the cache-busted WebGPU version');
+  assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/, 'production must not load a WebGL app');
   assert.match(app, /optimize:true/, 'soil-balance auto-pick must be enabled by default');
   assert.match(html, /id="pOptimize" checked/, 'auto-pick checkbox must start checked');
-  assert.match(html, /src="\.\/app\.v295\.js\?v=\d+"/);
+  assert.match(html, /src="\.\/app\.webgpu\.v6\.js\?v=11"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');

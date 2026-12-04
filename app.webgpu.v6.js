@@ -444,18 +444,20 @@ try{
   }
   if(webgpuPreviewError){
     webgpuPreviewError.style.display='block';
-    webgpuPreviewError.textContent=(error?.message||String(error))+'\nПроверьте поддержку WebGPU, secure context, браузер и GPU-драйвер.';
-  }
-  if(typeof window!=='undefined'&&typeof window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL==='function'){
-    window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL('renderer-init');
+    webgpuPreviewError.textContent=(error?.message||String(error))+'\nПроверьте поддержку WebGPU, безопасный контекст, браузер и GPU-драйвер. WebGL fallback отключён.';
   }
   throw error;
 }
 const originalOnDeviceLost=renderer.onDeviceLost.bind(renderer);
 renderer.onDeviceLost=info=>{
   originalOnDeviceLost(info);
-  if(typeof window!=='undefined'&&typeof window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL==='function'){
-    window.__GRADE_OPTIMIZER_FALLBACK_TO_WEBGL('device-lost');
+  if(webgpuPreviewStatus){
+    webgpuPreviewStatus.textContent='WEBGPU DEVICE LOST';
+    webgpuPreviewStatus.dataset.state='error';
+  }
+  if(webgpuPreviewError){
+    webgpuPreviewError.style.display='block';
+    webgpuPreviewError.textContent='GPU device lost: '+(info?.message||info?.reason||'unknown reason')+'\\nПерезагрузите страницу после проверки браузера и GPU-драйвера. WebGL fallback отключён.';
   }
 };
 renderer.setPixelRatio(resolveViewportPixelRatio(view.clientWidth,view.clientHeight));

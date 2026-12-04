@@ -277,13 +277,15 @@ function terrainRayHit(terrainRoot, x, z) {
   return raycaster.intersectObject(terrainRoot, true)[0] || null;
 }
 
-test('published app cache-busts the ski-lift runtime module', () => {
-  const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
+test('published WebGPU app cache-busts the ski-lift runtime module', () => {
+  const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(app, /from '\.\/ski-lifts\.v1\.js\?v=\d+'/,
-    'active app must cache-bust the independently deployed ski-lift runtime');
-  assert.match(html, /src="\.\/app\.v295\.js\?v=\d+"/,
-    'index must cache-bust the active app module');
+  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v4\.js'/,
+    'active WebGPU app must load the versioned WebGPU ski-lift runtime');
+  assert.match(html, /src="\.\/app\.webgpu\.v6\.js\?v=11"/,
+    'index must cache-bust and activate the production WebGPU app');
+  assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/,
+    'production must not load the WebGL renderer');
 });
 
 test('all published supports preserve Maya Base anchors and authored transforms', () => {

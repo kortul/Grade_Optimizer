@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('Stage 1 mesh casters are temporarily disabled only while optimization is open', () => {
@@ -36,8 +36,9 @@ test('Stage 1 shadow receiving remains unchanged', () => {
 });
 
 test('index loads the shadow-fix release', () => {
-  assert.match(html, /app\.v295\.js\?v=\d+/, 'index must load the active browser module with a numeric cache-busting version');
-  assert.match(html, /src="\.\/app\.v295\.js\?v=\d+"/);
+  assert.match(html, /app\.webgpu\.v6\.js\?v=11/, 'index must load the active WebGPU module with a cache-busting version');
+  assert.match(html, /src="\.\/app\.webgpu\.v6\.js\?v=11"/);
+  assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 });
 
 console.log('Stage 1 shadow-caster override tests passed.');

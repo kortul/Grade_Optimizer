@@ -917,7 +917,7 @@ export class WeatherSystem {
       cloud.sprite.visible = this.cloudsVisible && index < active;
     });
     const volumetrics=this.params.volumetrics!==false;
-    this.cloudVolume.visible=this.volumetricsVisible&&this.sceneReady&&
+    this.cloudVolume.visible=this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&
       shouldRenderVolumetricClouds(this.params.clouds,volumetrics);
     return this.cloudsVisible;
   }

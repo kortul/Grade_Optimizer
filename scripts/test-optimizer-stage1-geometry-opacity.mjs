@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 assert.match(app, /stageOneGeometryOpacity:\s*0/, 'Queue 1 geometry opacity must default to 0%');
@@ -21,7 +21,8 @@ assert.match(html, /Геометрия Очередь 1/, 'Stage 1 legend row mu
 for (const id of ['pLightOn', 'pLight', 'pSunRot', 'pShadow']) {
   assert.doesNotMatch(html, new RegExp('id="' + id + '"'), id + ' control must be removed from the optimizer legend');
 }
-assert.match(html, /app\.v295\.js\?v=\d+/, 'index must load the active browser module with a numeric cache-busting version');
+assert.match(html, /app\.webgpu\.v6\.js\?v=11/, 'index must load the active cache-busted WebGPU module');
+assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/, 'production must not load a WebGL renderer');
 
 console.log('Stage 1 optimizer geometry opacity passed.');
 

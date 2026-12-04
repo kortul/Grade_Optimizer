@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const app = readFileSync(new URL('../app.v295.js', import.meta.url), 'utf8');
-const weather = readFileSync(new URL('../weather-system.v17.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
+const weather = readFileSync(new URL('../weather-system.webgpu.v3.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
-assert.ok(app.includes("import { WeatherSystem } from './weather-system.v17.js';"));
+assert.ok(app.includes("import { WeatherSystem } from './weather-system.webgpu.v3.js';"));
 assert.ok(weather.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"),
   'fresh-install weather defaults must be light cloud cover with volumetric effects enabled');
 assert.ok(html.includes('id="weatherVolumetrics" type="checkbox" checked'),
@@ -13,9 +13,17 @@ assert.ok(html.includes('data-weather-preset="light"'),
   'light cloud cover must remain the default weather preset');
 
 assert.ok(app.includes('atmosphereStrength:optimizerPresentation?0:1'));
-assert.match(weather,/atmosphereStrength=1/);
-assert.match(weather,/const hazeAlpha=\(0\.025\+sunStrength\*0\.025\+twilight\*0\.075\)\*atmosphere/);
-assert.match(weather,/\)\*atmosphere;[\s\S]*?if\(scatter>0\.001\)/);
+assert.match(weather,/drawSky\(\{top,horizon,bottom,sunColor,sunStrength=1,sunPower=1,sunDirection,sunVisible=true,twilight=0,atmosphereStrength=1\}\)/);
+assert.ok(weather.includes("from 'three/tsl'"),'WebGPU volumetrics must compile through Three.js TSL');
+assert.ok(weather.includes('function buildCloudVolumeNode(u){'));
+assert.ok(weather.includes('for(let i=0;i<6;i++)'));
+assert.ok(weather.includes('const integratedDensity=float(0).toVar();'));
+assert.ok(weather.includes('const forwardScatter=max(viewDirection.dot(lightDirection),0).pow(7)'));
+assert.ok(weather.includes('forwardScatter.mul(u.rayStrength).mul(1.45)'));
+assert.ok(weather.includes('function buildGroundFogVolumeNode(u){'));
+assert.ok(weather.includes('const alpha=float(1).sub(exp(integratedDensity.mul(-15.0)))'));
+assert.ok(weather.includes('this.groundFogVolumeMaterial.colorNode=groundFogOutput.rgb'));
+assert.ok(weather.includes('this.groundFogVolumeMaterial.opacityNode=groundFogOutput.a'));
 assert.equal((app.match(/camera\.far=Math\.max\(camera\.far\|\|0,20000,distance\+radius\*20\)/g)||[]).length,2);
 assert.match(weather, /this\.skyDomeGeometry = new THREE\.SphereGeometry\(16000/);
 assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.025:1'));
@@ -67,17 +75,24 @@ assert.ok(weather.includes('this.cloudsVisible = true'));
 assert.ok(weather.includes('this.volumetricsVisible = true'));
 assert.ok(weather.includes('setCloudsVisible(visible)'));
 assert.ok(weather.includes('setVolumetricsVisible(visible)'));
-assert.ok(weather.includes('this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&volumetrics&&coverage>0.015'));
+assert.ok(weather.includes('this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&'));
+assert.ok(weather.includes('shouldRenderVolumetricClouds(this.params.clouds,volumetrics)'));
+assert.ok(weather.includes('this.cloudVolume.visible=this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&'));
 assert.ok(weather.includes('this.volumetricsVisible&&this.sceneReady&&this.params.groundFog&&volumetrics'));
 assert.ok(weather.includes('const visibleCloudCoverage=this.cloudsVisible?this.params.clouds:0'));
 assert.ok(weather.includes('direct: this.THREE.MathUtils.clamp(1 - visibleCloudCoverage * 0.56'));
 const cloudStart=weather.indexOf('  setCloudsVisible(visible) {');
 const volumeStart=weather.indexOf('  setVolumetricsVisible(visible) {',cloudStart);
 assert.ok(cloudStart>=0&&volumeStart>cloudStart);
-assert.doesNotMatch(weather.slice(cloudStart,volumeStart),/applyWeather\(|this\.params\s*=/);
+const cloudVisibilityMethod=weather.slice(cloudStart,volumeStart);
+assert.ok(cloudVisibilityMethod.includes('this.cloudsVisible = !!visible;'));
+assert.ok(cloudVisibilityMethod.includes('this.cloudVolume.visible=this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&'),
+  'hiding clouds must hide the volumetric TSL cloud layer as well as sprite clouds');
+assert.doesNotMatch(cloudVisibilityMethod,/applyWeather\(|this\.params\s*=/);
 const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
 assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
-assert.match(html, /app\.v295\.js\?v=\d+/);
+assert.match(html, /app\.webgpu\.v6\.js\?v=11/);
+assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
 console.log('Optimizer near-black presentation, geographic solar calendar, fixed 100,000 lux photometric sun, 5600 K key light and temporary weather overrides passed.');
