@@ -8,7 +8,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { SkierController } from './skier-controller.v110.js?v=110';
-import { SkiSnowTrailSystem } from './ski-snow-trails.v1.js?v=2';
+import { SkiSnowTrailSystem } from './ski-snow-trails.v2.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
@@ -533,7 +533,7 @@ function resetSlopeAnalysisAngleLabelState(){
   slopeAnalysisActiveAngleLabels.clear();
   slopeAnalysisAngleLabelRecords=[];
   slopeAnalysisAngleLabelIndex=buildSlopeAngleSpatialIndex([],SLOPE_ANGLE_LABEL_CELL_METERS);
-  slopeAnalysisAngleLabelViewCache={x:NaN,y:NaN,z:NaN,updatedAt:0,key:''};
+  slopeAnalysisAngleLabelViewCache={x:NaN,y:NaN,z:NaN,updatedAt:0,key:'',quaternion:null};
 }
 function disposeSlopeAnalysisOverlays(){
   resetSlopeAnalysisAngleLabelState();
@@ -663,7 +663,7 @@ const SLOPE_ANGLE_LABEL_CELL_METERS = 200;
 let slopeAnalysisAngleLabelRecords = [];
 let slopeAnalysisAngleLabelIndex = buildSlopeAngleSpatialIndex([],SLOPE_ANGLE_LABEL_CELL_METERS);
 const slopeAnalysisActiveAngleLabels = new Set();
-let slopeAnalysisAngleLabelViewCache = {x:NaN,y:NaN,z:NaN,updatedAt:0,key:''};
+let slopeAnalysisAngleLabelViewCache = {x:NaN,y:NaN,z:NaN,updatedAt:0,key:'',quaternion:null};
 const slopeAnalysisMemoryCache = new Map();
 let slopeAnalysisCacheDbPromise = null;
 
@@ -1136,18 +1136,40 @@ function renderSlopeAnalysisOverlays(data){
 }
 
 const slopeAnalysisCameraPosition=new THREE.Vector3();
+const slopeAnalysisCameraQuaternion=new THREE.Quaternion();
+const slopeAnalysisProjectionViewMatrix=new THREE.Matrix4();
+const slopeAnalysisLabelFrustum=new THREE.Frustum();
+const slopeAnalysisLabelSphere=new THREE.Sphere(new THREE.Vector3(),3);
+const SLOPE_ANGLE_LABEL_ENTER_FRUSTUM_RADIUS_METERS=2.5;
+const SLOPE_ANGLE_LABEL_KEEP_FRUSTUM_RADIUS_METERS=12;
+function slopeAnalysisLabelIntersectsCamera(record,radius){
+  slopeAnalysisLabelSphere.center.set(record.x,record.y,record.z);
+  slopeAnalysisLabelSphere.radius=radius;
+  return slopeAnalysisLabelFrustum.intersectsSphere(slopeAnalysisLabelSphere);
+}
 function updateSlopeAnalysisAngleLabelVisibility(force=false){
   const group=state.slopeAnalysisGroup?.getObjectByName('SlopeAnalysis_Angles');
   if(!group)return;
   const maxDistance=Math.max(0,Math.min(1500,Number(state.slopeAnalysisAngleMaxDistanceMeters)||0));
   const enabled=state.sceneLayer==='queue1'&&state.mode==='overview'&&state.slopeAnalysisQueues.queue1!==false&&state.slopeAnalysisLayers.angles!==false&&maxDistance>0;
   const configKey=[enabled?1:0,maxDistance].join('|');
+
+  camera.updateWorldMatrix(true,false);
   camera.getWorldPosition(slopeAnalysisCameraPosition);
+  camera.getWorldQuaternion(slopeAnalysisCameraQuaternion);
   const cameraX=slopeAnalysisCameraPosition.x,cameraY=slopeAnalysisCameraPosition.y,cameraZ=slopeAnalysisCameraPosition.z;
   const dx=cameraX-slopeAnalysisAngleLabelViewCache.x,dy=cameraY-slopeAnalysisAngleLabelViewCache.y,dz=cameraZ-slopeAnalysisAngleLabelViewCache.z;
   const movedSquared=dx*dx+dy*dy+dz*dz,now=performance.now();
-  if(!force&&configKey===slopeAnalysisAngleLabelViewCache.key&&movedSquared<2.25&&now-slopeAnalysisAngleLabelViewCache.updatedAt<150)return;
-  slopeAnalysisAngleLabelViewCache={x:cameraX,y:cameraY,z:cameraZ,updatedAt:now,key:configKey};
+  const rotationChanged=!slopeAnalysisAngleLabelViewCache.quaternion||
+    slopeAnalysisCameraQuaternion.angleTo(slopeAnalysisAngleLabelViewCache.quaternion)>0.012;
+  if(!force&&!rotationChanged&&configKey===slopeAnalysisAngleLabelViewCache.key&&movedSquared<2.25&&now-slopeAnalysisAngleLabelViewCache.updatedAt<150)return;
+
+  slopeAnalysisProjectionViewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  slopeAnalysisLabelFrustum.setFromProjectionMatrix(slopeAnalysisProjectionViewMatrix);
+  slopeAnalysisAngleLabelViewCache={
+    x:cameraX,y:cameraY,z:cameraZ,updatedAt:now,key:configKey,
+    quaternion:slopeAnalysisCameraQuaternion.clone()
+  };
 
   const removeRecord=record=>{
     if(record.marker){group.remove(record.marker);record.marker.element?.remove();record.marker=null;}
@@ -1167,7 +1189,8 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
   for(const record of [...slopeAnalysisActiveAngleLabels]){
     const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
     const distanceSquared=x*x+y*y+z*z;
-    if(distanceSquared>keepDistanceSquared){
+    if(distanceSquared>keepDistanceSquared||
+      !slopeAnalysisLabelIntersectsCamera(record,SLOPE_ANGLE_LABEL_KEEP_FRUSTUM_RADIUS_METERS)){
       removeRecord(record);
       continue;
     }
@@ -1180,7 +1203,8 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
     if(record.marker)return;
     const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
     const distanceSquared=x*x+y*y+z*z;
-    if(distanceSquared>maxDistanceSquared)return;
+    if(distanceSquared>maxDistanceSquared||
+      !slopeAnalysisLabelIntersectsCamera(record,SLOPE_ANGLE_LABEL_ENTER_FRUSTUM_RADIUS_METERS))return;
     const marker=createSlopeAnalysisLabel(record.text,record.difficulty,'angle');
     marker.position.set(record.x,record.y,record.z);
     marker.element.style.opacity=String(state.slopeAnalysisOpacity.angles);
@@ -9904,7 +9928,7 @@ const skierController = new SkierController({
   },
   onLiftInteract: () => handleSkierLiftInteraction()
 });
-const skierSnowTrails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters:0.30 });
+const skierSnowTrails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters:0.30, maxLengthMeters:200, fadeStartMeters:155, leadMeters:1.0 });
 function handleSkierLiftInteraction(){
   if(state.mode!=='skier'||!skierController.active||skierModePreparing)return;
   if(skierController.liftRide){
@@ -11072,7 +11096,7 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
   async toggle(){const current=state.mode;return await this.set(current==='drone'?'skier':current==='skier'?'drone':'skier');},
   respawnTop(){return respawnSkierAtStageOneSummit();},
   respawnSpawn(slot){return respawnSkierAtSpawnSlot(String(slot));},
-  diagnostics(){return {mode:state.mode,sceneLayer:state.sceneLayer,terrain:!!state.terrain,baseTerrain:!!state.baseTerrain,optimizerTerrainResolution:state.optimizerTerrainResolutionDiagnostics||null,lastModeSwitchError,treeAreaCount:state.treeAreas.length,treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeSpriteCount:state.forestEdgeSpriteCount,forestEdgeDensity:state.forestEdgeDensity,treeAreaDrawing,skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),skierSpawnDrawing:skierSpawnPlacementStep,root:!!state.root,skierTerrainName:skierController.terrain?.name||null,skierSpawn:skierController.lastSpawnInfo,startError:skierController.lastStartError,start:skierController.lastStartDiagnostics,skierModePreparing,controlsEnabled:controls.enabled,sceneLoadingVisible:sceneLoadingEl.getClientRects().length>0,terrainPerformance:skierController.getTerrainPerformanceDiagnostics(),slopeLabels:{total:slopeAnalysisAngleLabelRecords.length,active:slopeAnalysisActiveAngleLabels.size,spatialCells:slopeAnalysisAngleLabelIndex.cells.size},pisteTitle:{indexedCurves:pisteCenterlineSpatialIndex.curveCount,indexedSegments:pisteCenterlineSpatialIndex.segmentCount,activeName:trackedPisteName,pendingName:pendingPisteName},skierInput:skierController.diagnostics(),renderPipeline:{maxFps:RENDER_FPS_LIMIT,targetFrameMs:RENDER_FRAME_INTERVAL_MS,maxRenderWidth:MAX_RENDER_WIDTH,maxRenderHeight:MAX_RENDER_HEIGHT,postProcessing:!!cameraOptics?.enabled&&!cameraOptics?.composerFailed,quality:cameraOptics?.quality??null,postProcessingPixelRatio:typeof cameraOptics?.qualityPixelRatio==='function'?cameraOptics.qualityPixelRatio():renderer.getPixelRatio(),bloom:!!cameraOptics?.bloomPass?.enabled,volumetricClouds:weatherSystem.cloudVolume.visible,shadows:renderer.shadowMap.enabled,sunCastsShadows:!!sun.castShadow,shadowMapSize:sun.shadow.mapSize.x,shadowHalfSpanMeters:activeShadowHalfSpan,pixelRatio:renderer.getPixelRatio(),drawingBufferSize:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),devicePixelRatio:window.devicePixelRatio||1,skierResolutionProfile:!!skierPerformanceRestore,slopeOverlayVisible:!!state.slopeAnalysisGroup?.visible,activeAngleLabels:slopeAnalysisActiveAngleLabels.size},sceneRenderBreakdown:collectRenderSceneBreakdown(),frameTimingSummary:summarizeFramePerformance(),importedAssets:collectImportedAssetDiagnostics(),multiplayer:multiplayerClient.diagnostics(),skiLifts:skiLiftSystem.diagnostics(),runtimePerformance:{...runtimePerformance}};}
+  diagnostics(){return {mode:state.mode,sceneLayer:state.sceneLayer,terrain:!!state.terrain,baseTerrain:!!state.baseTerrain,optimizerTerrainResolution:state.optimizerTerrainResolutionDiagnostics||null,lastModeSwitchError,treeAreaCount:state.treeAreas.length,treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeSpriteCount:state.forestEdgeSpriteCount,forestEdgeDensity:state.forestEdgeDensity,treeAreaDrawing,skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),skierSpawnDrawing:skierSpawnPlacementStep,root:!!state.root,skierTerrainName:skierController.terrain?.name||null,skierSpawn:skierController.lastSpawnInfo,startError:skierController.lastStartError,start:skierController.lastStartDiagnostics,skierModePreparing,controlsEnabled:controls.enabled,sceneLoadingVisible:sceneLoadingEl.getClientRects().length>0,terrainPerformance:skierController.getTerrainPerformanceDiagnostics(),slopeLabels:{total:slopeAnalysisAngleLabelRecords.length,active:slopeAnalysisActiveAngleLabels.size,spatialCells:slopeAnalysisAngleLabelIndex.cells.size,maxDistanceMeters:state.slopeAnalysisAngleMaxDistanceMeters,culling:'camera-frustum'},skiTrails:skierSnowTrails.getStats(),pisteTitle:{indexedCurves:pisteCenterlineSpatialIndex.curveCount,indexedSegments:pisteCenterlineSpatialIndex.segmentCount,activeName:trackedPisteName,pendingName:pendingPisteName},skierInput:skierController.diagnostics(),renderPipeline:{maxFps:RENDER_FPS_LIMIT,targetFrameMs:RENDER_FRAME_INTERVAL_MS,maxRenderWidth:MAX_RENDER_WIDTH,maxRenderHeight:MAX_RENDER_HEIGHT,postProcessing:!!cameraOptics?.enabled&&!cameraOptics?.composerFailed,quality:cameraOptics?.quality??null,postProcessingPixelRatio:typeof cameraOptics?.qualityPixelRatio==='function'?cameraOptics.qualityPixelRatio():renderer.getPixelRatio(),bloom:!!cameraOptics?.bloomPass?.enabled,volumetricClouds:weatherSystem.cloudVolume.visible,shadows:renderer.shadowMap.enabled,sunCastsShadows:!!sun.castShadow,shadowMapSize:sun.shadow.mapSize.x,shadowHalfSpanMeters:activeShadowHalfSpan,pixelRatio:renderer.getPixelRatio(),drawingBufferSize:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),devicePixelRatio:window.devicePixelRatio||1,skierResolutionProfile:!!skierPerformanceRestore,slopeOverlayVisible:!!state.slopeAnalysisGroup?.visible,activeAngleLabels:slopeAnalysisActiveAngleLabels.size},sceneRenderBreakdown:collectRenderSceneBreakdown(),frameTimingSummary:summarizeFramePerformance(),importedAssets:collectImportedAssetDiagnostics(),multiplayer:multiplayerClient.diagnostics(),skiLifts:skiLiftSystem.diagnostics(),runtimePerformance:{...runtimePerformance}};}
 });
 document.getElementById('sceneLayerOriginal').addEventListener('click',()=>setGlobalSceneLayer('original'));
 const queue1SwitcherButton=document.getElementById('sceneLayerQueue1');
@@ -11246,7 +11270,7 @@ window.__GRADE_OPTIMIZER_WEBGPU_DIAGNOSTICS__=()=>({
     stageOneAsset:(()=>{const asset=getSafetyFenceStageOneAsset();return asset?{id:asset.id||'',name:asset.name||asset.root.name||'',sourceFile:asset.meta?.sourceFile||''}:null;})()
   },
   optics:{available:!!cameraOptics,enabled:!!cameraOptics?.enabled,composerFailed:!!cameraOptics?.composerFailed,quality:cameraOptics?.quality??null,bloom:!!cameraOptics?.bloomPass?.enabled,dof:!!cameraOptics?.bokehPass?.enabled,lens:!!cameraOptics?.lensPass?.enabled},
-  renderer:{pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info?.render?.calls,triangles:renderer.info?.render?.triangles}
+  skiTrails:skierSnowTrails.getStats(),slopeLabels:{total:slopeAnalysisAngleLabelRecords.length,active:slopeAnalysisActiveAngleLabels.size},frameTiming:summarizeFramePerformance(),renderer:{pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info?.render?.calls,triangles:renderer.info?.render?.triangles}
 });
 
 updateSkierSpawnPanel();
