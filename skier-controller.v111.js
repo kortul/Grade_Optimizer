@@ -232,20 +232,21 @@ export class SkierController {
     const AVATAR_SATURATION_MULTIPLIER=1.28;
     const AVATAR_SATURATION_CEILING=0.96;
     const saturateAvatarColor=value=>{
-      const linearColor=new THREE.Color(value);
-      const srgbColor=linearColor.clone().convertLinearToSRGB();
+      // Three.Color stores working-space linear RGB internally. getHSL and
+      // setHSL perform the requested sRGB conversion themselves, so do not
+      // pre/post-convert the color a second time.
+      const color=new THREE.Color(value);
       const hsl={h:0,s:0,l:0};
-      srgbColor.getHSL(hsl,THREE.SRGBColorSpace);
+      color.getHSL(hsl,THREE.SRGBColorSpace);
       if(hsl.s>0.08){
-        srgbColor.setHSL(
+        color.setHSL(
           hsl.h,
           Math.min(AVATAR_SATURATION_CEILING,hsl.s*AVATAR_SATURATION_MULTIPLIER),
           hsl.l,
           THREE.SRGBColorSpace
         );
-        linearColor.copy(srgbColor.convertSRGBToLinear());
       }
-      return linearColor;
+      return color;
     };
     const material = (color,roughness=0.72,metalness=0.02) => {
       const result = new THREE.MeshStandardMaterial({
