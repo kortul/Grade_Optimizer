@@ -10,6 +10,8 @@ const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'u
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const hardRefreshWorker=readFileSync(new URL('../grade-optimizer-hard-refresh-sw.js',import.meta.url),'utf8');
 const webglApp=readFileSync(new URL('../app.v295.js',import.meta.url),'utf8');
+const skierController=readFileSync(new URL('../skier-controller.v112.js',import.meta.url),'utf8');
+const skierRouteAssist=readFileSync(new URL('../skier-route-assist.v1.js',import.meta.url),'utf8');
 
 test('production and preview pages start the native WebGPU app directly',()=>{
   for(const page of [html,productionHtml]){
@@ -129,6 +131,28 @@ test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',
   assert.ok(lifts.includes('linewidth:3'));
   assert.ok(lifts.includes("cableRepresentation='WebGPU Line2NodeMaterial'"));
   assert.ok(!lifts.includes('new THREE.TubeGeometry'));
+});
+
+test('mouse route skiing offers summit and piste selection with a ±20m assisted corridor',()=>{
+  assert.ok(app.includes("from './skier-controller.v112.js?v=112'"));
+  assert.ok(skierController.includes("from './skier-route-assist.v1.js'"));
+  assert.ok(skierController.includes('isMouseRoutePresentationActive()'));
+  assert.ok(skierController.includes("const order=['isometric','first','third']"));
+  assert.ok(skierController.includes('this.setCameraPresentation(order[(index+1)%order.length])'));
+  assert.ok(skierController.includes('corridorHalfWidthMeters:THREE.MathUtils.clamp(Number(corridorHalfWidthMeters)||20,5,50)'));
+  assert.ok(skierController.includes('const mouseRouteControl=this.isMouseRoutePresentationActive()'));
+  assert.ok(skierRouteAssist.includes('export function computeRouteAssistSteering'));
+  assert.ok(skierRouteAssist.includes('export function constrainRouteAssistPosition'));
+  assert.ok(app.includes("const SKIER_ZONE_ANNOUNCEMENTS={"));
+  assert.ok(app.includes("const maximumStartDistanceMeters=48"));
+  assert.ok(app.includes("corridorHalfWidthMeters:20,sampleSpacingMeters:3"));
+  assert.ok(app.includes("skierController.setRouteAssist(routePoints"));
+  for(const id of [
+    'skierRouteAssistPanel','skierRouteAssistToggle','skierRouteAssistDisable',
+    'skierEasyLiftAction','skierRouteAssistSummitButtons','skierRouteAssistRouteButtons'
+  ])assert.ok(productionHtml.includes('id="'+id+'"'),'missing mouse route UI: '+id);
+  for(const summit of ['1','2','3','4'])assert.ok(productionHtml.includes('data-assist-summit="'+summit+'"'));
+  assert.ok(productionHtml.includes('F</kbd> — смена камеры'));
 });
 
 console.log('WebGPU test-copy wiring checks passed.');
