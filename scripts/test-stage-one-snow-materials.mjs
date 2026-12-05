@@ -66,6 +66,33 @@ test('corduroy is applied only to the Slopes material, never to AngledSlopes', (
   assert.equal(angledMaterial.userData.gradeOptimizerSnowSurface, undefined);
 });
 
+test('corduroy ribs follow the local downhill direction instead of global axes',()=>{
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute([
+    0,0,0,
+    100,0,0,
+    0,100,100
+  ],3));
+  geometry.computeVertexNormals();
+  const material=new THREE.MeshStandardMaterial();
+  material.name='Slopes';
+  const mesh=new THREE.Mesh(geometry,material);
+  const root=new THREE.Group();
+  root.add(mesh);
+  applyStageOneSnowCorduroy(THREE,root,{bumpMap:new THREE.Texture(),tileMeters:120});
+
+  const uv=mesh.geometry.getAttribute('uv');
+  assert.ok(uv);
+  // On this plane the fall line points toward -Z; ribs therefore run along -Z
+  // and the repeating groove phase changes across X.
+  assert.ok(Math.abs(uv.getY(1)-100/120)<1e-5,'across-slope UV must follow the X axis');
+  assert.ok(Math.abs(uv.getX(2)+Math.SQRT2*100/120)<1e-5,'downhill UV must follow the projected gravity vector');
+  const frame=mesh.geometry.userData.gradeOptimizerCorduroyFrame;
+  assert.equal(frame.alignment,'local-slope-fall-line');
+  assert.ok(frame.downhillWorld[1]<0&&frame.downhillWorld[2]<0);
+  assert.ok(Math.abs(frame.downhillWorld[0])<1e-5);
+});
+
 test('material name Slopes is accepted without semantic metadata but unrelated materials are ignored', () => {
   const root = new THREE.Group();
   const slopesMaterial = new THREE.MeshStandardMaterial();
@@ -127,4 +154,6 @@ test('WebGPU Stage 1 uses a dedicated visible corduroy albedo and stronger bump,
   assert.ok(app.includes('map:textures.slopesMap'));
   assert.ok(app.includes('bumpScale:0.12'));
   assert.ok(app.includes('snowTextures={map,bump,slopesMap}'));
+  assert.ok(app.includes('colorImage.data[i]+4+ribShade'));
+  assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
 });
