@@ -383,6 +383,7 @@ const CLIENT_REPO_OWNER='kortul',CLIENT_REPO_NAME='Grade_Optimizer';
 // The primary admin workspace opens automatically. ?project= selects another project;
 // ?client= remains supported for previously shared viewer links.
 const WORKSPACE_QUERY=new URLSearchParams(window.location.search);
+const QUEUE1_DEMO_MODE=WORKSPACE_QUERY.get('demo')==='queue1';
 const REQUESTED_PROJECT_ID=WORKSPACE_QUERY.get('project')||WORKSPACE_QUERY.get('client')||'';
 const FORCE_REMOTE_PROJECT=WORKSPACE_QUERY.get('remote')==='1';
 // Diagnostic only: append &shadows=off to isolate shadow-map artifacts on the large source terrain.
@@ -6924,6 +6925,7 @@ bindSlopeAnalysisLayerControls();
 const optimizerToggleButton = document.getElementById('optimizerToggle');
 const overviewModeButton = document.getElementById('overviewMode');
 async function setOptimizerOpen(open) {
+  if(QUEUE1_DEMO_MODE&&open)return false;
   if(open&&state.sceneLayer==='original'){
     showModeSwitchFeedback('Оптимизация склонов доступна только в Очереди 1.');
     return false;
@@ -10482,7 +10484,9 @@ function updateSceneLayerSwitcher(){
     queue1Button.classList.toggle('active',!original);
     queue1Button.setAttribute('aria-pressed',String(!original));
     queue1Button.disabled=false;
-    queue1Button.title='Очередь 1 · текущая конфигурация курорта';
+    queue1Button.title=QUEUE1_DEMO_MODE
+      ?'Очередь 1 · режим демонстрации'
+      :'Очередь 1 · Ctrl+клик — открыть отдельное демо';
   }
   if(queue2Button){
     queue2Button.classList.remove('active');
@@ -10524,6 +10528,7 @@ function syncGlobalSceneLayerVisibility(){
   updateTreeAreaOverlayVisibility();
 }
 async function setGlobalSceneLayer(layer){
+  if(QUEUE1_DEMO_MODE&&layer!=='queue1')return false;
   if(layer==='queue2')return false;
   if(layer!=='original'&&layer!=='queue1')return false;
   if(layer==='original'&&(!state.canonicalTerrainLoaded||!state.baseTerrain)){
@@ -10715,6 +10720,7 @@ function resolveSkierTerrainForDroneSpawn(position){
   return preferred;
 }
 async function setSceneMode(mode){
+  if(QUEUE1_DEMO_MODE&&mode!=='overview')return;
   if(state.sceneLayer==='original'&&mode!=='overview'){
     const message='Режимы лыжника и дрона доступны только в Очереди 1.';
     showModeSwitchFeedback(message);
@@ -11069,7 +11075,20 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
   diagnostics(){return {mode:state.mode,sceneLayer:state.sceneLayer,terrain:!!state.terrain,baseTerrain:!!state.baseTerrain,optimizerTerrainResolution:state.optimizerTerrainResolutionDiagnostics||null,lastModeSwitchError,treeAreaCount:state.treeAreas.length,treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeSpriteCount:state.forestEdgeSpriteCount,forestEdgeDensity:state.forestEdgeDensity,treeAreaDrawing,skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),skierSpawnDrawing:skierSpawnPlacementStep,root:!!state.root,skierTerrainName:skierController.terrain?.name||null,skierSpawn:skierController.lastSpawnInfo,startError:skierController.lastStartError,start:skierController.lastStartDiagnostics,skierModePreparing,controlsEnabled:controls.enabled,sceneLoadingVisible:sceneLoadingEl.getClientRects().length>0,terrainPerformance:skierController.getTerrainPerformanceDiagnostics(),slopeLabels:{total:slopeAnalysisAngleLabelRecords.length,active:slopeAnalysisActiveAngleLabels.size,spatialCells:slopeAnalysisAngleLabelIndex.cells.size},pisteTitle:{indexedCurves:pisteCenterlineSpatialIndex.curveCount,indexedSegments:pisteCenterlineSpatialIndex.segmentCount,activeName:trackedPisteName,pendingName:pendingPisteName},skierInput:skierController.diagnostics(),renderPipeline:{maxFps:RENDER_FPS_LIMIT,targetFrameMs:RENDER_FRAME_INTERVAL_MS,maxRenderWidth:MAX_RENDER_WIDTH,maxRenderHeight:MAX_RENDER_HEIGHT,postProcessing:!!cameraOptics?.enabled&&!cameraOptics?.composerFailed,quality:cameraOptics?.quality??null,postProcessingPixelRatio:typeof cameraOptics?.qualityPixelRatio==='function'?cameraOptics.qualityPixelRatio():renderer.getPixelRatio(),bloom:!!cameraOptics?.bloomPass?.enabled,volumetricClouds:weatherSystem.cloudVolume.visible,shadows:renderer.shadowMap.enabled,sunCastsShadows:!!sun.castShadow,shadowMapSize:sun.shadow.mapSize.x,shadowHalfSpanMeters:activeShadowHalfSpan,pixelRatio:renderer.getPixelRatio(),drawingBufferSize:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),devicePixelRatio:window.devicePixelRatio||1,skierResolutionProfile:!!skierPerformanceRestore,slopeOverlayVisible:!!state.slopeAnalysisGroup?.visible,activeAngleLabels:slopeAnalysisActiveAngleLabels.size},sceneRenderBreakdown:collectRenderSceneBreakdown(),frameTimingSummary:summarizeFramePerformance(),importedAssets:collectImportedAssetDiagnostics(),multiplayer:multiplayerClient.diagnostics(),skiLifts:skiLiftSystem.diagnostics(),runtimePerformance:{...runtimePerformance}};}
 });
 document.getElementById('sceneLayerOriginal').addEventListener('click',()=>setGlobalSceneLayer('original'));
-document.getElementById('sceneLayerQueue1').addEventListener('click',()=>setGlobalSceneLayer('queue1'));
+const queue1SwitcherButton=document.getElementById('sceneLayerQueue1');
+queue1SwitcherButton.addEventListener('click',event=>{
+  if(event.ctrlKey&&!QUEUE1_DEMO_MODE){
+    event.preventDefault();
+    const demoUrl=new URL('./demo-queue1.html',window.location.href);
+    ['project','client','remote','shadows'].forEach(key=>{
+      const value=WORKSPACE_QUERY.get(key);
+      if(value)demoUrl.searchParams.set(key,value);
+    });
+    window.open(demoUrl.href,'_blank','noopener,noreferrer');
+    return;
+  }
+  setGlobalSceneLayer('queue1');
+});
 updateSceneLayerSwitcher();
 
 overviewModeButton.addEventListener('click',()=>{

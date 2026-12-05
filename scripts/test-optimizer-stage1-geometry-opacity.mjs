@@ -21,7 +21,7 @@ assert.match(html, /Геометрия Очередь 1/, 'Stage 1 legend row mu
 for (const id of ['pLightOn', 'pLight', 'pSunRot', 'pShadow']) {
   assert.doesNotMatch(html, new RegExp('id="' + id + '"'), id + ' control must be removed from the optimizer legend');
 }
-assert.match(html, /app\.webgpu\.v6\.js\?v=16/, 'index must load the active cache-busted WebGPU module');
+assert.match(html, /app\.webgpu\.v6\.js\?v=17/, 'index must load the active cache-busted WebGPU module');
 assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/, 'production must not load a WebGL renderer');
 
 console.log('Stage 1 optimizer geometry opacity passed.');

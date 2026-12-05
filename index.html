@@ -1162,6 +1162,13 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 #webgpuPreviewStatus[data-state="error"]{border-color:rgba(255,132,120,.5);background:rgba(45,18,18,.94);color:#ffb1a8}
 #webgpuPreviewError{display:none;position:fixed;z-index:101;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 28px));padding:18px;border:1px solid rgba(255,132,120,.45);border-radius:12px;background:rgba(29,20,24,.97);color:#ffe0dc;white-space:pre-wrap;font:12px/1.55 ui-monospace,monospace;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 </style>
+<script id="queue1-demo-bootstrap">
+(()=> {
+  if(new URLSearchParams(window.location.search).get('demo')==='queue1'){
+    document.documentElement.classList.add('queue1-demo');
+  }
+})();
+</script>
 </head>
 <body>
 <div id="app"><div id="panel">
@@ -1402,6 +1409,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
           <path d="M7.2 10.5h.01"/>
         </svg>
       </button>
+      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 17">v17</span>
       <button class="secondary fps-display-toggle" id="showFpsToggle" type="button" title="Показать FPS" aria-label="Показать FPS" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4.2 18a9.5 9.5 0 1 1 15.6 0"/>
@@ -2171,12 +2179,12 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
   }
 }</script>
-<script type="module" src="./app.webgpu.v6.js?v=16"></script>
+<script type="module" src="./app.webgpu.v6.js?v=17"></script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl='./app.webgpu.v6.js?v=16';
+  const moduleUrl='./app.webgpu.v6.js?v=17';
   function showError(message){
     if(status){status.textContent='WEBGPU ERROR';status.dataset.state='error';}
     if(errorBox){errorBox.style.display='block';errorBox.textContent=String(message||'Unknown WebGPU error')+'\nWebGPU-only mode: WebGL fallback is disabled. Check browser support, secure context and GPU drivers.';}
@@ -2913,5 +2921,57 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 #app.mobile-mode.skier-mode #sceneLayerSwitcher,
 #app.mobile-mode.drone-mode #sceneLayerSwitcher{display:none!important}
 
+</style>
+
+<style id="queue1-demo-presentation-styles">
+.app-version-tag{
+ display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+ min-height:24px;padding:0 8px;border:1px solid rgba(126,190,157,.28);
+ border-radius:6px;background:rgba(64,126,91,.12);color:#9ed7b4;
+ font:700 10px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
+ letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+html.queue1-demo,html.queue1-demo body{
+ width:100%;height:100%;min-width:0;min-height:0;margin:0;overflow:hidden;
+}
+html.queue1-demo #app{
+ display:block!important;position:fixed!important;inset:0!important;
+ width:100vw!important;height:100dvh!important;min-width:0!important;min-height:0!important;
+ overflow:hidden!important;
+}
+html.queue1-demo #panel,
+html.queue1-demo #sceneBar,
+html.queue1-demo #sceneLayerSwitcher,
+html.queue1-demo #sceneEditorPanel,
+html.queue1-demo #sceneHierarchyPanel,
+html.queue1-demo #slopeLayersPanel,
+html.queue1-demo #weatherPanel,
+html.queue1-demo #materialLibraryWindow,
+html.queue1-demo #fpsHud,
+html.queue1-demo #modeSwitchFeedback,
+html.queue1-demo #skiWindFx,
+html.queue1-demo #legend,
+html.queue1-demo #homeBtn,
+html.queue1-demo #measureBtn,
+html.queue1-demo #screenshotBtn,
+html.queue1-demo #screenshotStatus,
+html.queue1-demo #skierHud,
+html.queue1-demo #droneHud,
+html.queue1-demo #mobileControls,
+html.queue1-demo #mobileModeHint,
+html.queue1-demo #mobileSpeedBox,
+html.queue1-demo #loading,
+html.queue1-demo #webgpuPreviewStatus{
+ display:none!important;
+}
+html.queue1-demo #view{
+ position:fixed!important;inset:0!important;
+ width:100vw!important;height:100dvh!important;min-width:0!important;min-height:0!important;
+ flex:none!important;overflow:hidden!important;
+}
+html.queue1-demo #view>canvas{
+ display:block;width:100%!important;height:100%!important;
+}
+html.queue1-demo #webgpuPreviewError{z-index:1000}
 </style>
 </body></html>
