@@ -368,7 +368,7 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       });
       assert.equal(houseGeometryDiagnostic.correctionPercentile,0.90,
         record.data.name+' '+side+' House must use percentile grounding, not a median-only snap');
-      assert.equal(houseGeometryDiagnostic.placementSource,'station-fbx-template-relative',
+      assert.equal(houseGeometryDiagnostic.placementSource,'maya-house-relative-to-station-root',
         record.data.name+' '+side+' House must use its station-template transform, not an absolute cross-frame matrix');
       assert.ok(Math.abs(houseGeometryDiagnostic.appliedCorrectionMeters)<4,
         record.data.name+' '+side+' House grounding must not conceal a large placement error; correction='+
