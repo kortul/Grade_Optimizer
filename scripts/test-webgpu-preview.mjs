@@ -134,7 +134,7 @@ test('WebGPU uses the r187 anisotropy API for snow, trees, fences and editor tex
   assert.ok(app.includes('function getRendererMaxAnisotropy()'));
   assert.ok(app.includes("typeof renderer.getMaxAnisotropy==='function'"));
   assert.ok(!app.includes('renderer.capabilities.getMaxAnisotropy()'));
-  assert.equal((app.match(/getRendererMaxAnisotropy\(\)/g)||[]).length,7);
+  assert.equal((app.match(/getRendererMaxAnisotropy\(\)/g)||[]).length,8);
 });
 
 test('All parsed FBX/GLTF and URL-loaded GLTF materials receive WebGPU compatibility conversion',()=>{
@@ -191,7 +191,7 @@ test('Safety fences find Stage 1 by stable asset id and retry after client asset
 });
 
 test('WebGPU v6 grounds station entrances and House bottom geometry independently',()=>{
-  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=2'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=3'"));
   assert.ok(lifts.includes('function buildTerrainHeightSampler('));
   assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support,templates.station)'));
   assert.ok(lifts.includes('supportSamples,stationSamples,entranceSamples,houseSamples'));
@@ -229,13 +229,15 @@ test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
 });
 
 test('WebGPU skiing renders procedural corduroy and dynamic UV-free ski grooves',()=>{
-  assert.ok(app.includes("from './ski-snow-trails.v1.js'"));
+  assert.ok(app.includes("from './ski-snow-trails.v1.js?v=2'"));
   assert.ok(app.includes('new SkiSnowTrailSystem(scene'));
   assert.ok(app.includes('skierSnowTrails.update(skierController'));
   assert.ok(app.includes('skierSnowTrails.setVisible'));
-  assert.ok(app.includes("from './stage-one-snow-materials.v1.js'"));
+  assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=2'"));
   assert.ok(app.includes("bump.name='GO_Stage1_Slopes_Corduroy_Bump'"));
+  assert.ok(app.includes('map:textures.slopesMap'));
   assert.ok(app.includes('bumpMap:textures.bump'));
+  assert.ok(app.includes('slopesMap.repeat.set(24,24)'));
   assert.ok(app.includes('applySnowCorduroyToStageOneAsset(root)'));
   assert.ok(app.includes('bump.repeat.set(24,24)'));
   assert.ok(app.includes("gradeOptimizerTerrainTexture:'low-frequency-snow-albedo-only'"));
