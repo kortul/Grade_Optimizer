@@ -78,6 +78,12 @@ function median(values){
   const middle=Math.floor(sorted.length/2);
   return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])*0.5;
 }
+function clearanceRange(values){
+  if(!values.length)return {min:null,p10:null,p90:null,max:null,spread:null};
+  const sorted=values.slice().sort((a,b)=>a-b);
+  const at=p=>sorted[Math.max(0,Math.min(sorted.length-1,Math.round((sorted.length-1)*p)))];
+  return {min:sorted[0],p10:at(0.10),p90:at(0.90),max:sorted[sorted.length-1],spread:sorted[sorted.length-1]-sorted[0]};
+}
 function stationBodyBottomClearance(terrainSampler,stationRoot){
   stationRoot.updateWorldMatrix(true,true);
   const vertices=[];
@@ -114,7 +120,7 @@ function stationBodyBottomClearance(terrainSampler,stationRoot){
     if(Number.isFinite(groundY))clearances.push(vertex.y-groundY);
   }
   return {
-    median:median(clearances),count:clearances.length,
+    median:median(clearances),...clearanceRange(clearances),count:clearances.length,
     candidateVertexCount:bottomVertices.length,
     minWorldY:minY,clearances
   };
@@ -145,7 +151,7 @@ function houseBottomClearance(terrain,houseRoot){
     const ground=terrainHit(terrain,vertex.x,vertex.z,bounds);
     if(ground)clearances.push(vertex.y-ground.point.y);
   }
-  return {median:median(clearances),count:clearances.length,min:minY,clearances};
+  return {median:median(clearances),...clearanceRange(clearances),count:clearances.length,min:minY,clearances};
 }
 
 test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain without false 20 m snaps',()=>{
@@ -204,6 +210,9 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       console.info('[Grade Optimizer WebGPU] Station body grounding diagnostic:',{
         route:record.data.name||record.data.id,side,
         medianClearanceMeters:stationBody.median,
+        minClearanceMeters:stationBody.min,maxClearanceMeters:stationBody.max,
+        p10ClearanceMeters:stationBody.p10,p90ClearanceMeters:stationBody.p90,
+        spreadClearanceMeters:stationBody.spread,
         bottomSampleCount:stationBody.count,
         minimumWorldYMeters:stationBody.minWorldY
       });
@@ -237,6 +246,9 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         console.info('[Grade Optimizer WebGPU] House bottom grounding diagnostic:',{
           route:record.data.name||record.data.id,side,
           medianClearanceMeters:bottom.median,
+          minClearanceMeters:bottom.min,maxClearanceMeters:bottom.max,
+          p10ClearanceMeters:bottom.p10,p90ClearanceMeters:bottom.p90,
+          spreadClearanceMeters:bottom.spread,
           bottomSampleCount:bottom.count,
           minimumWorldYMeters:bottom.min
         });
