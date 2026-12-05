@@ -250,7 +250,19 @@ test('Queue 1 demo is a separate Overview-only entry that reuses the live produc
   assert.ok(app.includes("new URL('./demo-queue1.html',window.location.href)"));
   assert.ok(app.includes("window.open(demoUrl.href,'_blank','noopener,noreferrer')"));
   assert.ok(productionHtml.includes('id="appVersionTag"'));
-  assert.ok(productionHtml.includes('aria-label="Версия проекта 21">v21</span>'));
+  assert.ok(productionHtml.includes('aria-label="Версия проекта 22">v22</span>'));
+});
+
+test('toolbar hard refresh button performs a cache-busted app reload beside the flag basket',()=>{
+  assert.ok(productionHtml.includes('id="clearMyFlags"'));
+  assert.ok(productionHtml.includes('id="hardRefreshAppButton"'));
+  assert.ok(productionHtml.indexOf('id="hardRefreshAppButton"')>productionHtml.indexOf('id="clearMyFlags"'));
+  assert.ok(productionHtml.includes('Обновить приложение без кэша'));
+  assert.ok(productionHtml.includes("__go_force_refresh"));
+  assert.ok(productionHtml.includes("cache:'reload'"));
+  assert.ok(productionHtml.includes("XMLHttpRequest.prototype.open"));
+  assert.ok(productionHtml.includes("import(appUrl.href)"));
+  assert.ok(productionHtml.includes("app.webgpu.v6.js?v=22"));
 });
 
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
