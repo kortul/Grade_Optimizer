@@ -188,44 +188,31 @@ export class WeatherSystem {
     this.dayCloudColor = new THREE.Color(0xf2f5f7);
     this.mutedCloudColor = new THREE.Color(0xc4d0d9);
 
-    // The WebGPU preview uses a native TSL sky gradient rather than a
-    // CanvasTexture on MeshBasicMaterial. This avoids a white fallback when
-    // the backend translates the legacy material/map combination.
-    this.skyColorUniforms = {
-      top: uniform(new THREE.Color(0x4b83b8)),
-      horizon: uniform(new THREE.Color(0xd6e5ef)),
-      bottom: uniform(new THREE.Color(0x94a9b8))
-    };
+    // Use a texture-backed sky dome for reliable output across WebGPU drivers.
+    // The previous TSL sky NodeMaterial could leave only the near-black clear
+    // colour visible in the production renderer on some GPUs.
+    this.skyCanvas = document.createElement('canvas');
+    this.skyCanvas.width = 2048;
+    this.skyCanvas.height = 1024;
+    this.skyContext = this.skyCanvas.getContext('2d', { alpha: false });
+    this.skyTexture = new THREE.CanvasTexture(this.skyCanvas);
+    this.skyTexture.colorSpace = THREE.SRGBColorSpace;
+    this.skyTexture.mapping = THREE.UVMapping;
+    this.skyTexture.minFilter = THREE.LinearFilter;
+    this.skyTexture.magFilter = THREE.LinearFilter;
 
-    // Render the atmospheric gradient as a true world-oriented sky shell.
-    // The dome follows camera translation only, never camera rotation.
     this.previousSceneBackground = this.scene.background;
     this.skyBackgroundColor = new THREE.Color(0x01030a);
     this.scene.background = this.skyBackgroundColor;
     this.skyDomeGeometry = new THREE.SphereGeometry(16000, 48, 32);
-    this.skyDomeMaterial = new THREE.MeshBasicNodeMaterial({
+    this.skyDomeMaterial = new THREE.MeshBasicMaterial({
+      map: this.skyTexture,
       side: THREE.BackSide,
       depthWrite: false,
       depthTest: false,
       fog: false,
       toneMapped: false
     });
-    const skyHeight = normalize(positionLocal).y;
-    const skyUpper = mix(
-      this.skyColorUniforms.horizon,
-      this.skyColorUniforms.top,
-      smoothstep(float(0.0), float(0.78), skyHeight)
-    );
-    const skyLower = mix(
-      this.skyColorUniforms.bottom,
-      this.skyColorUniforms.horizon,
-      smoothstep(float(-0.78), float(0.0), skyHeight)
-    );
-    this.skyDomeMaterial.colorNode = mix(
-      skyLower,
-      skyUpper,
-      smoothstep(float(-0.025), float(0.025), skyHeight)
-    );
     this.skyDome = new THREE.Mesh(this.skyDomeGeometry, this.skyDomeMaterial);
     this.skyDome.name = 'GO_WorldSkyDome';
     this.skyDome.frustumCulled = false;
@@ -764,17 +751,86 @@ export class WeatherSystem {
   }
 
   drawSky({top,horizon,bottom,sunColor,sunStrength=1,sunPower=1,sunDirection,sunVisible=true,twilight=0,atmosphereStrength=1}) {
-    this.skyColorUniforms.top.value.copy(top);
-    this.skyColorUniforms.horizon.value.copy(horizon);
-    this.skyColorUniforms.bottom.value.copy(bottom);
+    const ctx=this.skyContext;if(!ctx)return;
+    // Keep a useful daylight/twilight fallback if the dome itself fails to draw.
+    this.skyBackgroundColor.copy(horizon);
+    const atmosphere=this.THREE.MathUtils.clamp(Number(atmosphereStrength),0,1);
+    const last=this.lastSkyColors;
     const sunAzimuth=sunDirection?Math.atan2(sunDirection.z,sunDirection.x):0;
-    this.lastSkyColors={
-      top:top.clone(),
-      horizon:horizon.clone(),
-      bottom:bottom.clone(),
-      twilight,
-      sunAzimuth
-    };
+    const azimuthDelta=last&&Number.isFinite(last.sunAzimuth)
+      ?Math.abs(Math.atan2(Math.sin(sunAzimuth-last.sunAzimuth),Math.cos(sunAzimuth-last.sunAzimuth)))
+      :Math.PI;
+    const colorDelta=!last||Math.max(
+      Math.abs(top.r-last.top.r),Math.abs(top.g-last.top.g),Math.abs(top.b-last.top.b),
+      Math.abs(horizon.r-last.horizon.r),Math.abs(horizon.g-last.horizon.g),Math.abs(horizon.b-last.horizon.b),
+      Math.abs(bottom.r-last.bottom.r),Math.abs(bottom.g-last.bottom.g),Math.abs(bottom.b-last.bottom.b)
+    )>0.0012;
+    const skyColorChanged=colorDelta||Math.abs((last?.twilight??-1)-twilight)>0.006||azimuthDelta>0.045;
+    if(skyColorChanged){
+      const zenith=top.clone().multiplyScalar(0.76);
+      const upperMid=top.clone().lerp(horizon,0.27);
+      const upperGlow=top.clone().lerp(horizon,0.48);
+      const middle=top.clone().lerp(horizon,0.64);
+      const rose=horizon.clone().lerp(new this.THREE.Color(0xd97891),twilight*0.62);
+      const coral=horizon.clone().lerp(new this.THREE.Color(0xff875f),twilight*0.88);
+      const warmHaze=new this.THREE.Color(0xffc18b);
+      const horizonBand=horizon.clone().lerp(warmHaze,twilight*0.34);
+      const lower=horizon.clone().lerp(bottom,0.46);
+      const deepLower=bottom.clone().multiplyScalar(0.92);
+      const gradient=ctx.createLinearGradient(0,0,0,this.skyCanvas.height);
+      gradient.addColorStop(0.00,this.colorCss(zenith));
+      gradient.addColorStop(0.13,this.colorCss(top));
+      gradient.addColorStop(0.28,this.colorCss(upperMid));
+      gradient.addColorStop(0.375,this.colorCss(upperGlow));
+      gradient.addColorStop(0.425,this.colorCss(middle));
+      gradient.addColorStop(0.465,this.colorCss(rose));
+      gradient.addColorStop(0.505,this.colorCss(coral));
+      gradient.addColorStop(0.545,this.colorCss(horizonBand));
+      gradient.addColorStop(0.605,this.colorCss(horizon));
+      gradient.addColorStop(0.76,this.colorCss(lower));
+      gradient.addColorStop(1.00,this.colorCss(deepLower));
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,this.skyCanvas.width,this.skyCanvas.height);
+
+      // A soft, low-contrast veil gives the mountain horizon atmospheric depth.
+      const hazeAlpha=(0.025+sunStrength*0.025+twilight*0.075)*atmosphere;
+      const haze=ctx.createLinearGradient(0,this.skyCanvas.height*0.39,0,this.skyCanvas.height*0.64);
+      haze.addColorStop(0,'rgba(255,255,255,0)');
+      haze.addColorStop(0.46,'rgba(255,230,216,'+hazeAlpha+')');
+      haze.addColorStop(0.72,'rgba(226,237,246,'+(hazeAlpha*0.42)+')');
+      haze.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle=haze;ctx.fillRect(0,this.skyCanvas.height*0.38,this.skyCanvas.width,this.skyCanvas.height*0.28);
+
+      // Equirectangular X follows solar azimuth; repeat the glow at both seams.
+      if(sunDirection){
+        const sunU=((sunAzimuth/(Math.PI*2))+0.5+1)%1;
+        const sunX=sunU*this.skyCanvas.width;
+        const horizonY=this.skyCanvas.height*0.505;
+        const radius=this.skyCanvas.height*0.34;
+        const lowSun=1-this.THREE.MathUtils.smoothstep(sunDirection.y,0.08,0.58);
+        const scatter=this.THREE.MathUtils.clamp(lowSun*(0.045+twilight*0.24)+twilight*0.035,0,0.19)*atmosphere;
+        if(scatter>0.001){
+          ctx.save();
+          ctx.globalCompositeOperation='screen';
+          for(const wrap of [-this.skyCanvas.width,0,this.skyCanvas.width]){
+            const centerX=sunX+wrap;
+            ctx.save();
+            ctx.translate(centerX,horizonY);
+            ctx.scale(1.75,0.62);
+            const glow=ctx.createRadialGradient(0,0,0,0,0,radius);
+            glow.addColorStop(0,'rgba(255,246,225,'+scatter+')');
+            glow.addColorStop(0.16,'rgba(255,209,178,'+(scatter*0.66)+')');
+            glow.addColorStop(0.48,'rgba(255,178,150,'+(scatter*0.24)+')');
+            glow.addColorStop(1,'rgba(255,170,145,0)');
+            ctx.fillStyle=glow;
+            ctx.fillRect(-radius,-radius,radius*2,radius*2);
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+      }
+      this.skyTexture.needsUpdate=true;
+      this.lastSkyColors={top:top.clone(),horizon:horizon.clone(),bottom:bottom.clone(),twilight,sunAzimuth};
+    }
 
     this.sunMaterial.color.copy(sunColor);
     const sunDiscStrength=Math.max(sunStrength,twilight*0.72);
@@ -1063,6 +1119,7 @@ export class WeatherSystem {
     if(this.scene.background===this.skyBackgroundColor)this.scene.background=this.previousSceneBackground??null;
     this.skyDomeGeometry.dispose();
     this.skyDomeMaterial.dispose();
+    this.skyTexture.dispose();
     this.sunMaterial.dispose();this.sunTexture.dispose();
     this.cloudMaterials.forEach(material=>{
       if(material.map&&material.map!==this.cloudFallbackTexture)material.map.dispose();
