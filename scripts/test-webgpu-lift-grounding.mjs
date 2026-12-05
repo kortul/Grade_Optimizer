@@ -132,7 +132,7 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
   ]});
   assert.equal(system.routeRecords.length,manifest.routes.length);
   const supportBase=manifest.templates.support.anchors.base.localPositionMeters||[0,0,0];
-  let stationCount=0,supportCount=0;
+  let stationCount=0,supportCount=0,stationLeadCount=0;
   for(const record of system.routeRecords){
     assert.ok(Number.isFinite(record.verticalDatumCorrectionMeters),record.data.name+' must report a finite legacy route correction');
     assert.ok(record.groundingDiagnostics.supportSamples.length>=3,record.data.name);
@@ -208,7 +208,37 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         record.data.name+' regular support #'+(i+1)+' Base must sit 5 cm above the visible piste / terrain; delta='+(base.y-ground.point.y));
       supportCount++;
     }
+
+    const stationLeadItems=record.data.supports.stationLead||[];
+    const stationLeadCorrections=record.supportVerticalCorrections.stationLead||[];
+    assert.equal(stationLeadCorrections.length,stationLeadItems.length,record.data.name);
+    assert.ok(stationLeadCorrections.every(value=>Math.abs(value)<1e-6),
+      record.data.name+' station-lead supports must preserve their authored Maya vertical positions');
+    const stationLeadDetails=details.filter(detail=>detail.kind==='stationLead');
+    assert.equal(stationLeadDetails.length,stationLeadItems.length,record.data.name);
+    for(let i=0;i<stationLeadItems.length;i++){
+      const detail=stationLeadDetails[i];
+      const base=new THREE.Vector3(...detail.baseAnchorWorldMeters);
+      const ground=terrainHit(terrain,base.x,base.z);
+      assert.ok(ground,record.data.name+' station-lead support #'+(i+1)+' must hit the visible piste / terrain composite');
+      const burialDepth=ground.point.y-base.y;
+      assert.ok(burialDepth>5&&burialDepth<20,
+        record.data.name+' station-lead support #'+(i+1)+' must remain intentionally buried to the station entrance datum; burial='+burialDepth);
+      const diagnostic=record.groundingDiagnostics.supportSamples.find(
+        item=>item.kind==='stationLead'&&item.index===i
+      );
+      assert.ok(diagnostic?.valid,record.data.name+' station-lead support #'+(i+1)+' must have a valid terrain diagnostic');
+      assert.equal(diagnostic.reason,'maya-authored-height-preserved',
+        record.data.name+' station-lead support #'+(i+1)+' must not be lifted onto the terrain surface');
+      assert.ok(diagnostic.requestedCorrectionMeters>5,
+        record.data.name+' station-lead support #'+(i+1)+' should retain its authored buried offset');
+      assert.equal(diagnostic.appliedCorrectionMeters,0,
+        record.data.name+' station-lead support #'+(i+1)+' must receive no vertical snap');
+      stationLeadCount++;
+    }
   }
   assert.equal(stationCount,manifest.routes.length*2);
   assert.ok(supportCount>=20);
+  assert.equal(stationLeadCount,manifest.routes.length*2,
+    'all eight station-lead supports must retain the Maya-buried station-entrance height');
 });
