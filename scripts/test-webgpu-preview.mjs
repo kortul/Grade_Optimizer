@@ -250,7 +250,7 @@ test('Queue 1 demo is a separate Overview-only entry that reuses the live produc
   assert.ok(app.includes("new URL('./demo-queue1.html',window.location.href)"));
   assert.ok(app.includes("window.open(demoUrl.href,'_blank','noopener,noreferrer')"));
   assert.ok(productionHtml.includes('id="appVersionTag"'));
-  assert.ok(productionHtml.includes('aria-label="Версия проекта 16">v16</span>'));
+  assert.ok(productionHtml.includes('aria-label="Версия проекта 17">v17</span>'));
 });
 
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
