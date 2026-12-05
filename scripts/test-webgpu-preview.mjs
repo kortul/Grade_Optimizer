@@ -35,6 +35,10 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
+  assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
+  assert.ok(app.includes('const RENDERER_SUN_REFERENCE_LUX=100000'));
+  assert.ok(app.includes('hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale'));
+  assert.ok(!app.includes('/RESORT_SOLAR.sunIlluminanceLux'));
   assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=2'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
