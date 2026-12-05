@@ -10,7 +10,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { SkierController } from './skier-controller.v110.js?v=110';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v1.js';
 import { DroneController } from './drone-controller.v79.js?v=79';
-import { WeatherSystem } from './weather-system.webgpu.v3.js';
+import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind } from './stage-one-materials.v1.js';
 import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js';
@@ -1411,10 +1411,10 @@ function updateDaylight(hours = state.dayTime) {
  const sunColor=new THREE.Color().setRGB(...kelvinToLinearRgb(RESORT_SOLAR.sunTemperatureKelvin));
  const weatherLighting=weatherSystem.getLighting();
  const effectiveSunEnabled=optimizerPresentation?true:sunEnabled;
- // Keep the physical sky visible in the optimizer too. Hiding volumetrics is a
- // separate presentation choice; multiplying the sky by 0.025 made it nearly black.
- const optimizerSkyDarkening=1;
- const effectiveSkyTwilight=twilight;
+ // Keep the 2.5% dimmed sky only in slope optimization. Overview / Skier / Drone
+ // must retain the full geographic sky and natural twilight colours.
+ const optimizerSkyDarkening=optimizerPresentation?0.025:1;
+ const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight;
  weatherSystem.drawSky({
   top:top.clone().multiplyScalar(optimizerSkyDarkening),
   horizon:horizon.clone().multiplyScalar(optimizerSkyDarkening),
@@ -1422,7 +1422,7 @@ function updateDaylight(hours = state.dayTime) {
   sunColor,sunDirection:sunDir,sunStrength:daylight,
   sunPower:effectiveSunEnabled?1:0,
   sunVisible:effectiveSunEnabled&&sunHorizonFade>0.001,
-  twilight:effectiveSkyTwilight,atmosphereStrength:1
+  twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1
  });
  sun.color.copy(sunColor);
  sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
@@ -1439,7 +1439,7 @@ function updateDaylight(hours = state.dayTime) {
  hemisphere.groundColor.copy(daylightColors.nightGround).lerp(daylightColors.dayGround,daylight);
  // Scale daylight fill alongside the photometric sun; keep moonlit night sub-lux.
  hemisphere.intensity=(0.4+daylight*12000)*weatherLighting.ambient*ambientFillScale;
- scene.fog.color.copy(horizon);
+ scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon);
 }
 function formatClock(hours) {
   const total = Math.round(hours*60);

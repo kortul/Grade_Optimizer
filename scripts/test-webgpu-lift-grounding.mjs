@@ -78,9 +78,18 @@ function median(values){
   const middle=Math.floor(sorted.length/2);
   return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])*0.5;
 }
+function clearanceRange(values){
+  if(!values.length)return {minClearance:null,p10Clearance:null,p90Clearance:null,maxClearance:null,clearanceSpread:null};
+  const sorted=values.slice().sort((a,b)=>a-b);
+  const at=p=>sorted[Math.max(0,Math.min(sorted.length-1,Math.round((sorted.length-1)*p)))];
+  return {
+    minClearance:sorted[0],p10Clearance:at(0.10),p90Clearance:at(0.90),
+    maxClearance:sorted[sorted.length-1],clearanceSpread:sorted[sorted.length-1]-sorted[0]
+  };
+}
 function stationBodyBottomClearance(terrainSampler,stationRoot){
   stationRoot.updateWorldMatrix(true,true);
-  const vertices=[];
+  const vertices=[],meshDiagnostics=[];
   const point=new THREE.Vector3();
   let minY=Infinity;
   const maxVertices=8192;
@@ -98,11 +107,34 @@ function stationBodyBottomClearance(terrainSampler,stationRoot){
     node.updateWorldMatrix(true,false);
     const position=node.geometry.attributes.position;
     const stride=Math.max(1,Math.ceil(position.count/Math.max(1,maxVertices-vertices.length)));
+    const meshVertices=[];
+    let meshMinY=Infinity,meshMaxY=-Infinity;
     for(let i=0;i<position.count&&vertices.length<maxVertices;i+=stride){
       point.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld);
       if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!Number.isFinite(point.z))continue;
-      vertices.push({x:point.x,y:point.y,z:point.z});
+      const vertex={x:point.x,y:point.y,z:point.z};
+      vertices.push(vertex);meshVertices.push(vertex);
       minY=Math.min(minY,point.y);
+      meshMinY=Math.min(meshMinY,point.y);
+      meshMaxY=Math.max(meshMaxY,point.y);
+    }
+    if(!meshVertices.length)return;
+    const bottomBand=meshVertices.filter(vertex=>vertex.y<=meshMinY+0.25);
+    const bottomClearances=[];
+    for(const vertex of bottomBand){
+      const groundY=terrainSampler?.sample(vertex.x,vertex.z);
+      if(Number.isFinite(groundY))bottomClearances.push(vertex.y-groundY);
+    }
+    if(bottomClearances.length){
+      const size=new THREE.Box3().setFromObject(node).getSize(new THREE.Vector3());
+      meshDiagnostics.push({
+        name:node.name||'(unnamed mesh)',
+        sizeXMeters:size.x,sizeYMeters:size.y,sizeZMeters:size.z,
+        minWorldYMeters:meshMinY,maxWorldYMeters:meshMaxY,
+        ...clearanceRange(bottomClearances),
+        medianClearanceMeters:median(bottomClearances),
+        bottomSampleCount:bottomClearances.length
+      });
     }
   });
   const bottomVertices=vertices.filter(vertex=>vertex.y<=minY+0.75);
@@ -114,15 +146,17 @@ function stationBodyBottomClearance(terrainSampler,stationRoot){
     if(Number.isFinite(groundY))clearances.push(vertex.y-groundY);
   }
   return {
-    median:median(clearances),count:clearances.length,
+    median:median(clearances),...clearanceRange(clearances),count:clearances.length,
     candidateVertexCount:bottomVertices.length,
-    minWorldY:minY,clearances
+    minWorldY:minY,clearances,meshDiagnostics
   };
 }
 
 function houseBottomClearance(terrain,houseRoot){
   houseRoot.updateWorldMatrix(true,true);
   const vertices=[];
+  const meshDiagnostics=[];
+  const bounds=new THREE.Box3().setFromObject(terrain);
   const point=new THREE.Vector3();
   let minY=Infinity;
   const maxVertices=4096;
@@ -130,22 +164,48 @@ function houseBottomClearance(terrain,houseRoot){
     if(!node.isMesh||!node.geometry?.attributes?.position||vertices.length>=maxVertices)return;
     node.updateWorldMatrix(true,false);
     const position=node.geometry.attributes.position;
-    const stride=Math.max(1,Math.ceil(position.count/Math.max(1,maxVertices-vertices.length)));
+    const remaining=Math.max(1,maxVertices-vertices.length);
+    const stride=Math.max(1,Math.ceil(position.count/remaining));
+    const meshVertices=[];
+    let meshMinY=Infinity,meshMaxY=-Infinity;
     for(let i=0;i<position.count&&vertices.length<maxVertices;i+=stride){
       point.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld);
       if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!Number.isFinite(point.z))continue;
-      vertices.push({x:point.x,y:point.y,z:point.z});
+      const vertex={x:point.x,y:point.y,z:point.z};
+      vertices.push(vertex);meshVertices.push(vertex);
       minY=Math.min(minY,point.y);
+      meshMinY=Math.min(meshMinY,point.y);
+      meshMaxY=Math.max(meshMaxY,point.y);
+    }
+    if(!meshVertices.length)return;
+    const meshBottom=[];
+    for(const vertex of meshVertices){
+      if(vertex.y>meshMinY+0.25)continue;
+      const ground=terrainHit(terrain,vertex.x,vertex.z,bounds);
+      if(ground)meshBottom.push(vertex.y-ground.point.y);
+    }
+    if(meshBottom.length){
+      const size=new THREE.Box3().setFromObject(node).getSize(new THREE.Vector3());
+      meshDiagnostics.push({
+        name:node.name||'(unnamed mesh)',
+        sizeMeters:{x:size.x,y:size.y,z:size.z},
+        minWorldYMeters:meshMinY,maxWorldYMeters:meshMaxY,
+        ...clearanceRange(meshBottom),
+        medianClearanceMeters:median(meshBottom),
+        bottomSampleCount:meshBottom.length
+      });
     }
   });
-  const bounds=new THREE.Box3().setFromObject(terrain);
   const clearances=[];
   for(const vertex of vertices){
     if(vertex.y>minY+0.75)continue;
     const ground=terrainHit(terrain,vertex.x,vertex.z,bounds);
     if(ground)clearances.push(vertex.y-ground.point.y);
   }
-  return {median:median(clearances),count:clearances.length,min:minY,clearances};
+  return {
+    median:median(clearances),...clearanceRange(clearances),count:clearances.length,
+    min:minY,clearances,meshDiagnostics
+  };
 }
 
 test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain without false 20 m snaps',()=>{
@@ -201,11 +261,18 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       const stationBody=stationBodyBottomClearance(system.terrainHeightSampler,placedStation);
       assert.ok(stationBody.count>=3,
         record.data.name+' '+side+' station body must expose sampled bottom geometry over the visible terrain');
+      assert.ok(stationBody.p10Clearance>-0.15&&stationBody.p90Clearance<0.35,
+        record.data.name+' '+side+' station body lower geometry must remain close to the visible ground; p10='+
+        stationBody.p10Clearance+', p90='+stationBody.p90Clearance);
       console.info('[Grade Optimizer WebGPU] Station body grounding diagnostic:',{
         route:record.data.name||record.data.id,side,
         medianClearanceMeters:stationBody.median,
+        minClearanceMeters:stationBody.minClearance,maxClearanceMeters:stationBody.maxClearance,
+        p10ClearanceMeters:stationBody.p10Clearance,p90ClearanceMeters:stationBody.p90Clearance,
+        spreadClearanceMeters:stationBody.clearanceSpread,
         bottomSampleCount:stationBody.count,
-        minimumWorldYMeters:stationBody.minWorldY
+        minimumWorldYMeters:stationBody.minWorldY,
+        perMeshBottomDiagnostics:stationBody.meshDiagnostics
       });
       const stationData=record.data.stations[side.toLowerCase()];
       const controller=stationData.controllerWorldMatrixMeters;
@@ -237,13 +304,20 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         console.info('[Grade Optimizer WebGPU] House bottom grounding diagnostic:',{
           route:record.data.name||record.data.id,side,
           medianClearanceMeters:bottom.median,
+          minClearanceMeters:bottom.minClearance,maxClearanceMeters:bottom.maxClearance,
+          p10ClearanceMeters:bottom.p10Clearance,p90ClearanceMeters:bottom.p90Clearance,
+          spreadClearanceMeters:bottom.clearanceSpread,
           bottomSampleCount:bottom.count,
-          minimumWorldYMeters:bottom.min
+          minimumWorldYMeters:bottom.min,
+          perMeshBottomDiagnostics:bottom.meshDiagnostics
         });
         assert.ok(bottom.count>=3,
           record.data.name+' '+side+' House must expose sampled bottom geometry over Original Terrain');
         assert.ok(Math.abs(bottom.median-0.05)<0.75,
           record.data.name+' '+side+' House bottom geometry must sit near the visible piste / terrain; median clearance='+(bottom.median));
+        assert.ok(bottom.minClearance>-0.6&&bottom.maxClearance<0.5,
+          record.data.name+' '+side+' House bottom geometry must not be buried or floating far from the ground; min='+
+          bottom.minClearance+', max='+bottom.maxClearance);
       }
       const houseGeometryDiagnostic=record.groundingDiagnostics.houseGeometrySamples.find(
         item=>item.side===side.toLowerCase()

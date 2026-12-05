@@ -4,7 +4,7 @@ const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8'
 const weather = readFileSync(new URL('../weather-system.webgpu.v3.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
-assert.ok(app.includes("import { WeatherSystem } from './weather-system.webgpu.v3.js';"));
+assert.ok(app.includes("import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';"));
 assert.ok(weather.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"),
   'fresh-install weather defaults must be light cloud cover with volumetric effects enabled');
 assert.ok(html.includes('id="weatherVolumetrics" type="checkbox" checked'),
@@ -12,9 +12,8 @@ assert.ok(html.includes('id="weatherVolumetrics" type="checkbox" checked'),
 assert.ok(html.includes('data-weather-preset="light"'),
   'light cloud cover must remain the default weather preset');
 
-assert.ok(app.includes('twilight:effectiveSkyTwilight,atmosphereStrength:1'));
-assert.ok(!app.includes('atmosphereStrength:optimizerPresentation?0:1'),
-  'optimizer mode must keep the atmospheric sky enabled');
+assert.ok(app.includes('twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1'),
+  'only optimizer mode may disable atmospheric haze');
 assert.match(weather,/drawSky\(\{top,horizon,bottom,sunColor,sunStrength=1,sunPower=1,sunDirection,sunVisible=true,twilight=0,atmosphereStrength=1\}\)/);
 assert.ok(weather.includes("from 'three/tsl'"),'WebGPU volumetrics must compile through Three.js TSL');
 assert.ok(weather.includes('function buildCloudVolumeNode(u){'));
@@ -28,12 +27,16 @@ assert.ok(weather.includes('this.groundFogVolumeMaterial.colorNode=groundFogOutp
 assert.ok(weather.includes('this.groundFogVolumeMaterial.opacityNode=groundFogOutput.a'));
 assert.equal((app.match(/camera\.far=Math\.max\(camera\.far\|\|0,20000,distance\+radius\*20\)/g)||[]).length,2);
 assert.match(weather, /this\.skyDomeGeometry = new THREE\.SphereGeometry\(16000/);
-assert.ok(app.includes('const optimizerSkyDarkening=1'));
-assert.ok(!app.includes('optimizerPresentation?0.025:1'),
-  'optimizer mode must not crush the sky gradient to 2.5% brightness');
-assert.ok(app.includes('const effectiveSkyTwilight=twilight'),
-  'optimizer mode must preserve natural twilight colors');
-assert.ok(app.includes('twilight:effectiveSkyTwilight,atmosphereStrength:1'));
+assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.025:1'),
+  '2.5% sky brightness is reserved for slope optimization');
+assert.ok(app.includes('const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight'),
+  'optimizer-only twilight suppression must not affect Overview / Skier / Drone');
+assert.ok(app.includes('twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1'));
+assert.ok(app.includes('scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon)'));
+assert.ok(weather.includes('new THREE.CanvasTexture(this.skyCanvas)'));
+assert.ok(weather.includes('this.skyDomeMaterial = new THREE.MeshBasicMaterial'));
+assert.ok(weather.includes('map: this.skyTexture'));
+assert.ok(weather.includes('this.skyBackgroundColor.copy(horizon)'));
 assert.ok(app.includes('latitude:60.52372')&&app.includes('longitude:29.80154'));
 assert.ok(app.includes('timezoneOffsetHours:3')&&app.includes('northOffsetDegrees:254'));
 assert.ok(app.includes('sunTemperatureKelvin:5600')&&app.includes('sunIlluminanceLux:100000'));
@@ -61,7 +64,7 @@ assert.ok(app.includes('sunStrength:daylight'));
 
 
 assert.doesNotMatch(app, /optimizerNightSky|optimizerNightSkyDirection/);
-assert.ok(app.includes('scene.fog.color.copy(horizon)'));
+assert.ok(app.includes('scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon)'));
 assert.ok(app.includes('weatherSystem.setCloudsVisible(!open);'));
 assert.ok(app.includes('weatherSystem.setVolumetricsVisible(!open);'));
 const modeWeatherStart=app.indexOf('function applyModeWeatherDefault(){');
@@ -98,7 +101,7 @@ assert.doesNotMatch(cloudVisibilityMethod,/applyWeather\(|this\.params\s*=/);
 const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
 assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
-assert.match(html, /app\.webgpu\.v6\.js\?v=12/);
+assert.match(html, /app\.webgpu\.v6\.js\?v=13/);
 assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
 console.log('Optimizer sky visibility, geographic solar calendar, fixed 100,000 lux photometric sun, 5600 K key light and temporary weather overrides passed.');
