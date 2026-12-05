@@ -363,6 +363,9 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       );
       assert.ok(houseGeometryDiagnostic?.valid,
         record.data.name+' '+side+' House bottom geometry must be independently sampled');
+      console.info('[Grade Optimizer WebGPU] House template-relative grounding sample:',{
+        route:record.data.name||record.data.id,side,...houseGeometryDiagnostic
+      });
       assert.equal(houseGeometryDiagnostic.correctionPercentile,0.85,
         record.data.name+' '+side+' House must use percentile grounding, not a median-only snap');
       assert.equal(houseGeometryDiagnostic.placementSource,'station-fbx-template-relative',
