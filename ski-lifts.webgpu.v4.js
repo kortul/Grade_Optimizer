@@ -685,18 +685,19 @@ export class SkiLiftSystem {
     // above sloping terrain. Use the 15th percentile of required offsets,
     // bringing 85% of the sampled lower geometry to within 5 cm of ground.
     // This correction deliberately works in both directions: the separate
-    // Prefer eliminating visible daylight under the cabin. The 10th percentile
-    // places 90% of sampled lower geometry at or below the 5 cm target.
-    // The correction remains capped so it cannot hide another frame / placement bug.
-    const correctionPercentile=0.90;
+    const middle=Math.floor(requested.length/2);
+    const median=requested.length%2
+      ?requested[middle]:(requested[middle-1]+requested[middle])*0.5;
+    // Adapt to the dominant error direction. When most lower geometry floats
+    // (negative required offsets), move down far enough to close the daylight.
+    // When most geometry is buried (positive offsets), use the median instead of
+    // snapping against the floating tail and driving the opposite side deeper.
+    const correctionPercentile=median>=0?0.50:0.90;
     const correctionIndex=Math.floor((requested.length-1)*(1-correctionPercentile));
     const requestedCorrection=requested[correctionIndex];
     const maxCorrectionMeters=4;
     const correction=Math.abs(requestedCorrection)>=0.04&&
       Math.abs(requestedCorrection)<=maxCorrectionMeters?requestedCorrection:0;
-    const middle=Math.floor(requested.length/2);
-    const median=requested.length%2
-      ?requested[middle]:(requested[middle-1]+requested[middle])*0.5;
     return {
       valid:true,correction,requestedCorrectionMeters:requestedCorrection,
       medianRequestedCorrectionMeters:median,
