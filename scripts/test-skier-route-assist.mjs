@@ -87,8 +87,16 @@ test('assisted camera presets cycle isometric -> first-person -> third-person ->
   controller.onHud=()=>{};
   controller.thirdPersonCameraInitialized=false;
   controller.setCameraPresentation('isometric');
+  controller.mouseSteeringEnabled=true;
+  assert.equal(controller.isMouseRoutePresentationActive(),true,
+    'free-cursor steering is active in the isometric view');
   assert.equal(controller.viewBlendTarget,1);
   assert.equal(controller.cycleAssistedCameraPresentation(),'first');
+  assert.equal(controller.isMouseRoutePresentationActive(),false,
+    'first-person restores normal mouse look while retaining route assistance');
+  assert.equal(controller.mouseSteeringEnabled,true,
+    'route safety assist stays active while changing camera');
+
   assert.equal(controller.viewBlendTarget,0);
   assert.equal(controller.cycleAssistedCameraPresentation(),'third');
   assert.equal(controller.viewBlendTarget,1);
