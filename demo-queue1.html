@@ -22,7 +22,9 @@
       if(value)forwarded.set(key,value);
     }
     forwarded.set('demo','queue1');
-    document.getElementById('demoFrame').src='./index.html?'+forwarded.toString();
+    const frame=document.getElementById('demoFrame');
+    const target='./index.html?'+forwarded.toString();
+    if(frame.getAttribute('src')!==target)frame.src=target;
   </script>
 </body>
 </html>
