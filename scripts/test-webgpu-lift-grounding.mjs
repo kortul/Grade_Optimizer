@@ -78,6 +78,46 @@ function median(values){
   const middle=Math.floor(sorted.length/2);
   return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])*0.5;
 }
+function stationBodyBottomClearance(terrain,stationRoot){
+  stationRoot.updateWorldMatrix(true,true);
+  const vertices=[];
+  const point=new THREE.Vector3();
+  let minY=Infinity;
+  const maxVertices=8192;
+  stationRoot.traverse(node=>{
+    if(!node.isMesh||!node.geometry?.attributes?.position||vertices.length>=maxVertices)return;
+    let ancestor=node,insideHouse=false;
+    while(ancestor&&ancestor!==stationRoot.parent){
+      if(String(ancestor.name||'').split(':').pop().toLowerCase()==='house'){
+        insideHouse=true;break;
+      }
+      if(ancestor===stationRoot)break;
+      ancestor=ancestor.parent;
+    }
+    if(insideHouse)return;
+    node.updateWorldMatrix(true,false);
+    const position=node.geometry.attributes.position;
+    const stride=Math.max(1,Math.ceil(position.count/Math.max(1,maxVertices-vertices.length)));
+    for(let i=0;i<position.count&&vertices.length<maxVertices;i+=stride){
+      point.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld);
+      if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!Number.isFinite(point.z))continue;
+      vertices.push({x:point.x,y:point.y,z:point.z});
+      minY=Math.min(minY,point.y);
+    }
+  });
+  const bounds=new THREE.Box3().setFromObject(terrain);
+  const clearances=[];
+  for(const vertex of vertices){
+    if(vertex.y>minY+0.75)continue;
+    const ground=terrainHit(terrain,vertex.x,vertex.z,bounds);
+    if(ground)clearances.push(vertex.y-ground.point.y);
+  }
+  return {
+    median:median(clearances),count:clearances.length,
+    minWorldY:minY,clearances
+  };
+}
+
 function houseBottomClearance(terrain,houseRoot){
   houseRoot.updateWorldMatrix(true,true);
   const vertices=[];
@@ -156,6 +196,15 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       wrapper.updateWorldMatrix(true,true);
       const placedStation=findNode(wrapper,manifest.templates.station.rootNodeName);
       assert.ok(placedStation,record.data.name+' '+side+' station template root should exist');
+      const stationBody=stationBodyBottomClearance(terrain,placedStation);
+      assert.ok(stationBody.count>=3,
+        record.data.name+' '+side+' station body must expose sampled bottom geometry over the visible terrain');
+      console.info('[Grade Optimizer WebGPU] Station body grounding diagnostic:',{
+        route:record.data.name||record.data.id,side,
+        medianClearanceMeters:stationBody.median,
+        bottomSampleCount:stationBody.count,
+        minimumWorldYMeters:stationBody.minWorldY
+      });
       const stationData=record.data.stations[side.toLowerCase()];
       const controller=stationData.controllerWorldMatrixMeters;
       assert.ok(Array.isArray(controller)&&controller.length===16,
