@@ -314,6 +314,14 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         if(node.name.split(':').pop().toLowerCase()==='house')houseNodes.push(node);
       });
       assert.ok(houseNodes.length>0,record.data.name+' '+side+' house node must be present in the station template');
+      const houseGeometryDiagnostic=record.groundingDiagnostics.houseGeometrySamples.find(
+        item=>item.side===side.toLowerCase()
+      );
+      assert.ok(houseGeometryDiagnostic?.valid,
+        record.data.name+' '+side+' House bottom geometry must be independently sampled');
+      console.info('[Grade Optimizer WebGPU] House template-relative grounding sample:',{
+        route:record.data.name||record.data.id,side,...houseGeometryDiagnostic
+      });
       for(const house of houseNodes){
         house.updateWorldMatrix(true,true);
         const houseBounds=new THREE.Box3().setFromObject(house);
@@ -358,14 +366,6 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
           record.data.name+' '+side+' House: 85% of the lower geometry must remain within 20 cm of terrain; p90='+
           bottom.p90Clearance);
       }
-      const houseGeometryDiagnostic=record.groundingDiagnostics.houseGeometrySamples.find(
-        item=>item.side===side.toLowerCase()
-      );
-      assert.ok(houseGeometryDiagnostic?.valid,
-        record.data.name+' '+side+' House bottom geometry must be independently sampled');
-      console.info('[Grade Optimizer WebGPU] House template-relative grounding sample:',{
-        route:record.data.name||record.data.id,side,...houseGeometryDiagnostic
-      });
       const expectedCorrectionPercentile=houseGeometryDiagnostic.medianRequestedCorrectionMeters>=0?0.55:0.90;
       assert.equal(houseGeometryDiagnostic.correctionPercentile,expectedCorrectionPercentile,
         record.data.name+' '+side+' House must choose a grounding percentile from the dominant burial / floating direction');
