@@ -208,6 +208,22 @@ function houseBottomClearance(terrain,houseRoot){
   };
 }
 
+function stationBoundsExcludingHouse(stationRoot,houseRoot){
+  stationRoot.updateWorldMatrix(true,true);
+  const bounds=new THREE.Box3();
+  stationRoot.traverse(node=>{
+    if(!node.isMesh)return;
+    let ancestor=node,insideHouse=false;
+    while(ancestor){
+      if(ancestor===houseRoot){insideHouse=true;break;}
+      ancestor=ancestor.parent;
+    }
+    if(insideHouse)return;
+    bounds.expandByObject(node);
+  });
+  return bounds;
+}
+
 test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain without false 20 m snaps',()=>{
   const manifest=readJson('../clients/alpine-resort/data/ski-lifts.json');
   const terrainMeta=readJson('../assets/real-terrain.json');
@@ -300,6 +316,26 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       assert.ok(houseNodes.length>0,record.data.name+' '+side+' house node must be present in the station template');
       for(const house of houseNodes){
         house.updateWorldMatrix(true,true);
+        const houseBounds=new THREE.Box3().setFromObject(house);
+        const stationBounds=stationBoundsExcludingHouse(placedStation,house);
+        assert.ok(!houseBounds.isEmpty()&&!stationBounds.isEmpty(),
+          record.data.name+' '+side+' House and station must both expose world-space bounds');
+        const placementMarginMeters=2.5;
+        assert.ok(
+          houseBounds.min.x>=stationBounds.min.x-placementMarginMeters&&
+          houseBounds.max.x<=stationBounds.max.x+placementMarginMeters&&
+          houseBounds.min.z>=stationBounds.min.z-placementMarginMeters&&
+          houseBounds.max.z<=stationBounds.max.z+placementMarginMeters,
+          record.data.name+' '+side+' House must remain inside the station FBX footprint; '+
+          'house='+houseBounds.min.toArray()+'..'+houseBounds.max.toArray()+
+          ', station='+stationBounds.min.toArray()+'..'+stationBounds.max.toArray()
+        );
+        const houseAnchor=record.stationHouseAnchors?.[side.toLowerCase()];
+        assert.ok(Array.isArray(houseAnchor)&&houseAnchor.length===3,
+          record.data.name+' '+side+' House must expose its actual placed boarding anchor');
+        const houseBoundsCenter=houseBounds.getCenter(new THREE.Vector3());
+        assert.ok(houseBoundsCenter.distanceTo(new THREE.Vector3(...houseAnchor))<0.05,
+          record.data.name+' '+side+' House boarding anchor must match its rendered FBX bounds');
         const bottom=houseBottomClearance(terrain,house);
         console.info('[Grade Optimizer WebGPU] House bottom grounding diagnostic:',{
           route:record.data.name||record.data.id,side,
@@ -329,6 +365,11 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         record.data.name+' '+side+' House bottom geometry must be independently sampled');
       assert.equal(houseGeometryDiagnostic.correctionPercentile,0.85,
         record.data.name+' '+side+' House must use percentile grounding, not a median-only snap');
+      assert.equal(houseGeometryDiagnostic.placementSource,'station-fbx-template-relative',
+        record.data.name+' '+side+' House must use its station-template transform, not an absolute cross-frame matrix');
+      assert.ok(Math.abs(houseGeometryDiagnostic.appliedCorrectionMeters)<4,
+        record.data.name+' '+side+' House grounding must not conceal a large placement error; correction='+
+        houseGeometryDiagnostic.appliedCorrectionMeters);
       stationCount++;
     }
 
