@@ -10,13 +10,15 @@ const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'u
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const hardRefreshWorker=readFileSync(new URL('../grade-optimizer-hard-refresh-sw.js',import.meta.url),'utf8');
 const webglApp=readFileSync(new URL('../app.v295.js',import.meta.url),'utf8');
+const skierController=readFileSync(new URL('../skier-controller.v112.js',import.meta.url),'utf8');
+const skierRouteAssist=readFileSync(new URL('../skier-route-assist.v1.js',import.meta.url),'utf8');
 
 test('production and preview pages start the native WebGPU app directly',()=>{
   for(const page of [html,productionHtml]){
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
     if(page===html)assert.match(page,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
-    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&page.includes('app.webgpu.v6.js?v=23'));
+    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&page.includes('app.webgpu.v6.js?v=24'));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -38,7 +40,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
   assert.ok(app.includes("from './ski-snow-trails.v5.js?v=1'"));
-  assert.ok(app.includes("from './skier-controller.v111.js?v=111'"));
+  assert.ok(app.includes("from './skier-controller.v112.js?v=112'"));
   assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
   assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
@@ -74,7 +76,7 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="gradeOptimizerAppModuleBootstrap"'));
-  assert.ok(productionHtml.includes('app.webgpu.v6.js?v=23'));
+  assert.ok(productionHtml.includes('app.webgpu.v6.js?v=24'));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
@@ -129,6 +131,28 @@ test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',
   assert.ok(lifts.includes('linewidth:3'));
   assert.ok(lifts.includes("cableRepresentation='WebGPU Line2NodeMaterial'"));
   assert.ok(!lifts.includes('new THREE.TubeGeometry'));
+});
+
+test('mouse route skiing offers summit and piste selection with a ±20m assisted corridor',()=>{
+  assert.ok(app.includes("from './skier-controller.v112.js?v=112'"));
+  assert.ok(skierController.includes("from './skier-route-assist.v1.js'"));
+  assert.ok(skierController.includes('isMouseRoutePresentationActive()'));
+  assert.ok(skierController.includes("const order=['isometric','first','third']"));
+  assert.ok(skierController.includes('this.setCameraPresentation(order[(index+1)%order.length])'));
+  assert.ok(skierController.includes('corridorHalfWidthMeters:THREE.MathUtils.clamp(Number(corridorHalfWidthMeters)||20,5,50)'));
+  assert.ok(skierController.includes('const mouseRouteControl=this.isMouseRoutePresentationActive()'));
+  assert.ok(skierRouteAssist.includes('export function computeRouteAssistSteering'));
+  assert.ok(skierRouteAssist.includes('export function constrainRouteAssistPosition'));
+  assert.ok(app.includes("const SKIER_ZONE_ANNOUNCEMENTS={"));
+  assert.ok(app.includes("const maximumStartDistanceMeters=48"));
+  assert.ok(app.includes("corridorHalfWidthMeters:20,sampleSpacingMeters:3"));
+  assert.ok(app.includes("skierController.setRouteAssist(routePoints"));
+  for(const id of [
+    'skierRouteAssistPanel','skierRouteAssistToggle','skierRouteAssistDisable',
+    'skierEasyLiftAction','skierRouteAssistSummitButtons','skierRouteAssistRouteButtons'
+  ])assert.ok(productionHtml.includes('id="'+id+'"'),'missing mouse route UI: '+id);
+  for(const summit of ['1','2','3','4'])assert.ok(productionHtml.includes('data-assist-summit="'+summit+'"'));
+  assert.ok(productionHtml.includes('F</kbd> — смена камеры'));
 });
 
 console.log('WebGPU test-copy wiring checks passed.');
@@ -255,7 +279,7 @@ test('Queue 1 demo is a separate Overview-only entry that reuses the live produc
   assert.ok(app.includes("new URL('./demo-queue1.html',window.location.href)"));
   assert.ok(app.includes("window.open(demoUrl.href,'_blank','noopener,noreferrer')"));
   assert.ok(productionHtml.includes('id="appVersionTag"'));
-  assert.ok(productionHtml.includes('aria-label="Версия проекта 23">v23</span>'));
+  assert.ok(productionHtml.includes('aria-label="Версия проекта 24">v24</span>'));
 });
 
 test('toolbar hard refresh button performs a cache-busted app reload beside the flag basket',()=>{
@@ -276,7 +300,7 @@ test('toolbar hard refresh button performs a cache-busted app reload beside the 
   assert.ok(productionHtml.includes("import(appUrl.href)"));
   assert.ok(productionHtml.includes("cleanUrl.searchParams.delete('__go_force_refresh')"));
   assert.ok(productionHtml.includes("window.location.replace(nextUrl.href)"));
-  assert.ok(productionHtml.includes("app.webgpu.v6.js?v=23"));
+  assert.ok(productionHtml.includes("app.webgpu.v6.js?v=24"));
 });
 
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
