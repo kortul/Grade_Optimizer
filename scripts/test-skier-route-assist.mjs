@@ -103,3 +103,34 @@ test('assisted camera presets cycle isometric -> first-person -> third-person ->
   assert.equal(controller.cycleAssistedCameraPresentation(),'isometric');
   assert.equal(controller.viewMode,'isometric');
 });
+
+test('returning to isometric steering releases an active browser pointer lock',()=>{
+  const controller=Object.create(SkierController.prototype);
+  const domElement={};
+  let released=0;
+  const previousDocument=globalThis.document;
+  globalThis.document={
+    pointerLockElement:domElement,
+    exitPointerLock:()=>{released++;globalThis.document.pointerLockElement=null;}
+  };
+  controller.domElement=domElement;
+  controller.mouseSteerTarget=0.8;
+  controller.viewBlendTarget=1;
+  controller.velocity={length:()=>10};
+  controller.slopeDeg=18;
+  controller.active=true;
+  controller.airborneWorldY=null;
+  controller.lastLongitudinalAccel=0;
+  controller.snowMu=0.084;
+  controller.onHud=()=>{};
+  controller.thirdPersonCameraInitialized=false;
+  try{
+    controller.setCameraPresentation('isometric');
+    assert.equal(released,1);
+    assert.equal(controller.mouseSteerTarget,0);
+    assert.equal(globalThis.document.pointerLockElement,null);
+  }finally{
+    if(previousDocument===undefined)delete globalThis.document;
+    else globalThis.document=previousDocument;
+  }
+});

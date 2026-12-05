@@ -18,7 +18,7 @@ test('production and preview pages start the native WebGPU app directly',()=>{
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
     if(page===html)assert.match(page,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
-    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&page.includes('app.webgpu.v6.js?v=24'));
+    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&page.includes('app.webgpu.v6.js?v=25'));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -76,7 +76,7 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="gradeOptimizerAppModuleBootstrap"'));
-  assert.ok(productionHtml.includes('app.webgpu.v6.js?v=24'));
+  assert.ok(productionHtml.includes('app.webgpu.v6.js?v=25'));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
@@ -131,6 +131,17 @@ test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',
   assert.ok(lifts.includes('linewidth:3'));
   assert.ok(lifts.includes("cableRepresentation='WebGPU Line2NodeMaterial'"));
   assert.ok(!lifts.includes('new THREE.TubeGeometry'));
+});
+
+test('isometric route steering releases pointer lock and normal camera modes restore mouse-look',()=>{
+  const controller=readFileSync(new URL('../skier-controller.v112.js',import.meta.url),'utf8');
+  assert.ok(controller.includes("if(globalThis.document&&globalThis.document.pointerLockElement===this.domElement)"));
+  assert.ok(controller.includes('globalThis.document.exitPointerLock?.()'));
+  assert.ok(controller.includes("const mouseRouteControl=this.isMouseRoutePresentationActive()"));
+  assert.ok(controller.includes("if(!this.isMouseRoutePresentationActive())this.keys.add(key)"));
+  assert.ok(app.includes("skierController.isMouseRoutePresentationActive?.()"));
+  assert.ok(app.includes('кликни по сцене для обзора мышью'));
+  assert.ok(app.includes('мышь захвачена для обзора'));
 });
 
 test('mouse route skiing offers summit and piste selection with a ±20m assisted corridor',()=>{
@@ -279,7 +290,7 @@ test('Queue 1 demo is a separate Overview-only entry that reuses the live produc
   assert.ok(app.includes("new URL('./demo-queue1.html',window.location.href)"));
   assert.ok(app.includes("window.open(demoUrl.href,'_blank','noopener,noreferrer')"));
   assert.ok(productionHtml.includes('id="appVersionTag"'));
-  assert.ok(productionHtml.includes('aria-label="Версия проекта 24">v24</span>'));
+  assert.ok(productionHtml.includes('aria-label="Версия проекта 25">v25</span>'));
 });
 
 test('toolbar hard refresh button performs a cache-busted app reload beside the flag basket',()=>{
@@ -300,7 +311,7 @@ test('toolbar hard refresh button performs a cache-busted app reload beside the 
   assert.ok(productionHtml.includes("import(appUrl.href)"));
   assert.ok(productionHtml.includes("cleanUrl.searchParams.delete('__go_force_refresh')"));
   assert.ok(productionHtml.includes("window.location.replace(nextUrl.href)"));
-  assert.ok(productionHtml.includes("app.webgpu.v6.js?v=24"));
+  assert.ok(productionHtml.includes("app.webgpu.v6.js?v=25"));
 });
 
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{

@@ -9937,8 +9937,13 @@ const skierController = new SkierController({
     groundStateEl.style.color = liftRide?'#a8d8ff':(airborne?'#a8d8ff':(pushing?'#f3cf79':(grounded?(tuck?'#a8d8ff':'#82d6a6'):'#f3cf79')));
   },
   onPointerLock: locked => {
-    if(skierController?.isMouseRoutePresentationActive?.()){
-      skierLockHintEl.textContent='Курсор свободен · влево/вправо — поворот · F — камера';
+    if(skierController?.mouseSteeringEnabled){
+      const label=skierController.routeAssist?.label||skierRouteAssistSelectedPiste||'Трасса';
+      skierLockHintEl.textContent=skierController.isMouseRoutePresentationActive?.()
+        ?label+' · курсор свободен · влево/вправо — поворот · F — камера'
+        :(locked
+          ?label+' · мышь захвачена для обзора · A/D — поворот · ±20 м от центра'
+          :label+' · кликни по сцене для обзора мышью · A/D — поворот · ±20 м от центра');
       return;
     }
     skierLockHintEl.textContent = locked
@@ -10995,11 +11000,21 @@ function updateSkierRouteAssistHud(){
   if(skierEasyLiftActionButton)skierEasyLiftActionButton.hidden=!enabled;
   if(skierRouteAssistHintEl)skierRouteAssistHintEl.hidden=!enabled;
   if(enabled&&skierRouteAssistHintEl){
-    const controlHint=cameraPresentation==='isometric'
+    const isometric=cameraPresentation==='isometric';
+    const controlHint=isometric
       ?'курсор влево/вправо — поворот'
       :'мышь — обзор · A/D — поворот';
     skierRouteAssistHintEl.textContent=label+' · '+controlHint+
       ' · коридор ±20 м · F — камера · E — подъёмник';
+  }
+  if(enabled&&skierLockHintEl){
+    const isometric=cameraPresentation==='isometric';
+    const pointerLocked=globalThis.document?.pointerLockElement===renderer.domElement;
+    skierLockHintEl.textContent=isometric
+      ?label+' · курсор свободен · влево/вправо — поворот · F — камера'
+      :(pointerLocked
+        ?label+' · мышь захвачена для обзора · A/D — поворот · ±20 м от центра'
+        :label+' · кликни по сцене для обзора мышью · A/D — поворот · ±20 м от центра');
   }
 }
 

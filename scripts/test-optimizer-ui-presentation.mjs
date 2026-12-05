@@ -133,11 +133,11 @@ test('Scene Editor gear remembers a successful PIN in browser storage', () => {
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=24'), 'active app entrypoint must load the cache-busted WebGPU version');
+  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=25'), 'active app entrypoint must load the cache-busted WebGPU version');
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/, 'production must not load a WebGL app');
   assert.match(app, /optimize:true/, 'soil-balance auto-pick must be enabled by default');
   assert.match(html, /id="pOptimize" checked/, 'auto-pick checkbox must start checked');
-  assert.ok(html.includes('data-module-url="./app.webgpu.v6.js?v=24"'));
+  assert.ok(html.includes('data-module-url="./app.webgpu.v6.js?v=25"'));
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
