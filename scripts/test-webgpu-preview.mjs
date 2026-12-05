@@ -210,7 +210,7 @@ test('WebGPU v6 grounds station entrances and House bottom geometry independentl
   assert.ok(lifts.includes('stationWorldPlaced.clone()'));
   assert.ok(lifts.includes('.multiply(houseRelativeMatrix)'));
   assert.ok(lifts.includes('record.stationHouseAnchors[side]=houseBounds.getCenter(new THREE.Vector3()).toArray()'));
-  assert.ok(!lifts.includes('matrixFromMeters(houseWorldValues)'));
+  assert.ok(lifts.includes('matrixFromMeters(houseWorldValues)'), 'Maya House world matrix must be retained as input to the station-relative transform');
   assert.ok(lifts.includes('house-bottom-sample-outside-safe-correction-range'));
   assert.ok(lifts.includes('sourceMatrix.elements[13]+=itemCorrection'));
   assert.ok(lifts.includes('groundingDiagnostics:record.groundingDiagnostics||null'));
