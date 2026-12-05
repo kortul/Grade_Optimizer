@@ -799,7 +799,7 @@ export class SkiLiftSystem {
 
         let geometrySample=this._sampleHouseGeometryGrounding(node,0.05);
         let appliedTerrainTiltDegrees=0;
-        const maxTerrainTiltDegrees=12;
+        const maxTerrainTiltDegrees=30;
         if(geometrySample.valid&&geometrySample.terrainPlaneNormalWorld&&
            Number.isFinite(geometrySample.terrainPlaneRmsMeters)&&
            geometrySample.terrainPlaneRmsMeters<=0.35&&
