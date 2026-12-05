@@ -2187,15 +2187,14 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 }</script>
 <script id="grade-optimizer-force-refresh-bootstrap">
 (()=>{
+  if('serviceWorker' in navigator&&window.isSecureContext){
+    window.__GRADE_OPTIMIZER_REFRESH_SW_READY=navigator.serviceWorker.register('./grade-optimizer-hard-refresh-sw.js?v=1')
+      .catch(error=>{console.warn('[Grade Optimizer] Hard-refresh worker unavailable:',error);return null;});
+  }
   const pageUrl=new URL(window.location.href);
   const refreshToken=pageUrl.searchParams.get('__go_force_refresh');
   if(!refreshToken)return;
   window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN=refreshToken;
-
-  // Keep the address bar clean while retaining the token in memory for all
-  // same-origin resource requests made during this fresh application boot.
-  pageUrl.searchParams.delete('__go_force_refresh');
-  window.history.replaceState(window.history.state,'',pageUrl.href);
 
   const withRefreshToken=value=>{
     try{
@@ -2236,7 +2235,13 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   const appUrl=new URL('./app.webgpu.v6.js?v=22',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
-  import(appUrl.href);
+  import(appUrl.href).then(()=>{
+    if(!refreshToken)return;
+    const cleanUrl=new URL(window.location.href);
+    if(cleanUrl.searchParams.get('__go_force_refresh')!==refreshToken)return;
+    cleanUrl.searchParams.delete('__go_force_refresh');
+    window.history.replaceState(window.history.state,'',cleanUrl.href);
+  });
 </script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
@@ -2326,10 +2331,43 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     button.classList.add('is-loading');
     button.setAttribute('aria-busy','true');
     button.title='Обновляем приложение и принудительно загружаем ресурсы…';
-    const nextUrl=new URL(window.location.href);
-    const refreshToken=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
-    nextUrl.searchParams.set('__go_force_refresh',refreshToken);
-    window.location.replace(nextUrl.href);
+
+    const navigateToFreshPage=()=>{
+      const nextUrl=new URL(window.location.href);
+      const refreshToken=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+      nextUrl.searchParams.set('__go_force_refresh',refreshToken);
+      window.location.replace(nextUrl.href);
+    };
+
+    (async()=>{
+      if('serviceWorker' in navigator&&window.isSecureContext){
+        try{
+          const registration=await (window.__GRADE_OPTIMIZER_REFRESH_SW_READY||
+            navigator.serviceWorker.register('./grade-optimizer-hard-refresh-sw.js?v=1'));
+          if(registration){
+            await navigator.serviceWorker.ready;
+            if(!navigator.serviceWorker.controller){
+              await new Promise(resolve=>{
+                let finished=false;
+                let timeoutId=0;
+                const finish=()=>{
+                  if(finished)return;
+                  finished=true;
+                  window.clearTimeout(timeoutId);
+                  navigator.serviceWorker.removeEventListener('controllerchange',finish);
+                  resolve();
+                };
+                navigator.serviceWorker.addEventListener('controllerchange',finish,{once:true});
+                timeoutId=window.setTimeout(finish,3500);
+              });
+            }
+          }
+        }catch(error){
+          console.warn('[Grade Optimizer] Continuing with URL cache-busting refresh:',error);
+        }
+      }
+      navigateToFreshPage();
+    })().catch(navigateToFreshPage);
   });
 })();
 </script></script><style id="inspector-vertical-and-combined-lens">
