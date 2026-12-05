@@ -35,7 +35,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
-  assert.ok(app.includes("from './ski-snow-trails.v2.js?v=1'"));
+  assert.ok(app.includes("from './ski-snow-trails.v3.js?v=1'"));
   assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
   assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
@@ -250,7 +250,7 @@ test('Queue 1 demo is a separate Overview-only entry that reuses the live produc
   assert.ok(app.includes("new URL('./demo-queue1.html',window.location.href)"));
   assert.ok(app.includes("window.open(demoUrl.href,'_blank','noopener,noreferrer')"));
   assert.ok(productionHtml.includes('id="appVersionTag"'));
-  assert.ok(productionHtml.includes('aria-label="Версия проекта 18">v18</span>'));
+  assert.ok(productionHtml.includes('aria-label="Версия проекта 19">v19</span>'));
 });
 
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
@@ -261,7 +261,7 @@ test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
 });
 
 test('WebGPU skiing renders procedural corduroy and dynamic UV-free ski grooves',()=>{
-  assert.ok(app.includes("from './ski-snow-trails.v2.js?v=1'"));
+  assert.ok(app.includes("from './ski-snow-trails.v3.js?v=1'"));
   assert.ok(app.includes('new SkiSnowTrailSystem(scene'));
   assert.ok(app.includes('skierSnowTrails.update(skierController'));
   assert.ok(app.includes('skierSnowTrails.setVisible'));

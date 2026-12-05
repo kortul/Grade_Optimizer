@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { SkiSnowTrailSystem } from '../ski-snow-trails.v2.js';
+import { SkiSnowTrailSystem } from '../ski-snow-trails.v3.js';
 
 function createSkier() {
   return {
@@ -112,5 +112,58 @@ test('uses a fixed rolling buffer and fades old samples instead of growing indef
   assert.equal(trails.getStats().sampleCount, 0);
   assert.equal(trails.getStats().disconnectedSegments, 0);
   assert.equal(trails.getStats().capacity, oldCapacity);
+  trails.dispose();
+});
+
+
+test('converts world-space trail samples into the local frame of a transformed Origin parent', () => {
+  const parent = new THREE.Group();
+  parent.position.set(120, 14, -75);
+  parent.rotation.set(0.11, 0.34, -0.07);
+  parent.scale.set(1.7, 1.2, 0.65);
+  const trails = new SkiSnowTrailSystem(parent, { leadMeters: 1 });
+  const skier = createSkier();
+  skier.position.set(128, 18, -70);
+
+  trails.update(skier);
+  trails.mesh.updateWorldMatrix(true, false);
+
+  const positions = trails.geometry.getAttribute('position');
+  const leftGroove = new THREE.Vector3().fromBufferAttribute(positions, 1).applyMatrix4(trails.mesh.matrixWorld);
+  const rightGroove = new THREE.Vector3().fromBufferAttribute(positions, 4).applyMatrix4(trails.mesh.matrixWorld);
+  const worldCenter = leftGroove.add(rightGroove).multiplyScalar(0.5);
+  const expected = skier.position.clone()
+    .add(new THREE.Vector3(0, 0, -1))
+    .add(new THREE.Vector3(0, 0.004, 0));
+
+  assert.ok(worldCenter.distanceTo(expected) < 1e-4,
+    'trail vertices must land in the same world frame as the skier even when Origin is transformed');
+  assert.equal(trails.getStats().coordinateSpace, 'world-input-to-group-local');
+  trails.dispose();
+});
+
+test('breaks a short respawn jump and a large position discontinuity instead of drawing a beam', () => {
+  const scene = new THREE.Scene();
+  const trails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters: 0.25, maxLengthMeters: 30, leadMeters: 0 });
+  const skier = createSkier();
+  skier.lastSpawnInfo = { position: [0, 0, 0], spawnType: 'scene-editor', slot: '1' };
+
+  trails.update(skier);
+  skier.position.x = 2.0;
+  skier.lastSpawnInfo = { position: [2, 0, 0], spawnType: 'scene-editor', slot: '1' };
+  trails.update(skier);
+
+  assert.equal(trails.getStats().disconnectedSegments, 1,
+    'a changed spawn must break the old trail even when the new spawn is within six metres');
+  let stats = trails.getStats();
+  let breakOffset = (stats.sampleCount - 2) * 24;
+  let indices = trails.geometry.getIndex().array;
+  assert.ok(indices.slice(breakOffset, breakOffset + 24).every(index => index === indices[breakOffset]));
+
+  skier.position.x = 12.0;
+  trails.update(skier);
+  stats = trails.getStats();
+  assert.equal(stats.disconnectedSegments, 2,
+    'a large single-frame displacement must start a new trail segment');
   trails.dispose();
 });
