@@ -134,7 +134,7 @@ test('converts world-space trail samples into the local frame of a transformed O
   const worldCenter = leftGroove.add(rightGroove).multiplyScalar(0.5);
   const expected = skier.position.clone()
     .add(new THREE.Vector3(0, 0, -1))
-    .add(new THREE.Vector3(0, 1, 0.004));
+    .add(new THREE.Vector3(0, 0.004, 0));
 
   assert.ok(worldCenter.distanceTo(expected) < 1e-4,
     'trail vertices must land in the same world frame as the skier even when Origin is transformed');
