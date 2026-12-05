@@ -234,6 +234,12 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       for(const house of houseNodes){
         house.updateWorldMatrix(true,true);
         const bottom=houseBottomClearance(terrain,house);
+        console.info('[Grade Optimizer WebGPU] House bottom grounding diagnostic:',{
+          route:record.data.name||record.data.id,side,
+          medianClearanceMeters:bottom.median,
+          bottomSampleCount:bottom.count,
+          minimumWorldYMeters:bottom.min
+        });
         assert.ok(bottom.count>=3,
           record.data.name+' '+side+' House must expose sampled bottom geometry over Original Terrain');
         assert.ok(Math.abs(bottom.median-0.05)<0.75,
