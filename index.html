@@ -1224,6 +1224,12 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
       <span id="multiplayerStatusText">Сервер не настроен</span>
     </div>
     <button id="clearMyFlags" class="multiplayer-clear-flags" type="button" title="Удалить все мои флажки" aria-label="Удалить все мои флажки" disabled><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M18 7l-1 13H7L6 7M10 11v5M14 11v5"/></svg></button>
+    <button id="hardRefreshAppButton" class="hard-refresh-button" type="button" title="Обновить приложение без кэша · аналог Ctrl+F5" aria-label="Обновить приложение без кэша">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 7v5h-5"/>
+        <path d="M20 12a8 8 0 1 1-2.34-5.66L20 12"/>
+      </svg>
+    </button>
     <button id="weatherToggle" class="weather-icon-button" type="button" aria-label="Погода" title="Настройки погоды" aria-expanded="false">
       <svg class="weather-cloud-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M6.8 18.25h10.4a4.05 4.05 0 0 0 .3-8.09A5.55 5.55 0 0 0 6.9 8.5a4.1 4.1 0 0 0-.1 9.75Z"/>
@@ -1409,7 +1415,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
           <path d="M7.2 10.5h.01"/>
         </svg>
       </button>
-      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 21">v21</span>
+      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 22">v22</span>
       <button class="secondary fps-display-toggle" id="showFpsToggle" type="button" title="Показать FPS" aria-label="Показать FPS" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4.2 18a9.5 9.5 0 1 1 15.6 0"/>
@@ -2179,12 +2185,65 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
   }
 }</script>
-<script type="module" src="./app.webgpu.v6.js?v=21"></script>
+<script id="grade-optimizer-force-refresh-bootstrap">
+(()=>{
+  const pageUrl=new URL(window.location.href);
+  const refreshToken=pageUrl.searchParams.get('__go_force_refresh');
+  if(!refreshToken)return;
+  window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN=refreshToken;
+
+  // Keep the address bar clean while retaining the token in memory for all
+  // same-origin resource requests made during this fresh application boot.
+  pageUrl.searchParams.delete('__go_force_refresh');
+  window.history.replaceState(window.history.state,'',pageUrl.href);
+
+  const withRefreshToken=value=>{
+    try{
+      const url=new URL(String(value),window.location.href);
+      if(url.origin!==window.location.origin||!/^https?:$/.test(url.protocol))return value;
+      url.searchParams.set('__go_force_refresh',refreshToken);
+      return url.href;
+    }catch{return value;}
+  };
+
+  const nativeFetch=window.fetch.bind(window);
+  window.fetch=(input,init)=>{
+    let request;
+    try{request=new Request(input,init);}catch{return nativeFetch(input,init);}
+    if(request.method!=='GET')return nativeFetch(input,init);
+    const freshUrl=withRefreshToken(request.url);
+    if(freshUrl===request.url)return nativeFetch(input,init);
+    return nativeFetch(new Request(freshUrl,request),{cache:'reload'});
+  };
+
+  const xhrOpen=XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open=function(method,url,...args){
+    const freshUrl=String(method).toUpperCase()==='GET'?withRefreshToken(url):url;
+    return xhrOpen.call(this,method,freshUrl,...args);
+  };
+
+  const imageSrc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+  if(imageSrc?.get&&imageSrc?.set){
+    Object.defineProperty(HTMLImageElement.prototype,'src',{
+      configurable:imageSrc.configurable,enumerable:imageSrc.enumerable,
+      get:imageSrc.get,
+      set(value){imageSrc.set.call(this,withRefreshToken(value));}
+    });
+  }
+})();
+</script>
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=22">
+  const appUrl=new URL('./app.webgpu.v6.js?v=22',document.baseURI);
+  const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
+  if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
+  import(appUrl.href);
+</script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl='./app.webgpu.v6.js?v=21';
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=22',document.baseURI);
+  if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     if(status){status.textContent='WEBGPU ERROR';status.dataset.state='error';}
     if(errorBox){errorBox.style.display='block';errorBox.textContent=String(message||'Unknown WebGPU error')+'\nWebGPU-only mode: WebGL fallback is disabled. Check browser support, secure context and GPU drivers.';}
@@ -2255,9 +2314,22 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   window.addEventListener('unhandledrejection',event=>{
     showError(event.reason?.stack||event.reason?.message||String(event.reason||'Unknown async error'));
   });
-  const moduleScript=document.querySelector('script[type="module"][src="'+moduleUrl+'"]');
+  const moduleScript=document.getElementById('gradeOptimizerAppModuleBootstrap');
   moduleScript?.addEventListener('error',()=>{
-    showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl);
+    showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl.href);
+  });
+
+  document.getElementById('hardRefreshAppButton')?.addEventListener('click',event=>{
+    const button=event.currentTarget;
+    if(button.disabled)return;
+    button.disabled=true;
+    button.classList.add('is-loading');
+    button.setAttribute('aria-busy','true');
+    button.title='Обновляем приложение и принудительно загружаем ресурсы…';
+    const nextUrl=new URL(window.location.href);
+    const refreshToken=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+    nextUrl.searchParams.set('__go_force_refresh',refreshToken);
+    window.location.replace(nextUrl.href);
   });
 })();
 </script></script><style id="inspector-vertical-and-combined-lens">
@@ -2823,6 +2895,19 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 .multiplayer-status[data-state="error"] .multiplayer-status-dot,.multiplayer-status[data-state="full"] .multiplayer-status-dot{background:#ef8278;color:#ef8278}
 .multiplayer-status[data-state="connected"]{color:#c5f0d9;border-color:rgba(88,214,155,.24)}
 @media(max-width:620px){#sceneBar .sceneMode .multiplayer-status{grid-column:1/-1;justify-self:start;max-width:100%}}
+
+#sceneBar .hard-refresh-button{
+ display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;
+ width:28px;height:28px;min-width:28px;padding:0;border:1px solid rgba(115,188,224,.28);
+ border-radius:8px;background:rgba(31,67,87,.34);color:#a9d8f1;cursor:pointer;
+ transition:background .16s ease,border-color .16s ease,color .16s ease,transform .16s ease;
+}
+#sceneBar .hard-refresh-button svg{display:block;width:15px;height:15px;transition:transform .2s ease}
+#sceneBar .hard-refresh-button:hover{background:rgba(38,99,128,.62);border-color:rgba(126,207,246,.7);color:#e5f7ff}
+#sceneBar .hard-refresh-button:active{transform:scale(.94)}
+#sceneBar .hard-refresh-button.is-loading svg{animation:gradeOptimizerRefreshSpin .7s linear infinite}
+#sceneBar .hard-refresh-button:disabled{opacity:.75;cursor:progress}
+@keyframes gradeOptimizerRefreshSpin{to{transform:rotate(360deg)}}
 
 </style>
 
