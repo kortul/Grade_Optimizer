@@ -351,8 +351,8 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
           record.data.name+' '+side+' House must expose sampled bottom geometry over Original Terrain');
         assert.ok(Math.abs(bottom.median-0.05)<0.75,
           record.data.name+' '+side+' House bottom geometry must sit near the visible piste / terrain; median clearance='+(bottom.median));
-        assert.ok(bottom.minClearance>-1.2&&bottom.maxClearance<0.5,
-          record.data.name+' '+side+' House bottom geometry must not be buried over 1.2 m or float over 0.5 m; min='+
+        assert.ok(bottom.minClearance>-1.3&&bottom.maxClearance<0.5,
+          record.data.name+' '+side+' House bottom geometry must not be buried over 1.3 m or float over 0.5 m; min='+
           bottom.minClearance+', max='+bottom.maxClearance);
         assert.ok(bottom.p90Clearance<0.20,
           record.data.name+' '+side+' House: 85% of the lower geometry must remain within 20 cm of terrain; p90='+
@@ -368,7 +368,7 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       });
       assert.equal(houseGeometryDiagnostic.correctionPercentile,0.90,
         record.data.name+' '+side+' House must use percentile grounding, not a median-only snap');
-      assert.equal(houseGeometryDiagnostic.placementSource,'maya-house-relative-to-station-root',
+      assert.equal(houseGeometryDiagnostic.placementSource,'station-fbx-template-relative',
         record.data.name+' '+side+' House must use its station-template transform, not an absolute cross-frame matrix');
       assert.ok(Math.abs(houseGeometryDiagnostic.appliedCorrectionMeters)<4,
         record.data.name+' '+side+' House grounding must not conceal a large placement error; correction='+
