@@ -243,11 +243,12 @@ test('keeps every interpolated sample evenly spaced when a fast frame emits mult
   assert.equal(stats.sampleCount, 5);
   assert.equal(stats.segmentCount, 4);
   assert.equal(stats.vertices, 4 * 24);
+  console.log('multi-frame sample Z diagnostics', stats.sampleCount, stats.segmentCount, [0,24,48,72].map(index => positions.getZ(index)));
   assert.ok(Math.abs(positions.getZ(0) - 0) < 1e-5);
   assert.ok(Math.abs(positions.getZ(24) + 0.3) < 1e-5,
     'second segment must begin exactly one sample spacing after the first');
   assert.ok(Math.abs(positions.getZ(48) + 0.6) < 1e-5,
-    'third segment must not inherit the previous append position as its lerp origin');
+    'third segment must not inherit the previous append position as its lerp origin; actual='+positions.getZ(48));
   assert.ok(Math.abs(positions.getZ(72) + 0.9) < 1e-5,
     'fourth segment must remain evenly spaced');
   trails.dispose();
