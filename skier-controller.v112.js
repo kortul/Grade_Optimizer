@@ -540,7 +540,14 @@ export class SkierController {
     this.viewBlendTarget=mode==='first'?0:1;
     this.viewMode=mode==='first'?'first-person':mode==='third'?'third-person':'isometric';
     this.thirdPersonCameraInitialized=false;
-    if(mode==='isometric'){this.lookYaw=0;this.lookPitch=-0.035;}
+    if(mode==='isometric'){
+      this.lookYaw=0;this.lookPitch=-0.035;
+      this.mouseSteerTarget=0;
+      // Relative pointer-lock movement is incompatible with absolute cursor steering.
+      if(globalThis.document?.pointerLockElement===this.domElement){
+        globalThis.document.exitPointerLock?.();
+      }
+    }
     this.onHud({
       speed:this.velocity.length(),slope:this.slopeDeg,
       grounded:this.active&&this.airborneWorldY===null,
