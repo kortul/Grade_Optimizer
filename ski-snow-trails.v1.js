@@ -48,8 +48,6 @@ export class SkiSnowTrailSystem {
     this.material = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 1,
-      metalness: 0,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.88,
