@@ -89,7 +89,7 @@ function clearanceRange(values){
 }
 function stationBodyBottomClearance(terrainSampler,stationRoot){
   stationRoot.updateWorldMatrix(true,true);
-  const vertices=[];
+  const vertices=[],meshDiagnostics=[];
   const point=new THREE.Vector3();
   let minY=Infinity;
   const maxVertices=8192;
@@ -107,11 +107,34 @@ function stationBodyBottomClearance(terrainSampler,stationRoot){
     node.updateWorldMatrix(true,false);
     const position=node.geometry.attributes.position;
     const stride=Math.max(1,Math.ceil(position.count/Math.max(1,maxVertices-vertices.length)));
+    const meshVertices=[];
+    let meshMinY=Infinity,meshMaxY=-Infinity;
     for(let i=0;i<position.count&&vertices.length<maxVertices;i+=stride){
       point.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld);
       if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!Number.isFinite(point.z))continue;
-      vertices.push({x:point.x,y:point.y,z:point.z});
+      const vertex={x:point.x,y:point.y,z:point.z};
+      vertices.push(vertex);meshVertices.push(vertex);
       minY=Math.min(minY,point.y);
+      meshMinY=Math.min(meshMinY,point.y);
+      meshMaxY=Math.max(meshMaxY,point.y);
+    }
+    if(!meshVertices.length)return;
+    const bottomBand=meshVertices.filter(vertex=>vertex.y<=meshMinY+0.25);
+    const bottomClearances=[];
+    for(const vertex of bottomBand){
+      const groundY=terrainSampler?.sample(vertex.x,vertex.z);
+      if(Number.isFinite(groundY))bottomClearances.push(vertex.y-groundY);
+    }
+    if(bottomClearances.length){
+      const size=new THREE.Box3().setFromObject(node).getSize(new THREE.Vector3());
+      meshDiagnostics.push({
+        name:node.name||'(unnamed mesh)',
+        sizeXMeters:size.x,sizeYMeters:size.y,sizeZMeters:size.z,
+        minWorldYMeters:meshMinY,maxWorldYMeters:meshMaxY,
+        ...clearanceRange(bottomClearances),
+        medianClearanceMeters:median(bottomClearances),
+        bottomSampleCount:bottomClearances.length
+      });
     }
   });
   const bottomVertices=vertices.filter(vertex=>vertex.y<=minY+0.75);
@@ -125,7 +148,7 @@ function stationBodyBottomClearance(terrainSampler,stationRoot){
   return {
     median:median(clearances),...clearanceRange(clearances),count:clearances.length,
     candidateVertexCount:bottomVertices.length,
-    minWorldY:minY,clearances
+    minWorldY:minY,clearances,meshDiagnostics
   };
 }
 
@@ -248,7 +271,8 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         p10ClearanceMeters:stationBody.p10Clearance,p90ClearanceMeters:stationBody.p90Clearance,
         spreadClearanceMeters:stationBody.clearanceSpread,
         bottomSampleCount:stationBody.count,
-        minimumWorldYMeters:stationBody.minWorldY
+        minimumWorldYMeters:stationBody.minWorldY,
+        perMeshBottomDiagnostics:stationBody.meshDiagnostics
       });
       const stationData=record.data.stations[side.toLowerCase()];
       const controller=stationData.controllerWorldMatrixMeters;
