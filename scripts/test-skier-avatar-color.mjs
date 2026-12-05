@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { SkierController } from '../skier-controller.v111.js';
 
 test('third-person skier colors are more saturated without changing environment materials',()=>{
@@ -11,7 +12,7 @@ test('third-person skier colors are more saturated without changing environment 
     const perceptualSaturation=material=>{
       const color=material.color.clone().convertLinearToSRGB();
       const hsl={h:0,s:0,l:0};
-      color.getHSL(hsl);
+      color.getHSL(hsl,THREE.SRGBColorSpace);
       return hsl.s;
     };
     const jacket=perceptualSaturation(controller.avatarFadeMaterials[0]);
