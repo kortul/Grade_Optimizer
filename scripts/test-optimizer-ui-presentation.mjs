@@ -133,11 +133,11 @@ test('Scene Editor gear remembers a successful PIN in browser storage', () => {
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.match(html, /app\.webgpu\.v6\.js\?v=15/, 'active app entrypoint must load the cache-busted WebGPU version');
+  assert.match(html, /app\.webgpu\.v6\.js\?v=16/, 'active app entrypoint must load the cache-busted WebGPU version');
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/, 'production must not load a WebGL app');
   assert.match(app, /optimize:true/, 'soil-balance auto-pick must be enabled by default');
   assert.match(html, /id="pOptimize" checked/, 'auto-pick checkbox must start checked');
-  assert.match(html, /src="\.\/app\.webgpu\.v6\.js\?v=15"/);
+  assert.match(html, /src="\.\/app\.webgpu\.v6\.js\?v=16"/);
 });
 
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');

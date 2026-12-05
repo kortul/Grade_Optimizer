@@ -29,7 +29,7 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     /syncGlobalSceneLayerVisibility\(\);\s*updateSlopeAnalysisAngleLabelVisibility\(true\);/,
     'switching scene layers must immediately refresh and remove stale angle labels'
   );
-  assert.ok(html.includes('./app.webgpu.v6.js?v=15')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app directly');
+  assert.ok(html.includes('./app.webgpu.v6.js?v=16')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app directly');
 });
 
 console.log('Original Terrain angle-label visibility regression passed.');

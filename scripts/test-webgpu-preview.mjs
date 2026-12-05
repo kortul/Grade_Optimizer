@@ -14,7 +14,7 @@ test('production and preview pages start the native WebGPU app directly',()=>{
   for(const page of [html,productionHtml]){
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
-    assert.ok(page.includes('./app.webgpu.v6.js?v=15'));
+    assert.ok(page.includes('./app.webgpu.v6.js?v=16'));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -36,13 +36,13 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
   assert.ok(app.includes("from './ski-snow-trails.v1.js?v=2'"));
-  assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=2'"));
-  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=3'"));
+  assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
   assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
   assert.ok(app.includes('const RENDERER_SUN_REFERENCE_LUX=100000'));
   assert.ok(app.includes('hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale'));
   assert.ok(!app.includes('/RESORT_SOLAR.sunIlluminanceLux'));
-  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=3'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
   assert.ok(app.includes('new THREE.Line2NodeMaterial'));
@@ -70,7 +70,7 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(html.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
-  assert.ok(productionHtml.includes('./app.webgpu.v6.js?v=15'));
+  assert.ok(productionHtml.includes('./app.webgpu.v6.js?v=16'));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
@@ -191,7 +191,7 @@ test('Safety fences find Stage 1 by stable asset id and retry after client asset
 });
 
 test('WebGPU v6 grounds station entrances and House bottom geometry independently',()=>{
-  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=3'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
   assert.ok(lifts.includes('function buildTerrainHeightSampler('));
   assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support,templates.station)'));
   assert.ok(lifts.includes('supportSamples,stationSamples,entranceSamples,houseSamples'));
@@ -205,7 +205,13 @@ test('WebGPU v6 grounds station entrances and House bottom geometry independentl
   assert.ok(lifts.includes('record.cableVerticalCorrectionProfile=profile'));
   assert.ok(lifts.includes('record.cableData.points[index].y+=correction'));
   assert.ok(lifts.includes('stationWorld.elements[13]+=record.stationVerticalCorrections?.[side]||0'));
-  assert.ok(lifts.includes('desiredWorld.elements[13]+=record.houseVerticalCorrections?.[side]'));
+  assert.ok(lifts.includes('record.stationHouseAnchors[side]=houseBounds.getCenter(new THREE.Vector3()).toArray()'));
+  assert.ok(lifts.includes("placementSource:'station-fbx-template-relative'"));
+  assert.ok(!lifts.includes('matrixFromMeters(houseWorldValues)'), 'absolute House world matrices must never be copied into an FBX instance');
+  assert.ok(lifts.includes('terrainPlaneRmsMeters<=0.35'));
+  assert.ok(lifts.includes('maxTerrainTiltDegrees=30'));
+  assert.ok(lifts.includes('makeRotationFromQuaternion(tiltQuaternion)'));
+  assert.ok(lifts.includes('terrainPlaneNormalWorld'));
   assert.ok(lifts.includes('sourceMatrix.elements[13]+=itemCorrection'));
   assert.ok(lifts.includes('groundingDiagnostics:record.groundingDiagnostics||null'));
   assert.ok(lifts.includes('supportVerticalCorrections:record.supportVerticalCorrections||null'));
@@ -233,7 +239,7 @@ test('WebGPU skiing renders procedural corduroy and dynamic UV-free ski grooves'
   assert.ok(app.includes('new SkiSnowTrailSystem(scene'));
   assert.ok(app.includes('skierSnowTrails.update(skierController'));
   assert.ok(app.includes('skierSnowTrails.setVisible'));
-  assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=2'"));
+  assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
   assert.ok(app.includes("bump.name='GO_Stage1_Slopes_Corduroy_Bump'"));
   assert.ok(app.includes('map:textures.slopesMap'));
   assert.ok(app.includes('bumpMap:textures.bump'));

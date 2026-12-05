@@ -34,6 +34,9 @@ export function applyStageOneSnowCorduroy(THREE, root, {
 
   root.updateWorldMatrix(true, true);
   const worldPosition = new THREE.Vector3();
+  const worldNormal = new THREE.Vector3();
+  const worldNormalMatrix = new THREE.Matrix3();
+  const gravity = new THREE.Vector3(0, -1, 0);
   const stats = { meshCount: 0, materialCount: 0, uvVertexCount: 0 };
 
   root.traverse(object => {
@@ -44,17 +47,57 @@ export function applyStageOneSnowCorduroy(THREE, root, {
     const slopesSlots = sourceMaterials.map(isMainSlopesMaterial);
     if (!slopesSlots.some(Boolean)) return;
 
-    // World-aligned UVs keep the 7–9 cm ribs consistent across separate FBX
-    // meshes and avoid depending on the source model's UV unwrap.
+    // Derive a stable per-mesh surface frame from its world-space normals.
+    // Projecting gravity onto the average tangent plane gives the true fall-line
+    // direction. The rib texture varies across that line, so each rib itself
+    // runs downhill instead of staying aligned to global X/Z.
     const geometry = object.geometry.clone();
     const position = geometry.attributes.position;
+    if (!geometry.attributes.normal) geometry.computeVertexNormals();
+    const normals = geometry.attributes.normal;
+    worldNormalMatrix.getNormalMatrix(object.matrixWorld);
+    const averageNormal = new THREE.Vector3();
+    if (normals && normals.count === position.count) {
+      for (let index = 0; index < normals.count; index++) {
+        worldNormal.fromBufferAttribute(normals, index)
+          .applyMatrix3(worldNormalMatrix)
+          .normalize();
+        if (worldNormal.y < 0) worldNormal.negate();
+        averageNormal.add(worldNormal);
+      }
+    }
+    if (averageNormal.lengthSq() > 1e-10) averageNormal.normalize();
+    if (averageNormal.y < 0) averageNormal.negate();
+
+    const downhill = gravity.clone();
+    if (averageNormal.lengthSq() > 1e-10) {
+      downhill.addScaledVector(averageNormal, -gravity.dot(averageNormal));
+    }
+    // A genuinely flat mesh has no downhill vector. Keep a deterministic
+    // horizontal fallback there; inclined Slopes meshes use the projected
+    // gravity vector calculated above.
+    if (downhill.lengthSq() < 1e-8) downhill.set(1, 0, 0);
+    downhill.normalize();
+    const acrossSlope = new THREE.Vector3().crossVectors(downhill, averageNormal);
+    if (acrossSlope.lengthSq() < 1e-8) acrossSlope.set(0, 0, 1);
+    acrossSlope.normalize();
+
     const uv = new Float32Array(position.count * 2);
     for (let index = 0; index < position.count; index++) {
       worldPosition.fromBufferAttribute(position, index).applyMatrix4(object.matrixWorld);
-      uv[index * 2] = worldPosition.x / tileSize;
-      uv[index * 2 + 1] = worldPosition.z / tileSize;
+      uv[index * 2] = worldPosition.dot(downhill) / tileSize;
+      uv[index * 2 + 1] = worldPosition.dot(acrossSlope) / tileSize;
     }
     geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geometry.userData = {
+      ...(geometry.userData || {}),
+      gradeOptimizerCorduroyFrame: {
+        alignment: 'local-slope-fall-line',
+        averageWorldNormal: averageNormal.toArray(),
+        downhillWorld: downhill.toArray(),
+        acrossSlopeWorld: acrossSlope.toArray()
+      }
+    };
     object.geometry = geometry;
     object.receiveShadow = true;
     stats.meshCount++;
@@ -87,7 +130,8 @@ export function applyStageOneSnowCorduroy(THREE, root, {
     ...stats,
     material: 'Slopes',
     bumpScale: heightScale,
-    tileMeters: tileSize
+    tileMeters: tileSize,
+    alignment: 'per-mesh-gravity-projected-slope-frame'
   };
   return stats;
 }

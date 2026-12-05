@@ -13,7 +13,7 @@ import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind } from './stage-one-materials.v1.js';
-import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=2';
+import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=3';
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from './stage-one-shadow-proxies.v2.js';
 import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from './render-performance.v1.js';
@@ -35,7 +35,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v19.js';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v4.js?v=3';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v4.js?v=4';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;
@@ -3355,9 +3355,11 @@ function makeSnowTextures() {
     const fineRib=Math.cos(2*Math.PI*y/8)*5;
     const broadRib=Math.cos(2*Math.PI*y/32)*4;
     const ribShade=fineRib+broadRib;
-    corduroyImage.data[i]=Math.max(0,Math.min(255,colorImage.data[i]+ribShade));
-    corduroyImage.data[i+1]=Math.max(0,Math.min(255,colorImage.data[i+1]+ribShade));
-    corduroyImage.data[i+2]=Math.max(0,Math.min(255,colorImage.data[i+2]+ribShade));
+    // Lift the groomed snow albedo slightly toward clean white without
+    // changing the smoother Original Terrain material.
+    corduroyImage.data[i]=Math.max(0,Math.min(255,colorImage.data[i]+4+ribShade));
+    corduroyImage.data[i+1]=Math.max(0,Math.min(255,colorImage.data[i+1]+4+ribShade));
+    corduroyImage.data[i+2]=Math.max(0,Math.min(255,colorImage.data[i+2]+3+ribShade));
     corduroyImage.data[i+3]=255;
   }
   corduroyCtx.putImageData(corduroyImage,0,0);
