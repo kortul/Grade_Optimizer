@@ -212,6 +212,7 @@ jobs:
           node --input-type=module --check < ski-snow-trails.v4.js
           node --input-type=module --check < ski-snow-trails.v5.js
           node --input-type=module --check < ski-lifts.webgpu.v4.js
+          node --input-type=module --check < grade-optimizer-hard-refresh-sw.js
       - name: Test solar position, month calendar and photometric sun
         run: |
           node --input-type=module --check < solar-position.v1.js
