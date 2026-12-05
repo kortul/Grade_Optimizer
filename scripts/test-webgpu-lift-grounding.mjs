@@ -366,8 +366,9 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       console.info('[Grade Optimizer WebGPU] House template-relative grounding sample:',{
         route:record.data.name||record.data.id,side,...houseGeometryDiagnostic
       });
-      assert.equal(houseGeometryDiagnostic.correctionPercentile,0.90,
-        record.data.name+' '+side+' House must use percentile grounding, not a median-only snap');
+      const expectedCorrectionPercentile=houseGeometryDiagnostic.medianRequestedCorrectionMeters>=0?0.50:0.90;
+      assert.equal(houseGeometryDiagnostic.correctionPercentile,expectedCorrectionPercentile,
+        record.data.name+' '+side+' House must choose a grounding percentile from the dominant burial / floating direction');
       assert.equal(houseGeometryDiagnostic.placementSource,'station-fbx-template-relative',
         record.data.name+' '+side+' House must use its station-template transform, not an absolute cross-frame matrix');
       assert.ok(Math.abs(houseGeometryDiagnostic.appliedCorrectionMeters)<4,
