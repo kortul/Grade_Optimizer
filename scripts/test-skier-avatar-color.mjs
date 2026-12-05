@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v111.js';
+import { SkierController } from '../skier-controller.v112.js';
 
 test('third-person skier colors are more saturated without changing environment materials',()=>{
   const controller=Object.create(SkierController.prototype);
