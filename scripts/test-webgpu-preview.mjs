@@ -14,7 +14,8 @@ test('production and preview pages start the native WebGPU app directly',()=>{
   for(const page of [html,productionHtml]){
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
-    assert.match(page,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
+    if(page===html)assert.match(page,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
+    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&page.includes('app.webgpu.v6.js?v=22'));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -70,7 +71,8 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(html.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
-  assert.match(productionHtml,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
+  assert.ok(productionHtml.includes('id="gradeOptimizerAppModuleBootstrap"'));
+  assert.ok(productionHtml.includes('app.webgpu.v6.js?v=22'));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
