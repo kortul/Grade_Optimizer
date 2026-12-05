@@ -184,14 +184,14 @@ export class SkierController {
       }
       if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key)) {
         e.preventDefault();e.stopPropagation();
-        if(!this.mouseSteeringEnabled)this.keys.add(key);
+        if(!this.isMouseRoutePresentationActive())this.keys.add(key);
       }
     };
     this._onKeyUp = (e) => this.keys.delete(this._readKey(e));
     this._onBlur = () => this.keys.clear();
     this._onMouseMove = (e) => {
       if (!this.active || !this.inputEnabled) return;
-      if(this.mouseSteeringEnabled&&document.pointerLockElement!==this.domElement){
+      if(this.isMouseRoutePresentationActive()&&document.pointerLockElement!==this.domElement){
         const rect=this.domElement.getBoundingClientRect();
         const overHud=!!e.target?.closest?.('#skierHud,#skierRouteAssistPanel');
         if(this.mouseSteeringPaused||overHud||!rect.width||e.clientX<rect.left||e.clientX>rect.right){
@@ -214,7 +214,7 @@ export class SkierController {
       this.onPointerLock(locked);
     };
     this._onCanvasClick = () => {
-      if (this.active && !this.touchMode && !this.mouseSteeringEnabled && document.pointerLockElement !== this.domElement) {
+      if (this.active && !this.touchMode && !this.isMouseRoutePresentationActive() && document.pointerLockElement !== this.domElement) {
         const result = this.domElement.requestPointerLock?.();
         if (result && typeof result.catch === 'function') result.catch(() => {});
       }
@@ -584,6 +584,10 @@ export class SkierController {
     this.keys.clear();
     if(resetCamera&&this.cameraPresentation==='isometric')this.setCameraPresentation('third');
     return wasActive;
+  }
+
+  isMouseRoutePresentationActive(){
+    return !!(this.mouseSteeringEnabled&&this.cameraPresentation==='isometric');
   }
 
   setMouseSteeringPaused(paused){
@@ -2187,12 +2191,13 @@ export class SkierController {
     const airborneAtStart=this.airborneWorldY!==null;
     if(!airborneAtStart)this.velocity.addScaledVector(normal,-this.velocity.dot(normal));
 
-    const left=!this.mouseSteeringEnabled&&(this.keys.has('a')||this.keys.has('arrowleft'));
-    const right=!this.mouseSteeringEnabled&&(this.keys.has('d')||this.keys.has('arrowright'));
-    const tuck=!this.mouseSteeringEnabled&&(this.keys.has('w')||this.keys.has('arrowup'));
-    const brake=!this.mouseSteeringEnabled&&(this.keys.has('s')||this.keys.has('arrowdown'));
-    const push=!this.mouseSteeringEnabled&&this.keys.has('shift');
-    const inputSteer=this.mouseSteeringEnabled
+    const mouseRouteControl=this.isMouseRoutePresentationActive();
+    const left=!mouseRouteControl&&(this.keys.has('a')||this.keys.has('arrowleft'));
+    const right=!mouseRouteControl&&(this.keys.has('d')||this.keys.has('arrowright'));
+    const tuck=!mouseRouteControl&&(this.keys.has('w')||this.keys.has('arrowup'));
+    const brake=!mouseRouteControl&&(this.keys.has('s')||this.keys.has('arrowdown'));
+    const push=!mouseRouteControl&&this.keys.has('shift');
+    const inputSteer=mouseRouteControl
       ?(this.mouseSteeringPaused?0:this.mouseSteerTarget)
       :(right?1:0)-(left?1:0);
     const routeAssistFrame=!airborneAtStart&&this.routeAssist
