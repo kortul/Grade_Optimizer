@@ -273,7 +273,7 @@ test('toolbar hard refresh button performs a cache-busted app reload beside the 
   assert.ok(productionHtml.includes("cache:'reload'"));
   assert.ok(productionHtml.includes("XMLHttpRequest.prototype.open"));
   assert.ok(productionHtml.includes("import(appUrl.href)"));
-  assert.ok(productionHtml.includes("pageUrl.searchParams.delete('__go_force_refresh')"));
+  assert.ok(productionHtml.includes("cleanUrl.searchParams.delete('__go_force_refresh')"));
   assert.ok(productionHtml.includes("window.location.replace(nextUrl.href)"));
   assert.ok(productionHtml.includes("app.webgpu.v6.js?v=22"));
 });
