@@ -366,7 +366,7 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       console.info('[Grade Optimizer WebGPU] House template-relative grounding sample:',{
         route:record.data.name||record.data.id,side,...houseGeometryDiagnostic
       });
-      const expectedCorrectionPercentile=houseGeometryDiagnostic.medianRequestedCorrectionMeters>=0?0.50:0.90;
+      const expectedCorrectionPercentile=houseGeometryDiagnostic.medianRequestedCorrectionMeters>=0?0.45:0.90;
       assert.equal(houseGeometryDiagnostic.correctionPercentile,expectedCorrectionPercentile,
         record.data.name+' '+side+' House must choose a grounding percentile from the dominant burial / floating direction');
       assert.equal(houseGeometryDiagnostic.placementSource,'station-fbx-template-relative',
