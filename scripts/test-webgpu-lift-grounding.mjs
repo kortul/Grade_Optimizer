@@ -79,10 +79,13 @@ function median(values){
   return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])*0.5;
 }
 function clearanceRange(values){
-  if(!values.length)return {min:null,p10:null,p90:null,max:null,spread:null};
+  if(!values.length)return {minClearance:null,p10Clearance:null,p90Clearance:null,maxClearance:null,clearanceSpread:null};
   const sorted=values.slice().sort((a,b)=>a-b);
   const at=p=>sorted[Math.max(0,Math.min(sorted.length-1,Math.round((sorted.length-1)*p)))];
-  return {min:sorted[0],p10:at(0.10),p90:at(0.90),max:sorted[sorted.length-1],spread:sorted[sorted.length-1]-sorted[0]};
+  return {
+    minClearance:sorted[0],p10Clearance:at(0.10),p90Clearance:at(0.90),
+    maxClearance:sorted[sorted.length-1],clearanceSpread:sorted[sorted.length-1]-sorted[0]
+  };
 }
 function stationBodyBottomClearance(terrainSampler,stationRoot){
   stationRoot.updateWorldMatrix(true,true);
@@ -207,12 +210,15 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       const stationBody=stationBodyBottomClearance(system.terrainHeightSampler,placedStation);
       assert.ok(stationBody.count>=3,
         record.data.name+' '+side+' station body must expose sampled bottom geometry over the visible terrain');
+      assert.ok(stationBody.p10Clearance>-0.15&&stationBody.p90Clearance<0.35,
+        record.data.name+' '+side+' station body lower geometry must remain close to the visible ground; p10='+
+        stationBody.p10Clearance+', p90='+stationBody.p90Clearance);
       console.info('[Grade Optimizer WebGPU] Station body grounding diagnostic:',{
         route:record.data.name||record.data.id,side,
         medianClearanceMeters:stationBody.median,
-        minClearanceMeters:stationBody.min,maxClearanceMeters:stationBody.max,
-        p10ClearanceMeters:stationBody.p10,p90ClearanceMeters:stationBody.p90,
-        spreadClearanceMeters:stationBody.spread,
+        minClearanceMeters:stationBody.minClearance,maxClearanceMeters:stationBody.maxClearance,
+        p10ClearanceMeters:stationBody.p10Clearance,p90ClearanceMeters:stationBody.p90Clearance,
+        spreadClearanceMeters:stationBody.clearanceSpread,
         bottomSampleCount:stationBody.count,
         minimumWorldYMeters:stationBody.minWorldY
       });
@@ -246,9 +252,9 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         console.info('[Grade Optimizer WebGPU] House bottom grounding diagnostic:',{
           route:record.data.name||record.data.id,side,
           medianClearanceMeters:bottom.median,
-          minClearanceMeters:bottom.min,maxClearanceMeters:bottom.max,
-          p10ClearanceMeters:bottom.p10,p90ClearanceMeters:bottom.p90,
-          spreadClearanceMeters:bottom.spread,
+          minClearanceMeters:bottom.minClearance,maxClearanceMeters:bottom.maxClearance,
+          p10ClearanceMeters:bottom.p10Clearance,p90ClearanceMeters:bottom.p90Clearance,
+          spreadClearanceMeters:bottom.clearanceSpread,
           bottomSampleCount:bottom.count,
           minimumWorldYMeters:bottom.min
         });
@@ -256,6 +262,9 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
           record.data.name+' '+side+' House must expose sampled bottom geometry over Original Terrain');
         assert.ok(Math.abs(bottom.median-0.05)<0.75,
           record.data.name+' '+side+' House bottom geometry must sit near the visible piste / terrain; median clearance='+(bottom.median));
+        assert.ok(bottom.minClearance>-0.6&&bottom.maxClearance<0.5,
+          record.data.name+' '+side+' House bottom geometry must not be buried or floating far from the ground; min='+
+          bottom.minClearance+', max='+bottom.maxClearance);
       }
       const houseGeometryDiagnostic=record.groundingDiagnostics.houseGeometrySamples.find(
         item=>item.side===side.toLowerCase()
