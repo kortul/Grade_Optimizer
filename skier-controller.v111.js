@@ -235,12 +235,13 @@ export class SkierController {
       const linearColor=new THREE.Color(value);
       const srgbColor=linearColor.clone().convertLinearToSRGB();
       const hsl={h:0,s:0,l:0};
-      srgbColor.getHSL(hsl);
+      srgbColor.getHSL(hsl,THREE.SRGBColorSpace);
       if(hsl.s>0.08){
         srgbColor.setHSL(
           hsl.h,
           Math.min(AVATAR_SATURATION_CEILING,hsl.s*AVATAR_SATURATION_MULTIPLIER),
-          hsl.l
+          hsl.l,
+          THREE.SRGBColorSpace
         );
         linearColor.copy(srgbColor.convertSRGBToLinear());
       }
