@@ -10,7 +10,7 @@ const SAMPLE_HEIGHTS_METERS = [0.012, 0.004, 0.012];
 const SAMPLE_OFFSETS_METERS = [-TRACK_HALF_WIDTH_METERS, 0, TRACK_HALF_WIDTH_METERS];
 
 const EDGE_COLOR = new THREE.Color(0xf7fbff);
-const GROOVE_COLOR = new THREE.Color(0x536e82);
+const GROOVE_COLOR = new THREE.Color(0xb3c3cc);
 
 /**
  * Lightweight, UV-free ski grooves for the WebGPU resort preview.
@@ -18,7 +18,7 @@ const GROOVE_COLOR = new THREE.Color(0x536e82);
  * The piste mesh is never modified. Two small world-space ribbons follow the
  * skier's ground-contact path and are written incrementally into one dynamic
  * BufferGeometry. The material is a regular MeshStandardMaterial, so the same
- * geometry can also be rendered by the WebGL compatibility path.
+ * geometry remains stable under either renderer's global lighting.
  */
 export class SkiSnowTrailSystem {
   constructor(scene, {
@@ -45,14 +45,14 @@ export class SkiSnowTrailSystem {
     this.group.name = 'GradeOptimizer_Ski_Snow_Trails';
     this.group.visible = true;
 
-    this.material = new THREE.MeshStandardMaterial({
+    this.material = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       vertexColors: true,
       roughness: 1,
       metalness: 0,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.94,
+      opacity: 0.88,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
