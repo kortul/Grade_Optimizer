@@ -227,6 +227,32 @@ test('WebGPU startup and module-load failures stay on the WebGPU-only page',()=>
   assert.doesNotMatch(html,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL|renderer-bootstrap|app\.v295/);
 });
 
+test('Queue 1 demo is a separate Overview-only entry that reuses the live production app',()=>{
+  const demo=readFileSync(new URL('../demo-queue1.html',import.meta.url),'utf8');
+  assert.ok(demo.includes('id="demoFrame"'));
+  assert.ok(demo.includes('src="./index.html?demo=queue1"'));
+  assert.ok(demo.includes("forwarded.set('demo','queue1')"));
+  assert.ok(demo.includes("['project','client','remote','shadows']"));
+  assert.ok(productionHtml.includes("get('demo')==='queue1'"));
+  assert.ok(productionHtml.includes("classList.add('queue1-demo')"));
+  for(const id of [
+    'sceneBar','sceneLayerSwitcher','sceneEditorPanel','sceneHierarchyPanel',
+    'weatherPanel','slopeLayersPanel','legend','measureBtn','screenshotBtn'
+  ]){
+    assert.ok(productionHtml.includes('html.queue1-demo #'+id),
+      'Queue 1 demo must hide '+id);
+  }
+  assert.ok(app.includes("const QUEUE1_DEMO_MODE=WORKSPACE_QUERY.get('demo')==='queue1'"));
+  assert.ok(app.includes("if(QUEUE1_DEMO_MODE&&mode!=='overview')return"));
+  assert.ok(app.includes("if(QUEUE1_DEMO_MODE&&open)return false"));
+  assert.ok(app.includes("if(QUEUE1_DEMO_MODE&&layer!=='queue1')return false"));
+  assert.ok(app.includes("event.ctrlKey&&!QUEUE1_DEMO_MODE"));
+  assert.ok(app.includes("new URL('./demo-queue1.html',window.location.href)"));
+  assert.ok(app.includes("window.open(demoUrl.href,'_blank','noopener,noreferrer')"));
+  assert.ok(productionHtml.includes('id="appVersionTag"'));
+  assert.ok(productionHtml.includes('aria-label="Версия проекта 16">v16</span>'));
+});
+
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
   assert.ok(app.includes('const originalOnDeviceLost=renderer.onDeviceLost.bind(renderer)'));
   assert.ok(app.includes("webgpuPreviewStatus.textContent='WEBGPU DEVICE LOST'"));
