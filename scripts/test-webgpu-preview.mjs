@@ -14,7 +14,7 @@ test('production and preview pages start the native WebGPU app directly',()=>{
   for(const page of [html,productionHtml]){
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
-    assert.ok(page.includes('./app.webgpu.v6.js?v=13'));
+    assert.ok(page.includes('./app.webgpu.v6.js?v=14'));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -35,6 +35,10 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
+  assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
+  assert.ok(app.includes('const RENDERER_SUN_REFERENCE_LUX=100000'));
+  assert.ok(app.includes('hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale'));
+  assert.ok(!app.includes('/RESORT_SOLAR.sunIlluminanceLux'));
   assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=2'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
@@ -63,7 +67,7 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(html.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
-  assert.ok(productionHtml.includes('./app.webgpu.v6.js?v=13'));
+  assert.ok(productionHtml.includes('./app.webgpu.v6.js?v=14'));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{

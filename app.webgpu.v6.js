@@ -1353,6 +1353,9 @@ const RESORT_SOLAR=Object.freeze({
  year:2026,dayOfMonth:15,northOffsetDegrees:254,
  sunTemperatureKelvin:5600,sunIlluminanceLux:100000
 });
+// Three.js DirectionalLight / HemisphereLight intensities are renderer-relative,
+// not SI lux. Keep 100,000 lux as the resort reference and map it to 1.0 scene unit.
+const RENDERER_SUN_REFERENCE_LUX=100000;
 const SOLAR_CALENDAR_STORAGE_KEY='grade_optimizer_solar_calendar_v1';
 let solarMonth=3;
 try{
@@ -1411,6 +1414,8 @@ function updateDaylight(hours = state.dayTime) {
  const sunColor=new THREE.Color().setRGB(...kelvinToLinearRgb(RESORT_SOLAR.sunTemperatureKelvin));
  const weatherLighting=weatherSystem.getLighting();
  const effectiveSunEnabled=optimizerPresentation?true:sunEnabled;
+ const effectiveSunIntensityScale=(RESORT_SOLAR.sunIlluminanceLux/RENDERER_SUN_REFERENCE_LUX)*
+   (optimizerPresentation?2.5:1);
  // Keep the 2.5% dimmed sky only in slope optimization. Overview / Skier / Drone
  // must retain the full geographic sky and natural twilight colours.
  const optimizerSkyDarkening=optimizerPresentation?0.025:1;
@@ -1427,9 +1432,11 @@ function updateDaylight(hours = state.dayTime) {
  sun.color.copy(sunColor);
  sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
  sun.target.position.copy(lightingCenter);
- sun.intensity=effectiveSunEnabled?RESORT_SOLAR.sunIlluminanceLux*sunHorizonFade*weatherLighting.direct:0;
+ // Keep physical lux as the display/reference value; use normalized scene units
+ // for the actual DirectionalLight so renderer exposure does not crush the frame.
+ sun.intensity=effectiveSunEnabled?daylight*effectiveSunIntensityScale*weatherLighting.direct:0;
  sun.visible=effectiveSunEnabled&&sunHorizonFade>0.001;
- sun.castShadow=effectiveSunEnabled&&sunHorizonFade>0.04;
+ sun.castShadow=effectiveSunEnabled&&effectiveSunIntensityScale>0&&daylight>0.08;
  const moonDirection=sunDir.clone().negate();
  moonLight.position.copy(lightingCenter).addScaledVector(moonDirection,1400);
  moonLight.target.position.copy(lightingCenter);
@@ -1438,7 +1445,9 @@ function updateDaylight(hours = state.dayTime) {
  hemisphere.color.copy(daylightColors.nightHemisphere).lerp(daylightColors.dayHemisphere,daylight);
  hemisphere.groundColor.copy(daylightColors.nightGround).lerp(daylightColors.dayGround,daylight);
  // Scale daylight fill alongside the photometric sun; keep moonlit night sub-lux.
- hemisphere.intensity=(0.4+daylight*12000)*weatherLighting.ambient*ambientFillScale;
+ // HemisphereLight intensity is also relative (not lux); retain the calibrated
+ // daylight fill used before the 100,000-lux display reference was added.
+ hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale;
  scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon);
 }
 function formatClock(hours) {
@@ -1992,7 +2001,9 @@ function updateOpticsControls() {
     reinhard:THREE.ReinhardToneMapping,
     linear:THREE.LinearToneMapping
   }[opticsSettings.toneMapping]??THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure)/RESORT_SOLAR.sunIlluminanceLux;
+  // Exposure is a scene-wide output transform in the WebGPU RenderPipeline.
+  // Never divide it by the lux label: that darkens the sky, albedo and every material.
+  renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);
   sunAzimuthOffset=opticsSettings.sunRotation;
   syncSolarCalendarControls();
   ambientFillScale=opticsSettings.ambientFill/100;

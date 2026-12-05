@@ -45,9 +45,16 @@ assert.ok(app.includes('const optimizerNorthAdjustment=optimizerPresentation?(Nu
 assert.ok(app.includes('geographicSunToSceneDirection(THREE,solar.azimuthDegrees,solar.elevationDegrees,northOffset+optimizerNorthAdjustment)'));
 assert.ok(app.includes('sun.color.copy(sunColor)'));
 assert.ok(app.includes('sunPower:effectiveSunEnabled?1:0'));
-assert.ok(app.includes('sun.intensity=effectiveSunEnabled?RESORT_SOLAR.sunIlluminanceLux*sunHorizonFade*weatherLighting.direct:0'));
+assert.ok(app.includes('const RENDERER_SUN_REFERENCE_LUX=100000'));
+assert.match(app,/const effectiveSunIntensityScale=\(RESORT_SOLAR\.sunIlluminanceLux\/RENDERER_SUN_REFERENCE_LUX\)\*\s*\(optimizerPresentation\?2\.5:1\)/);
+assert.ok(app.includes('sun.intensity=effectiveSunEnabled?daylight*effectiveSunIntensityScale*weatherLighting.direct:0'));
+assert.ok(app.includes('hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale'));
+assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
+assert.doesNotMatch(app,/toneMappingExposure[^\n]*RESORT_SOLAR\.sunIlluminanceLux/,
+  'photometric lux must never be used to divide the global output exposure');
+assert.ok(weather.includes('toneMapped: true'),
+  'the WebGPU sky dome must share the normal output transform with the rest of the scene');
 assert.ok(app.includes('function setSolarMonth(month'));
-assert.doesNotMatch(app,/effectiveSunIntensityScale|250%/);
 assert.ok(app.includes('twilight:effectiveSkyTwilight'));
 
 
@@ -101,7 +108,7 @@ assert.doesNotMatch(cloudVisibilityMethod,/applyWeather\(|this\.params\s*=/);
 const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
 assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
-assert.match(html, /app\.webgpu\.v6\.js\?v=13/);
+assert.match(html, /app\.webgpu\.v6\.js\?v=14/);
 assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
-console.log('Optimizer sky visibility, geographic solar calendar, fixed 100,000 lux photometric sun, 5600 K key light and temporary weather overrides passed.');
+console.log('Optimizer sky visibility, geographic solar calendar, normalized 100,000-lux solar reference, 5600 K key light and temporary weather overrides passed.');

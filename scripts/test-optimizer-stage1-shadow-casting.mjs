@@ -36,8 +36,8 @@ test('Stage 1 shadow receiving remains unchanged', () => {
 });
 
 test('index loads the shadow-fix release', () => {
-  assert.match(html, /app\.webgpu\.v6\.js\?v=13/, 'index must load the active WebGPU module with a cache-busting version');
-  assert.match(html, /src="\.\/app\.webgpu\.v6\.js\?v=13"/);
+  assert.match(html, /app\.webgpu\.v6\.js\?v=14/, 'index must load the active WebGPU module with a cache-busting version');
+  assert.match(html, /src="\.\/app\.webgpu\.v6\.js\?v=14"/);
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 });
 
