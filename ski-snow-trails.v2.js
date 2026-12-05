@@ -126,7 +126,7 @@ export class SkiSnowTrailSystem {
     this.capacity = capacity;
     this.positions = new Float32Array(capacity * VERTICES_PER_SAMPLE * 3);
     this.normals = new Float32Array(capacity * VERTICES_PER_SAMPLE * 3);
-    this.colors = new Float32Array(capacity * VERTICES_PER_SAMPLE * 3);
+    this.colors = new Float32Array(capacity * VERTICES_PER_SAMPLE * 4);
 
     this.geometry = new THREE.BufferGeometry();
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
@@ -148,9 +148,11 @@ export class SkiSnowTrailSystem {
 
     const floatsPerSample = VERTICES_PER_SAMPLE * 3;
     const activeFloatCount = this.sampleCount * floatsPerSample;
+    const colorsPerSample = VERTICES_PER_SAMPLE * 4;
+    const activeColorCount = this.sampleCount * colorsPerSample;
     this.positions.copyWithin(0, floatsPerSample, activeFloatCount);
     this.normals.copyWithin(0, floatsPerSample, activeFloatCount);
-    this.colors.copyWithin(0, floatsPerSample, activeFloatCount);
+    this.colors.copyWithin(0, colorsPerSample, activeColorCount);
     this.sampleCount--;
 
     const hadBreaks = this.disconnectedSegments.size > 0;
@@ -191,7 +193,7 @@ export class SkiSnowTrailSystem {
     this._markAttributeRange(
       this.geometry.getAttribute('color'),
       0,
-      sampleCount * VERTICES_PER_SAMPLE * 3
+      sampleCount * VERTICES_PER_SAMPLE * 4
     );
   }
 
