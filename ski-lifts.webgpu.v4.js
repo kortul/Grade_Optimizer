@@ -745,24 +745,51 @@ export class SkiLiftSystem {
       record.group.add(wrapper);
       record.stationPlacements++;
       clone.updateWorldMatrix(true, true);
+      const houseWorldValues=item.houseWorldMatrixMeters;
+      const hasHouseWorldMatrix=Array.isArray(houseWorldValues)&&
+        houseWorldValues.length===16&&
+        houseWorldValues.every(value=>Number.isFinite(Number(value)));
+      const stationWorldOriginal=matrixFromMeters(item.worldMatrixMeters);
+      const houseRelativeMatrix=hasHouseWorldMatrix
+        ?stationWorldOriginal.clone().invert().multiply(matrixFromMeters(houseWorldValues))
+        :null;
+      const stationWorldPlaced=stationWorldOriginal.clone();
+      stationWorldPlaced.elements[13]+=record.stationVerticalCorrections?.[side]||0;
       const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
       let houseFound = false;
       clone.traverse(node => {
         if (String(node.name || '').split(':').pop().toLowerCase() !== 'house') return;
         houseFound = true;
-
-        // The shared FBX is the authoritative station coordinate frame. Keeping
-        // House under its original parent preserves the cabin's authored position
-        // relative to the terminal. The absolute House world matrix in ski-lifts.json
-        // is diagnostic data only and must not be transplanted into this FBX frame.
-        const targetScaleSign = item.houseMirrored
-          ? -Math.sign(templateHouseScaleX)
-          : Math.sign(templateHouseScaleX);
-        if (Math.sign(node.scale.x || 1) !== targetScaleSign) {
-          const center = geometryBoundsCenterInLocalSpace(node);
-          mirrorObjectAroundLocalPivot(node, center);
+        if(!node.parent){
+          this.loadWarnings.push('House has no parent transform in '+side+' station.');
+          return;
         }
-        node.updateWorldMatrix(true, true);
+
+        if(houseRelativeMatrix){
+          // Preserve each House's authored transform relative to its own station.
+          // An absolute Maya world matrix is in a different instance frame and can
+          // shift mirrored cabins by tens of metres. Convert it to station-local
+          // space first, then rebuild the world matrix under this placed station.
+          node.parent.updateWorldMatrix(true,false);
+          const desiredWorld=stationWorldPlaced.clone()
+            .multiply(localUnitsToMeters)
+            .multiply(houseRelativeMatrix);
+          const localMatrix=node.parent.matrixWorld.clone().invert().multiply(desiredWorld);
+          node.matrixAutoUpdate=false;
+          node.matrix.copy(localMatrix);
+          node.matrixWorldNeedsUpdate=true;
+          node.updateWorldMatrix(false,true);
+        }else{
+          // Older manifests without per-station House matrices retain the template
+          // transform and receive only the legacy mirror state.
+          const targetScaleSign=item.houseMirrored
+            ?-Math.sign(templateHouseScaleX):Math.sign(templateHouseScaleX);
+          if(Math.sign(node.scale.x||1)!==targetScaleSign){
+            const center=geometryBoundsCenterInLocalSpace(node);
+            mirrorObjectAroundLocalPivot(node,center);
+          }
+          node.updateWorldMatrix(true,true);
+        }
 
         const geometrySample=this._sampleHouseGeometryGrounding(node,0.05);
         const geometryCorrection=geometrySample.valid?geometrySample.correction:0;
@@ -786,7 +813,12 @@ export class SkiLiftSystem {
         }
         record.groundingDiagnostics.houseGeometrySamples.push({
           side,...geometrySample,appliedCorrectionMeters:geometryCorrection,
-          placementSource:'station-fbx-template-relative'
+          placementSource:houseRelativeMatrix
+            ?'maya-house-relative-to-station-root'
+            :'station-fbx-template-relative',
+          relativeTranslationMeters:houseRelativeMatrix
+            ?new THREE.Vector3().setFromMatrixPosition(houseRelativeMatrix).multiplyScalar(unitScale).toArray()
+            :null
         });
       });
       if (!houseFound) {
