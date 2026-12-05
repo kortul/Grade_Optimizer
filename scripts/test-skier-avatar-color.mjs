@@ -10,9 +10,8 @@ test('third-person skier colors are more saturated without changing environment 
   try{
     assert.ok(controller.avatarFadeMaterials.length>=15);
     const perceptualSaturation=material=>{
-      const color=material.color.clone().convertLinearToSRGB();
       const hsl={h:0,s:0,l:0};
-      color.getHSL(hsl,THREE.SRGBColorSpace);
+      material.color.getHSL(hsl,THREE.SRGBColorSpace);
       return hsl.s;
     };
     const jacket=perceptualSaturation(controller.avatarFadeMaterials[0]);
