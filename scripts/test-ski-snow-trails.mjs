@@ -101,8 +101,11 @@ test('uses a fixed rolling buffer and fades old samples instead of growing indef
   const colors = trails.geometry.getAttribute('color');
   const oldestGroove = 1;
   const newestGroove = (stats.sampleCount - 1) * 6 + 1;
-  assert.ok(colors.getX(oldestGroove) > colors.getX(newestGroove), 'the oldest groove should blend further into the snow');
-  assert.ok(Math.abs(colors.getX(oldestGroove) - colors.getX(newestGroove)) > 1e-4);
+  assert.equal(colors.itemSize, 4, 'vertex colours must carry independent alpha for a real fade');
+  const oldestAlpha = colors.array[oldestGroove * 4 + 3];
+  const newestAlpha = colors.array[newestGroove * 4 + 3];
+  assert.ok(oldestAlpha < 0.01, 'the oldest sample at the maximum trail length must be invisible');
+  assert.ok(newestAlpha > 0.99, 'the newest sample must retain full trail opacity');
 
   const oldCapacity = stats.capacity;
   trails.clear();
