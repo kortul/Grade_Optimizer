@@ -374,6 +374,15 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       assert.ok(Math.abs(houseGeometryDiagnostic.appliedCorrectionMeters)<4,
         record.data.name+' '+side+' House grounding must not conceal a large placement error; correction='+
         houseGeometryDiagnostic.appliedCorrectionMeters);
+      assert.ok(houseGeometryDiagnostic.appliedTerrainTiltDegrees>=0&&
+        houseGeometryDiagnostic.appliedTerrainTiltDegrees<=12,
+        record.data.name+' '+side+' House terrain tilt must stay within the 12 degree safety limit');
+      if(houseGeometryDiagnostic.terrainSlopeDegrees>=1&&
+         houseGeometryDiagnostic.terrainSlopeDegrees<=12&&
+         houseGeometryDiagnostic.terrainPlaneRmsMeters<=0.35){
+        assert.ok(houseGeometryDiagnostic.appliedTerrainTiltDegrees>0,
+          record.data.name+' '+side+' House should conform to a clean fitted terrain plane');
+      }
       stationCount++;
     }
 
