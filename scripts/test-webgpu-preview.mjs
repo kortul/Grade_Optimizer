@@ -205,7 +205,10 @@ test('WebGPU v6 grounds station entrances and House bottom geometry independentl
   assert.ok(lifts.includes('record.cableVerticalCorrectionProfile=profile'));
   assert.ok(lifts.includes('record.cableData.points[index].y+=correction'));
   assert.ok(lifts.includes('stationWorld.elements[13]+=record.stationVerticalCorrections?.[side]||0'));
-  assert.ok(lifts.includes("placementSource:'station-fbx-template-relative'"));
+  assert.ok(lifts.includes("'maya-house-relative-to-station-root'"));
+  assert.ok(lifts.includes('stationWorldOriginal.clone().invert().multiply(matrixFromMeters(houseWorldValues))'));
+  assert.ok(lifts.includes('stationWorldPlaced.clone()'));
+  assert.ok(lifts.includes('.multiply(houseRelativeMatrix)'));
   assert.ok(lifts.includes('record.stationHouseAnchors[side]=houseBounds.getCenter(new THREE.Vector3()).toArray()'));
   assert.ok(!lifts.includes('matrixFromMeters(houseWorldValues)'));
   assert.ok(lifts.includes('house-bottom-sample-outside-safe-correction-range'));
