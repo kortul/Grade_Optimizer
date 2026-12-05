@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { SkiSnowTrailSystem } from '../ski-snow-trails.v4.js';
+import { SkiSnowTrailSystem } from '../ski-snow-trails.v5.js';
 
 function createSkier() {
   return {
@@ -243,7 +243,6 @@ test('keeps every interpolated sample evenly spaced when a fast frame emits mult
   assert.equal(stats.sampleCount, 5);
   assert.equal(stats.segmentCount, 4);
   assert.equal(stats.vertices, 4 * 24);
-  console.log('multi-frame sample Z diagnostics', stats.sampleCount, stats.segmentCount, [0,24,48,72].map(index => positions.getZ(index)));
   assert.ok(Math.abs(positions.getZ(0) - 0) < 1e-5);
   assert.ok(Math.abs(positions.getZ(24) + 0.3) < 1e-5,
     'second segment must begin exactly one sample spacing after the first');
