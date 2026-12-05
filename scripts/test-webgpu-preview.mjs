@@ -135,7 +135,7 @@ test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',
 
 test('isometric route steering releases pointer lock and normal camera modes restore mouse-look',()=>{
   const controller=readFileSync(new URL('../skier-controller.v112.js',import.meta.url),'utf8');
-  assert.ok(controller.includes("if(globalThis.document?.pointerLockElement===this.domElement)"));
+  assert.ok(controller.includes("if(globalThis.document&&globalThis.document.pointerLockElement===this.domElement)"));
   assert.ok(controller.includes('globalThis.document.exitPointerLock?.()'));
   assert.ok(controller.includes("const mouseRouteControl=this.isMouseRoutePresentationActive()"));
   assert.ok(controller.includes("if(!this.isMouseRoutePresentationActive())this.keys.add(key)"));
