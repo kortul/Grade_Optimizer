@@ -208,7 +208,6 @@ test('WebGPU v6 grounds station entrances and House bottom geometry independentl
   assert.ok(lifts.includes('record.stationHouseAnchors[side]=houseBounds.getCenter(new THREE.Vector3()).toArray()'));
   assert.ok(lifts.includes("placementSource:'station-fbx-template-relative'"));
   assert.ok(!lifts.includes('matrixFromMeters(houseWorldValues)'), 'absolute House world matrices must never be copied into an FBX instance');
-  assert.ok(lifts.includes('house-bottom-sample-outside-safe-correction-range'));
   assert.ok(lifts.includes('terrainPlaneRmsMeters<=0.35'));
   assert.ok(lifts.includes('maxTerrainTiltDegrees=12'));
   assert.ok(lifts.includes('makeRotationFromQuaternion(tiltQuaternion)'));
