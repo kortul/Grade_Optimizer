@@ -143,6 +143,7 @@ test('world-space ski samples remain aligned under a translated, rotated and sca
   const trails = new SkiSnowTrailSystem(origin, { leadMeters: 1 });
   const skier = createSkier();
   skier.position.set(128, 18, -70);
+  const firstSkierPosition = skier.position.clone();
   trails.update(skier);
   skier.position.z -= 0.4;
   trails.update(skier);
@@ -152,7 +153,7 @@ test('world-space ski samples remain aligned under a translated, rotated and sca
   const leftCenter = new THREE.Vector3().fromBufferAttribute(positions, 2).applyMatrix4(trails.mesh.matrixWorld);
   const rightCenter = new THREE.Vector3().fromBufferAttribute(positions, 14).applyMatrix4(trails.mesh.matrixWorld);
   const worldCenter = leftCenter.add(rightCenter).multiplyScalar(0.5);
-  const expected = skier.position.clone()
+  const expected = firstSkierPosition
     .add(new THREE.Vector3(0, 0, -1))
     .add(new THREE.Vector3(0, 0.004, 0));
 
