@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { SkiLiftSystem } from '../ski-lifts.v1.js';
-import { SkierController } from '../skier-controller.v110.js';
+import { SkierController } from '../skier-controller.v111.js';
 
 const identity = new THREE.Matrix4().identity().toArray();
 function placementMatrix(x, y, z) {
