@@ -64,7 +64,6 @@ export class SkiSnowTrailSystem {
     this._rightB = new THREE.Vector3(1, 0, 0);
     this._vertexScratch = new THREE.Vector3();
     this._worldToLocal = new THREE.Matrix4();
-    this._normalWorldToLocal = new THREE.Matrix3();
     this._terrainRef = null;
     this._lastSpawnSignature = '';
     this._wasActive = false;
@@ -130,7 +129,6 @@ export class SkiSnowTrailSystem {
   _prepareCoordinateFrame() {
     this.group.updateWorldMatrix(true, false);
     this._worldToLocal.copy(this.group.matrixWorld).invert();
-    this._normalWorldToLocal.getNormalMatrix(this.group.matrixWorld).invert();
   }
 
   _appendSample(position, normal, forward, connectFromPrevious) {
