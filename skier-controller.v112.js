@@ -544,7 +544,7 @@ export class SkierController {
       this.lookYaw=0;this.lookPitch=-0.035;
       this.mouseSteerTarget=0;
       // Relative pointer-lock movement is incompatible with absolute cursor steering.
-      if(globalThis.document?.pointerLockElement===this.domElement){
+      if(globalThis.document&&globalThis.document.pointerLockElement===this.domElement){
         globalThis.document.exitPointerLock?.();
       }
     }
