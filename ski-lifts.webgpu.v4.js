@@ -385,6 +385,7 @@ export class SkiLiftSystem {
         entranceVerticalCorrections:{lower:0,upper:0},
         houseVerticalCorrections:{lower:0,upper:0},
         houseGeometryVerticalCorrections:{lower:0,upper:0},
+        stationHouseAnchors:{lower:null,upper:null},
         supportVerticalCorrections:{regular:[],stationLead:[]},
         cableVerticalCorrectionProfile:[],
         groundingDiagnostics:{
@@ -457,17 +458,21 @@ export class SkiLiftSystem {
       const entranceSample=sampleMatrix(
         station.controllerWorldMatrixMeters,new THREE.Vector3(),stationClearance,side+'-entrance-controller',0.1
       );
-      const houseSample=sampleMatrix(
-        station.houseWorldMatrixMeters,new THREE.Vector3(),stationClearance,side+'-house-pivot'
-      );
+      // House matrices are absolute Maya transforms, while the FBX is instanced
+      // from a reusable station template. Their coordinate frames are not a safe
+      // placement contract. Keep House local to the FBX station root; only its
+      // per-end mirror flag is authoritative.
+      const houseSample={
+        valid:true,correction:0,label:side+'-house-template-relative',
+        reason:'house-placement-relative-to-station-template'
+      };
       const entranceIsUsable=entranceSample.valid&&entranceSample.safeRange;
       const appliedStationSample=entranceIsUsable?entranceSample:stationSample;
       record.entranceVerticalCorrections[side]=entranceIsUsable
         ?entranceSample.correction:0;
       record.stationVerticalCorrections[side]=appliedStationSample.valid
         ?appliedStationSample.correction:0;
-      record.houseVerticalCorrections[side]=houseSample.valid&&houseSample.safeRange
-        ?houseSample.correction:record.stationVerticalCorrections[side];
+      record.houseVerticalCorrections[side]=record.stationVerticalCorrections[side];
       stationSamples.push({...stationSample,appliedForPlacement:!entranceIsUsable});
       entranceSamples.push({...entranceSample,appliedForPlacement:entranceIsUsable});
       houseSamples.push(houseSample);
@@ -680,11 +685,14 @@ export class SkiLiftSystem {
     // above sloping terrain. Use the 15th percentile of required offsets,
     // bringing 85% of the sampled lower geometry to within 5 cm of ground.
     // This correction deliberately works in both directions: the separate
-    // House-pivot estimate can be wrong for an asymmetric FBX footprint.
+    // A template-relative House should already be close to the terrain. Never
+    // apply a multi-metre snap that could hide a coordinate-frame / placement bug.
     const correctionPercentile=0.85;
     const correctionIndex=Math.floor((requested.length-1)*(1-correctionPercentile));
     const requestedCorrection=requested[correctionIndex];
-    const correction=Math.abs(requestedCorrection)>=0.04?requestedCorrection:0;
+    const maxCorrectionMeters=4;
+    const correction=Math.abs(requestedCorrection)>=0.04&&
+      Math.abs(requestedCorrection)<=maxCorrectionMeters?requestedCorrection:0;
     const middle=Math.floor(requested.length/2);
     const median=requested.length%2
       ?requested[middle]:(requested[middle-1]+requested[middle])*0.5;
@@ -695,7 +703,11 @@ export class SkiLiftSystem {
       minWorldY:minY,bottomBandMeters,candidateVertexCount:candidates.length,
       sampleCount:requested.length,
       correctionSpreadMeters:requested[requested.length-1]-requested[0],
-      reason:correction?'house-bottom-geometry-grounded':'house-bottom-geometry-already-grounded'
+      maxCorrectionMeters,
+      reason:correction?'house-bottom-geometry-grounded':
+        (Math.abs(requestedCorrection)>maxCorrectionMeters
+          ?'house-bottom-sample-outside-safe-correction-range'
+          :'house-bottom-geometry-already-grounded')
     };
   }
   _buildStations(record, sourceRoot, template) {
@@ -731,61 +743,53 @@ export class SkiLiftSystem {
       wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(placement); wrapper.add(clone);
       record.group.add(wrapper);
       record.stationPlacements++;
-      const houseWorldValues = item.houseWorldMatrixMeters;
-      const hasHouseWorldMatrix = Array.isArray(houseWorldValues) &&
-        houseWorldValues.length === 16 &&
-        houseWorldValues.every(value => Number.isFinite(Number(value)));
       clone.updateWorldMatrix(true, true);
       const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
       let houseFound = false;
       clone.traverse(node => {
         if (String(node.name || '').split(':').pop().toLowerCase() !== 'house') return;
         houseFound = true;
-        if (hasHouseWorldMatrix) {
-          // The GO DIAGNOSTICS report already contains this station's exact Maya
-          // House world matrix. Apply it directly instead of reconstructing the
-          // cabin from a shared template + a mirror boolean; this preserves any
-          // per-station translation, rotation, scale and mirror state.
-          if (!node.parent) {
-            this.loadWarnings.push('House has no parent transform in ' + side + ' station.');
-            return;
-          }
-          node.parent.updateWorldMatrix(true, false);
-          const desiredWorld = matrixFromMeters(houseWorldValues).multiply(localUnitsToMeters);
-          desiredWorld.elements[13]+=record.houseVerticalCorrections?.[side]??record.stationVerticalCorrections?.[side]??0;
-          const localMatrix = node.parent.matrixWorld.clone().invert().multiply(desiredWorld);
-          node.matrixAutoUpdate = false;
-          node.matrix.copy(localMatrix);
-          node.matrixWorldNeedsUpdate = true;
-          node.updateWorldMatrix(false, true);
-          const geometrySample=this._sampleHouseGeometryGrounding(node,0.05);
-          const geometryCorrection=geometrySample.valid?geometrySample.correction:0;
-          record.houseGeometryVerticalCorrections[side]=geometryCorrection;
-          if(geometryCorrection&&node.parent){
-            node.parent.updateWorldMatrix(true,false);
-            node.updateWorldMatrix(true,false);
-            const correctedWorld=node.matrixWorld.clone();
-            correctedWorld.elements[13]+=geometryCorrection;
-            const correctedLocal=node.parent.matrixWorld.clone().invert().multiply(correctedWorld);
-            node.matrix.copy(correctedLocal);
-            node.matrixWorldNeedsUpdate=true;
-            node.updateWorldMatrix(false,true);
-            record.houseVerticalCorrections[side]=(record.houseVerticalCorrections[side]||0)+geometryCorrection;
-          }
-          record.groundingDiagnostics.houseGeometrySamples.push({
-            side,...geometrySample,appliedCorrectionMeters:geometryCorrection
-          });
-          return;
+
+        // The shared FBX is the authoritative station coordinate frame. Keeping
+        // House under its original parent preserves the cabin's authored position
+        // relative to the terminal. The absolute House world matrix in ski-lifts.json
+        // is diagnostic data only and must not be transplanted into this FBX frame.
+        const targetScaleSign = item.houseMirrored
+          ? -Math.sign(templateHouseScaleX)
+          : Math.sign(templateHouseScaleX);
+        if (Math.sign(node.scale.x || 1) !== targetScaleSign) {
+          const center = geometryBoundsCenterInLocalSpace(node);
+          mirrorObjectAroundLocalPivot(node, center);
         }
-        // Backward compatibility for existing ski-lifts.json files which only
-        // contain houseMirrored and predate the authoritative House world matrix.
-        const sign = item.houseMirrored ? -Math.sign(templateHouseScaleX) : Math.sign(templateHouseScaleX);
-        if (Math.sign(node.scale.x || 1) === sign) return;
-        const center = geometryBoundsCenterInLocalSpace(node);
-        mirrorObjectAroundLocalPivot(node, center);
+        node.updateWorldMatrix(true, true);
+
+        const geometrySample=this._sampleHouseGeometryGrounding(node,0.05);
+        const geometryCorrection=geometrySample.valid?geometrySample.correction:0;
+        record.houseGeometryVerticalCorrections[side]=geometryCorrection;
+        if(geometryCorrection&&node.parent){
+          node.parent.updateWorldMatrix(true,false);
+          node.updateWorldMatrix(true,false);
+          const correctedWorld=node.matrixWorld.clone();
+          correctedWorld.elements[13]+=geometryCorrection;
+          const correctedLocal=node.parent.matrixWorld.clone().invert().multiply(correctedWorld);
+          node.matrixAutoUpdate=false;
+          node.matrix.copy(correctedLocal);
+          node.matrixWorldNeedsUpdate=true;
+          node.updateWorldMatrix(false,true);
+          record.houseVerticalCorrections[side]=(record.houseVerticalCorrections[side]||0)+geometryCorrection;
+        }
+
+        const houseBounds=new THREE.Box3().setFromObject(node);
+        if(!houseBounds.isEmpty()){
+          record.stationHouseAnchors[side]=houseBounds.getCenter(new THREE.Vector3()).toArray();
+        }
+        record.groundingDiagnostics.houseGeometrySamples.push({
+          side,...geometrySample,appliedCorrectionMeters:geometryCorrection,
+          placementSource:'station-fbx-template-relative'
+        });
       });
-      if (hasHouseWorldMatrix && !houseFound) {
-        this.loadWarnings.push('Maya House transform was exported for ' + side + ', but no House node exists in the station FBX.');
+      if (!houseFound) {
+        this.loadWarnings.push('House node is missing from the ' + side + ' station FBX template.');
       }
     }
   }
@@ -1189,19 +1193,22 @@ export class SkiLiftSystem {
         const station = record.data.stations?.[side] || {};
         const anchorSources = [
           ['controller', station.controllerWorldMatrixMeters],
-          ['house', station.houseWorldMatrixMeters],
+          ['house', record.stationHouseAnchors?.[side]],
           ['stationRoot', station.worldMatrixMeters]
         ];
         const anchors = [];
         for (const [kind, values] of anchorSources) {
-          if (!Array.isArray(values) || values.length !== 16 ||
-              !values.every(value => Number.isFinite(Number(value)))) continue;
-          const position = new THREE.Vector3(Number(values[12]), Number(values[13]), Number(values[14]));
-          position.y+=kind==='house'
-            ?(record.houseVerticalCorrections?.[side]??record.stationVerticalCorrections?.[side]??0)
-            :(record.stationVerticalCorrections?.[side]||0);
-          if (anchors.some(anchor => anchor.position.distanceToSquared(position) < 0.01)) continue;
-          anchors.push({ kind, position });
+          const isHousePoint=kind==='house'&&Array.isArray(values)&&values.length===3&&
+            values.every(value=>Number.isFinite(Number(value)));
+          const isWorldMatrix=kind!=='house'&&Array.isArray(values)&&values.length===16&&
+            values.every(value=>Number.isFinite(Number(value)));
+          if(!isHousePoint&&!isWorldMatrix)continue;
+          const position=isHousePoint
+            ?new THREE.Vector3(...values.map(Number))
+            :new THREE.Vector3(Number(values[12]),Number(values[13]),Number(values[14]));
+          if(kind!=='house')position.y+=record.stationVerticalCorrections?.[side]||0;
+          if(anchors.some(anchor=>anchor.position.distanceToSquared(position)<0.01))continue;
+          anchors.push({kind,position});
         }
         let bestAnchorCandidate = null;
         for (const anchor of anchors) {
