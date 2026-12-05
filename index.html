@@ -135,6 +135,35 @@ details summary{cursor:pointer;font-size:13px;color:#9ab;text-transform:uppercas
 #skierHud .hudMetric small{font-size:11px;color:#a9b6c5}
 #skierHud .hudControls{font-size:11px;line-height:1.65;color:#c1ccda;border-top:1px solid rgba(255,255,255,.12);padding-top:8px}
 #skierHud #skierLockHint{color:#f3cf79;margin-top:5px}
+#skierHud .skier-assist-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+#skierHud .skier-assist-actions button{margin:0;min-height:38px;padding:8px 10px;font-size:11px;letter-spacing:.25px;background:#315b70}
+#skierHud .skier-assist-actions button.primary{background:#2ea36a}
+#skierHud .skier-assist-actions button.warning{background:#76512f}
+#skierHud .skier-assist-actions button[hidden]{display:none!important}
+#skierRouteAssistHint{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(38,93,76,.28);border:1px solid rgba(126,220,174,.22);color:#c7f5de;font-size:11px;line-height:1.45}
+#skierRouteAssistPanel{display:none;position:absolute;z-index:24;top:76px;left:16px;width:min(344px,calc(100% - 32px));max-height:calc(100% - 110px);overflow:auto;padding:14px;border:1px solid rgba(197,218,237,.22);border-radius:13px;background:rgba(13,22,32,.94);color:#edf4fb;box-shadow:0 12px 36px rgba(0,0,0,.4);backdrop-filter:blur(16px);pointer-events:auto}
+#skierRouteAssistPanel:not([hidden]){display:block}
+#skierRouteAssistPanel[hidden]{display:none!important}
+#skierRouteAssistPanel .assist-panel-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#skierRouteAssistPanel .assist-panel-kicker{display:block;color:#9eb8ce;font-size:9px;font-weight:800;letter-spacing:1.4px}
+#skierRouteAssistPanel .assist-panel-title{display:block;margin-top:2px;color:#fff;font-size:16px;font-weight:750}
+#skierRouteAssistPanel .assist-panel-close{width:32px;height:32px;min-width:32px;margin:0;padding:0;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(255,255,255,.07);font-size:20px;line-height:1;color:#dce7f1}
+#skierRouteAssistPanel .assist-panel-step{margin:12px 0 7px;color:#b9cddd;font-size:11px;font-weight:800;letter-spacing:.5px}
+#skierRouteAssistPanel .assist-summit-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#skierRouteAssistPanel .assist-summit-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:66px;margin:0;padding:8px 4px;border:1px solid rgba(173,204,226,.18);border-radius:9px;background:rgba(94,132,161,.15);color:#f4f8fc}
+#skierRouteAssistPanel .assist-summit-button strong{font-size:20px;line-height:1}
+#skierRouteAssistPanel .assist-summit-button small{color:#a7c0d5;font-size:9px;letter-spacing:.7px}
+#skierRouteAssistPanel .assist-summit-button:disabled{opacity:.35;cursor:not-allowed}
+#skierRouteAssistPanel .assist-route-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#skierRouteAssistPanel .assist-route-button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:47px;margin:0;padding:8px 10px;border:1px solid rgba(142,210,177,.26);border-radius:9px;background:rgba(44,119,82,.2);color:#edfff4;text-align:left}
+#skierRouteAssistPanel .assist-route-button strong{font-size:15px;letter-spacing:.6px}
+#skierRouteAssistPanel .assist-route-button small{color:#a8cfb9;font-size:9px;text-align:right}
+#skierRouteAssistPanel .assist-route-empty{padding:10px;border-radius:8px;background:rgba(255,255,255,.055);color:#bccbda;font-size:11px;line-height:1.5}
+#skierRouteAssistPanel .assist-panel-footer{margin-top:12px;color:#93a9bd;font-size:10px;line-height:1.45}
+#app.mouse-route-drive #skierTutorialContent{display:none!important}
+#app.mouse-route-drive #view canvas{cursor:ew-resize}
+@media(max-width:800px){#skierRouteAssistPanel{top:68px;left:10px;width:min(344px,calc(100% - 20px));max-height:calc(100% - 90px)}}
+
 #skierHud button{margin-top:10px;padding:9px;background:#3b4655;font-size:12px}
 #app.skier-mode #panel{display:none}
 #app.optimizer-open:not(.skier-mode) #panel{display:block}
@@ -2025,7 +2054,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
       <div class="tutorial-step"><span class="step-number">1</span><div><strong>Кликни по склону</strong><small>Клик — захват мыши. Двигай мышью, чтобы осмотреться.</small></div></div>
       <div class="tutorial-step"><span class="step-number">2</span><div><strong>Оттолкнись и прыгай</strong><small><kbd>SHIFT</kbd> — толчок палками. <kbd>SPACE</kbd> — прыжок.</small></div></div>
       <div class="tutorial-step"><span class="step-number">3</span><div><strong>Поворачивай и тормози</strong><small><kbd>A</kbd> / <kbd>D</kbd> — поворот. <kbd>S</kbd> — тормоз.</small></div></div>
-      <div class="tutorial-step"><span class="step-number">4</span><div><strong>Переключай вид камеры</strong><small><kbd>C</kbd> — переключение между видом от первого и третьего лица.</small></div></div>
+      <div class="tutorial-step"><span class="step-number">4</span><div><strong>Переключай вид камеры</strong><small><kbd>F</kbd> — смена камеры; <kbd>C</kbd> — первое / третье лицо.</small></div></div>
     </div>
   </section>
 
@@ -2039,12 +2068,18 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
       <div class="control-tile"><div class="control-keys"><kbd>SPACE</kbd></div><div><strong>Прыжок</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>1 / 2 / 3 / 4</kbd></div><div><strong>Переместиться к другой стартовой вершине</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Осмотреться</strong></div></div>
-      <div class="control-tile"><div class="control-keys"><kbd>C</kbd></div><div><strong>Переключить вид камеры</strong></div></div>
+      <div class="control-tile"><div class="control-keys"><kbd>F / C</kbd></div><div><strong>Переключить вид камеры</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>E</kbd></div><div><strong>Сесть на кресло / высадиться у станции (10 м)</strong></div></div>
     </div>
   </section>
 
   <div class="mode-hud-foot">
+    <div class="skier-assist-actions">
+      <button id="skierRouteAssistToggle" class="primary" type="button">Управление мышью · выбрать трассу</button>
+      <button id="skierRouteAssistDisable" class="warning" type="button" hidden>Обычное управление</button>
+      <button id="skierEasyLiftAction" type="button" hidden>Сесть / выйти с подъёмника</button>
+    </div>
+    <div id="skierRouteAssistHint" hidden>Мышь — поворот · F — смена камеры · E — подъёмник</div>
     <div class="mode-actions">
       <button id="skierSwitchDrone" class="mode-switch-action" type="button"><span>Полететь на дроне</span><span class="action-shortcut">V&nbsp; ↗</span></button>
       <button id="exitSkier" class="mode-overview-action" type="button"><span>Общий обзор</span><kbd>Q</kbd></button>
@@ -2054,6 +2089,28 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 
 
   </div>
+</div>
+
+<div id="skierRouteAssistPanel" hidden aria-label="Выбор вершины и трассы" role="dialog" aria-modal="false">
+  <div class="assist-panel-header">
+    <div><span class="assist-panel-kicker">УПРАВЛЕНИЕ МЫШЬЮ</span><strong class="assist-panel-title">Выбери спуск</strong></div>
+    <button id="closeSkierRouteAssist" class="assist-panel-close" type="button" aria-label="Закрыть">×</button>
+  </div>
+  <div id="skierRouteAssistSummitStep">
+    <div class="assist-panel-step">1. ВЫБЕРИ ВЕРШИНУ</div>
+    <div id="skierRouteAssistSummitButtons" class="assist-summit-grid">
+      <button class="assist-summit-button" type="button" data-assist-summit="1"><strong>1</strong><small>ЗОНА A</small></button>
+      <button class="assist-summit-button" type="button" data-assist-summit="2"><strong>2</strong><small>ЗОНА B</small></button>
+      <button class="assist-summit-button" type="button" data-assist-summit="3"><strong>3</strong><small>ЗОНА H</small></button>
+      <button class="assist-summit-button" type="button" data-assist-summit="4"><strong>4</strong><small>ЗОНА G</small></button>
+    </div>
+  </div>
+  <div id="skierRouteAssistPisteStep" hidden>
+    <div class="assist-panel-step" id="skierRouteAssistPisteTitle">2. ВЫБЕРИ ТРАССУ</div>
+    <div id="skierRouteAssistRouteButtons" class="assist-route-list"></div>
+    <button id="backSkierRouteAssistSummits" class="secondary" type="button" style="margin-top:9px">← Другая вершина</button>
+  </div>
+  <div id="skierRouteAssistStatus" class="assist-panel-footer">Курсор влево/вправо — поворот. Чем дальше курсор от центра, тем сильнее поворот.</div>
 </div>
 
 <div id="droneHud" class="mode-hud drone-hud" role="region" aria-label="Подсказки управления дроном">
