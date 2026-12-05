@@ -189,8 +189,8 @@ export class WeatherSystem {
     this.mutedCloudColor = new THREE.Color(0xc4d0d9);
 
     // Use a texture-backed sky dome for reliable output across WebGPU drivers.
-    // The previous TSL sky NodeMaterial could leave only the near-black clear
-    // colour visible in the production renderer on some GPUs.
+    // WebGPU applies tone mapping and output color conversion at the end of the
+    // render pipeline, including to materials that set toneMapped=false.
     this.skyCanvas = document.createElement('canvas');
     this.skyCanvas.width = 2048;
     this.skyCanvas.height = 1024;
@@ -211,7 +211,7 @@ export class WeatherSystem {
       depthWrite: false,
       depthTest: false,
       fog: false,
-      toneMapped: false
+      toneMapped: true
     });
     this.skyDome = new THREE.Mesh(this.skyDomeGeometry, this.skyDomeMaterial);
     this.skyDome.name = 'GO_WorldSkyDome';
