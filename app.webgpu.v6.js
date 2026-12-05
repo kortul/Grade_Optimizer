@@ -8,7 +8,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { SkierController } from './skier-controller.v110.js?v=110';
-import { SkiSnowTrailSystem } from './ski-snow-trails.v2.js?v=1';
+import { SkiSnowTrailSystem } from './ski-snow-trails.v3.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
