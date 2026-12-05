@@ -33,7 +33,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('new THREE.WebGPURenderer'));
   assert.ok(app.includes('await renderer.init()'));
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
-  assert.ok(app.includes("from './weather-system.webgpu.v3.js'"));
+  assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=2'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
@@ -71,7 +71,7 @@ test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
   assert.ok(!weather.includes('new THREE.ShaderMaterial'));
   assert.ok(!weather.includes('vertexShader:'));
   assert.ok(!weather.includes('fragmentShader:'));
-  assert.equal((weather.match(/new THREE.MeshBasicNodeMaterial/g)||[]).length,4);
+  assert.equal((weather.match(/new THREE.MeshBasicNodeMaterial/g)||[]).length,3);
   assert.ok(weather.includes('buildCloudVolumeNode'));
   assert.ok(weather.includes('buildGroundFogVolumeNode'));
   assert.ok(weather.includes('cloudVolumeMaterial.colorNode=cloudOutput.rgb'));
@@ -155,13 +155,14 @@ test('Optimizer and forest can recover the canonical terrain and report missing 
   assert.ok(app.includes('sampledCandidates:sampledCandidateCount'));
 });
 
-test('WebGPU v4 uses a native TSL sky gradient instead of a CanvasTexture fallback',()=>{
-  assert.ok(weather.includes('new THREE.MeshBasicNodeMaterial'));
-  assert.ok(weather.includes('this.skyDomeMaterial.colorNode'));
-  assert.ok(weather.includes('this.skyColorUniforms.top.value.copy(top)'));
-  assert.ok(weather.includes('normalize(positionLocal).y'));
-  assert.ok(!weather.includes('this.skyDomeMaterial = new THREE.MeshBasicMaterial'));
-  assert.ok(!weather.includes('skyTexture'));
+test('WebGPU sky uses a texture-backed dome while volumetric weather remains TSL-native',()=>{
+  assert.ok(weather.includes('new THREE.CanvasTexture(this.skyCanvas)'));
+  assert.ok(weather.includes('this.skyDomeMaterial = new THREE.MeshBasicMaterial'));
+  assert.ok(weather.includes('map: this.skyTexture'));
+  assert.ok(weather.includes('this.skyTexture.needsUpdate=true'));
+  assert.ok(!weather.includes('this.skyDomeMaterial = new THREE.MeshBasicNodeMaterial'));
+  assert.ok(weather.includes('this.cloudVolumeMaterial.colorNode=cloudOutput.rgb'));
+  assert.ok(weather.includes('this.groundFogVolumeMaterial.colorNode=groundFogOutput.rgb'));
 });
 
 test('Stage 1 AngledSlopes stay dark at long range without atmospheric fog',()=>{
