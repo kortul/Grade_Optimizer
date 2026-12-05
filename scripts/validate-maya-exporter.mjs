@@ -78,7 +78,7 @@ assert.ok(html.includes('id="slopeLayersToggle"') && html.includes('id="slopeLay
 
 const snowMaterialHelper = read('stage-one-snow-materials.v1.js');
 assert.ok(app.includes("gradeOptimizerTerrainTexture:'low-frequency-snow-albedo-only'") &&
-          app.includes("from './stage-one-snow-materials.v1.js?v=2'") &&
+          app.includes("from './stage-one-snow-materials.v1.js?v=3'") &&
           snowMaterialHelper.includes("gradeOptimizerSnowSurface: 'corduroy'") &&
           snowMaterialHelper.includes("return semanticKind === 'slopes'"),
           'WebGPU terrain must keep low-frequency albedo-only snow and assign corduroy bump only to Slopes via the active shared helper');
