@@ -46,7 +46,7 @@ assert.ok(app.includes('geographicSunToSceneDirection(THREE,solar.azimuthDegrees
 assert.ok(app.includes('sun.color.copy(sunColor)'));
 assert.ok(app.includes('sunPower:effectiveSunEnabled?1:0'));
 assert.ok(app.includes('const RENDERER_SUN_REFERENCE_LUX=100000'));
-assert.ok(app.includes('const effectiveSunIntensityScale=(RESORT_SOLAR.sunIlluminanceLux/RENDERER_SUN_REFERENCE_LUX)*(optimizerPresentation?2.5:1)'));
+assert.match(app,/const effectiveSunIntensityScale=\(RESORT_SOLAR\.sunIlluminanceLux\/RENDERER_SUN_REFERENCE_LUX\)\*\s*\(optimizerPresentation\?2\.5:1\)/);
 assert.ok(app.includes('sun.intensity=effectiveSunEnabled?daylight*effectiveSunIntensityScale*weatherLighting.direct:0'));
 assert.ok(app.includes('hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale'));
 assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
