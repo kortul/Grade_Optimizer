@@ -12,7 +12,7 @@ const entryMatch = html.match(/<script\s+type=["']module["']\s+src=["']([^"']+)[
 assert.ok(entryMatch, 'index.html must declare a module entrypoint');
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const htmlEntryPath = htmlEntry.split('?')[0];
-const webGpuEntryIsCacheBusted = /^app\\.webgpu\\.v6\\.js\\?v=\\d+$/.test(htmlEntry);
+const webGpuEntryIsCacheBusted = /^app\.webgpu\.v6\.js\?v=\d+$/.test(htmlEntry);
 assert.equal(htmlEntryPath,'app.webgpu.v6.js','index.html must load the production WebGPU app directly, without a renderer bootstrap');
 assert.ok(webGpuEntryIsCacheBusted,'production WebGPU app must use the active cache-busted entry');
 assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('three@0.187.0/build/three.tsl.js'),'production must use the Three.js r187 WebGPU and TSL entrypoints');
