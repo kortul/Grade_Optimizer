@@ -318,12 +318,17 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         assert.ok(bottom.minClearance>-0.6&&bottom.maxClearance<0.5,
           record.data.name+' '+side+' House bottom geometry must not be buried or floating far from the ground; min='+
           bottom.minClearance+', max='+bottom.maxClearance);
+        assert.ok(bottom.p90Clearance<0.20,
+          record.data.name+' '+side+' House: 85% of the lower geometry must remain within 20 cm of terrain; p90='+
+          bottom.p90Clearance);
       }
       const houseGeometryDiagnostic=record.groundingDiagnostics.houseGeometrySamples.find(
         item=>item.side===side.toLowerCase()
       );
       assert.ok(houseGeometryDiagnostic?.valid,
         record.data.name+' '+side+' House bottom geometry must be independently sampled');
+      assert.equal(houseGeometryDiagnostic.correctionPercentile,0.85,
+        record.data.name+' '+side+' House must use percentile grounding, not a median-only snap');
       stationCount++;
     }
 
