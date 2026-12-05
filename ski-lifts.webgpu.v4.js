@@ -685,9 +685,10 @@ export class SkiLiftSystem {
     // above sloping terrain. Use the 15th percentile of required offsets,
     // bringing 85% of the sampled lower geometry to within 5 cm of ground.
     // This correction deliberately works in both directions: the separate
-    // A template-relative House should already be close to the terrain. Never
-    // apply a multi-metre snap that could hide a coordinate-frame / placement bug.
-    const correctionPercentile=0.85;
+    // Prefer eliminating visible daylight under the cabin. The 10th percentile
+    // places 90% of sampled lower geometry at or below the 5 cm target.
+    // The correction remains capped so it cannot hide another frame / placement bug.
+    const correctionPercentile=0.90;
     const correctionIndex=Math.floor((requested.length-1)*(1-correctionPercentile));
     const requestedCorrection=requested[correctionIndex];
     const maxCorrectionMeters=4;
