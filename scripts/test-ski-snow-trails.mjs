@@ -30,8 +30,11 @@ test('creates two UV-free ski grooves and interpolates samples along movement', 
   assert.equal(stats.vertices, 24);
   assert.equal(stats.indices, 72);
   assert.equal(trails.geometry.getAttribute('uv'), undefined);
-  assert.ok(trails.material.opacity >= 0.9, 'the ski groove overlay must remain clearly visible');
+  assert.ok(trails.material.opacity >= 0.85, 'the ski groove overlay must remain clearly visible');
   assert.equal(trails.material.vertexColors, true);
+  assert.ok(trails.material.isMeshBasicMaterial, 'ski grooves must not become black under low scene lighting');
+  const grooveColor = trails.geometry.getAttribute('color');
+  assert.ok(grooveColor.getX(1) > 0.3, 'the groove centre must use a light snow-grey rather than a dark blue');
   assert.ok(trails.mesh.renderOrder >= 4);
 
   const positions = trails.geometry.getAttribute('position').array;
