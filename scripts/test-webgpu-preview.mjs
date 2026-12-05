@@ -290,7 +290,7 @@ test('Queue 1 demo is a separate Overview-only entry that reuses the live produc
   assert.ok(app.includes("new URL('./demo-queue1.html',window.location.href)"));
   assert.ok(app.includes("window.open(demoUrl.href,'_blank','noopener,noreferrer')"));
   assert.ok(productionHtml.includes('id="appVersionTag"'));
-  assert.ok(productionHtml.includes('aria-label="Версия проекта 24">v24</span>'));
+  assert.ok(productionHtml.includes('aria-label="Версия проекта 25">v25</span>'));
 });
 
 test('toolbar hard refresh button performs a cache-busted app reload beside the flag basket',()=>{
