@@ -692,7 +692,7 @@ export class SkiLiftSystem {
     // (negative required offsets), move down far enough to close the daylight.
     // When most geometry is buried (positive offsets), use the median instead of
     // snapping against the floating tail and driving the opposite side deeper.
-    const correctionPercentile=median>=0?0.50:0.90;
+    const correctionPercentile=median>=0?0.45:0.90;
     const correctionIndex=Math.floor((requested.length-1)*(1-correctionPercentile));
     const requestedCorrection=requested[correctionIndex];
     const maxCorrectionMeters=4;
