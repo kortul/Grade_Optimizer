@@ -1444,7 +1444,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
           <path d="M7.2 10.5h.01"/>
         </svg>
       </button>
-      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 23">v23</span>
+      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 24">v24</span>
       <button class="secondary fps-display-toggle" id="showFpsToggle" type="button" title="Показать FPS" aria-label="Показать FPS" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4.2 18a9.5 9.5 0 1 1 15.6 0"/>
@@ -2288,8 +2288,8 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=23">
-  const appUrl=new URL('./app.webgpu.v6.js?v=23',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=24">
+  const appUrl=new URL('./app.webgpu.v6.js?v=24',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2304,7 +2304,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=23',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=24',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     if(status){status.textContent='WEBGPU ERROR';status.dataset.state='error';}
