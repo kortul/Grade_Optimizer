@@ -8,12 +8,12 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { SkierController } from './skier-controller.v110.js?v=110';
-import { SkiSnowTrailSystem } from './ski-snow-trails.v1.js';
+import { SkiSnowTrailSystem } from './ski-snow-trails.v1.js?v=2';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind } from './stage-one-materials.v1.js';
-import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js';
+import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=2';
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from './stage-one-shadow-proxies.v2.js';
 import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from './render-performance.v1.js';
@@ -35,7 +35,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v19.js';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v4.js?v=2';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v4.js?v=3';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;
@@ -3344,6 +3344,24 @@ function makeSnowTextures() {
   }
   colorCtx.putImageData(colorImage,0,0);
 
+  // Stage 1 gets its own snow albedo: narrow 7.8 cm grooming ribs plus a
+  // broader 31 cm light/shade rhythm. The base terrain keeps the smooth map.
+  const corduroyCanvas=document.createElement('canvas');
+  corduroyCanvas.width=corduroyCanvas.height=size;
+  const corduroyCtx=corduroyCanvas.getContext('2d');
+  const corduroyImage=corduroyCtx.createImageData(size,size);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    const fineRib=Math.cos(2*Math.PI*y/8)*5;
+    const broadRib=Math.cos(2*Math.PI*y/32)*4;
+    const ribShade=fineRib+broadRib;
+    corduroyImage.data[i]=Math.max(0,Math.min(255,colorImage.data[i]+ribShade));
+    corduroyImage.data[i+1]=Math.max(0,Math.min(255,colorImage.data[i+1]+ribShade));
+    corduroyImage.data[i+2]=Math.max(0,Math.min(255,colorImage.data[i+2]+ribShade));
+    corduroyImage.data[i+3]=255;
+  }
+  corduroyCtx.putImageData(corduroyImage,0,0);
+
   const bumpCanvas=document.createElement('canvas');
   bumpCanvas.width=bumpCanvas.height=size;
   const bumpCtx=bumpCanvas.getContext('2d');
@@ -3379,9 +3397,19 @@ function makeSnowTextures() {
   map.magFilter=THREE.LinearFilter;
   map.anisotropy=Math.min(8,getRendererMaxAnisotropy());
 
-  // The albedo texture is shared by Original Terrain and Slopes;
-  // the corduroy bump is kept separate and assigned only to Slopes.
-  snowTextures={map,bump};
+  const slopesMap=new THREE.CanvasTexture(corduroyCanvas);
+  slopesMap.name='GO_Stage1_Slopes_Corduroy_Albedo';
+  slopesMap.colorSpace=THREE.SRGBColorSpace;
+  slopesMap.wrapS=slopesMap.wrapT=THREE.RepeatWrapping;
+  slopesMap.repeat.set(24,24);
+  slopesMap.generateMipmaps=true;
+  slopesMap.minFilter=THREE.LinearMipmapLinearFilter;
+  slopesMap.magFilter=THREE.LinearFilter;
+  slopesMap.anisotropy=Math.min(8,getRendererMaxAnisotropy());
+
+  // The smooth map is used by Original Terrain; the explicit rib map and bump
+  // are applied only to the semantic Stage 1 Slopes material.
+  snowTextures={map,bump,slopesMap};
   return snowTextures;
 }
 
@@ -3419,9 +3447,9 @@ function setTerrainSnowMaterial(mesh, metersPerLocalUnit = 1) {
 function applySnowCorduroyToStageOneAsset(root) {
   const textures=makeSnowTextures();
   const report=applyStageOneSnowCorduroy(THREE,root,{
-    map:textures.map,
+    map:textures.slopesMap,
     bumpMap:textures.bump,
-    bumpScale:0.045,
+    bumpScale:0.12,
     tileMeters:TERRAIN_SNOW_TILE_METERS
   });
   if(report.meshCount){
