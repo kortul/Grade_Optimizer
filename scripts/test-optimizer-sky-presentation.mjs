@@ -26,8 +26,12 @@ assert.ok(weather.includes('this.groundFogVolumeMaterial.colorNode=groundFogOutp
 assert.ok(weather.includes('this.groundFogVolumeMaterial.opacityNode=groundFogOutput.a'));
 assert.equal((app.match(/camera\.far=Math\.max\(camera\.far\|\|0,20000,distance\+radius\*20\)/g)||[]).length,2);
 assert.match(weather, /this\.skyDomeGeometry = new THREE\.SphereGeometry\(16000/);
-assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.025:1'));
-assert.ok(app.includes('const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight'));
+assert.ok(app.includes('const optimizerSkyDarkening=1'));
+assert.ok(!app.includes('optimizerPresentation?0.025:1'),
+  'optimizer mode must not crush the sky gradient to 2.5% brightness');
+assert.ok(app.includes('const effectiveSkyTwilight=twilight'),
+  'optimizer mode must preserve natural twilight colors');
+assert.ok(app.includes('twilight:effectiveSkyTwilight,atmosphereStrength:1'));
 assert.ok(app.includes('latitude:60.52372')&&app.includes('longitude:29.80154'));
 assert.ok(app.includes('timezoneOffsetHours:3')&&app.includes('northOffsetDegrees:254'));
 assert.ok(app.includes('sunTemperatureKelvin:5600')&&app.includes('sunIlluminanceLux:100000'));
@@ -55,7 +59,7 @@ assert.ok(app.includes('sunStrength:daylight'));
 
 
 assert.doesNotMatch(app, /optimizerNightSky|optimizerNightSkyDirection/);
-assert.ok(app.includes('scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon)'));
+assert.ok(app.includes('scene.fog.color.copy(horizon)'));
 assert.ok(app.includes('weatherSystem.setCloudsVisible(!open);'));
 assert.ok(app.includes('weatherSystem.setVolumetricsVisible(!open);'));
 const modeWeatherStart=app.indexOf('function applyModeWeatherDefault(){');
@@ -92,7 +96,7 @@ assert.doesNotMatch(cloudVisibilityMethod,/applyWeather\(|this\.params\s*=/);
 const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
 assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
-assert.match(html, /app\.webgpu\.v6\.js\?v=11/);
+assert.match(html, /app\.webgpu\.v6\.js\?v=12/);
 assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
-console.log('Optimizer near-black presentation, geographic solar calendar, fixed 100,000 lux photometric sun, 5600 K key light and temporary weather overrides passed.');
+console.log('Optimizer sky visibility, geographic solar calendar, fixed 100,000 lux photometric sun, 5600 K key light and temporary weather overrides passed.');
