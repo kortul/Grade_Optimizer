@@ -193,8 +193,13 @@ export class SkierController {
       if (!this.active || !this.inputEnabled) return;
       if(this.isMouseRoutePresentationActive()&&document.pointerLockElement!==this.domElement){
         const rect=this.domElement.getBoundingClientRect();
-        const overHud=!!e.target?.closest?.('#skierHud,#skierRouteAssistPanel');
-        if(this.mouseSteeringPaused||overHud||!rect.width||e.clientX<rect.left||e.clientX>rect.right){
+        const overHud=!!e.target?.closest?.(
+          '#skierHud,#skierRouteAssistPanel,#sceneBar,#fpsHud,#homeBtn,#measureBtn,#screenshotBtn,#sceneLayerSwitcher,#modeSwitchFeedback'
+        );
+        const outsideCanvas=!rect.width||!rect.height||
+          e.clientX<rect.left||e.clientX>rect.right||
+          e.clientY<rect.top||e.clientY>rect.bottom;
+        if(this.mouseSteeringPaused||overHud||outsideCanvas){
           this.mouseSteerTarget=0;return;
         }
         const normalizedX=THREE.MathUtils.clamp(((e.clientX-rect.left)/rect.width)*2-1,-1,1);
