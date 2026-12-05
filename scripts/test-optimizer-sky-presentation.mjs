@@ -12,7 +12,9 @@ assert.ok(html.includes('id="weatherVolumetrics" type="checkbox" checked'),
 assert.ok(html.includes('data-weather-preset="light"'),
   'light cloud cover must remain the default weather preset');
 
-assert.ok(app.includes('atmosphereStrength:optimizerPresentation?0:1'));
+assert.ok(app.includes('twilight:effectiveSkyTwilight,atmosphereStrength:1'));
+assert.ok(!app.includes('atmosphereStrength:optimizerPresentation?0:1'),
+  'optimizer mode must keep the atmospheric sky enabled');
 assert.match(weather,/drawSky\(\{top,horizon,bottom,sunColor,sunStrength=1,sunPower=1,sunDirection,sunVisible=true,twilight=0,atmosphereStrength=1\}\)/);
 assert.ok(weather.includes("from 'three/tsl'"),'WebGPU volumetrics must compile through Three.js TSL');
 assert.ok(weather.includes('function buildCloudVolumeNode(u){'));
