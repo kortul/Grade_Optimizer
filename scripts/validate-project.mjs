@@ -13,7 +13,7 @@ assert.ok(entryMatch, 'index.html must declare a module entrypoint');
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const htmlEntryPath = htmlEntry.split('?')[0];
 assert.equal(htmlEntryPath,'app.webgpu.v6.js','index.html must load the production WebGPU app directly, without a renderer bootstrap');
-assert.ok(html.includes('./app.webgpu.v6.js?v=14'),'production WebGPU app must use the active cache-busted entry');
+assert.ok(html.includes('./app.webgpu.v6.js?v=15'),'production WebGPU app must use the active cache-busted entry');
 assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('three@0.187.0/build/three.tsl.js'),'production must use the Three.js r187 WebGPU and TSL entrypoints');
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js')&&!html.includes('three@0.160.0'),'production must not load the legacy WebGL renderer');
 assert.ok(html.includes('id="webgpuPreviewStatus"')&&html.includes('id="webgpuPreviewError"'),'production must expose WebGPU startup and runtime error reporting');
@@ -99,7 +99,7 @@ assert.ok(html.includes('#view > .slope-label-renderer{z-index:4;pointer-events:
 for(const menuClass of ['optimizer-open','editor-open','weather-open','slope-layers-open','material-library-open']){
   assert.ok(!html.includes('#app.'+menuClass+' #view > .slope-label-renderer'),'opening '+menuClass+' must not hide the full slope-label renderer');
 }
-assert.ok(html.includes('./app.webgpu.v6.js?v=14')&&!html.includes('app.v209.js')&&!html.includes('app.v295.js'),'HTML must activate the current production WebGPU release and never load the archived WebGL app');
+assert.ok(html.includes('./app.webgpu.v6.js?v=15')&&!html.includes('app.v209.js')&&!html.includes('app.v295.js'),'HTML must activate the current production WebGPU release and never load the archived WebGL app');
 pass('fast spatial-index slope-label culling and menu-safe label visibility are present');
 const fenceSelectorSource=read('safety-fences.v9.js').toString('utf8');
 assert.ok(fenceSelectorSource.includes("new Set(['A','B','C','G','U','T','H'])"),'safety-fence selector must include the C piste group');
@@ -1071,7 +1071,7 @@ assert.ok(entrySource.includes("const reason=skierController.lastStartError||(!s
 assert.ok(html.includes("actual.startsWith('failed:')"), 'HTML bridge must display the precise failed mode result');
 assert.ok(entrySource.includes('window.__GRADE_OPTIMIZER_MODE_API=Object.freeze('), 'mode API must be exported for standalone HTML input bridge');
 assert.ok(html.includes('id="grade-optimizer-mode-bridge"'), 'classic mode input bridge is missing');
-assert.ok(html.includes('src="./app.webgpu.v6.js?v=14"')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'HTML must load the direct production WebGPU app and must not reference the archived WebGL renderer');
+assert.ok(html.includes('src="./app.webgpu.v6.js?v=15"')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'HTML must load the direct production WebGPU app and must not reference the archived WebGL renderer');
 assert.ok(html.includes("event.target?.closest?.('#skierMode, #droneModeButton')"), 'mode buttons must use the standalone HTML input bridge');
 assert.ok(entrySource.includes("current==='drone'?'skier':current==='skier'?'drone':'skier'"), 'V must enter skier from overview and toggle between skier / drone');
 assert.ok(html.includes('id="modeSwitchFeedback"'), 'visible mode-switch feedback element missing');

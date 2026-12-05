@@ -676,12 +676,22 @@ export class SkiLiftSystem {
       sampleCount:requested.length
     };
     requested.sort((a,b)=>a-b);
+    // A median-only snap can leave the far edge of a wide station cabin visibly
+    // above sloping terrain. Use the 15th percentile of required offsets,
+    // bringing 85% of the sampled lower geometry to within 5 cm of ground.
+    // This correction deliberately works in both directions: the separate
+    // House-pivot estimate can be wrong for an asymmetric FBX footprint.
+    const correctionPercentile=0.85;
+    const correctionIndex=Math.floor((requested.length-1)*(1-correctionPercentile));
+    const requestedCorrection=requested[correctionIndex];
+    const correction=Math.abs(requestedCorrection)>=0.04?requestedCorrection:0;
     const middle=Math.floor(requested.length/2);
     const median=requested.length%2
       ?requested[middle]:(requested[middle-1]+requested[middle])*0.5;
-    const correction=Math.abs(median)>=0.1?median:0;
     return {
-      valid:true,correction,requestedCorrectionMeters:median,
+      valid:true,correction,requestedCorrectionMeters:requestedCorrection,
+      medianRequestedCorrectionMeters:median,
+      correctionPercentile,targetClearanceMeters:clearance,
       minWorldY:minY,bottomBandMeters,candidateVertexCount:candidates.length,
       sampleCount:requested.length,
       correctionSpreadMeters:requested[requested.length-1]-requested[0],
