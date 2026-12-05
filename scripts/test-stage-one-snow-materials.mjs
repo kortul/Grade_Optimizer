@@ -1,3 +1,4 @@
+import { readFileSync as readSource } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -115,4 +116,15 @@ test('published Stage 1 FBX receives corduroy on Slopes and not AngledSlopes',()
   });
   assert.ok(seen.slopes>0);
   assert.ok(seen.angled>0);
+});
+
+test('WebGPU Stage 1 uses a dedicated visible corduroy albedo and stronger bump, without texturing Original Terrain',()=>{
+  const app=readSource(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  assert.ok(app.includes('const corduroyCanvas=document.createElement(\'canvas\')'));
+  assert.ok(app.includes('const fineRib=Math.cos(2*Math.PI*y/8)*5'));
+  assert.ok(app.includes('const broadRib=Math.cos(2*Math.PI*y/32)*4'));
+  assert.ok(app.includes('slopesMap.repeat.set(24,24)'));
+  assert.ok(app.includes('map:textures.slopesMap'));
+  assert.ok(app.includes('bumpScale:0.12'));
+  assert.ok(app.includes('snowTextures={map,bump,slopesMap}'));
 });
