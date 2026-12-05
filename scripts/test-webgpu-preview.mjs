@@ -14,7 +14,7 @@ test('production and preview pages start the native WebGPU app directly',()=>{
   for(const page of [html,productionHtml]){
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
-    assert.ok(page.includes('./app.webgpu.v6.js?v=11'));
+    assert.ok(page.includes('./app.webgpu.v6.js?v=12'));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -35,7 +35,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
   assert.ok(app.includes("from './weather-system.webgpu.v3.js'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
-  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=2'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
   assert.ok(app.includes('new THREE.Line2NodeMaterial'));
@@ -63,7 +63,7 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(html.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
-  assert.ok(productionHtml.includes('./app.webgpu.v6.js?v=11'));
+  assert.ok(productionHtml.includes('./app.webgpu.v6.js?v=12'));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
@@ -183,7 +183,7 @@ test('Safety fences find Stage 1 by stable asset id and retry after client asset
 });
 
 test('WebGPU v6 grounds station entrances and House bottom geometry independently',()=>{
-  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=2'"));
   assert.ok(lifts.includes('function buildTerrainHeightSampler('));
   assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support,templates.station)'));
   assert.ok(lifts.includes('supportSamples,stationSamples,entranceSamples,houseSamples'));

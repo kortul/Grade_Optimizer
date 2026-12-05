@@ -78,6 +78,48 @@ function median(values){
   const middle=Math.floor(sorted.length/2);
   return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])*0.5;
 }
+function stationBodyBottomClearance(terrainSampler,stationRoot){
+  stationRoot.updateWorldMatrix(true,true);
+  const vertices=[];
+  const point=new THREE.Vector3();
+  let minY=Infinity;
+  const maxVertices=8192;
+  stationRoot.traverse(node=>{
+    if(!node.isMesh||!node.geometry?.attributes?.position||vertices.length>=maxVertices)return;
+    let ancestor=node,insideHouse=false;
+    while(ancestor&&ancestor!==stationRoot.parent){
+      if(String(ancestor.name||'').split(':').pop().toLowerCase()==='house'){
+        insideHouse=true;break;
+      }
+      if(ancestor===stationRoot)break;
+      ancestor=ancestor.parent;
+    }
+    if(insideHouse)return;
+    node.updateWorldMatrix(true,false);
+    const position=node.geometry.attributes.position;
+    const stride=Math.max(1,Math.ceil(position.count/Math.max(1,maxVertices-vertices.length)));
+    for(let i=0;i<position.count&&vertices.length<maxVertices;i+=stride){
+      point.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld);
+      if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!Number.isFinite(point.z))continue;
+      vertices.push({x:point.x,y:point.y,z:point.z});
+      minY=Math.min(minY,point.y);
+    }
+  });
+  const bottomVertices=vertices.filter(vertex=>vertex.y<=minY+0.75);
+  const stride=Math.max(1,Math.ceil(bottomVertices.length/64));
+  const clearances=[];
+  for(let i=0;i<bottomVertices.length;i+=stride){
+    const vertex=bottomVertices[i];
+    const groundY=terrainSampler?.sample(vertex.x,vertex.z);
+    if(Number.isFinite(groundY))clearances.push(vertex.y-groundY);
+  }
+  return {
+    median:median(clearances),count:clearances.length,
+    candidateVertexCount:bottomVertices.length,
+    minWorldY:minY,clearances
+  };
+}
+
 function houseBottomClearance(terrain,houseRoot){
   houseRoot.updateWorldMatrix(true,true);
   const vertices=[];
@@ -132,7 +174,7 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
   ]});
   assert.equal(system.routeRecords.length,manifest.routes.length);
   const supportBase=manifest.templates.support.anchors.base.localPositionMeters||[0,0,0];
-  let stationCount=0,supportCount=0;
+  let stationCount=0,supportCount=0,stationLeadCount=0;
   for(const record of system.routeRecords){
     assert.ok(Number.isFinite(record.verticalDatumCorrectionMeters),record.data.name+' must report a finite legacy route correction');
     assert.ok(record.groundingDiagnostics.supportSamples.length>=3,record.data.name);
@@ -156,6 +198,15 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       wrapper.updateWorldMatrix(true,true);
       const placedStation=findNode(wrapper,manifest.templates.station.rootNodeName);
       assert.ok(placedStation,record.data.name+' '+side+' station template root should exist');
+      const stationBody=stationBodyBottomClearance(system.terrainHeightSampler,placedStation);
+      assert.ok(stationBody.count>=3,
+        record.data.name+' '+side+' station body must expose sampled bottom geometry over the visible terrain');
+      console.info('[Grade Optimizer WebGPU] Station body grounding diagnostic:',{
+        route:record.data.name||record.data.id,side,
+        medianClearanceMeters:stationBody.median,
+        bottomSampleCount:stationBody.count,
+        minimumWorldYMeters:stationBody.minWorldY
+      });
       const stationData=record.data.stations[side.toLowerCase()];
       const controller=stationData.controllerWorldMatrixMeters;
       assert.ok(Array.isArray(controller)&&controller.length===16,
@@ -183,6 +234,12 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       for(const house of houseNodes){
         house.updateWorldMatrix(true,true);
         const bottom=houseBottomClearance(terrain,house);
+        console.info('[Grade Optimizer WebGPU] House bottom grounding diagnostic:',{
+          route:record.data.name||record.data.id,side,
+          medianClearanceMeters:bottom.median,
+          bottomSampleCount:bottom.count,
+          minimumWorldYMeters:bottom.min
+        });
         assert.ok(bottom.count>=3,
           record.data.name+' '+side+' House must expose sampled bottom geometry over Original Terrain');
         assert.ok(Math.abs(bottom.median-0.05)<0.75,
@@ -208,7 +265,37 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         record.data.name+' regular support #'+(i+1)+' Base must sit 5 cm above the visible piste / terrain; delta='+(base.y-ground.point.y));
       supportCount++;
     }
+
+    const stationLeadItems=record.data.supports.stationLead||[];
+    const stationLeadCorrections=record.supportVerticalCorrections.stationLead||[];
+    assert.equal(stationLeadCorrections.length,stationLeadItems.length,record.data.name);
+    assert.ok(stationLeadCorrections.every(value=>Math.abs(value)<1e-6),
+      record.data.name+' station-lead supports must preserve their authored Maya vertical positions');
+    const stationLeadDetails=details.filter(detail=>detail.kind==='stationLead');
+    assert.equal(stationLeadDetails.length,stationLeadItems.length,record.data.name);
+    for(let i=0;i<stationLeadItems.length;i++){
+      const detail=stationLeadDetails[i];
+      const base=new THREE.Vector3(...detail.baseAnchorWorldMeters);
+      const ground=terrainHit(terrain,base.x,base.z);
+      assert.ok(ground,record.data.name+' station-lead support #'+(i+1)+' must hit the visible piste / terrain composite');
+      const burialDepth=ground.point.y-base.y;
+      assert.ok(burialDepth>5&&burialDepth<20,
+        record.data.name+' station-lead support #'+(i+1)+' must remain intentionally buried to the station entrance datum; burial='+burialDepth);
+      const diagnostic=record.groundingDiagnostics.supportSamples.find(
+        item=>item.kind==='stationLead'&&item.index===i
+      );
+      assert.ok(diagnostic?.valid,record.data.name+' station-lead support #'+(i+1)+' must have a valid terrain diagnostic');
+      assert.equal(diagnostic.reason,'maya-authored-height-preserved',
+        record.data.name+' station-lead support #'+(i+1)+' must not be lifted onto the terrain surface');
+      assert.ok(diagnostic.requestedCorrectionMeters>5,
+        record.data.name+' station-lead support #'+(i+1)+' should retain its authored buried offset');
+      assert.equal(diagnostic.appliedCorrectionMeters,0,
+        record.data.name+' station-lead support #'+(i+1)+' must receive no vertical snap');
+      stationLeadCount++;
+    }
   }
   assert.equal(stationCount,manifest.routes.length*2);
   assert.ok(supportCount>=20);
+  assert.equal(stationLeadCount,manifest.routes.length*2,
+    'all eight station-lead supports must retain the Maya-buried station-entrance height');
 });

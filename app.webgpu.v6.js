@@ -35,7 +35,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v19.js';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v4.js';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v4.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;
@@ -1411,8 +1411,10 @@ function updateDaylight(hours = state.dayTime) {
  const sunColor=new THREE.Color().setRGB(...kelvinToLinearRgb(RESORT_SOLAR.sunTemperatureKelvin));
  const weatherLighting=weatherSystem.getLighting();
  const effectiveSunEnabled=optimizerPresentation?true:sunEnabled;
- const optimizerSkyDarkening=optimizerPresentation?0.025:1;
- const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight;
+ // Keep the physical sky visible in the optimizer too. Hiding volumetrics is a
+ // separate presentation choice; multiplying the sky by 0.025 made it nearly black.
+ const optimizerSkyDarkening=1;
+ const effectiveSkyTwilight=twilight;
  weatherSystem.drawSky({
   top:top.clone().multiplyScalar(optimizerSkyDarkening),
   horizon:horizon.clone().multiplyScalar(optimizerSkyDarkening),
@@ -1420,7 +1422,7 @@ function updateDaylight(hours = state.dayTime) {
   sunColor,sunDirection:sunDir,sunStrength:daylight,
   sunPower:effectiveSunEnabled?1:0,
   sunVisible:effectiveSunEnabled&&sunHorizonFade>0.001,
-  twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1
+  twilight:effectiveSkyTwilight,atmosphereStrength:1
  });
  sun.color.copy(sunColor);
  sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
@@ -1437,7 +1439,7 @@ function updateDaylight(hours = state.dayTime) {
  hemisphere.groundColor.copy(daylightColors.nightGround).lerp(daylightColors.dayGround,daylight);
  // Scale daylight fill alongside the photometric sun; keep moonlit night sub-lux.
  hemisphere.intensity=(0.4+daylight*12000)*weatherLighting.ambient*ambientFillScale;
- scene.fog.color.copy(optimizerPresentation?horizon.clone().multiplyScalar(optimizerSkyDarkening):horizon);
+ scene.fog.color.copy(horizon);
 }
 function formatClock(hours) {
   const total = Math.round(hours*60);

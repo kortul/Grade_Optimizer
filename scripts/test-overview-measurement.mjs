@@ -53,7 +53,7 @@ test('Overview ruler raycasts the complete visible geometry set, including impor
     'only actual mesh-surface hits should create ruler points');
   assert.ok(pointerHandler.includes('const p=hit.point.clone();'),
     'the nearest valid mesh hit must be used instead of the first unfiltered hit');
-  assert.ok(html.includes('./app.webgpu.v6.js?v=11')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app directly');
+  assert.ok(html.includes('./app.webgpu.v6.js?v=12')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app directly');
 });
 
 console.log('Overview ruler opacity and Stage 1 geometry-picking regressions passed.');

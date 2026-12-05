@@ -10,7 +10,7 @@ assert.ok(entryMatch, 'index.html must declare its active WebGPU app module');
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const entryPath = htmlEntry.split('?')[0];
 assert.equal(entryPath,'app.webgpu.v6.js','index.html must load the native WebGPU entrypoint directly');
-assert.ok(html.includes('src="./app.webgpu.v6.js?v=11"'),'index.html must use the active cache-busted WebGPU module');
+assert.ok(html.includes('src="./app.webgpu.v6.js?v=12"'),'index.html must use the active cache-busted WebGPU module');
 assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('three@0.187.0/build/three.tsl.js'),'production HTML must import the r187 WebGPU and TSL entrypoints');
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'),'production HTML must not include WebGL bootstrap/app references');
 const app = read(entryPath);
@@ -30,7 +30,7 @@ assert.ok(maya.includes('"source_relative_file": source_relative_file') &&
           maya.includes('"format_conversion": format_conversion') &&
           maya.includes('Исходный GLB останется в папке как резервный файл'),
           'GLB replacement must preserve its source file and report the manifest format switch');
-assert.ok(html.includes('src="./app.webgpu.v6.js?v=11"'), 'production must activate the published WebGPU app');
+assert.ok(html.includes('src="./app.webgpu.v6.js?v=12"'), 'production must activate the published WebGPU app');
 assert.ok(app.includes("import * as THREE from 'three/webgpu'")&&app.includes('new THREE.WebGPURenderer'),'active app must use the native WebGPU renderer');
 assert.ok(app.includes('function restoreCadBridgeWorkingCoordinates('), 'browser CAD Bridge restoration helper is missing');
 assert.ok(maya.includes('def _sample_slope_curve_points(') && maya.includes('"points": _sample_slope_curve_points('), 'Maya must export raw sampled NURBS points');

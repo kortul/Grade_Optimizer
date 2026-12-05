@@ -419,7 +419,7 @@ export class SkiLiftSystem {
       ?new THREE.Vector3(...supportBaseValues.map(Number)):new THREE.Vector3();
     const stationBase=validPoint(stationBaseValues)
       ?new THREE.Vector3(...stationBaseValues.map(Number)):new THREE.Vector3();
-    const sampleMatrix=(values,localPoint,clearance,label,minimumCorrection=0.5)=>{
+    const sampleMatrix=(values,localPoint,clearance,label,minimumCorrection=0.5,preserveAuthoredHeight=false)=>{
       if(!terrain?.sample||!Array.isArray(values)||values.length!==16||
          !values.every(value=>Number.isFinite(Number(value)))){
         return {correction:0,valid:false,label,reason:'missing-matrix-or-terrain'};
@@ -434,14 +434,15 @@ export class SkiLiftSystem {
       // Do not make extreme corrections from an out-of-bounds or mismatched
       // terrain sample. A route may legitimately have no terrain below a bridge.
       const safeRange=Math.abs(requested)<=50;
-      const correction=Math.abs(requested)>=minimumCorrection&&safeRange?requested:0;
+      const correction=!preserveAuthoredHeight&&Math.abs(requested)>=minimumCorrection&&safeRange?requested:0;
       return {
         correction,valid:true,safeRange,label,base:base.toArray(),terrainY,
         requestedCorrectionMeters:requested,
         residualMeters:base.y-(terrainY+clearance),
         appliedCorrectionMeters:correction,
-        reason:correction?'local-ground-clearance-corrected':
-          (safeRange?'already-grounded':'outside-safe-correction-range')
+        reason:preserveAuthoredHeight?'maya-authored-height-preserved':
+          (correction?'local-ground-clearance-corrected':
+          (safeRange?'already-grounded':'outside-safe-correction-range'))
       };
     };
 
@@ -500,7 +501,14 @@ export class SkiLiftSystem {
       for(let index=0;index<items.length;index++){
         const item=items[index];
         const values=item?.worldMatrixMeters||item?.transform?.worldMatrixMeters;
-        const sample=sampleMatrix(values,supportBase,supportClearance,kind+'-'+(index+1));
+        // Maya intentionally places the two approach / station-lead towers deep
+        // below the terrain so their upper geometry reaches the station entrance.
+        // Snapping their Base anchors to the surface lifts them by 9–14 m and
+        // destroys that authored alignment. Keep their exact Maya vertical datum.
+        const preserveAuthoredHeight=kind==='stationLead';
+        const sample=sampleMatrix(
+          values,supportBase,supportClearance,kind+'-'+(index+1),0.5,preserveAuthoredHeight
+        );
         corrections.push(sample.correction);
         supportSamples.push({...sample,kind,index,side:item?.side||null,
           distanceMeters:Number.isFinite(Number(item?.distanceMeters))?Number(item.distanceMeters):null});
