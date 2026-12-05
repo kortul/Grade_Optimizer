@@ -160,6 +160,7 @@ export class SkierController {
         if (!e.repeat && this.inputEnabled) this.onLiftInteract();
         return;
       }
+      if (this.liftRide) return;
       if(e.code==='KeyF'){
         e.preventDefault();e.stopPropagation();
         if(!e.repeat&&this.inputEnabled){
@@ -168,7 +169,6 @@ export class SkierController {
         }
         return;
       }
-      if (this.liftRide) return;
       if (e.code === 'Space') {
         e.preventDefault();
         e.stopPropagation();
