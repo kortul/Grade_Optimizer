@@ -669,9 +669,11 @@ export class SkiLiftSystem {
     const bottomBandMeters=0.75;
     const candidates=vertices.filter(point=>point.y<=minY+bottomBandMeters);
     const requested=[];
+    const terrainPoints=[];
     for(const point of candidates){
       const terrainY=terrain.sample(point.x,point.z);
       if(!Number.isFinite(terrainY))continue;
+      terrainPoints.push({x:point.x,y:terrainY,z:point.z});
       const value=terrainY+clearance-point.y;
       if(Number.isFinite(value)&&Math.abs(value)<=50)requested.push(value);
     }
@@ -680,18 +682,49 @@ export class SkiLiftSystem {
       minWorldY:minY,bottomBandMeters,candidateVertexCount:candidates.length,
       sampleCount:requested.length
     };
+
+    // Fit a least-squares plane to the real terrain samples under the House.
+    // The fitted normal lets the terminal cabin follow the local piste pitch;
+    // a vertical-only snap cannot close a metre-scale gap across an inclined pad.
+    let terrainPlaneNormalWorld=null;
+    let terrainPlaneRmsMeters=null;
+    let terrainSlopeDegrees=0;
+    if(terrainPoints.length>=3){
+      const count=terrainPoints.length;
+      const meanX=terrainPoints.reduce((sum,p)=>sum+p.x,0)/count;
+      const meanY=terrainPoints.reduce((sum,p)=>sum+p.y,0)/count;
+      const meanZ=terrainPoints.reduce((sum,p)=>sum+p.z,0)/count;
+      let xx=0,xz=0,zz=0,xy=0,zy=0;
+      for(const point of terrainPoints){
+        const dx=point.x-meanX,dz=point.z-meanZ,dy=point.y-meanY;
+        xx+=dx*dx;xz+=dx*dz;zz+=dz*dz;
+        xy+=dx*dy;zy+=dz*dy;
+      }
+      const determinant=xx*zz-xz*xz;
+      if(Math.abs(determinant)>1e-8){
+        const slopeX=(xy*zz-zy*xz)/determinant;
+        const slopeZ=(zy*xx-xy*xz)/determinant;
+        const normal=new THREE.Vector3(-slopeX,1,-slopeZ).normalize();
+        let squaredResidual=0;
+        for(const point of terrainPoints){
+          const predicted=meanY+slopeX*(point.x-meanX)+slopeZ*(point.z-meanZ);
+          const residual=point.y-predicted;
+          squaredResidual+=residual*residual;
+        }
+        terrainPlaneNormalWorld=normal.toArray();
+        terrainPlaneRmsMeters=Math.sqrt(squaredResidual/count);
+        terrainSlopeDegrees=Math.atan(Math.hypot(slopeX,slopeZ))*180/Math.PI;
+      }
+    }
+
     requested.sort((a,b)=>a-b);
-    // A median-only snap can leave the far edge of a wide station cabin visibly
-    // above sloping terrain. Use the 15th percentile of required offsets,
-    // bringing 85% of the sampled lower geometry to within 5 cm of ground.
-    // This correction deliberately works in both directions: the separate
     const middle=Math.floor(requested.length/2);
     const median=requested.length%2
       ?requested[middle]:(requested[middle-1]+requested[middle])*0.5;
     // Adapt to the dominant error direction. When most lower geometry floats
     // (negative required offsets), move down far enough to close the daylight.
-    // When most geometry is buried (positive offsets), use the median instead of
-    // snapping against the floating tail and driving the opposite side deeper.
+    // When most geometry is buried (positive offsets), use a slightly lower
+    // percentile to avoid lifting the opposite edge too far above the ground.
     const correctionPercentile=median>=0?0.55:0.90;
     const correctionIndex=Math.floor((requested.length-1)*(1-correctionPercentile));
     const requestedCorrection=requested[correctionIndex];
@@ -706,10 +739,9 @@ export class SkiLiftSystem {
       sampleCount:requested.length,
       correctionSpreadMeters:requested[requested.length-1]-requested[0],
       maxCorrectionMeters,
-      reason:correction?'house-bottom-geometry-grounded':
-        (Math.abs(requestedCorrection)>maxCorrectionMeters
-          ?'house-bottom-sample-outside-safe-correction-range'
-          :'house-bottom-geometry-already-grounded')
+      terrainPlaneNormalWorld,terrainPlaneRmsMeters,terrainSlopeDegrees,
+      terrainPlaneSampleCount:terrainPoints.length,
+      reason:correction?'house-bottom-geometry-grounded':'house-bottom-geometry-already-grounded'
     };
   }
   _buildStations(record, sourceRoot, template) {
@@ -765,7 +797,34 @@ export class SkiLiftSystem {
         }
         node.updateWorldMatrix(true, true);
 
-        const geometrySample=this._sampleHouseGeometryGrounding(node,0.05);
+        let geometrySample=this._sampleHouseGeometryGrounding(node,0.05);
+        let appliedTerrainTiltDegrees=0;
+        const maxTerrainTiltDegrees=12;
+        if(geometrySample.valid&&geometrySample.terrainPlaneNormalWorld&&
+           Number.isFinite(geometrySample.terrainPlaneRmsMeters)&&
+           geometrySample.terrainPlaneRmsMeters<=0.35&&
+           geometrySample.terrainSlopeDegrees>=1&&
+           geometrySample.terrainSlopeDegrees<=maxTerrainTiltDegrees&&node.parent){
+          node.parent.updateWorldMatrix(true,false);
+          node.updateWorldMatrix(true,false);
+          const targetUp=new THREE.Vector3(...geometrySample.terrainPlaneNormalWorld).normalize();
+          const currentUp=new THREE.Vector3(0,1,0).transformDirection(node.matrixWorld).normalize();
+          const tiltQuaternion=new THREE.Quaternion().setFromUnitVectors(currentUp,targetUp);
+          const pivot=new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3());
+          const tiltAroundPivot=new THREE.Matrix4().makeTranslation(pivot.x,pivot.y,pivot.z)
+            .multiply(new THREE.Matrix4().makeRotationFromQuaternion(tiltQuaternion))
+            .multiply(new THREE.Matrix4().makeTranslation(-pivot.x,-pivot.y,-pivot.z));
+          const tiltedWorld=tiltAroundPivot.multiply(node.matrixWorld.clone());
+          const tiltedLocal=node.parent.matrixWorld.clone().invert().multiply(tiltedWorld);
+          node.matrixAutoUpdate=false;
+          node.matrix.copy(tiltedLocal);
+          node.matrixWorldNeedsUpdate=true;
+          node.updateWorldMatrix(false,true);
+          appliedTerrainTiltDegrees=geometrySample.terrainSlopeDegrees;
+          // Re-sample after tilting so the final vertical correction uses the
+          // newly conformed footprint, not the original horizontal base.
+          geometrySample=this._sampleHouseGeometryGrounding(node,0.05);
+        }
         const geometryCorrection=geometrySample.valid?geometrySample.correction:0;
         record.houseGeometryVerticalCorrections[side]=geometryCorrection;
         if(geometryCorrection&&node.parent){
@@ -787,7 +846,9 @@ export class SkiLiftSystem {
         }
         record.groundingDiagnostics.houseGeometrySamples.push({
           side,...geometrySample,appliedCorrectionMeters:geometryCorrection,
-          placementSource:'station-fbx-template-relative'
+          placementSource:'station-fbx-template-relative',
+          appliedTerrainTiltDegrees,
+          maxTerrainTiltDegrees
         });
       });
       if (!houseFound) {
