@@ -223,7 +223,8 @@ test('WebGPU startup and module-load failures stay on the WebGPU-only page',()=>
   assert.ok(app.includes("webgpuPreviewError.textContent=(error?.message||String(error))"));
   assert.ok(app.includes('WebGL fallback отключён.'));
   assert.doesNotMatch(app,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL/);
-  assert.ok(html.includes("showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl.href)"));
+  assert.ok(html.includes("showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl)"));
+  assert.ok(productionHtml.includes("showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl.href)"));
   assert.doesNotMatch(html,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL|renderer-bootstrap|app\.v295/);
 });
 
