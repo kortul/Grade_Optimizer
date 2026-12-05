@@ -8,8 +8,8 @@ const read = path => readFileSync(resolve(root, path));
 const pass = message => console.log('✓ ' + message);
 
 const html = read('index.html').toString('utf8');
-const entryMatch = html.match(/<script\s+type=["']module["']\s+src=["']([^"']+)["']/i);
-assert.ok(entryMatch, 'index.html must declare a module entrypoint');
+const entryMatch = html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimizerAppModuleBootstrap["']\s+data-module-url=["']([^"']+)["']/i);
+assert.ok(entryMatch, 'index.html must declare its cache-busted WebGPU module bootstrap');
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const htmlEntryPath = htmlEntry.split('?')[0];
 const webGpuEntryIsCacheBusted = /^app\.webgpu\.v6\.js\?v=\d+$/.test(htmlEntry);
