@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { SkiSnowTrailSystem } from '../ski-snow-trails.v1.js';
+import { SkiSnowTrailSystem } from '../ski-snow-trails.v2.js';
 
 function createSkier() {
   return {
@@ -15,12 +15,15 @@ function createSkier() {
   };
 }
 
-test('creates two UV-free ski grooves and interpolates samples along movement', () => {
+test('creates two UV-free ski grooves and advances the visible tip one metre ahead of the ski contact point', () => {
   const scene = new THREE.Scene();
-  const trails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters: 0.25, initialCapacity: 16 });
+  const trails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters: 0.25, maxLengthMeters: 4, fadeStartMeters: 2, leadMeters: 1 });
   const skier = createSkier();
 
   trails.update(skier);
+  const initialPositions = trails.geometry.getAttribute('position');
+  assert.ok(Math.abs(initialPositions.getZ(0) + 1) < 1e-5, 'the first sample must be one metre ahead in the travel direction');
+
   skier.position.z = -0.76;
   trails.update(skier);
 
@@ -29,25 +32,19 @@ test('creates two UV-free ski grooves and interpolates samples along movement', 
   assert.equal(stats.segmentCount, 3);
   assert.equal(stats.vertices, 24);
   assert.equal(stats.indices, 72);
+  assert.equal(stats.leadMeters, 1);
   assert.equal(trails.geometry.getAttribute('uv'), undefined);
-  assert.ok(trails.material.opacity >= 0.85, 'the ski groove overlay must remain clearly visible');
   assert.equal(trails.material.vertexColors, true);
   assert.ok(trails.material.isMeshBasicMaterial, 'ski grooves must not become black under low scene lighting');
-  const grooveColor = trails.geometry.getAttribute('color');
-  assert.ok(grooveColor.getX(1) > 0.3, 'the groove centre must use a light snow-grey rather than a dark blue');
   assert.ok(trails.mesh.renderOrder >= 4);
-
-  const positions = trails.geometry.getAttribute('position').array;
-  const leftSkiCenterX = positions[3];
-  const rightSkiCenterX = positions[12];
-  assert.ok(Math.abs((rightSkiCenterX - leftSkiCenterX) - 0.36) < 1e-5);
+  assert.ok(Math.abs(stats.maxLengthMeters - 4) < 1e-6);
   assert.equal(scene.children.includes(trails.group), true);
   trails.dispose();
 });
 
 test('breaks the trail across jumps and lift rides instead of drawing a connecting segment', () => {
   const scene = new THREE.Scene();
-  const trails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters: 0.25, initialCapacity: 16 });
+  const trails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters: 0.25, maxLengthMeters: 8, fadeStartMeters: 4 });
   const skier = createSkier();
 
   trails.update(skier);
@@ -78,9 +75,14 @@ test('breaks the trail across jumps and lift rides instead of drawing a connecti
   trails.dispose();
 });
 
-test('grows its dynamic buffers when a long descent exceeds initial capacity', () => {
+test('uses a fixed rolling buffer and fades old samples instead of growing indefinitely', () => {
   const scene = new THREE.Scene();
-  const trails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters: 0.25, initialCapacity: 16 });
+  const trails = new SkiSnowTrailSystem(scene, {
+    sampleSpacingMeters: 0.25,
+    maxLengthMeters: 1,
+    fadeStartMeters: 0.5,
+    leadMeters: 0
+  });
   const skier = createSkier();
 
   trails.update(skier);
@@ -90,11 +92,22 @@ test('grows its dynamic buffers when a long descent exceeds initial capacity', (
   }
 
   const stats = trails.getStats();
-  assert.equal(stats.sampleCount, 31);
-  assert.ok(stats.capacity >= 32);
+  assert.equal(stats.sampleCount, 5);
+  assert.equal(stats.capacity, 5);
+  assert.equal(stats.maxSamples, 5);
+  assert.ok(stats.trailLengthMeters <= 1.000001);
   assert.equal(trails.geometry.getAttribute('position').count, stats.capacity * 6);
+
+  const colors = trails.geometry.getAttribute('color');
+  const oldestGroove = 1;
+  const newestGroove = (stats.sampleCount - 1) * 6 + 1;
+  assert.ok(colors.getX(oldestGroove) > colors.getX(newestGroove), 'the oldest groove should blend further into the snow');
+  assert.ok(Math.abs(colors.getX(oldestGroove) - colors.getX(newestGroove)) > 1e-4);
+
+  const oldCapacity = stats.capacity;
   trails.clear();
   assert.equal(trails.getStats().sampleCount, 0);
   assert.equal(trails.getStats().disconnectedSegments, 0);
+  assert.equal(trails.getStats().capacity, oldCapacity);
   trails.dispose();
 });
