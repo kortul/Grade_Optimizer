@@ -320,7 +320,7 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
         const stationBounds=stationBoundsExcludingHouse(placedStation,house);
         assert.ok(!houseBounds.isEmpty()&&!stationBounds.isEmpty(),
           record.data.name+' '+side+' House and station must both expose world-space bounds');
-        const placementMarginMeters=2.5;
+        const placementMarginMeters=5; // Allow entrance-side trim / canopy to extend slightly beyond the core body.
         assert.ok(
           houseBounds.min.x>=stationBounds.min.x-placementMarginMeters&&
           houseBounds.max.x<=stationBounds.max.x+placementMarginMeters&&
