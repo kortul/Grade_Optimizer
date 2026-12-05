@@ -132,6 +132,8 @@ function stationBodyBottomClearance(terrainSampler,stationRoot){
 function houseBottomClearance(terrain,houseRoot){
   houseRoot.updateWorldMatrix(true,true);
   const vertices=[];
+  const meshDiagnostics=[];
+  const bounds=new THREE.Box3().setFromObject(terrain);
   const point=new THREE.Vector3();
   let minY=Infinity;
   const maxVertices=4096;
@@ -139,22 +141,48 @@ function houseBottomClearance(terrain,houseRoot){
     if(!node.isMesh||!node.geometry?.attributes?.position||vertices.length>=maxVertices)return;
     node.updateWorldMatrix(true,false);
     const position=node.geometry.attributes.position;
-    const stride=Math.max(1,Math.ceil(position.count/Math.max(1,maxVertices-vertices.length)));
+    const remaining=Math.max(1,maxVertices-vertices.length);
+    const stride=Math.max(1,Math.ceil(position.count/remaining));
+    const meshVertices=[];
+    let meshMinY=Infinity,meshMaxY=-Infinity;
     for(let i=0;i<position.count&&vertices.length<maxVertices;i+=stride){
       point.fromBufferAttribute(position,i).applyMatrix4(node.matrixWorld);
       if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!Number.isFinite(point.z))continue;
-      vertices.push({x:point.x,y:point.y,z:point.z});
+      const vertex={x:point.x,y:point.y,z:point.z};
+      vertices.push(vertex);meshVertices.push(vertex);
       minY=Math.min(minY,point.y);
+      meshMinY=Math.min(meshMinY,point.y);
+      meshMaxY=Math.max(meshMaxY,point.y);
+    }
+    if(!meshVertices.length)return;
+    const meshBottom=[];
+    for(const vertex of meshVertices){
+      if(vertex.y>meshMinY+0.25)continue;
+      const ground=terrainHit(terrain,vertex.x,vertex.z,bounds);
+      if(ground)meshBottom.push(vertex.y-ground.point.y);
+    }
+    if(meshBottom.length){
+      const size=new THREE.Box3().setFromObject(node).getSize(new THREE.Vector3());
+      meshDiagnostics.push({
+        name:node.name||'(unnamed mesh)',
+        sizeMeters:{x:size.x,y:size.y,z:size.z},
+        minWorldYMeters:meshMinY,maxWorldYMeters:meshMaxY,
+        ...clearanceRange(meshBottom),
+        medianClearanceMeters:median(meshBottom),
+        bottomSampleCount:meshBottom.length
+      });
     }
   });
-  const bounds=new THREE.Box3().setFromObject(terrain);
   const clearances=[];
   for(const vertex of vertices){
     if(vertex.y>minY+0.75)continue;
     const ground=terrainHit(terrain,vertex.x,vertex.z,bounds);
     if(ground)clearances.push(vertex.y-ground.point.y);
   }
-  return {median:median(clearances),...clearanceRange(clearances),count:clearances.length,min:minY,clearances};
+  return {
+    median:median(clearances),...clearanceRange(clearances),count:clearances.length,
+    min:minY,clearances,meshDiagnostics
+  };
 }
 
 test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain without false 20 m snaps',()=>{
@@ -256,7 +284,8 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
           p10ClearanceMeters:bottom.p10Clearance,p90ClearanceMeters:bottom.p90Clearance,
           spreadClearanceMeters:bottom.clearanceSpread,
           bottomSampleCount:bottom.count,
-          minimumWorldYMeters:bottom.min
+          minimumWorldYMeters:bottom.min,
+          perMeshBottomDiagnostics:bottom.meshDiagnostics
         });
         assert.ok(bottom.count>=3,
           record.data.name+' '+side+' House must expose sampled bottom geometry over Original Terrain');
