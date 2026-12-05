@@ -9921,6 +9921,7 @@ const skierController = new SkierController({
     appRoot.style.setProperty('--ski-wind-opacity',String(tuck?windIntensity:0));
     appRoot.style.setProperty('--ski-wind-duration',Math.max(0.34,1.05-speed*0.018)+'s');
     skierViewStatusEl.textContent=cameraView==='isometric'?'ИЗОМЕТРИЯ':cameraView==='third'?'3-Е ЛИЦО':'1-Е ЛИЦО';
+    updateSkierRouteAssistHud();
     speedValueEl.textContent = String(Math.round(speed*3.6));
     const mobileSpeed=document.getElementById('mobileSpeedValue');if(mobileSpeed)mobileSpeed.textContent=String(Math.round(speed*3.6));
     slopeValueEl.textContent = Number(slope).toFixed(1);
@@ -9936,8 +9937,8 @@ const skierController = new SkierController({
     groundStateEl.style.color = liftRide?'#a8d8ff':(airborne?'#a8d8ff':(pushing?'#f3cf79':(grounded?(tuck?'#a8d8ff':'#82d6a6'):'#f3cf79')));
   },
   onPointerLock: locked => {
-    if(skierController?.mouseSteeringEnabled){
-      skierLockHintEl.textContent='Курсор двигается свободно · влево/вправо — поворот · F — камера';
+    if(skierController?.isMouseRoutePresentationActive?.()){
+      skierLockHintEl.textContent='Курсор свободен · влево/вправо — поворот · F — камера';
       return;
     }
     skierLockHintEl.textContent = locked
@@ -10977,9 +10978,15 @@ function getSkierRouteAssistOptions(slot){
   return options.sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
 }
 
+let skierRouteAssistHudStateKey='';
 function updateSkierRouteAssistHud(){
   const enabled=!!(skierController?.mouseSteeringEnabled&&skierController?.routeAssist);
-  appRoot.classList.toggle('mouse-route-drive',enabled);
+  const cameraPresentation=skierController?.cameraPresentation||'first';
+  const label=enabled?(skierController.routeAssist.label||skierRouteAssistSelectedPiste||'Трасса'):'';
+  const stateKey=[enabled,cameraPresentation,label].join('|');
+  if(stateKey===skierRouteAssistHudStateKey)return;
+  skierRouteAssistHudStateKey=stateKey;
+  appRoot.classList.toggle('mouse-route-drive',enabled&&cameraPresentation==='isometric');
   if(skierRouteAssistToggleButton){
     skierRouteAssistToggleButton.textContent=enabled?'Выбрать другую трассу':'Управление мышью · выбрать трассу';
     skierRouteAssistToggleButton.classList.toggle('primary',!enabled);
@@ -10988,8 +10995,11 @@ function updateSkierRouteAssistHud(){
   if(skierEasyLiftActionButton)skierEasyLiftActionButton.hidden=!enabled;
   if(skierRouteAssistHintEl)skierRouteAssistHintEl.hidden=!enabled;
   if(enabled&&skierRouteAssistHintEl){
-    const label=skierController.routeAssist.label||skierRouteAssistSelectedPiste||'Трасса';
-    skierRouteAssistHintEl.textContent=label+' · мышь — поворот · ±20 м от центра · F — смена камеры · E — подъёмник';
+    const controlHint=cameraPresentation==='isometric'
+      ?'курсор влево/вправо — поворот'
+      :'мышь — обзор · A/D — поворот';
+    skierRouteAssistHintEl.textContent=label+' · '+controlHint+
+      ' · коридор ±20 м · F — камера · E — подъёмник';
   }
 }
 
