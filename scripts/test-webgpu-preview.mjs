@@ -8,6 +8,7 @@ const weather=readFileSync(new URL('../weather-system.webgpu.v3.js',import.meta.
 const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
 const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const hardRefreshWorker=readFileSync(new URL('../grade-optimizer-hard-refresh-sw.js',import.meta.url),'utf8');
 const webglApp=readFileSync(new URL('../app.v295.js',import.meta.url),'utf8');
 
 test('production and preview pages start the native WebGPU app directly',()=>{
@@ -266,7 +267,9 @@ test('toolbar hard refresh button performs a cache-busted app reload beside the 
   assert.ok(productionHtml.includes("grade-optimizer-hard-refresh-sw.js?v=1"));
   assert.ok(productionHtml.includes("window.__GRADE_OPTIMIZER_REFRESH_SW_READY"));
   assert.ok(productionHtml.includes("navigator.serviceWorker.ready"));
-  assert.ok(productionHtml.includes("if(request.mode==='navigate')return fetch(request);"));
+  assert.ok(hardRefreshWorker.includes("if(request.mode==='navigate')return fetch(request);"));
+  assert.ok(hardRefreshWorker.includes("new Request(request,{cache:'reload'})"));
+  assert.ok(hardRefreshWorker.includes("await self.clients.get(event.clientId)"));
   assert.ok(productionHtml.includes("cache:'reload'"));
   assert.ok(productionHtml.includes("XMLHttpRequest.prototype.open"));
   assert.ok(productionHtml.includes("import(appUrl.href)"));
