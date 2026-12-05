@@ -4,7 +4,7 @@ const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8'
 const weather = readFileSync(new URL('../weather-system.webgpu.v3.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
-assert.ok(app.includes("import { WeatherSystem } from './weather-system.webgpu.v3.js';"));
+assert.ok(app.includes("import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';"));
 assert.ok(weather.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"),
   'fresh-install weather defaults must be light cloud cover with volumetric effects enabled');
 assert.ok(html.includes('id="weatherVolumetrics" type="checkbox" checked'),
