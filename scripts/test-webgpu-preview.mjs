@@ -139,7 +139,7 @@ test('isometric route steering releases pointer lock and normal camera modes res
   assert.ok(controller.includes('globalThis.document.exitPointerLock?.()'));
   assert.ok(controller.includes("const mouseRouteControl=this.isMouseRoutePresentationActive()"));
   assert.ok(controller.includes("if(!this.isMouseRoutePresentationActive())this.keys.add(key)"));
-  assert.ok(app.includes("if(skierController?.isMouseRoutePresentationActive?.())"));
+  assert.ok(app.includes("skierController.isMouseRoutePresentationActive?.()"));
   assert.ok(app.includes('кликни по сцене для обзора мышью'));
   assert.ok(app.includes('мышь захвачена для обзора'));
 });
