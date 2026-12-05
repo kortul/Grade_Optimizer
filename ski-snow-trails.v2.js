@@ -9,7 +9,6 @@ const SAMPLE_OFFSETS_METERS = [-TRACK_HALF_WIDTH_METERS, 0, TRACK_HALF_WIDTH_MET
 
 const EDGE_COLOR = new THREE.Color(0xf7fbff);
 const GROOVE_COLOR = new THREE.Color(0xb3c3cc);
-const SNOW_COLOR = new THREE.Color(0xf7fbff);
 
 function clampNumber(value, fallback, min, max) {
   const numeric = Number(value);
@@ -132,7 +131,7 @@ export class SkiSnowTrailSystem {
     this.geometry = new THREE.BufferGeometry();
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setAttribute('normal', new THREE.BufferAttribute(this.normals, 3).setUsage(THREE.DynamicDrawUsage));
-    this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 4).setUsage(THREE.DynamicDrawUsage));
     this.indices = this._buildIndices(capacity);
     this.geometry.setIndex(new THREE.BufferAttribute(this.indices, 1).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setDrawRange(0, 0);
@@ -179,11 +178,12 @@ export class SkiSnowTrailSystem {
       for (let lane = 0; lane < 2; lane++) {
         for (let column = 0; column < 3; column++) {
           const vertex = baseVertex + lane * 3 + column;
-          const scalar = vertex * 3;
+          const scalar = vertex * 4;
           const source = column === 1 ? GROOVE_COLOR : EDGE_COLOR;
-          this.colors[scalar] = THREE.MathUtils.lerp(source.r, SNOW_COLOR.r, fade);
-          this.colors[scalar + 1] = THREE.MathUtils.lerp(source.g, SNOW_COLOR.g, fade);
-          this.colors[scalar + 2] = THREE.MathUtils.lerp(source.b, SNOW_COLOR.b, fade);
+          this.colors[scalar] = source.r;
+          this.colors[scalar + 1] = source.g;
+          this.colors[scalar + 2] = source.b;
+          this.colors[scalar + 3] = 1 - fade;
         }
       }
     }
