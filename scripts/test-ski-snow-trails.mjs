@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { SkiSnowTrailSystem } from '../ski-snow-trails.v4.js';
+import { SkiSnowTrailSystem } from '../ski-snow-trails.v5.js';
 
 function createSkier() {
   return {
@@ -219,5 +219,36 @@ test('a new controller session clears the previous session trail', () => {
   assert.equal(trails.getStats().sampleCount, 1,
     're-entering the skier controller must not keep the previous run path');
   assert.equal(trails.getStats().segmentCount, 0);
+  trails.dispose();
+});
+
+
+test('keeps every interpolated sample evenly spaced when a fast frame emits multiple segments', () => {
+  const scene = new THREE.Scene();
+  const trails = new SkiSnowTrailSystem(scene, {
+    sampleSpacingMeters: 0.30,
+    maxLengthMeters: 5,
+    fadeStartMeters: 3,
+    leadMeters: 0
+  });
+  const skier = createSkier();
+  skier.velocity.set(0, 0, -30);
+
+  trails.update(skier, { dt: 0.04 });
+  skier.position.z = -1.2;
+  trails.update(skier, { dt: 0.04 });
+
+  const stats = trails.getStats();
+  const positions = trails.geometry.getAttribute('position');
+  assert.equal(stats.sampleCount, 5);
+  assert.equal(stats.segmentCount, 4);
+  assert.equal(stats.vertices, 4 * 24);
+  assert.ok(Math.abs(positions.getZ(0) - 0) < 1e-5);
+  assert.ok(Math.abs(positions.getZ(24) + 0.3) < 1e-5,
+    'second segment must begin exactly one sample spacing after the first');
+  assert.ok(Math.abs(positions.getZ(48) + 0.6) < 1e-5,
+    'third segment must not inherit the previous append position as its lerp origin; actual='+positions.getZ(48));
+  assert.ok(Math.abs(positions.getZ(72) + 0.9) < 1e-5,
+    'fourth segment must remain evenly spaced');
   trails.dispose();
 });

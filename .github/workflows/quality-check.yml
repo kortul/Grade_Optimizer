@@ -210,6 +210,7 @@ jobs:
           node --input-type=module --check < ski-snow-trails.v2.js
           node --input-type=module --check < ski-snow-trails.v3.js
           node --input-type=module --check < ski-snow-trails.v4.js
+          node --input-type=module --check < ski-snow-trails.v5.js
           node --input-type=module --check < ski-lifts.webgpu.v4.js
       - name: Test solar position, month calendar and photometric sun
         run: |
