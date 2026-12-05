@@ -8,13 +8,15 @@ const weather=readFileSync(new URL('../weather-system.webgpu.v3.js',import.meta.
 const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
 const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const hardRefreshWorker=readFileSync(new URL('../grade-optimizer-hard-refresh-sw.js',import.meta.url),'utf8');
 const webglApp=readFileSync(new URL('../app.v295.js',import.meta.url),'utf8');
 
 test('production and preview pages start the native WebGPU app directly',()=>{
   for(const page of [html,productionHtml]){
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
-    assert.match(page,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
+    if(page===html)assert.match(page,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
+    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&page.includes('app.webgpu.v6.js?v=22'));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -70,7 +72,8 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(html.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
-  assert.match(productionHtml,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
+  assert.ok(productionHtml.includes('id="gradeOptimizerAppModuleBootstrap"'));
+  assert.ok(productionHtml.includes('app.webgpu.v6.js?v=22'));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
@@ -224,6 +227,7 @@ test('WebGPU startup and module-load failures stay on the WebGPU-only page',()=>
   assert.ok(app.includes('WebGL fallback отключён.'));
   assert.doesNotMatch(app,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL/);
   assert.ok(html.includes("showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl)"));
+  assert.ok(productionHtml.includes("showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl.href)"));
   assert.doesNotMatch(html,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL|renderer-bootstrap|app\.v295/);
 });
 
@@ -250,7 +254,28 @@ test('Queue 1 demo is a separate Overview-only entry that reuses the live produc
   assert.ok(app.includes("new URL('./demo-queue1.html',window.location.href)"));
   assert.ok(app.includes("window.open(demoUrl.href,'_blank','noopener,noreferrer')"));
   assert.ok(productionHtml.includes('id="appVersionTag"'));
-  assert.ok(productionHtml.includes('aria-label="Версия проекта 21">v21</span>'));
+  assert.ok(productionHtml.includes('aria-label="Версия проекта 22">v22</span>'));
+});
+
+test('toolbar hard refresh button performs a cache-busted app reload beside the flag basket',()=>{
+  assert.ok(productionHtml.includes('id="clearMyFlags"'));
+  assert.ok(productionHtml.includes('id="hardRefreshAppButton"'));
+  assert.ok(productionHtml.indexOf('id="hardRefreshAppButton"')>productionHtml.indexOf('id="clearMyFlags"'));
+  assert.ok(productionHtml.includes('Обновить приложение без кэша'));
+  assert.ok(productionHtml.includes("__go_force_refresh"));
+  assert.ok(productionHtml.includes("cache:'reload'"));
+  assert.ok(productionHtml.includes("grade-optimizer-hard-refresh-sw.js?v=1"));
+  assert.ok(productionHtml.includes("window.__GRADE_OPTIMIZER_REFRESH_SW_READY"));
+  assert.ok(productionHtml.includes("navigator.serviceWorker.ready"));
+  assert.ok(hardRefreshWorker.includes("if(request.mode==='navigate')return fetch(request);"));
+  assert.ok(hardRefreshWorker.includes("new Request(request,{cache:'reload'})"));
+  assert.ok(hardRefreshWorker.includes("await self.clients.get(event.clientId)"));
+  assert.ok(productionHtml.includes("cache:'reload'"));
+  assert.ok(productionHtml.includes("XMLHttpRequest.prototype.open"));
+  assert.ok(productionHtml.includes("import(appUrl.href)"));
+  assert.ok(productionHtml.includes("cleanUrl.searchParams.delete('__go_force_refresh')"));
+  assert.ok(productionHtml.includes("window.location.replace(nextUrl.href)"));
+  assert.ok(productionHtml.includes("app.webgpu.v6.js?v=22"));
 });
 
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
