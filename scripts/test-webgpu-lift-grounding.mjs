@@ -78,7 +78,7 @@ function median(values){
   const middle=Math.floor(sorted.length/2);
   return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])*0.5;
 }
-function stationBodyBottomClearance(terrain,stationRoot){
+function stationBodyBottomClearance(terrainSampler,stationRoot){
   stationRoot.updateWorldMatrix(true,true);
   const vertices=[];
   const point=new THREE.Vector3();
@@ -105,15 +105,17 @@ function stationBodyBottomClearance(terrain,stationRoot){
       minY=Math.min(minY,point.y);
     }
   });
-  const bounds=new THREE.Box3().setFromObject(terrain);
+  const bottomVertices=vertices.filter(vertex=>vertex.y<=minY+0.75);
+  const stride=Math.max(1,Math.ceil(bottomVertices.length/64));
   const clearances=[];
-  for(const vertex of vertices){
-    if(vertex.y>minY+0.75)continue;
-    const ground=terrainHit(terrain,vertex.x,vertex.z,bounds);
-    if(ground)clearances.push(vertex.y-ground.point.y);
+  for(let i=0;i<bottomVertices.length;i+=stride){
+    const vertex=bottomVertices[i];
+    const groundY=terrainSampler?.sample(vertex.x,vertex.z);
+    if(Number.isFinite(groundY))clearances.push(vertex.y-groundY);
   }
   return {
     median:median(clearances),count:clearances.length,
+    candidateVertexCount:bottomVertices.length,
     minWorldY:minY,clearances
   };
 }
@@ -196,7 +198,7 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       wrapper.updateWorldMatrix(true,true);
       const placedStation=findNode(wrapper,manifest.templates.station.rootNodeName);
       assert.ok(placedStation,record.data.name+' '+side+' station template root should exist');
-      const stationBody=stationBodyBottomClearance(terrain,placedStation);
+      const stationBody=stationBodyBottomClearance(system.terrainHeightSampler,placedStation);
       assert.ok(stationBody.count>=3,
         record.data.name+' '+side+' station body must expose sampled bottom geometry over the visible terrain');
       console.info('[Grade Optimizer WebGPU] Station body grounding diagnostic:',{
