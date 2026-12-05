@@ -223,7 +223,7 @@ test('WebGPU startup and module-load failures stay on the WebGPU-only page',()=>
   assert.ok(app.includes("webgpuPreviewError.textContent=(error?.message||String(error))"));
   assert.ok(app.includes('WebGL fallback отключён.'));
   assert.doesNotMatch(app,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL/);
-  assert.ok(html.includes("showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl)"));
+  assert.ok(html.includes("showError('Не удалось загрузить WebGPU-приложение или один из его модулей: '+moduleUrl.href)"));
   assert.doesNotMatch(html,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL|renderer-bootstrap|app\.v295/);
 });
 
@@ -262,6 +262,8 @@ test('toolbar hard refresh button performs a cache-busted app reload beside the 
   assert.ok(productionHtml.includes("cache:'reload'"));
   assert.ok(productionHtml.includes("XMLHttpRequest.prototype.open"));
   assert.ok(productionHtml.includes("import(appUrl.href)"));
+  assert.ok(productionHtml.includes("pageUrl.searchParams.delete('__go_force_refresh')"));
+  assert.ok(productionHtml.includes("window.location.replace(nextUrl.href)"));
   assert.ok(productionHtml.includes("app.webgpu.v6.js?v=22"));
 });
 
