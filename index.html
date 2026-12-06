@@ -2309,12 +2309,13 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   const moduleUrl=new URL('./app.webgpu.v6.js?v=25',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
+    window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
     const detailText=String(message?.stack||message?.message||message||'Unknown startup error');
     if(status){status.textContent='WEBGPU ERROR';status.dataset.state='error';status.style.zIndex='1102';}
     if(errorBox){
       errorBox.style.display='block';
       errorBox.style.zIndex='1103';
-      errorBox.textContent=detailText+'\\nWebGPU-only mode: WebGL fallback is disabled. Check browser support, secure context and GPU drivers.';
+      errorBox.textContent=detailText+String.fromCharCode(10)+'WebGPU-only mode: WebGL fallback is disabled. Check browser support, secure context and GPU drivers';
     }
     const overlay=document.getElementById('sceneLoading');
     if(overlay){
