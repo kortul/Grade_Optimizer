@@ -584,8 +584,8 @@ function resetSlopeAnalysisAngleLabelState(){
   slopeAnalysisAngleLabelRecords=[];
   slopeAnalysisAngleLabelIndex=buildSlopeAngleSpatialIndex([],SLOPE_ANGLE_LABEL_CELL_METERS);
   slopeAnalysisAngleLabelViewCache={x:NaN,y:NaN,z:NaN,updatedAt:0,key:'',quaternion:null};
-  slopeAnalysisAngleOcclusionLastUpdatedAt=0;
-  slopeAnalysisAngleOcclusionDiagnostics={checked:0,occluded:0,lookupAvailable:false,updatedAt:0};
+  slopeAnalysisLabelOcclusionLastUpdatedAt=0;
+  slopeAnalysisLabelOcclusionDiagnostics={checked:0,occluded:0,lookupAvailable:false,updatedAt:0};
 }
 function disposeSlopeAnalysisOverlays(){
   resetSlopeAnalysisAngleLabelState();
@@ -712,13 +712,13 @@ const SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v5';
 const SLOPE_ANALYSIS_ANGLE_LIMITS = SLOPE_DIFFICULTY_THRESHOLDS_DEGREES;
 const SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT = SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT;
 const SLOPE_ANGLE_LABEL_CELL_METERS = 200;
-const SLOPE_ANGLE_LABEL_OCCLUSION_INTERVAL_MS=160;
-const SLOPE_ANGLE_LABEL_OCCLUSION_OPTIONS=Object.freeze({
+const SLOPE_ANALYSIS_LABEL_OCCLUSION_INTERVAL_MS=160;
+const SLOPE_ANALYSIS_LABEL_OCCLUSION_OPTIONS=Object.freeze({
   sampleSpacingMeters:12,maxSamples:96,startInsetMeters:6,endInsetMeters:5,
   clearanceMeters:0.65,minHorizontalDistanceMeters:12
 });
-let slopeAnalysisAngleOcclusionLastUpdatedAt=0;
-let slopeAnalysisAngleOcclusionDiagnostics={checked:0,occluded:0,lookupAvailable:false,updatedAt:0};
+let slopeAnalysisLabelOcclusionLastUpdatedAt=0;
+let slopeAnalysisLabelOcclusionDiagnostics={checked:0,occluded:0,lookupAvailable:false,updatedAt:0};
 let slopeAnalysisAngleLabelRecords = [];
 let slopeAnalysisAngleLabelIndex = buildSlopeAngleSpatialIndex([],SLOPE_ANGLE_LABEL_CELL_METERS);
 const slopeAnalysisActiveAngleLabels = new Set();
@@ -1201,6 +1201,8 @@ const slopeAnalysisLabelFrustum=new THREE.Frustum();
 const slopeAnalysisLabelSphere=new THREE.Sphere(new THREE.Vector3(),3);
 const SLOPE_ANGLE_LABEL_ENTER_FRUSTUM_RADIUS_METERS=2.5;
 const SLOPE_ANGLE_LABEL_KEEP_FRUSTUM_RADIUS_METERS=12;
+const SLOPE_NAME_LABEL_KEEP_FRUSTUM_RADIUS_METERS=16;
+const slopeAnalysisNameLabelWorldPosition=new THREE.Vector3();
 function slopeAnalysisLabelIntersectsCamera(record,radius){
   slopeAnalysisLabelSphere.center.set(record.x,record.y,record.z);
   slopeAnalysisLabelSphere.radius=radius;
@@ -1247,10 +1249,14 @@ function getSlopeAnalysisAngleOcclusionSampler(){
 }
 function updateSlopeAnalysisAngleLabelVisibility(force=false){
   const group=state.slopeAnalysisGroup?.getObjectByName('SlopeAnalysis_Angles');
-  if(!group)return;
+  const namesGroup=state.slopeAnalysisGroup?.getObjectByName('SlopeAnalysis_Names');
+  if(!group&&!namesGroup)return;
   const maxDistance=Math.max(0,Math.min(1500,Number(state.slopeAnalysisAngleMaxDistanceMeters)||0));
-  const enabled=state.sceneLayer==='queue1'&&state.mode==='overview'&&state.slopeAnalysisQueues.queue1!==false&&state.slopeAnalysisLayers.angles!==false&&maxDistance>0;
-  const configKey=[enabled?1:0,maxDistance].join('|');
+  const anglesEnabled=!!group&&state.sceneLayer==='queue1'&&state.mode==='overview'&&
+    state.slopeAnalysisQueues.queue1!==false&&state.slopeAnalysisLayers.angles!==false&&maxDistance>0;
+  const namesEnabled=!!namesGroup?.visible&&state.sceneLayer==='queue1'&&state.mode==='overview'&&
+    state.slopeAnalysisQueues.queue1!==false&&state.slopeAnalysisLayers.names!==false&&!state.optimizeMode;
+  const configKey=[anglesEnabled?1:0,namesEnabled?1:0,maxDistance].join('|');
 
   camera.updateWorldMatrix(true,false);
   camera.getWorldPosition(slopeAnalysisCameraPosition);
@@ -1269,79 +1275,93 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
     quaternion:slopeAnalysisCameraQuaternion.clone()
   };
 
-  const occlusionDue=force||now-slopeAnalysisAngleOcclusionLastUpdatedAt>=SLOPE_ANGLE_LABEL_OCCLUSION_INTERVAL_MS;
+  const occlusionDue=force||now-slopeAnalysisLabelOcclusionLastUpdatedAt>=SLOPE_ANALYSIS_LABEL_OCCLUSION_INTERVAL_MS;
   const sampleOcclusionHeight=occlusionDue?getSlopeAnalysisAngleOcclusionSampler():null;
   let occlusionChecked=0,occlusionCount=0;
-  const updateTerrainOcclusion=record=>{
-    if(!occlusionDue||!record.marker?.element)return;
+  const updateTerrainOcclusion=(element,position)=>{
+    if(!occlusionDue||!element)return;
     const occluded=sampleOcclusionHeight
       ?isSlopeLabelTerrainOccluded(
         {x:cameraX,y:cameraY,z:cameraZ},
-        {x:record.x,y:record.y,z:record.z},
+        position,
         sampleOcclusionHeight,
-        SLOPE_ANGLE_LABEL_OCCLUSION_OPTIONS
+        SLOPE_ANALYSIS_LABEL_OCCLUSION_OPTIONS
       )
       :false;
-    record.marker.element.style.visibility=occluded?'hidden':'visible';
+    element.style.visibility=occluded?'hidden':'visible';
     occlusionChecked++;
     if(occluded)occlusionCount++;
   };
   const removeRecord=record=>{
-    if(record.marker){group.remove(record.marker);record.marker.element?.remove();record.marker=null;}
+    if(record.marker){group?.remove(record.marker);record.marker.element?.remove();record.marker=null;}
     slopeAnalysisActiveAngleLabels.delete(record);
   };
-  if(!enabled){
+  if(!anglesEnabled){
     for(const record of [...slopeAnalysisActiveAngleLabels])removeRecord(record);
-    return;
+  }else{
+    const maxDistanceSquared=maxDistance*maxDistance;
+    const keepDistance=maxDistance*1.06,keepDistanceSquared=keepDistance*keepDistance;
+    const angleLabelScaleForDistanceSquared=distanceSquared=>{
+      const distanceRatio=Math.max(0,Math.min(1,Math.sqrt(distanceSquared)/maxDistance));
+      return (1.25-0.5*distanceRatio).toFixed(3);
+    };
+    for(const record of [...slopeAnalysisActiveAngleLabels]){
+      const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
+      const distanceSquared=x*x+y*y+z*z;
+      if(distanceSquared>keepDistanceSquared||
+        !slopeAnalysisLabelIntersectsCamera(record,SLOPE_ANGLE_LABEL_KEEP_FRUSTUM_RADIUS_METERS)){
+        removeRecord(record);
+        continue;
+      }
+      record.marker?.element?.style.setProperty(
+        '--slope-analysis-angle-scale',
+        angleLabelScaleForDistanceSquared(distanceSquared)
+      );
+      updateTerrainOcclusion(record.marker?.element,record);
+    }
+    forEachSlopeAngleSpatialCandidate(slopeAnalysisAngleLabelIndex,cameraX,cameraZ,maxDistance,record=>{
+      if(record.marker)return;
+      const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
+      const distanceSquared=x*x+y*y+z*z;
+      if(distanceSquared>maxDistanceSquared||
+        !slopeAnalysisLabelIntersectsCamera(record,SLOPE_ANGLE_LABEL_ENTER_FRUSTUM_RADIUS_METERS))return;
+      const marker=createSlopeAnalysisLabel(record.text,record.difficulty,'angle');
+      marker.position.set(record.x,record.y,record.z);
+      marker.element.style.opacity=String(state.slopeAnalysisOpacity.angles);
+      marker.element.style.setProperty(
+        '--slope-analysis-angle-scale',
+        angleLabelScaleForDistanceSquared(distanceSquared)
+      );
+      group.add(marker);
+      record.marker=marker;
+      slopeAnalysisActiveAngleLabels.add(record);
+      updateTerrainOcclusion(marker.element,record);
+    });
   }
 
-  const maxDistanceSquared=maxDistance*maxDistance;
-  const keepDistance=maxDistance*1.06,keepDistanceSquared=keepDistance*keepDistance;
-  const angleLabelScaleForDistanceSquared=distanceSquared=>{
-    const distanceRatio=Math.max(0,Math.min(1,Math.sqrt(distanceSquared)/maxDistance));
-    return (1.25-0.5*distanceRatio).toFixed(3);
-  };
-  for(const record of [...slopeAnalysisActiveAngleLabels]){
-    const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
-    const distanceSquared=x*x+y*y+z*z;
-    if(distanceSquared>keepDistanceSquared||
-      !slopeAnalysisLabelIntersectsCamera(record,SLOPE_ANGLE_LABEL_KEEP_FRUSTUM_RADIUS_METERS)){
-      removeRecord(record);
-      continue;
+  // Name labels are persistent CSS2DObjects rather than distance-indexed angle
+  // markers. Test only name anchors intersecting the camera frustum and reuse
+  // the exact same cached height-field sampler and 160 ms occlusion cadence.
+  if(namesEnabled&&namesGroup&&occlusionDue){
+    namesGroup.updateWorldMatrix(true,true);
+    for(const label of namesGroup.children){
+      if(!label.isCSS2DObject||!label.element||!label.visible||label.element.style.display==='none')continue;
+      slopeAnalysisNameLabelWorldPosition.setFromMatrixPosition(label.matrixWorld);
+      if(!slopeAnalysisLabelIntersectsCamera(
+        slopeAnalysisNameLabelWorldPosition,SLOPE_NAME_LABEL_KEEP_FRUSTUM_RADIUS_METERS
+      ))continue;
+      updateTerrainOcclusion(label.element,slopeAnalysisNameLabelWorldPosition);
     }
-    record.marker?.element?.style.setProperty(
-      '--slope-analysis-angle-scale',
-      angleLabelScaleForDistanceSquared(distanceSquared)
-    );
-    updateTerrainOcclusion(record);
   }
-  forEachSlopeAngleSpatialCandidate(slopeAnalysisAngleLabelIndex,cameraX,cameraZ,maxDistance,record=>{
-    if(record.marker)return;
-    const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
-    const distanceSquared=x*x+y*y+z*z;
-    if(distanceSquared>maxDistanceSquared||
-      !slopeAnalysisLabelIntersectsCamera(record,SLOPE_ANGLE_LABEL_ENTER_FRUSTUM_RADIUS_METERS))return;
-    const marker=createSlopeAnalysisLabel(record.text,record.difficulty,'angle');
-    marker.position.set(record.x,record.y,record.z);
-    marker.element.style.opacity=String(state.slopeAnalysisOpacity.angles);
-    marker.element.style.setProperty(
-      '--slope-analysis-angle-scale',
-      angleLabelScaleForDistanceSquared(distanceSquared)
-    );
-    group.add(marker);
-    record.marker=marker;
-    slopeAnalysisActiveAngleLabels.add(record);
-    updateTerrainOcclusion(record);
-  });
+
   if(occlusionDue){
-    slopeAnalysisAngleOcclusionLastUpdatedAt=now;
-    slopeAnalysisAngleOcclusionDiagnostics={
+    slopeAnalysisLabelOcclusionLastUpdatedAt=now;
+    slopeAnalysisLabelOcclusionDiagnostics={
       checked:occlusionChecked,occluded:occlusionCount,
       lookupAvailable:!!sampleOcclusionHeight,updatedAt:now
     };
   }
 }
-
 function syncSlopeLayersPanelPosition(){
   const panel=document.getElementById('slopeLayersPanel');
   const toolbar=document.getElementById('sceneBar');
