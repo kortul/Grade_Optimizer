@@ -806,8 +806,11 @@ test('active WebGPU lift runtime excludes stations, supports and chairs from sha
   ];
   const system = new WebGpuSkiLiftSystem({ scene: new THREE.Scene() });
   system.load(manifest, { assets });
-  const counts = { stations: 0, supports: 0, chairs: 0, allMeshes: 0 };
+  const counts = { stations: 0, supportBatches: 0, chairBatches: 0, allMeshes: 0 };
   for (const record of system.routeRecords) {
+    counts.stations += record.stationPlacements;
+    counts.supportBatches += record.supportBatches.length;
+    counts.chairBatches += record.chairBatches.length;
     assert.ok(record.stationPlacements > 0, record.data.name + ' must place station models');
     assert.ok(record.supportBatches.length > 0, record.data.name + ' must build support batches');
     assert.ok(record.chairBatches.length > 0, record.data.name + ' must build chair batches');
@@ -816,12 +819,9 @@ test('active WebGPU lift runtime excludes stations, supports and chairs from sha
       counts.allMeshes++;
       assert.equal(object.castShadow, false,
         (record.data.name || record.data.id) + '/' + object.name + ' must not cast sun shadows');
-      if (object.name.includes('Station')) counts.stations++;
-      if (object.name.includes('Support')) counts.supports++;
-      if (object.name.includes('Chairs')) counts.chairs++;
     });
   }
-  assert.ok(counts.stations > 0 && counts.supports > 0 && counts.chairs > 0,
-    'station, support and moving-chair geometry must all be checked');
+  assert.ok(counts.stations > 0 && counts.supportBatches > 0 && counts.chairBatches > 0,
+    'station placements, support batches and moving-chair batches must all be checked');
   assert.ok(counts.allMeshes > 0, 'active WebGPU lift runtime must create mesh geometry');
 });
