@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { SkierController } from '../skier-controller.v115.js';
+
+function makeIsometricController(tangent={tangentX:0,tangentZ:-1}){
+  const controller=Object.create(SkierController.prototype);
+  controller.camera=new THREE.PerspectiveCamera(60,1,0.1,2000);
+  controller.keys=new Set();
+  controller.velocity=new THREE.Vector3();
+  controller.position=new THREE.Vector3(10,20,30);
+  controller.airborneWorldY=null;
+  controller.airborneVelocityY=0;
+  controller.airborneHeight=0;
+  controller.eyeHeight=2.05;
+  controller.headingYaw=0;
+  controller.lookYaw=0;
+  controller.lookPitch=-0.035;
+  controller.airborneCameraPitch=0;
+  controller.skiSteerAngle=0;
+  controller.stanceCameraBlend=0;
+  controller.cameraEuler=new THREE.Euler(0,0,0,'YXZ');
+  controller.firstPersonPosition=new THREE.Vector3();
+  controller.firstPersonQuaternion=new THREE.Quaternion();
+  controller.thirdPersonCameraPosition=new THREE.Vector3();
+  controller.thirdPersonCameraQuaternion=new THREE.Quaternion();
+  controller.thirdPersonCameraLookTarget=new THREE.Vector3();
+  controller.thirdPersonDesiredPosition=new THREE.Vector3();
+  controller.thirdPersonLookTarget=new THREE.Vector3();
+  controller.thirdPersonCameraInitialized=false;
+  controller.isometricCameraHeadingYaw=null;
+  controller.cameraGroundSample=null;
+  controller.cameraPresentation='isometric';
+  controller.viewBlend=1;
+  controller.viewBlendTarget=1;
+  controller.cameraFovBase=60;
+  controller.firstPersonFovScale=1.3125;
+  controller.getNearestPiste=()=>tangent;
+  controller._groundAt=()=>null;
+  return controller;
+}
+
+test('isometric camera looks at the skier from a front three-quarter angle',()=>{
+  const controller=makeIsometricController();
+  controller._syncCamera(0,1);
+  const offset=controller.camera.position.clone().sub(controller.position);
+  assert.ok(offset.z<-6,'camera must be ahead of the skier, not behind');
+  assert.ok(offset.x>3,'camera must keep a lateral offset for a three-quarter view');
+  const target=controller.position.clone().add(new THREE.Vector3(0,1.35,0));
+  const expectedDirection=target.sub(controller.camera.position).normalize();
+  const actualDirection=controller.camera.getWorldDirection(new THREE.Vector3());
+  assert.ok(actualDirection.dot(expectedDirection)>0.995,'camera must look back toward the skier');
+});
+
+test('isometric camera smoothly follows changes in the nearest piste direction',()=>{
+  const controller=makeIsometricController({tangentX:0,tangentZ:-1});
+  controller._syncCamera(0,1);
+  const initialYaw=controller.isometricCameraHeadingYaw;
+  controller.getNearestPiste=()=>({tangentX:Math.SQRT1_2,tangentZ:-Math.SQRT1_2});
+  controller._syncCamera(0,0.1);
+  const yawDelta=Math.atan2(
+    Math.sin(controller.isometricCameraHeadingYaw-initialYaw),
+    Math.cos(controller.isometricCameraHeadingYaw-initialYaw)
+  );
+  assert.ok(yawDelta< -0.05,'camera heading should begin turning with the piste');
+  assert.ok(yawDelta> -Math.PI/4,'camera heading should ease into a bend instead of snapping');
+});
+
+test('drone toolbar button is hidden outside skier mode and shown inside it',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(html.includes('#app:not(.skier-mode) #sceneBar #droneModeButton{display:none!important}'));
+  assert.ok(html.includes('#app.skier-mode #sceneBar #droneModeButton{display:flex!important}'));
+});
