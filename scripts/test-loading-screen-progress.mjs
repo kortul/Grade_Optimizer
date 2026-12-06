@@ -23,7 +23,7 @@ assert.ok(app.includes("sceneLoadingDom.mountainFill.style.transform='scaleY('+(
 assert.ok(app.includes('function updateSceneLoadingAssetProgress('), 'network transfer progress must be mapped into scene progress');
 assert.ok(app.includes('loadCanonicalTerrainFbx(isCurrentLoad,event=>'), 'FBX terrain download must report progress');
 assert.ok(app.includes("loadGLTF('./assets/'+id+'.gltf'+bust(),event=>"), 'fallback GLTF download must report progress');
-assert.ok(app.includes("setSceneLoadingProgress(80,'Рельеф на месте · формируем зимний лес','LANDSCAPE',2)"), 'scene-building phases must advance after terrain loading');
+assert.ok(app.includes("setSceneLoadingProgress(80,'Формируем зимний лес','LANDSCAPE',2)"), 'scene-building phases must advance after terrain loading');
 assert.ok(app.includes('await finishSceneLoading(isCurrentLoad)'), 'the loading cover must wait for a rendered frame before fading out');
 
 console.log('Loading screen progress and mountain reveal checks passed.');
