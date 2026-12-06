@@ -177,6 +177,8 @@ jobs:
           node --input-type=module --check < skier-controller.v111.js
           node --input-type=module --check < skier-controller.v112.js
           node --input-type=module --check < skier-controller.v113.js
+          node --input-type=module --check < skier-controller.v114.js
+          node --input-type=module --check < skier-route-assist.v2.js
           node --input-type=module --check < skier-route-assist.v1.js
           node --input-type=module --check < skier-terrain-contact.v4.js
           node --input-type=module --check < skier-view-presentation.v1.js
