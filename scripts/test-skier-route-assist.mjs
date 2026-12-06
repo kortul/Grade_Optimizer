@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v118.js';
+import { SkierController } from '../skier-controller.v119.js';
 import {
   buildRouteAssistPath,
   sampleRouteAssistAtDistance,

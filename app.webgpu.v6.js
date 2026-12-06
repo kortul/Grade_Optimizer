@@ -7,7 +7,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
-import { SkierController } from './skier-controller.v118.js?v=118';
+import { SkierController } from './skier-controller.v119.js?v=119';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
@@ -11113,7 +11113,7 @@ function updateSkierRouteAssistHud(){
   if(enabled&&skierRouteAssistHintEl){
     const isometric=cameraPresentation==='isometric';
     const controlHint=isometric
-      ?'курсор влево/вправо — поворот'
+      ?'курсор влево/вправо — поворот (2×) · ЛКМ + движение — вращение камеры'
       :'мышь — обзор · A/D — поворот';
     skierRouteAssistHintEl.textContent=label+' · '+controlHint+
       ' · не дальше 20 м от ближайшей трассы · F — камера · E — подъёмник';
@@ -11122,7 +11122,7 @@ function updateSkierRouteAssistHud(){
     const isometric=cameraPresentation==='isometric';
     const pointerLocked=globalThis.document?.pointerLockElement===renderer.domElement;
     skierLockHintEl.textContent=isometric
-      ?label+' · курсор свободен · влево/вправо — поворот · F — камера'
+      ?label+' · курсор свободен · поворот 2× · ЛКМ + движение — вращение камеры · F — камера'
       :(pointerLocked
         ?label+' · мышь захвачена для обзора · A/D — поворот · не дальше 20 м от ближайшей трассы'
         :label+' · кликни по сцене для обзора мышью · A/D — поворот · не дальше 20 м от ближайшей трассы');
@@ -11748,7 +11748,10 @@ const framePerformanceSamples=[];
   }
   const renderStarted=performance.now();
   const opticsStarted=performance.now();
-  cameraOptics.setMotionBlurSpeed(state.mode==='skier'&&!skierController.liftRide?skierController.velocity.length():0);
+  cameraOptics.setMotionBlurSpeed(
+    state.mode==='skier'&&!skierController.liftRide&&skierController.cameraPresentation!=='isometric'
+      ?skierController.velocity.length():0
+  );
   cameraOptics.render(dt, weatherSystem.sunGlow, opticsFocusTarget);
   runtimePerformance.opticsMs=performance.now()-opticsStarted;
   const labelsStarted=performance.now();

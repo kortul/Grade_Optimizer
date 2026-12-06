@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v118.js';
+import { SkierController } from '../skier-controller.v119.js';
 
 function makeIsometricController(tangent={tangentX:0,tangentZ:-1}){
   const controller=Object.create(SkierController.prototype);
@@ -32,6 +32,14 @@ function makeIsometricController(tangent={tangentX:0,tangentZ:-1}){
   controller.isometricCameraHeadingYaw=null;
   controller.cameraGroundSample=null;
   controller.cameraPresentation='isometric';
+  controller.isometricCameraOrbitYaw=0;
+  controller.isometricCameraOrbitPitch=0;
+  controller.isometricCameraOrbitActive=false;
+  controller.isometricCameraOrbitPointerId=null;
+  controller.isometricMouseSteerAnchorX=null;
+  controller.active=true;
+  controller.inputEnabled=true;
+  controller.touchMode=false;
   controller.viewBlend=1;
   controller.viewBlendTarget=1;
   controller.cameraFovBase=60;
@@ -173,4 +181,58 @@ test('mobile action buttons finish from window-level pointerup and never depend 
   assert.ok(app.includes("if(action==='camera')skierController.cycleCameraPresentation()"));
   assert.ok(app.includes("if(action==='isometric')skierController.toggleIsometricCamera()"));
   assert.ok(app.includes("event?.type==='pointerup'&&action!==undefined&&mobileTouch.enabled"));
+});
+
+test('left mouse drag rotates the desktop isometric camera around the skier',()=>{
+  const controller=makeIsometricController();
+  controller.active=true;
+  controller.inputEnabled=true;
+  controller.touchMode=false;
+  assert.equal(controller.beginIsometricCameraOrbit(7),true);
+  assert.equal(controller.updateIsometricCameraOrbit(100,50),true);
+  assert.ok(Math.abs(controller.isometricCameraOrbitYaw+0.75)<1e-8);
+  assert.ok(Math.abs(controller.isometricCameraOrbitPitch-0.225)<1e-8);
+  assert.equal(controller.endIsometricCameraOrbit(7,780),true);
+  assert.equal(controller.isometricCameraOrbitActive,false);
+  assert.equal(controller.isometricCameraOrbitPointerId,null);
+  assert.equal(controller.isometricMouseSteerAnchorX,780);
+  assert.equal(controller.updateIsometricCameraOrbit(20,20),false);
+});
+
+test('isometric orbit changes the camera angle while keeping the skier as the look target and preserving distance',()=>{
+  const controller=makeIsometricController();
+  controller.active=true;
+  controller.inputEnabled=true;
+  controller.touchMode=false;
+  controller._syncCamera(0,5);
+  const initialPosition=controller.camera.position.clone();
+  const target=controller.position.clone().add(new THREE.Vector3(0,1.35,0));
+  const initialDistance=initialPosition.distanceTo(target);
+  controller.isometricCameraOrbitYaw=0.75;
+  controller.isometricCameraOrbitPitch=0.22;
+  controller.thirdPersonCameraInitialized=false;
+  controller._syncCamera(0,5);
+  const offset=controller.camera.position.clone().sub(target);
+  assert.ok(controller.camera.position.distanceTo(initialPosition)>5);
+  assert.ok(Math.abs(offset.length()-initialDistance)<0.02);
+  const expectedDirection=target.clone().sub(controller.camera.position).normalize();
+  assert.ok(controller.camera.getWorldDirection(new THREE.Vector3()).dot(expectedDirection)>0.999);
+});
+
+test('isometric mouse control is more sensitive and orbit uses pointer capture without enabling pointer lock',()=>{
+  const controller=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  assert.ok(controller.includes('ISOMETRIC_MOUSE_STEERING_SENSITIVITY=2.0'));
+  assert.ok(controller.includes('this.isometricMouseSteerAnchorX'));
+  assert.ok(controller.includes("this.domElement.addEventListener('pointerdown',this._onPointerDown)"));
+  assert.ok(controller.includes("window.addEventListener('pointerup',this._onPointerUp,true)"));
+  assert.ok(controller.includes('this.domElement.setPointerCapture?.(e.pointerId)'));
+  assert.ok(controller.includes("this.cameraPresentation!=='isometric' && !this.isMouseRoutePresentationActive()"));
+  assert.ok(app.includes('ЛКМ + движение — вращение камеры'));
+});
+
+test('motion blur is forced off while the skier camera is isometric',()=>{
+  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  assert.ok(app.includes("skierController.cameraPresentation!=='isometric'"));
+  assert.ok(app.includes('cameraOptics.setMotionBlurSpeed('));
 });
