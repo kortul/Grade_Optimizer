@@ -2989,11 +2989,11 @@ async function parseSceneModel(buffer,fileName,resourcePath=''){
     resolve(gltf);
   },reject));
 }
-const loadGLTF = url => new Promise((resolve,reject)=>loader.load(url,gltf=>{
+const loadGLTF = (url,onProgress) => new Promise((resolve,reject)=>loader.load(url,gltf=>{
   const sceneRoot=gltf?.scene||gltf?.scenes?.[0];
   ensureWebGpuCompatibleMaterials(sceneRoot);
   resolve(gltf);
-},undefined,reject));
+},event=>{if(typeof onProgress==='function')onProgress(event);},reject));
 const loadJSON = url => fetch(url).then(r => { if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
 
 function alignDir(ref, pts){
@@ -6272,6 +6272,80 @@ async function loadSlopeList(){
 
 const loadingEl=document.getElementById('loading');
 const sceneLoadingEl=document.getElementById('sceneLoading');
+const sceneLoadingDom={
+  title:sceneLoadingEl?.querySelector('.load-title'),
+  message:sceneLoadingEl?.querySelector('#sceneLoadingMessage'),
+  percent:sceneLoadingEl?.querySelector('#sceneLoadingPercent'),
+  mountainFill:sceneLoadingEl?.querySelector('#sceneLoadingMountainFill'),
+  track:sceneLoadingEl?.querySelector('#sceneLoadingTrack'),
+  trackFill:sceneLoadingEl?.querySelector('#sceneLoadingProgressFill'),
+  readout:sceneLoadingEl?.querySelector('#sceneLoadingReadout'),
+  phase:sceneLoadingEl?.querySelector('#sceneLoadingPhase'),
+  stage:sceneLoadingEl?.querySelector('#sceneLoadingStage'),
+  live:sceneLoadingEl?.querySelector('#sceneLoadingLive')
+};
+let sceneLoadingProgress=0;
+function setSceneLoadingProgress(value,message='',stage='TERRAIN',phase=1){
+  if(!sceneLoadingEl)return;
+  const requested=Number(value);
+  const bounded=THREE.MathUtils.clamp(Number.isFinite(requested)?requested:sceneLoadingProgress,0,100);
+  sceneLoadingProgress=Math.max(sceneLoadingProgress,bounded);
+  const rounded=Math.round(sceneLoadingProgress);
+  const padded=String(rounded).padStart(2,'0');
+  if(sceneLoadingDom.percent)sceneLoadingDom.percent.textContent=padded;
+  if(sceneLoadingDom.readout)sceneLoadingDom.readout.textContent=padded+' / 100';
+  if(sceneLoadingDom.mountainFill)sceneLoadingDom.mountainFill.style.transform='scaleY('+(sceneLoadingProgress/100)+')';
+  if(sceneLoadingDom.trackFill)sceneLoadingDom.trackFill.style.width=rounded+'%';
+  if(sceneLoadingDom.track){
+    sceneLoadingDom.track.setAttribute('aria-valuenow',String(rounded));
+    sceneLoadingDom.track.setAttribute('aria-valuetext',rounded+'% · '+(message||stage||'Загрузка сцены'));
+  }
+  if(message&&sceneLoadingDom.message)sceneLoadingDom.message.textContent=message;
+  if(stage){
+    if(sceneLoadingDom.stage)sceneLoadingDom.stage.textContent=stage;
+    if(sceneLoadingDom.live)sceneLoadingDom.live.textContent=stage==='READY'?'READY':'LIVE · '+stage;
+  }
+  if(sceneLoadingDom.phase)sceneLoadingDom.phase.textContent=String(phase).padStart(2,'0')+' / 04';
+}
+function resetSceneLoading(){
+  sceneLoadingProgress=0;
+  sceneLoadingEl.style.display='flex';
+  sceneLoadingEl.classList.remove('is-complete');
+  sceneLoadingEl.setAttribute('aria-busy','true');
+  if(sceneLoadingDom.title)sceneLoadingDom.title.textContent='Создаём горный мир';
+  setSceneLoadingProgress(0,'Подключаемся к данным рельефа и собираем зимнюю сцену','INITIALIZING',1);
+}
+function formatLoadingTransfer(bytes){
+  const value=Number(bytes);
+  if(!Number.isFinite(value)||value<=0)return '';
+  if(value>=1024*1024)return (value/(1024*1024)).toFixed(1)+' MB';
+  return Math.max(1,Math.round(value/1024))+' KB';
+}
+function updateSceneLoadingAssetProgress(event,start,end,description,stage='TERRAIN',phase=1){
+  const loaded=Number(event?.loaded);
+  const total=Number(event?.total);
+  if(Number.isFinite(total)&&total>0&&Number.isFinite(loaded)){
+    const ratio=THREE.MathUtils.clamp(loaded/total,0,1);
+    const detail=Math.round(ratio*100)+'%';
+    const transfer=formatLoadingTransfer(loaded);
+    const fullSize=formatLoadingTransfer(total);
+    const bytes=transfer&&fullSize?' · '+transfer+' / '+fullSize:'';
+    setSceneLoadingProgress(start+(end-start)*ratio,description+' · '+detail+bytes,stage,phase);
+  }else{
+    const transfer=formatLoadingTransfer(loaded);
+    setSceneLoadingProgress(start,description+(transfer?' · '+transfer+' загружено':''),stage,phase);
+  }
+}
+async function finishSceneLoading(isCurrent=()=>true){
+  if(!sceneLoadingEl)return;
+  setSceneLoadingProgress(100,'Сцена готова к исследованию','READY',4);
+  sceneLoadingEl.setAttribute('aria-busy','false');
+  sceneLoadingEl.classList.add('is-complete');
+  await new Promise(resolve=>setTimeout(resolve,340));
+  if(!isCurrent())return;
+  sceneLoadingEl.style.display='none';
+  sceneLoadingEl.classList.remove('is-complete');
+}
 function setOptimizerLoadingText(message){
   const text=loadingEl?.querySelector('.txt');
   if(text)text.textContent=message;
@@ -6499,7 +6573,7 @@ function restoreCadBridgeWorkingCoordinates(root,mayaExport,assetLabel='Maya ass
   return result;
 }
 
-async function loadCanonicalTerrainFbx(isCurrentLoad=()=>true){
+async function loadCanonicalTerrainFbx(isCurrentLoad=()=>true,onProgress=null){
   const manifest=await loadJSON('./assets/real-terrain.json'+bust());
   if(!isCurrentLoad())return null;
   if(manifest?.assetId!=='real-terrain'||manifest?.category!=='terrain'){
@@ -6512,7 +6586,9 @@ async function loadCanonicalTerrainFbx(isCurrentLoad=()=>true){
   }
 
   const root=await new Promise((resolve,reject)=>{
-    fbxLoader.load('./assets/real-terrain.fbx'+bust(),resolve,undefined,reject);
+    fbxLoader.load('./assets/real-terrain.fbx'+bust(),resolve,event=>{
+      if(isCurrentLoad()&&typeof onProgress==='function')onProgress(event);
+    },reject);
   });
   if(!isCurrentLoad())return null;
   const cadBridgeRestoration=restoreCadBridgeWorkingCoordinates(root,manifest?.mayaExport,'canonical terrain');
@@ -6753,19 +6829,22 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
   clearMeasure();
   assetToken=Date.now();
   document.getElementById('stats').textContent='Загрузка рельефа…';
-  sceneLoadingEl.style.display='flex';
-  const loadTitle=sceneLoadingEl.querySelector('.load-title');
-  const loadSub=sceneLoadingEl.querySelector('.load-sub');
-  if(loadTitle)loadTitle.textContent='Подготавливаем склон';
-  if(loadSub)loadSub.textContent='Загружаем рельеф и собираем 3D-сцену';
+  resetSceneLoading();
+  const loadTitle=sceneLoadingDom.title;
+  const loadSub=sceneLoadingDom.message;
+  if(loadTitle)loadTitle.textContent='Создаём горный мир';
+  if(loadSub)loadSub.textContent='Подключаемся к данным рельефа и собираем зимнюю сцену';
+  setSceneLoadingProgress(5,'Читаем параметры Original Terrain','INITIALIZING',1);
   try{
     let root=null;
     let canonicalTerrain=null;
     // Every piste is optimized against the same canonical Original Terrain.
     try{
-      if(loadSub)loadSub.textContent='Загружаем основной рельеф Original Terrain (FBX)…';
+      setSceneLoadingProgress(8,'Загружаем основной рельеф Original Terrain','TERRAIN',1);
       canonicalTerrain=await withStartupTimeout(
-        loadCanonicalTerrainFbx(isCurrentLoad),
+        loadCanonicalTerrainFbx(isCurrentLoad,event=>{
+          if(isCurrentLoad())updateSceneLoadingAssetProgress(event,8,64,'Загружаем Original Terrain','TERRAIN',1);
+        }),
         30000,
         'Основной рельеф FBX не ответил'
       );
@@ -6775,14 +6854,16 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
       dbg('ОШИБКА загрузки Original Terrain FBX: '+state.canonicalTerrainError);
       console.error('[Grade Optimizer WebGPU] Canonical Original Terrain FBX failed:',realTerrainError);
       dbg('Пробую резервную модель склона '+id+'.gltf.');
-      if(loadSub)loadSub.textContent='Основной рельеф недоступен · загружаем резервную модель…';
+      setSceneLoadingProgress(sceneLoadingProgress,'Основной рельеф недоступен · переключаемся на резервную модель','TERRAIN',1);
     }
     if(!isCurrentLoad())return;
     if(canonicalTerrain){
       root=canonicalTerrain.root;
     }else{
       const gltf=await withStartupTimeout(
-        loadGLTF('./assets/'+id+'.gltf'+bust()),
+        loadGLTF('./assets/'+id+'.gltf'+bust(),event=>{
+          if(isCurrentLoad())updateSceneLoadingAssetProgress(event,Math.max(8,sceneLoadingProgress),64,'Загружаем резервную модель '+id,'TERRAIN',1);
+        }),
         20000,
         'Резервная модель склона GLTF не ответила'
       );
@@ -6795,7 +6876,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     disableMaterialEmissionByDefault(root);
     scene.add(root);state.root=root;
     root.updateMatrixWorld(true);
-    if(loadSub)loadSub.textContent='Рельеф загружен · формируем зимний лес';
+    setSceneLoadingProgress(70,'Рельеф загружен · собираем зимний ландшафт','LANDSCAPE',2);
     if(canonicalTerrain){
       state.terrain=canonicalTerrain.terrainMesh;
       setTerrainSnowMaterial(canonicalTerrain.terrainMesh,canonicalTerrain.metersPerUnit);
@@ -6828,6 +6909,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     root.updateMatrixWorld(true);
     refreshEditorAssetList();
     buildTestForest();
+    setSceneLoadingProgress(80,'Рельеф на месте · формируем зимний лес','LANDSCAPE',2);
     const loadedRoot=state.root;
     loadAiPineTextures().then(textures=>{
       if(!textures||state.root!==loadedRoot)return;
@@ -6841,19 +6923,25 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
       else setTimeout(upgradeForest,900);
     });
     dbg('Terrain загружен.');
-    if(loadSub)loadSub.textContent=state.optimizeMode?'Подготавливаем параметры оптимизации':'Настраиваем освещение и камеру';
+    if(state.optimizeMode){
+      setSceneLoadingProgress(83,'Подготавливаем параметры оптимизации','OPTIMIZATION',3);
+    }else{
+      setSceneLoadingProgress(87,'Настраиваем освещение и камеру','LIGHTING',3);
+    }
     if(state.optimizeMode){
       await loadOptimizerData(id,isCurrentLoad);
       if(!isCurrentLoad())return;
-      if(loadSub)loadSub.textContent='Индексируем поверхность рельефа для быстрых выборок высоты';
+      setSceneLoadingProgress(88,'Индексируем поверхность рельефа для быстрых выборок высоты','OPTIMIZATION',3);
       await ensureSlopeOptimizerHeightLookup();
       await ensureSlopeOptimizerStageOneSurfaceLookup();
       if(!isCurrentLoad())return;
+      setSceneLoadingProgress(92,'Поверхности проиндексированы · завершаем подготовку','OPTIMIZATION',3);
     }else{
       state.curves=null;
       document.getElementById('stats').textContent='Презентационный режим. Откройте «Оптимизация», чтобы загрузить инструменты выравнивания.';
       document.getElementById('mayaLabels').textContent='Инструменты оптимизации не загружены.';
     }
+    setSceneLoadingProgress(state.optimizeMode?93:90,'Настраиваем освещение и положение камеры','CAMERA',4);
     const viewTarget=state.terrain||root;
     const box=new THREE.Box3().setFromObject(viewTarget);
     const ctr=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3()).length();
@@ -6869,6 +6957,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     restoreSavedOverviewCameraForCurrentSlope();
     focusCameraOnSelectedSlope();
     updateModeSwitcher();
+    setSceneLoadingProgress(96,'Собираем финальный кадр сцены','RENDERING',4);
     if(state.optimizeMode){
       await new Promise(r=>setTimeout(r,50));
       if(!isCurrentLoad())return;
@@ -6881,6 +6970,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     }else{
       document.getElementById('stats').textContent='Рельеф загружен. Режим презентации готов.';
     }
+    setSceneLoadingProgress(98,'Проверяем готовность сцены к отображению','RENDERING',4);
   }catch(err){
     if(!isCurrentLoad())return;
     const msg=err&&(err.message||err.description)?(err.message||err.description):String(err);
@@ -6906,7 +6996,12 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
       await new Promise(resolve=>requestAnimationFrame(resolve));
       if(isCurrentLoad()){
         if(state.mode==='overview'){controls.enabled=true;controls.update();}
-        if(!deferSceneLoadingHide&&!window.__GRADE_OPTIMIZER_STARTUP_FAILED)sceneLoadingEl.style.display='none';
+        if(!deferSceneLoadingHide&&!window.__GRADE_OPTIMIZER_STARTUP_FAILED){
+          await waitForRenderedFrames(1);
+          if(isCurrentLoad())await finishSceneLoading(isCurrentLoad);
+        }else{
+          setSceneLoadingProgress(98,'Проверяем готовность сцены и первый кадр','RENDERING',4);
+        }
         if(resumePendingSkier)requestAnimationFrame(()=>setSceneMode('skier'));
 
         // Resume automatic fence generation only after the terrain and first
@@ -11720,7 +11815,7 @@ withStartupTimeout(loadSlopeList(),20000,'Список склонов не за�
       if(state.mode==='overview')controls.update();
       camera.updateMatrixWorld(true);
       await waitForRenderedFrames(1);
-      sceneLoadingEl.style.display='none';
+      await finishSceneLoading(()=>true);
     }
   }
 }).catch(error=>{
