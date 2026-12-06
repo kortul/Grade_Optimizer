@@ -23,8 +23,9 @@ export function computePisteNetworkSteering({
   tangentX/=tangentLength;tangentZ/=tangentLength;
 
   const speed=Math.hypot(Number(velocity?.x)||0,Number(velocity?.z)||0);
-  let referenceX=speed>1?(Number(velocity.x)||0):(Number(preferredDirection?.x)||tangentX);
-  let referenceZ=speed>1?(Number(velocity.z)||0):(Number(preferredDirection?.z)||tangentZ);
+  const preferredX=Number(preferredDirection?.x),preferredZ=Number(preferredDirection?.z);
+  const referenceX=speed>1?(Number(velocity?.x)||0):(Number.isFinite(preferredX)?preferredX:tangentX);
+  const referenceZ=speed>1?(Number(velocity?.z)||0):(Number.isFinite(preferredZ)?preferredZ:tangentZ);
   const referenceLength=Math.hypot(referenceX,referenceZ);
   if(referenceLength>1e-6&&tangentX*referenceX+tangentZ*referenceZ<0){
     tangentX=-tangentX;tangentZ=-tangentZ;
@@ -56,7 +57,7 @@ export function computePisteNetworkSteering({
   const lateralSpeed=(Number(velocity?.x)||0)*rightX+(Number(velocity?.z)||0)*rightZ;
   const centeringGain=Math.abs(offset)>12?0.17:0.105;
   let lateralAcceleration=-offset*centeringGain-lateralSpeed*0.58;
-  if(distanceMeters>halfWidth-2)lateralAcceleration-=Math.sign(offset||1)*0.8;
+  if(Math.abs(offset)>halfWidth-2)lateralAcceleration-=Math.sign(offset)*0.8;
   lateralAcceleration=clamp(lateralAcceleration,-2.8,2.8);
   return {
     steer,lateralAcceleration,lateralSpeed,signedOffsetMeters:offset,
