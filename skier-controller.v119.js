@@ -9,7 +9,7 @@ import {
 } from './skier-terrain-contact.v4.js';
 import { resolveSkierViewFov } from './skier-view-presentation.v1.js';
 import { buildRouteAssistPath, projectRouteAssist, computeRouteAssistSteering, constrainRouteAssistPosition } from './skier-route-assist.v1.js';
-import { computePisteNetworkSteering, constrainToNearestPiste } from './skier-route-assist.v2.js';
+import { computePisteNetworkSteering, constrainToNearestPiste } from './skier-route-assist.v2.js?v=3';
 
 /**
  * Terrain-following alpine skier point-mass model.
@@ -150,6 +150,8 @@ export class SkierController {
     this.isometricCameraOrbitPitch=0;
     this.isometricCameraOrbitPointerId=null;
     this.isometricCameraOrbitActive=false;
+    this.isometricCameraOrbitLastX=null;
+    this.isometricCameraOrbitLastY=null;
     this.isometricMouseSteerAnchorX=null;
     this.routeAssist=null;
     this.routeAssistSide=new THREE.Vector3();
@@ -210,9 +212,21 @@ export class SkierController {
       this.endIsometricCameraOrbit(this.isometricCameraOrbitPointerId);
     };
     this._onPointerDown=(e)=>{
-      if(e.button!==0||!this.beginIsometricCameraOrbit(e.pointerId))return;
+      if(e.button!==0||!this.beginIsometricCameraOrbit(e.pointerId,e.clientX,e.clientY))return;
       e.preventDefault();e.stopPropagation();
       try{this.domElement.setPointerCapture?.(e.pointerId);}catch(error){}
+    };
+    this._onPointerMove=(e)=>{
+      if(!this.isometricCameraOrbitActive||e.pointerId!==this.isometricCameraOrbitPointerId)return;
+      const x=Number(e.clientX),y=Number(e.clientY);
+      const deltaX=Number.isFinite(this.isometricCameraOrbitLastX)&&Number.isFinite(x)
+        ?x-this.isometricCameraOrbitLastX:(Number(e.movementX)||0);
+      const deltaY=Number.isFinite(this.isometricCameraOrbitLastY)&&Number.isFinite(y)
+        ?y-this.isometricCameraOrbitLastY:(Number(e.movementY)||0);
+      if(Number.isFinite(x))this.isometricCameraOrbitLastX=x;
+      if(Number.isFinite(y))this.isometricCameraOrbitLastY=y;
+      this.updateIsometricCameraOrbit(deltaX,deltaY);
+      e.preventDefault?.();
     };
     this._onPointerUp=(e)=>{
       if(!this.endIsometricCameraOrbit(e.pointerId,e.clientX))return;
@@ -229,10 +243,6 @@ export class SkierController {
     this._onLostPointerCapture=(e)=>this.endIsometricCameraOrbit(e.pointerId,e.clientX);
     this._onMouseMove = (e) => {
       if (!this.active || !this.inputEnabled) return;
-      if(this.isometricCameraOrbitActive){
-        this.updateIsometricCameraOrbit(e.movementX||0,e.movementY||0);
-        return;
-      }
       if(this.isMouseRoutePresentationActive()&&document.pointerLockElement!==this.domElement){
         const rect=this.domElement.getBoundingClientRect();
         const overHud=!!e.target?.closest?.(
@@ -280,6 +290,7 @@ export class SkierController {
     document.addEventListener('mousemove', this._onMouseMove);
     document.addEventListener('pointerlockchange', this._onPointerLock);
     this.domElement.addEventListener('pointerdown',this._onPointerDown);
+    window.addEventListener('pointermove',this._onPointerMove,true);
     window.addEventListener('pointerup',this._onPointerUp,true);
     window.addEventListener('pointercancel',this._onPointerCancel,true);
     this.domElement.addEventListener('lostpointercapture',this._onLostPointerCapture);
@@ -587,10 +598,12 @@ export class SkierController {
     return avatar;
   }
 
-  beginIsometricCameraOrbit(pointerId){
+  beginIsometricCameraOrbit(pointerId,clientX=null,clientY=null){
     if(!this.active||!this.inputEnabled||this.touchMode||this.cameraPresentation!=='isometric')return false;
     this.isometricCameraOrbitPointerId=pointerId;
     this.isometricCameraOrbitActive=true;
+    this.isometricCameraOrbitLastX=Number.isFinite(Number(clientX))?Number(clientX):null;
+    this.isometricCameraOrbitLastY=Number.isFinite(Number(clientY))?Number(clientY):null;
     this.mouseSteerTarget=0;
     return true;
   }
@@ -609,6 +622,8 @@ export class SkierController {
     if(!this.isometricCameraOrbitActive||pointerId!==this.isometricCameraOrbitPointerId)return false;
     this.isometricCameraOrbitActive=false;
     this.isometricCameraOrbitPointerId=null;
+    this.isometricCameraOrbitLastX=null;
+    this.isometricCameraOrbitLastY=null;
     if(Number.isFinite(clientX))this.isometricMouseSteerAnchorX=clientX;
     this.mouseSteerTarget=0;
     return true;
@@ -2731,6 +2746,7 @@ export class SkierController {
     document.removeEventListener('mousemove',this._onMouseMove);
     document.removeEventListener('pointerlockchange',this._onPointerLock);
     this.domElement.removeEventListener('pointerdown',this._onPointerDown);
+    window.removeEventListener('pointermove',this._onPointerMove,true);
     window.removeEventListener('pointerup',this._onPointerUp,true);
     window.removeEventListener('pointercancel',this._onPointerCancel,true);
     this.domElement.removeEventListener('lostpointercapture',this._onLostPointerCapture);
