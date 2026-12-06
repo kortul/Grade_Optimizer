@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { SkierController } from '../skier-controller.v112.js';
 import {
   buildRouteAssistPath,
@@ -133,4 +134,17 @@ test('returning to isometric steering releases an active browser pointer lock',(
     if(previousDocument===undefined)delete globalThis.document;
     else globalThis.document=previousDocument;
   }
+});
+
+
+test('route-assist HUD state is initialized before the controller constructor can invoke onHud',()=>{
+  const appSource=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const stateDeclaration=appSource.indexOf("let skierRouteAssistHudStateKey='';");
+  const controllerConstruction=appSource.indexOf('const skierController = new SkierController({');
+  const onHudCallback=appSource.indexOf('updateSkierRouteAssistHud();',controllerConstruction);
+  assert.ok(stateDeclaration>=0,'HUD state declaration must exist');
+  assert.ok(controllerConstruction>=0,'skier controller construction must exist');
+  assert.ok(stateDeclaration<controllerConstruction,
+    'HUD state must be initialized before constructing SkierController because its constructor synchronously emits onHud');
+  assert.ok(onHudCallback>controllerConstruction,'controller onHud must continue to refresh route-assist HUD');
 });

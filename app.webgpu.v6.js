@@ -9941,6 +9941,9 @@ function advanceModeCameraTransition(dt){
   }
 }
 
+// The controller constructor calls onHud synchronously, so its HUD state must exist first.
+let skierRouteAssistHudStateKey='';
+
 const skierController = new SkierController({
   camera,
   domElement: renderer.domElement,
@@ -11013,7 +11016,6 @@ function getSkierRouteAssistOptions(slot){
   return options.sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
 }
 
-let skierRouteAssistHudStateKey='';
 function updateSkierRouteAssistHud(){
   const enabled=!!(skierController?.mouseSteeringEnabled&&skierController?.routeAssist);
   const cameraPresentation=skierController?.cameraPresentation||'first';
