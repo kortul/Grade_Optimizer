@@ -19,6 +19,7 @@ import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from './render-performance.v1.js';
 import { CameraOptics } from './camera-optics.webgpu.v2.js';
 import { buildSlopeAngleSpatialIndex, forEachSlopeAngleSpatialCandidate } from './slope-label-index.v1.js';
+import { isSlopeLabelTerrainOccluded } from './slope-label-occlusion.v1.js?v=1';
 import {
   classifySlopeDifficulty,
   classifySlopeDifficultyFromGradePercent,
@@ -583,6 +584,8 @@ function resetSlopeAnalysisAngleLabelState(){
   slopeAnalysisAngleLabelRecords=[];
   slopeAnalysisAngleLabelIndex=buildSlopeAngleSpatialIndex([],SLOPE_ANGLE_LABEL_CELL_METERS);
   slopeAnalysisAngleLabelViewCache={x:NaN,y:NaN,z:NaN,updatedAt:0,key:'',quaternion:null};
+  slopeAnalysisAngleOcclusionLastUpdatedAt=0;
+  slopeAnalysisAngleOcclusionDiagnostics={checked:0,occluded:0,lookupAvailable:false,updatedAt:0};
 }
 function disposeSlopeAnalysisOverlays(){
   resetSlopeAnalysisAngleLabelState();
@@ -709,6 +712,13 @@ const SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v5';
 const SLOPE_ANALYSIS_ANGLE_LIMITS = SLOPE_DIFFICULTY_THRESHOLDS_DEGREES;
 const SLOPE_ANALYSIS_ROUTE_UPGRADE_LIMIT_PERCENT = SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT;
 const SLOPE_ANGLE_LABEL_CELL_METERS = 200;
+const SLOPE_ANGLE_LABEL_OCCLUSION_INTERVAL_MS=160;
+const SLOPE_ANGLE_LABEL_OCCLUSION_OPTIONS=Object.freeze({
+  sampleSpacingMeters:12,maxSamples:96,startInsetMeters:6,endInsetMeters:5,
+  clearanceMeters:0.65,minHorizontalDistanceMeters:12
+});
+let slopeAnalysisAngleOcclusionLastUpdatedAt=0;
+let slopeAnalysisAngleOcclusionDiagnostics={checked:0,occluded:0,lookupAvailable:false,updatedAt:0};
 let slopeAnalysisAngleLabelRecords = [];
 let slopeAnalysisAngleLabelIndex = buildSlopeAngleSpatialIndex([],SLOPE_ANGLE_LABEL_CELL_METERS);
 const slopeAnalysisActiveAngleLabels = new Set();
@@ -1196,6 +1206,41 @@ function slopeAnalysisLabelIntersectsCamera(record,radius){
   slopeAnalysisLabelSphere.radius=radius;
   return slopeAnalysisLabelFrustum.intersectsSphere(slopeAnalysisLabelSphere);
 }
+function getSlopeAnalysisAngleOcclusionSampler(){
+  const samplers=[];
+  const terrainRoot=state.terrain||state.baseTerrain;
+  if(terrainRoot?.visible&&state.safetyFenceTerrainLookup&&
+     state.safetyFenceTerrainLookupRoot===terrainRoot){
+    const terrainLookup=state.safetyFenceTerrainLookup;
+    samplers.push((x,z)=>sampleTerrainHeight(terrainLookup,x,z));
+  }
+
+  const stageOneAsset=getOptimizerStageOneAsset();
+  const stageOneRoot=stageOneAsset?.root;
+  const stageOneLookupIsCurrent=!!(
+    stageOneRoot?.visible&&
+    slopeOptimizerStageOneSurfaceLookup&&
+    slopeOptimizerStageOneSurfaceLookupRoot===stageOneRoot&&
+    slopeOptimizerStageOneSurfaceLookupSignature===stageOneRootTransformSignature(stageOneRoot)
+  );
+  if(stageOneLookupIsCurrent){
+    const surfaces=slopeOptimizerStageOneSurfaceLookup.byKind||{};
+    for(const kind of ['slopes','angled']){
+      const surface=surfaces[kind];
+      if(surface?.cells)samplers.push((x,z)=>sampleStageOneSurfaceHeight(surface,x,z));
+    }
+  }
+
+  if(!samplers.length)return null;
+  return (x,z)=>{
+    let highest=null;
+    for(const sample of samplers){
+      const height=sample(x,z);
+      if(Number.isFinite(height)&&(highest===null||height>highest))highest=height;
+    }
+    return highest;
+  };
+}
 function updateSlopeAnalysisAngleLabelVisibility(force=false){
   const group=state.slopeAnalysisGroup?.getObjectByName('SlopeAnalysis_Angles');
   if(!group)return;
@@ -1220,6 +1265,23 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
     quaternion:slopeAnalysisCameraQuaternion.clone()
   };
 
+  const occlusionDue=force||now-slopeAnalysisAngleOcclusionLastUpdatedAt>=SLOPE_ANGLE_LABEL_OCCLUSION_INTERVAL_MS;
+  const sampleOcclusionHeight=occlusionDue?getSlopeAnalysisAngleOcclusionSampler():null;
+  let occlusionChecked=0,occlusionCount=0;
+  const updateTerrainOcclusion=record=>{
+    if(!occlusionDue||!record.marker?.element)return;
+    const occluded=sampleOcclusionHeight
+      ?isSlopeLabelTerrainOccluded(
+        {x:cameraX,y:cameraY,z:cameraZ},
+        {x:record.x,y:record.y,z:record.z},
+        sampleOcclusionHeight,
+        SLOPE_ANGLE_LABEL_OCCLUSION_OPTIONS
+      )
+      :false;
+    record.marker.element.style.visibility=occluded?'hidden':'visible';
+    occlusionChecked++;
+    if(occluded)occlusionCount++;
+  };
   const removeRecord=record=>{
     if(record.marker){group.remove(record.marker);record.marker.element?.remove();record.marker=null;}
     slopeAnalysisActiveAngleLabels.delete(record);
@@ -1247,6 +1309,7 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
       '--slope-analysis-angle-scale',
       angleLabelScaleForDistanceSquared(distanceSquared)
     );
+    updateTerrainOcclusion(record);
   }
   forEachSlopeAngleSpatialCandidate(slopeAnalysisAngleLabelIndex,cameraX,cameraZ,maxDistance,record=>{
     if(record.marker)return;
@@ -1264,7 +1327,15 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
     group.add(marker);
     record.marker=marker;
     slopeAnalysisActiveAngleLabels.add(record);
+    updateTerrainOcclusion(record);
   });
+  if(occlusionDue){
+    slopeAnalysisAngleOcclusionLastUpdatedAt=now;
+    slopeAnalysisAngleOcclusionDiagnostics={
+      checked:occlusionChecked,occluded:occlusionCount,
+      lookupAvailable:!!sampleOcclusionHeight,updatedAt:now
+    };
+  }
 }
 
 function syncSlopeLayersPanelPosition(){
