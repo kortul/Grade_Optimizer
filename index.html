@@ -1187,7 +1187,8 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 #slopeList .slope-btn:disabled{opacity:.55;cursor:wait}
 </style>
 <style id="webgpu-preview-style">
-#webgpuPreviewStatus{position:fixed;z-index:100;right:14px;bottom:14px;padding:8px 11px;border:1px solid rgba(115,210,165,.32);border-radius:8px;background:rgba(9,24,20,.88);color:#b6f0d1;font:800 10px/1.2 ui-monospace,monospace;letter-spacing:.06em;box-shadow:0 6px 20px rgba(0,0,0,.24);pointer-events:none}
+#webgpuPreviewStatus{display:none;position:fixed;z-index:100;right:14px;bottom:14px;padding:8px 11px;border:1px solid rgba(115,210,165,.32);border-radius:8px;background:rgba(9,24,20,.88);color:#b6f0d1;font:800 10px/1.2 ui-monospace,monospace;letter-spacing:.06em;box-shadow:0 6px 20px rgba(0,0,0,.24);pointer-events:none}
+body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 #webgpuPreviewStatus[data-state="error"]{border-color:rgba(255,132,120,.5);background:rgba(45,18,18,.94);color:#ffb1a8}
 #webgpuPreviewError{display:none;position:fixed;z-index:101;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 28px));padding:18px;border:1px solid rgba(255,132,120,.45);border-radius:12px;background:rgba(29,20,24,.97);color:#ffe0dc;white-space:pre-wrap;font:12px/1.55 ui-monospace,monospace;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 </style>
@@ -1444,7 +1445,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
           <path d="M7.2 10.5h.01"/>
         </svg>
       </button>
-      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 27">v27</span>
+      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 28">v28</span>
       <button class="secondary fps-display-toggle" id="showFpsToggle" type="button" title="Показать FPS" aria-label="Показать FPS" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4.2 18a9.5 9.5 0 1 1 15.6 0"/>
@@ -2288,8 +2289,8 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=27">
-  const appUrl=new URL('./app.webgpu.v6.js?v=27',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=28">
+  const appUrl=new URL('./app.webgpu.v6.js?v=28',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2306,7 +2307,7 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=27',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=28',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
