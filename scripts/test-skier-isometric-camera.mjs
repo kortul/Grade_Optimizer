@@ -88,8 +88,11 @@ test('mobile skier actions provide a working isometric camera toggle',()=>{
   const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
   assert.match(html,/<button id="mobileSkierIsometricToggle"[^>]*data-mobile-action="isometric"/);
   assert.ok(html.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
-  assert.ok(app.includes("if(action==='isometric'&&state.mode==='skier'&&skierController.active)"));
-  assert.ok(app.includes("skierController.setCameraPresentation(nextPresentation)"));
+  assert.ok(app.includes("if(action==='isometric')skierController.toggleIsometricCamera()"));
+  assert.ok(app.includes("if(action==='camera')skierController.cycleCameraPresentation()"));
+  assert.ok(app.includes("event?.type==='pointerup'&&action!==undefined&&mobileTouch.enabled"));
+  assert.ok(app.includes("window.addEventListener('pointerup',finishMobileActionPointer,true)"));
+  assert.ok(app.includes("window.addEventListener('pointercancel',finishMobileActionPointer,true)"));
   assert.ok(app.includes("mobileIsometricToggle.setAttribute('aria-pressed',String(isometricActive))"));
 });
 
