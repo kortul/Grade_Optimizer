@@ -2298,6 +2298,8 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
     if(cleanUrl.searchParams.get('__go_force_refresh')!==refreshToken)return;
     cleanUrl.searchParams.delete('__go_force_refresh');
     window.history.replaceState(window.history.state,'',cleanUrl.href);
+  }).catch(error=>{
+    window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR?.('Не удалось загрузить модуль приложения: '+(error?.stack||error?.message||String(error)));
   });
 </script>
 <script id="grade-optimizer-mode-bridge">
@@ -2307,10 +2309,47 @@ body.skier-spawn-placement #view canvas{cursor:crosshair!important}
   const moduleUrl=new URL('./app.webgpu.v6.js?v=25',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
-    if(status){status.textContent='WEBGPU ERROR';status.dataset.state='error';}
-    if(errorBox){errorBox.style.display='block';errorBox.textContent=String(message||'Unknown WebGPU error')+'\nWebGPU-only mode: WebGL fallback is disabled. Check browser support, secure context and GPU drivers.';}
+    const detailText=String(message?.stack||message?.message||message||'Unknown startup error');
+    if(status){status.textContent='WEBGPU ERROR';status.dataset.state='error';status.style.zIndex='1102';}
+    if(errorBox){
+      errorBox.style.display='block';
+      errorBox.style.zIndex='1103';
+      errorBox.textContent=detailText+'\\nWebGPU-only mode: WebGL fallback is disabled. Check browser support, secure context and GPU drivers.';
+    }
+    const overlay=document.getElementById('sceneLoading');
+    if(overlay){
+      overlay.style.display='flex';
+      const title=overlay.querySelector('.load-title');
+      const sub=overlay.querySelector('.load-sub');
+      const track=overlay.querySelector('.load-track');
+      const foot=overlay.querySelector('.load-foot');
+      if(title)title.textContent='Не удалось запустить 3D-сцену';
+      if(sub)sub.textContent='Приложение остановилось на этапе инициализации. Причина:';
+      if(track)track.style.display='none';
+      if(foot)foot.textContent='ПОДРОБНОСТИ ОШИБКИ · ОБНОВИТЕ СТРАНИЦУ ПОСЛЕ ИСПРАВЛЕНИЯ';
+      const card=overlay.querySelector('.load-card');
+      let detail=card?.querySelector('.startup-error-detail');
+      if(card&&!detail){
+        detail=document.createElement('pre');
+        detail.className='startup-error-detail';
+        detail.style.cssText='max-height:34vh;overflow:auto;margin:16px 0 0;padding:12px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid rgba(255,150,140,.28);border-radius:8px;background:rgba(35,12,16,.48);color:#ffd7d2;font:11px/1.5 ui-monospace,monospace';
+        card.appendChild(detail);
+      }
+      if(detail)detail.textContent=detailText.slice(0,1800);
+      let retry=card?.querySelector('.startup-error-retry');
+      if(card&&!retry){
+        retry=document.createElement('button');
+        retry.className='startup-error-retry';
+        retry.type='button';
+        retry.textContent='Перезагрузить Grade Optimizer';
+        retry.style.cssText='margin-top:14px;padding:11px 18px;border:1px solid rgba(190,225,245,.35);border-radius:8px;background:#315a73;color:#fff;font:600 13px system-ui;cursor:pointer';
+        retry.addEventListener('click',()=>window.location.reload());
+        card.appendChild(retry);
+      }
+    }
     console.error('[Grade Optimizer WebGPU]',message);
   }
+  window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR=showError;
   function showModeMessage(message){
     const notice=document.getElementById('modeSwitchFeedback');
     if(notice){notice.textContent=message;notice.hidden=false;notice.style.display='block';}
