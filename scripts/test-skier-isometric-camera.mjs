@@ -44,7 +44,7 @@ function makeIsometricController(tangent={tangentX:0,tangentZ:-1}){
 test('desktop isometric camera is 4x farther behind the skier and centers the skier',()=>{
   const controller=makeIsometricController();
   controller.touchMode=false;
-  controller._syncCamera(0,1);
+  controller._syncCamera(0,5);
   const target=controller.position.clone().add(new THREE.Vector3(0,1.35,0));
   const offset=controller.camera.position.clone().sub(target);
   assert.ok(offset.z>30,'camera must be behind the skier so the downhill view is ahead');
@@ -62,7 +62,7 @@ test('desktop isometric camera is 4x farther behind the skier and centers the sk
 test('mobile isometric camera keeps its compact front three-quarter framing',()=>{
   const controller=makeIsometricController();
   controller.touchMode=true;
-  controller._syncCamera(0,1);
+  controller._syncCamera(0,5);
   const target=controller.position.clone().add(new THREE.Vector3(0,1.35,0));
   const offset=controller.camera.position.clone().sub(target);
   assert.ok(offset.z<-6,'mobile camera keeps its previous compact front angle');
@@ -73,7 +73,7 @@ test('mobile isometric camera keeps its compact front three-quarter framing',()=
 
 test('isometric camera smoothly follows changes in the nearest piste direction',()=>{
   const controller=makeIsometricController({tangentX:0,tangentZ:-1});
-  controller._syncCamera(0,1);
+  controller._syncCamera(0,5);
   const initialYaw=controller.isometricCameraHeadingYaw;
   controller.getNearestPiste=()=>({tangentX:Math.SQRT1_2,tangentZ:-Math.SQRT1_2});
   controller._syncCamera(0,0.1);
