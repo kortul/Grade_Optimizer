@@ -423,14 +423,32 @@ function resolveViewportPixelRatio(width=view.clientWidth,height=view.clientHeig
 }
 // This isolated preview requires a real WebGPU backend. It never silently
 // accepts WebGPURenderer's WebGL fallback as a successful WebGPU test.
+function withStartupTimeout(promise,timeoutMs,description){
+  let timeoutId=0;
+  const timeout=new Promise((_,reject)=>{
+    timeoutId=window.setTimeout(()=>{
+      reject(new Error(description+' — ожидание превысило '+Math.round(timeoutMs/1000)+' с.'));
+    },timeoutMs);
+  });
+  return Promise.race([Promise.resolve(promise),timeout])
+    .finally(()=>window.clearTimeout(timeoutId));
+}
+
 const renderer = new THREE.WebGPURenderer({
   antialias:true,
   powerPreference:'high-performance'
 });
 const webgpuPreviewStatus=document.getElementById('webgpuPreviewStatus');
 const webgpuPreviewError=document.getElementById('webgpuPreviewError');
+const startupSceneLoading=document.getElementById('sceneLoading');
+if(startupSceneLoading){
+  const title=startupSceneLoading.querySelector('.load-title');
+  const sub=startupSceneLoading.querySelector('.load-sub');
+  if(title)title.textContent='Запускаем 3D-движок';
+  if(sub)sub.textContent='Инициализация WebGPU и проверка GPU';
+}
 try{
-  await renderer.init();
+  await withStartupTimeout(renderer.init(),30000,'WebGPU не завершил инициализацию');
   if(renderer.backend?.isWebGPUBackend!==true){
     throw new Error('WebGPU backend не активировался. Renderer выбрал резервный backend.');
   }
@@ -2338,6 +2356,7 @@ assetManager.setURLModifier(url => {
 });
 const loader = new GLTFLoader(assetManager);
 const fbxLoader = new FBXLoader(assetManager);
+
 function prepareFbxMaterials(root,{preserveSlopeAlbedo=false}={}){
   const converted=new Map();
   const canonicalBySourceName=new Map();
@@ -6598,19 +6617,29 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     let canonicalTerrain=null;
     // Every piste is optimized against the same canonical Original Terrain.
     try{
-      canonicalTerrain=await loadCanonicalTerrainFbx(isCurrentLoad);
+      if(loadSub)loadSub.textContent='Загружаем основной рельеф Original Terrain (FBX)…';
+      canonicalTerrain=await withStartupTimeout(
+        loadCanonicalTerrainFbx(isCurrentLoad),
+        30000,
+        'Основной рельеф FBX не ответил'
+      );
     }catch(realTerrainError){
       if(!isCurrentLoad())return;
       state.canonicalTerrainError=String(realTerrainError?.message||realTerrainError);
       dbg('ОШИБКА загрузки Original Terrain FBX: '+state.canonicalTerrainError);
       console.error('[Grade Optimizer WebGPU] Canonical Original Terrain FBX failed:',realTerrainError);
       dbg('Пробую резервную модель склона '+id+'.gltf.');
+      if(loadSub)loadSub.textContent='Основной рельеф недоступен · загружаем резервную модель…';
     }
     if(!isCurrentLoad())return;
     if(canonicalTerrain){
       root=canonicalTerrain.root;
     }else{
-      const gltf=await loadGLTF('./assets/'+id+'.gltf'+bust());
+      const gltf=await withStartupTimeout(
+        loadGLTF('./assets/'+id+'.gltf'+bust()),
+        20000,
+        'Резервная модель склона GLTF не ответила'
+      );
       if(!isCurrentLoad())return;
       root=gltf.scene;
     }
@@ -6712,6 +6741,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     document.getElementById('stats').textContent='Ошибка загрузки склона "'+id+'": '+msg;
     dbg('ОШИБКА: '+msg);
     console.error(err);
+    if(!state.root)window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR?.('Не удалось загрузить склон '+id+': '+msg);
   }finally{
     if(isCurrentLoad()){
       weatherSystem.setSceneReady(!!state.root);
@@ -6730,7 +6760,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
       await new Promise(resolve=>requestAnimationFrame(resolve));
       if(isCurrentLoad()){
         if(state.mode==='overview'){controls.enabled=true;controls.update();}
-        if(!deferSceneLoadingHide)sceneLoadingEl.style.display='none';
+        if(!deferSceneLoadingHide&&!window.__GRADE_OPTIMIZER_STARTUP_FAILED)sceneLoadingEl.style.display='none';
         if(resumePendingSkier)requestAnimationFrame(()=>setSceneMode('skier'));
 
         // Resume automatic fence generation only after the terrain and first
@@ -11488,7 +11518,7 @@ function waitForRenderedFrames(count=2){
     requestAnimationFrame(check);
   });
 }
-loadSlopeList().then(async first=>{
+withStartupTimeout(loadSlopeList(),20000,'Список склонов не загрузился').then(async first=>{
   const clientInput=document.getElementById('clientWorkspaceId');
   if(clientInput)clientInput.value=currentClientSlug;
   if(RESTORE_LOCAL_PROJECT_DRAFT){
@@ -11517,6 +11547,12 @@ loadSlopeList().then(async first=>{
       sceneLoadingEl.style.display='none';
     }
   }
+}).catch(error=>{
+  const message='Не удалось подготовить стартовую сцену: '+(error?.message||String(error));
+  document.getElementById('stats').textContent=message;
+  dbg(message);
+  console.error('[Grade Optimizer] Initial scene startup failed:',error);
+  window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR?.(message);
 });
 const RENDER_FPS_LIMIT=60;
 const RENDER_FRAME_INTERVAL_MS=1000/RENDER_FPS_LIMIT;

@@ -19,7 +19,7 @@ assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('t
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js')&&!html.includes('three@0.160.0'),'production must not load the legacy WebGL renderer');
 assert.ok(html.includes('id="webgpuPreviewStatus"')&&html.includes('id="webgpuPreviewError"'),'production must expose WebGPU startup and runtime error reporting');
 const productionWebGpuSource=read(htmlEntryPath).toString('utf8');
-assert.ok(productionWebGpuSource.includes('new THREE.WebGPURenderer')&&productionWebGpuSource.includes('await renderer.init()')&&productionWebGpuSource.includes('renderer.backend?.isWebGPUBackend!==true'),'production must require a native WebGPU backend');
+assert.ok(productionWebGpuSource.includes('new THREE.WebGPURenderer')&&productionWebGpuSource.includes('withStartupTimeout(renderer.init(),30000')&&productionWebGpuSource.includes('renderer.backend?.isWebGPUBackend!==true'),'production must require a native WebGPU backend with a bounded initialization wait');
 assert.doesNotMatch(productionWebGpuSource,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL/,'production WebGPU app must never fall back to WebGL');
 // Keep broad cross-feature regression checks against the archived WebGL parity source.
 // WebGPU-only backend wiring is separately asserted by scripts/test-webgpu-preview.mjs.

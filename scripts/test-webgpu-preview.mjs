@@ -18,7 +18,7 @@ test('production and preview pages start the native WebGPU app directly',()=>{
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
     if(page===html)assert.match(page,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
-    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&page.includes('app.webgpu.v6.js?v=25'));
+    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&page.includes('app.webgpu.v6.js?v=26'));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -35,7 +35,7 @@ test('production and preview pages start the native WebGPU app directly',()=>{
 test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer',()=>{
   assert.ok(app.includes("import * as THREE from 'three/webgpu'"));
   assert.ok(app.includes('new THREE.WebGPURenderer'));
-  assert.ok(app.includes('await renderer.init()'));
+  assert.ok(app.includes('await withStartupTimeout(renderer.init(),30000'));
   assert.ok(app.includes('renderer.backend?.isWebGPUBackend!==true'));
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
@@ -76,7 +76,7 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="gradeOptimizerAppModuleBootstrap"'));
-  assert.ok(productionHtml.includes('app.webgpu.v6.js?v=25'));
+  assert.ok(productionHtml.includes('app.webgpu.v6.js?v=26'));
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
@@ -290,7 +290,7 @@ test('Queue 1 demo is a separate Overview-only entry that reuses the live produc
   assert.ok(app.includes("new URL('./demo-queue1.html',window.location.href)"));
   assert.ok(app.includes("window.open(demoUrl.href,'_blank','noopener,noreferrer')"));
   assert.ok(productionHtml.includes('id="appVersionTag"'));
-  assert.ok(productionHtml.includes('aria-label="Версия проекта 25">v25</span>'));
+  assert.ok(productionHtml.includes('aria-label="Версия проекта 26">v26</span>'));
 });
 
 test('toolbar hard refresh button performs a cache-busted app reload beside the flag basket',()=>{
@@ -311,7 +311,7 @@ test('toolbar hard refresh button performs a cache-busted app reload beside the 
   assert.ok(productionHtml.includes("import(appUrl.href)"));
   assert.ok(productionHtml.includes("cleanUrl.searchParams.delete('__go_force_refresh')"));
   assert.ok(productionHtml.includes("window.location.replace(nextUrl.href)"));
-  assert.ok(productionHtml.includes("app.webgpu.v6.js?v=25"));
+  assert.ok(productionHtml.includes("app.webgpu.v6.js?v=26"));
 });
 
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
@@ -344,4 +344,18 @@ test('WebGPU skiing renders procedural corduroy and dynamic UV-free ski grooves'
   assert.ok(snowMaterialHelper.includes("gradeOptimizerSnowSurface: 'corduroy'"));
   assert.ok(snowMaterialHelper.includes("return semanticKind === 'slopes'"));
   assert.ok(snowMaterialHelper.includes("return String(material?.name || '').trim().toLowerCase() === 'slopes'"));
+});
+
+test('startup failures and stalled terrain requests cannot leave an endless loading cover',()=>{
+  assert.ok(app.includes('withStartupTimeout(renderer.init(),30000'));
+  assert.ok(app.indexOf('function withStartupTimeout')>=0&&app.indexOf('function withStartupTimeout')<app.indexOf('await withStartupTimeout(renderer.init()'));
+  assert.ok(app.includes("!window.__GRADE_OPTIMIZER_STARTUP_FAILED"));
+  assert.ok(app.includes('loadCanonicalTerrainFbx(isCurrentLoad),'));
+  assert.ok(app.includes('withStartupTimeout(\n        loadGLTF('));
+  assert.ok(app.includes("withStartupTimeout(loadSlopeList(),20000,'Список склонов не загрузился')"));
+  assert.ok(app.includes('window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR?.'));
+  assert.ok(productionHtml.includes('window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR=showError'));
+  assert.ok(productionHtml.includes('Не удалось запустить 3D-сцену'));
+  assert.ok(productionHtml.includes('Не удалось загрузить модуль приложения:'));
+  assert.ok(productionHtml.includes('Перезагрузить Grade Optimizer'));
 });
