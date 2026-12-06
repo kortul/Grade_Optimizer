@@ -243,6 +243,10 @@ export class SkierController {
     this._onLostPointerCapture=(e)=>this.endIsometricCameraOrbit(e.pointerId,e.clientX);
     this._onMouseMove = (e) => {
       if (!this.active || !this.inputEnabled) return;
+      if(this.isometricCameraOrbitActive){
+        this.mouseSteerTarget=0;
+        return;
+      }
       if(this.isMouseRoutePresentationActive()&&document.pointerLockElement!==this.domElement){
         const rect=this.domElement.getBoundingClientRect();
         const overHud=!!e.target?.closest?.(
