@@ -151,6 +151,11 @@ export class SkierController {
 
     this.skiRig = this._createSkiRig();
     this.skierAvatar = this._createSkierAvatar();
+    for (const root of [this.skiRig, this.skierAvatar]) {
+      root?.traverse(object => {
+        if (object.isMesh) object.castShadow = false;
+      });
+    }
     if (this.scene && this.skiRig) this.scene.add(this.skiRig);
     if (this.scene && this.skierAvatar) this.scene.add(this.skierAvatar);
 
@@ -531,7 +536,7 @@ export class SkierController {
     avatar.traverse(object=>{
       if(object.isMesh){
         object.frustumCulled=false;
-        object.castShadow=true;
+        object.castShadow=false;
         object.receiveShadow=true;
         // Tiny trim pieces add shape but do not need individual shadow maps.
         if(/Zip|Vent|Reflect|Trim|Buckle|Strap|Ridge|Seam/.test(object.name))object.castShadow=false;

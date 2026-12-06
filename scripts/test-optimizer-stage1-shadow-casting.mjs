@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const lifts = readFileSync(new URL('../ski-lifts.webgpu.v4.js', import.meta.url), 'utf8');
+const skier = readFileSync(new URL('../skier-controller.v116.js', import.meta.url), 'utf8');
 
 test('Stage 1 mesh casters are temporarily disabled only while optimization is open', () => {
   assert.match(app, /const stageOneShadowCasterOverrides=new Map\(\)/);
@@ -35,9 +37,22 @@ test('Stage 1 shadow receiving remains unchanged', () => {
   assert.doesNotMatch(helper, /receiveShadow\s*=/);
 });
 
+test('lift stations, benches, supports and moving chairs do not cast shadows', () => {
+  assert.match(lifts, /node\.castShadow = false/);
+  assert.match(lifts, /batch\.castShadow = false/);
+  assert.match(lifts, /record\.group\.traverse\(object => \{\s*if \(object\.isMesh\) object\.castShadow = false;/);
+});
+
+test('skier rigs, imported benches and vegetation do not cast shadows', () => {
+  assert.match(skier, /for \(const root of \[this\.skiRig, this\.skierAvatar\]\)[\s\S]*?if \(object\.isMesh\) object\.castShadow = false;/);
+  assert.match(app, /function isImportedShadowCasterExcluded\(object,root\)/);
+  assert.match(app, /object\.castShadow=!excludedFromShadowCasting/);
+  assert.match(app, /mesh\.castShadow=false/);
+});
+
 test('index loads the shadow-fix release', () => {
   assert.match(html, /app\.webgpu\.v6\.js\?v=\d+/, 'index must load the active WebGPU module with a cache-busting version');
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=32'));
+  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=33'));
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 });
 

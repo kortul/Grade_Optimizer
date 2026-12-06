@@ -2470,10 +2470,24 @@ function prepareFbxMaterials(root,{preserveSlopeAlbedo=false}={}){
   return {sourceMaterials:converted.size,sharedNames:canonicalBySourceName.size};
 }
 
+function isImportedShadowCasterExcluded(object,root){
+  const names=[];
+  for(let current=object;current;current=current.parent){
+    if(current.name)names.push(current.name);
+    if(current===root)break;
+  }
+  const normalized=names.join(' ')
+    .replace(/([a-z0-9])([A-Z])/g,'$1 $2')
+    .replace(/([A-Za-z])([0-9])/g,'$1 $2')
+    .replace(/[^a-z0-9]+/gi,' ')
+    .toLowerCase();
+  return /\\b(?:lift|chairlift|gondola|support|pylon|tower|bench|benches|seat|seating|tree|pine|spruce|fir|forest|vegetation)\\b/.test(normalized);
+}
+
 function configureImportedShadowMeshes(root,{stageOne=false}={}){
   const stats={
     meshCount:0,directCasterCount:0,shadowProxyCount:0,shadowTriangleCount:0,
-    skippedMixedMeshes:0,unclassifiedMeshes:0
+    skippedMixedMeshes:0,unclassifiedMeshes:0,excludedCasterCount:0
   };
   if(!root||typeof root.traverse!=='function')return stats;
   const meshes=[],previousProxies=[];
@@ -2489,7 +2503,13 @@ function configureImportedShadowMeshes(root,{stageOne=false}={}){
     proxy.customDistanceMaterial?.dispose?.();
   });
   if(!stageOne){
-    meshes.forEach(object=>{object.castShadow=true;object.receiveShadow=true;stats.meshCount++;});
+    meshes.forEach(object=>{
+      const excludedFromShadowCasting=isImportedShadowCasterExcluded(object,root);
+      object.castShadow=!excludedFromShadowCasting;
+      object.receiveShadow=true;
+      stats.meshCount++;
+      if(excludedFromShadowCasting)stats.excludedCasterCount=(stats.excludedCasterCount||0)+1;
+    });
     return stats;
   }
 

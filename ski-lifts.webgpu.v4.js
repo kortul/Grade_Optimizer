@@ -402,6 +402,11 @@ export class SkiLiftSystem {
       if (stationRoot) this._buildStations(record, stationRoot, templates.station);
       if (supportRoot) this._buildSupports(record, supportRoot, templates.support);
       if (chairRoot) this._buildChairs(record, chairRoot, templates.chair);
+      // All meshes owned by the lift system (stations, benches, supports,
+      // chairs and any future lift geometry) are excluded from sun shadows.
+      record.group.traverse(object => {
+        if (object.isMesh) object.castShadow = false;
+      });
     }
     this._renderPanel();
 
@@ -762,7 +767,7 @@ export class SkiLiftSystem {
       clone.name = 'Lift_' + side.toUpperCase() + '_Station';
       clone.traverse(node => {
         node.visible = true;
-        if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; }
+        if (node.isMesh) { node.castShadow = false; node.receiveShadow = true; }
       });
       // The exported FBX keeps the Maya hierarchy. Match its actual imported template
       // root, convert the template's local scene units to metres, then apply the
@@ -898,7 +903,7 @@ export class SkiLiftSystem {
       const anchorToOrigin = new THREE.Matrix4().makeTranslation(-anchorWorld.x, -anchorWorld.y, -anchorWorld.z);
       const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, placements.length);
       batch.name = 'Lift_' + label;
-      batch.castShadow = true;
+      batch.castShadow = false;
       batch.receiveShadow = true;
       batch.frustumCulled = false;
       for (let i = 0; i < placements.length; i++) {
@@ -1171,7 +1176,7 @@ export class SkiLiftSystem {
     for (const sourceMesh of meshNodes(sourceRoot)) {
       const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, 1000);
       batch.name = 'Lift_Chairs_' + (record.data.name || record.data.id);
-      batch.castShadow = true; batch.receiveShadow = true;
+      batch.castShadow = false; batch.receiveShadow = true;
       batch.count = record.branchPlacements.length;
       record.chairBatches.push({ mesh: batch, inverseTemplate, sourceMeshWorld: sourceMesh.matrixWorld.clone() });
       record.group.add(batch);

@@ -282,7 +282,7 @@ test('published WebGPU app cache-busts the ski-lift runtime module', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(app, /from '\.\/ski-lifts\.webgpu\.v4\.js\?v=4'/,
     'active WebGPU app must load the versioned WebGPU ski-lift runtime');
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=32'),
+  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=33'),
     'index must cache-bust and activate the production WebGPU app through its module bootstrap');
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/,
     'production must not load the WebGL renderer');
@@ -329,6 +329,7 @@ test('all published supports preserve Maya Base anchors and authored transforms'
     const items = [...regular, ...lead];
     const batch = record.supportBatches[0];
     assert.ok(batch, record.data.name + ' must create a visible support batch');
+    assert.equal(batch.castShadow, false, record.data.name + ' support batch must not cast sun shadows');
     assert.equal(record.supportGroundSnapCount, 0, record.data.name);
     assert.equal(record.supportGroundMissCount, 0, record.data.name);
     assert.equal(record.supportCenterlineSnapCount, 0, record.data.name);
@@ -686,6 +687,11 @@ test('station House follows its exact per-station Maya world matrix', () => {
   const system = new SkiLiftSystem({ scene: new THREE.Scene() });
   system.load(manifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
   system.root.updateWorldMatrix(true, true);
+  const stationMeshes=[];
+  system.routeRecords.forEach(record=>record.group.traverse(node=>{if(node.isMesh)stationMeshes.push(node);}));
+  assert.ok(stationMeshes.length>0,'station fixture must contain renderable meshes');
+  assert.ok(stationMeshes.every(mesh=>mesh.castShadow===false),
+    'station geometry, including the station building and benches, must not cast sun shadows');
 
   const unitScale = new THREE.Matrix4().makeScale(0.01, 0.01, 0.01);
   for (const side of ['lower', 'upper']) {
