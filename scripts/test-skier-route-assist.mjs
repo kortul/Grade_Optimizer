@@ -162,6 +162,14 @@ test('nearest-piste guidance remains almost neutral at the center when the mouse
   assert.ok(Math.abs(centered.lateralAcceleration)<0.03);
 });
 
+test('selected piste spawn starts 7.5m along the oriented curve and faces down the curve',()=>{
+  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  assert.ok(app.includes('sampleSkierCurveStartAfterDistance(orderedPoints,7.5)'));
+  assert.ok(app.includes('position:routeStart.position,headingYaw:routeStart.headingYaw'));
+  assert.ok(app.includes('headingYaw:Math.atan2(-dx,-dz)'));
+  assert.ok(app.includes('const routePoints=[position,...normalized.slice(i+1)'));
+});
+
 test('route-assist HUD state is initialized before the controller constructor can invoke onHud',()=>{
   const appSource=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
   const stateDeclaration=appSource.indexOf("let skierRouteAssistHudStateKey='';");
