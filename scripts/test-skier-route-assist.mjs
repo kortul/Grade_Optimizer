@@ -223,7 +223,7 @@ test('network steering follows the nearest of all pistes, including an adjacent 
   assert.ok(frame);
   assert.equal(frame.label,'B1');
   assert.equal(frame.networkPiste,true);
-  assert.ok(Math.abs(frame.distanceMeters-16)<1e-8);
+  assert.ok(Math.abs(frame.distanceMeters-Math.hypot(16,5))<1e-8);
   assert.ok(frame.lateralAcceleration<0,
     'the centering force must use the neighbouring piste, not the originally selected piste');
 });
