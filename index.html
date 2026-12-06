@@ -457,6 +457,235 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 @media(max-width:620px){#sceneBar .mode-pair{grid-column:span 2;justify-content:center}#sceneBar .mode-pair button{min-width:0}}
 
 
+
+/* v0.80 — premium alpine loading experience */
+#sceneLoading{
+  padding:clamp(18px,4vw,48px);
+  opacity:1;
+  background:
+    radial-gradient(ellipse at 50% 30%,rgba(72,132,169,.3),transparent 43%),
+    radial-gradient(ellipse at 50% 100%,rgba(66,128,160,.17),transparent 55%),
+    linear-gradient(145deg,#07121d 0%,#102637 52%,#08131e 100%);
+  transition:opacity .34s ease;
+}
+#sceneLoading:before{
+  background:
+    linear-gradient(180deg,rgba(5,13,21,.08),rgba(4,11,18,.38)),
+    radial-gradient(ellipse at 50% 100%,rgba(151,207,238,.18),transparent 62%);
+  animation:loadAmbient 7s ease-in-out infinite alternate;
+}
+#sceneLoading:after{
+  opacity:.34;
+  background-image:
+    radial-gradient(1.5px 1.5px at 10% 18%,rgba(237,249,255,.9) 45%,transparent 55%),
+    radial-gradient(1px 1px at 78% 24%,rgba(237,249,255,.78) 45%,transparent 55%),
+    radial-gradient(1.3px 1.3px at 34% 72%,rgba(237,249,255,.82) 45%,transparent 55%),
+    radial-gradient(1px 1px at 91% 78%,rgba(237,249,255,.72) 45%,transparent 55%),
+    radial-gradient(1px 1px at 60% 48%,rgba(237,249,255,.6) 45%,transparent 55%);
+  background-size:360px 290px;
+  animation:loadSnowDrift 24s linear infinite;
+}
+#sceneLoading .load-card{
+  width:min(820px,calc(100vw - 42px));
+  padding:clamp(25px,4.2vw,48px);
+  border:1px solid rgba(201,231,249,.19);
+  border-radius:28px;
+  background:linear-gradient(145deg,rgba(19,38,53,.86),rgba(7,17,27,.88));
+  box-shadow:0 36px 110px rgba(0,0,0,.52),inset 0 1px rgba(255,255,255,.08);
+  backdrop-filter:blur(28px);
+  -webkit-backdrop-filter:blur(28px);
+  overflow:hidden;
+  transform:translateY(0);
+  transition:transform .34s ease,opacity .34s ease;
+}
+#sceneLoading .load-card:before{
+  content:"";
+  position:absolute;
+  top:0;
+  left:13%;
+  right:13%;
+  height:1px;
+  background:linear-gradient(90deg,transparent,rgba(202,235,255,.9),transparent);
+}
+#sceneLoading .load-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+}
+#sceneLoading .load-brand{display:flex;align-items:center;gap:12px;min-width:0}
+#sceneLoading .load-brand-mark{
+  width:43px;height:43px;display:grid;place-items:center;flex:0 0 43px;
+  border:1px solid rgba(207,235,251,.19);border-radius:13px;
+  background:linear-gradient(145deg,rgba(163,213,241,.13),rgba(91,145,179,.04));
+  box-shadow:inset 0 1px rgba(255,255,255,.07),0 8px 26px rgba(0,0,0,.16);
+}
+#sceneLoading .load-brand-copy{display:flex;flex-direction:column;gap:4px;text-align:left}
+#sceneLoading .load-brand-name{font-size:11px;font-weight:800;letter-spacing:.23em;color:#edf7fd}
+#sceneLoading .load-brand-edition{font-size:8px;font-weight:650;letter-spacing:.16em;color:#83a5bc}
+#sceneLoading .load-live{
+  display:flex;align-items:center;gap:8px;padding:8px 11px;
+  border:1px solid rgba(143,196,226,.17);border-radius:999px;
+  background:rgba(7,17,27,.4);color:#9fc4db;
+  font:700 9px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.1em;
+  white-space:nowrap;
+}
+#sceneLoading .load-live-dot{
+  width:6px;height:6px;border-radius:50%;background:#79d4b0;
+  box-shadow:0 0 0 4px rgba(121,212,176,.1),0 0 12px rgba(121,212,176,.75);
+  animation:loadLivePulse 1.8s ease-in-out infinite;
+}
+#sceneLoading .load-hero{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:22px;margin:27px 0 13px;
+}
+#sceneLoading .load-mountain-stage{
+  position:relative;height:clamp(170px,22vw,226px);min-width:0;
+  display:flex;align-items:center;justify-content:center;
+}
+#sceneLoading .load-mountain-glow{
+  position:absolute;left:15%;right:12%;bottom:4%;height:43%;
+  border-radius:50%;background:rgba(91,172,215,.18);
+  filter:blur(35px);pointer-events:none;
+}
+#sceneLoading .load-mountain-svg{
+  position:relative;display:block;width:100%;height:100%;
+  overflow:visible;filter:drop-shadow(0 13px 22px rgba(0,0,0,.19));
+}
+#sceneLoading .load-mountain-fill{
+  transform-box:fill-box;transform-origin:center bottom;
+  transform:scaleY(0);transition:transform .3s cubic-bezier(.22,.75,.22,1);
+}
+#sceneLoading .load-mountain-caption{
+  position:absolute;left:7px;bottom:2px;display:flex;align-items:center;gap:8px;
+  color:#6f8fa5;font:700 8px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.14em;
+}
+#sceneLoading .load-mountain-caption strong{color:#b4d2e4;font-weight:700}
+#sceneLoading .load-hero-metric{
+  min-width:170px;padding-left:22px;border-left:1px solid rgba(184,216,237,.15);
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+}
+#sceneLoading .load-percent{
+  display:flex;align-items:flex-start;gap:2px;
+  color:#f4faff;font-size:clamp(76px,10vw,112px);font-weight:300;
+  line-height:.86;letter-spacing:-.085em;font-variant-numeric:tabular-nums;
+  text-shadow:0 8px 35px rgba(132,197,230,.2);
+}
+#sceneLoading .load-percent-sign{
+  margin:8px 0 0 3px;color:#8fbad5;
+  font-size:clamp(24px,3vw,34px);font-weight:400;letter-spacing:-.04em;
+}
+#sceneLoading .load-metric-label{
+  margin-top:17px;color:#d7e9f4;font-size:9px;font-weight:800;letter-spacing:.2em;
+}
+#sceneLoading .load-metric-note{
+  margin-top:6px;color:#6f92a9;font:700 8px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.12em;
+}
+#sceneLoading .load-copy{margin-top:7px;text-align:left}
+#sceneLoading .load-phase{
+  display:flex;align-items:center;gap:9px;margin-bottom:12px;
+  color:#81a6bf;font:700 9px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.12em;
+}
+#sceneLoading .load-phase-indicator{
+  width:6px;height:6px;border-radius:50%;background:#8ac6e8;
+  box-shadow:0 0 12px rgba(138,198,232,.62);
+}
+#sceneLoading .load-phase-name{color:#bfd9e9}
+#sceneLoading .load-title{
+  margin:0 0 8px;color:#f1f8fd;font-size:clamp(22px,3vw,28px);
+  font-weight:650;line-height:1.15;letter-spacing:-.025em;text-shadow:none;
+}
+#sceneLoading .load-sub{
+  min-height:20px;margin:0;color:#9eb8ca;font-size:13px;line-height:1.55;
+}
+#sceneLoading .load-progress{margin-top:25px}
+#sceneLoading .load-track{
+  position:relative;height:6px;margin:0;overflow:hidden;border-radius:999px;
+  background:rgba(220,241,253,.1);box-shadow:inset 0 1px 2px rgba(0,0,0,.3);
+}
+#sceneLoading .load-track-fill{
+  position:absolute;inset:0 auto 0 0;width:0;border-radius:inherit;
+  background:linear-gradient(90deg,#67acd4 0%,#b5e5fb 64%,#f2fbff 100%);
+  box-shadow:0 0 16px rgba(133,201,235,.48);
+  transition:width .28s cubic-bezier(.22,.75,.22,1);
+}
+#sceneLoading .load-track:after{
+  content:"";position:absolute;inset:0 auto 0 -18%;width:18%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.34),transparent);
+  animation:loadTrackShimmer 2.6s ease-in-out infinite;
+}
+#sceneLoading .load-progress-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-top:10px;color:#7190a6;font:700 8px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.14em;
+}
+#sceneLoading .load-progress-meta span:last-child{color:#c3dfef;font-variant-numeric:tabular-nums}
+#sceneLoading .load-footer{
+  display:flex;align-items:center;justify-content:space-between;gap:15px;
+  margin-top:27px;padding-top:16px;border-top:1px solid rgba(190,221,240,.12);
+  color:#6f8da3;font:700 8px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.13em;
+}
+#sceneLoading .load-footer-left{display:flex;align-items:center;gap:8px}
+#sceneLoading .load-footer-left svg{color:#94bdd5}
+#sceneLoading .load-footer-right{display:flex;align-items:center;gap:8px;color:#8eabc0}
+#sceneLoading .load-footer-right i{
+  width:6px;height:6px;border-radius:50%;background:#74c6a9;
+  box-shadow:0 0 9px rgba(116,198,169,.65);
+}
+#sceneLoading .load-bottom-line{
+  position:absolute;left:clamp(18px,4vw,48px);right:clamp(18px,4vw,48px);bottom:17px;
+  display:flex;justify-content:space-between;gap:12px;color:rgba(169,201,221,.4);
+  font:700 8px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.16em;
+}
+#sceneLoading.is-complete{opacity:0;pointer-events:none}
+#sceneLoading.is-complete .load-card{transform:translateY(-7px) scale(.992);opacity:.88}
+@keyframes loadLivePulse{0%,100%{opacity:1}50%{opacity:.42}}
+@keyframes loadTrackShimmer{0%,25%{transform:translateX(0);opacity:0}40%{opacity:.85}75%,100%{transform:translateX(650%);opacity:0}}
+@media(max-width:680px){
+  #sceneLoading{padding:18px}
+  #sceneLoading .load-card{width:min(560px,calc(100vw - 30px));padding:25px 23px;border-radius:23px}
+  #sceneLoading .load-hero{grid-template-columns:1fr;gap:0;margin:20px 0 7px}
+  #sceneLoading .load-mountain-stage{height:clamp(135px,32vw,180px)}
+  #sceneLoading .load-hero-metric{
+    position:absolute;right:39px;top:104px;z-index:2;min-width:0;padding:0;
+    border:0;align-items:flex-end;text-shadow:0 2px 18px rgba(0,0,0,.35);
+  }
+  #sceneLoading .load-percent{font-size:clamp(58px,13vw,78px)}
+  #sceneLoading .load-percent-sign{margin-top:5px;font-size:23px}
+  #sceneLoading .load-metric-label{margin-top:10px;font-size:8px}
+  #sceneLoading .load-metric-note{display:none}
+  #sceneLoading .load-copy{margin-top:4px}
+  #sceneLoading .load-title{font-size:23px}
+  #sceneLoading .load-sub{font-size:12px}
+  #sceneLoading .load-bottom-line{bottom:8px;font-size:7px}
+}
+@media(max-width:420px){
+  #sceneLoading .load-header{align-items:flex-start}
+  #sceneLoading .load-brand-edition{font-size:7px}
+  #sceneLoading .load-live{padding:7px 8px;font-size:7px}
+  #sceneLoading .load-brand-mark{width:37px;height:37px;flex-basis:37px}
+  #sceneLoading .load-brand-mark svg{width:30px}
+  #sceneLoading .load-hero-metric{right:25px;top:92px}
+  #sceneLoading .load-percent{font-size:58px}
+  #sceneLoading .load-footer{margin-top:21px;font-size:7px}
+  #sceneLoading .load-bottom-line{letter-spacing:.08em}
+}
+@media(max-height:620px) and (min-width:681px){
+  #sceneLoading .load-card{padding:22px 34px}
+  #sceneLoading .load-hero{margin:14px 0 4px}
+  #sceneLoading .load-mountain-stage{height:155px}
+  #sceneLoading .load-progress{margin-top:16px}
+  #sceneLoading .load-footer{margin-top:17px;padding-top:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  #sceneLoading:before,#sceneLoading:after,#sceneLoading .load-live-dot,#sceneLoading .load-track:after{animation:none!important}
+  #sceneLoading .load-mountain-fill,#sceneLoading .load-track-fill,#sceneLoading{transition:none!important}
+}
+
 /* v0.78 — beginner-friendly skier / drone instruction HUD */
 .mode-hud{
   display:none;position:absolute;left:16px;bottom:16px;z-index:12;
@@ -1445,7 +1674,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
           <path d="M7.2 10.5h.01"/>
         </svg>
       </button>
-      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 38">v38</span>
+      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 39">v39</span>
       <button class="secondary fps-display-toggle" id="showFpsToggle" type="button" title="Показать FPS" aria-label="Показать FPS" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4.2 18a9.5 9.5 0 1 1 15.6 0"/>
@@ -2235,7 +2464,109 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 </button>
 <div id="screenshotStatus" role="status" hidden></div>
 <div id="loading"><div class="box"><div class="spin"></div><div class="txt">Оптимизация склона — идёт расчёт…</div></div></div></div></div>
-<div id="sceneLoading" aria-live="polite"><div class="load-card"><div class="mountain-mark"><svg viewBox="0 0 180 76" width="180" height="76" fill="none" aria-hidden="true"><path d="M8 66 53 14 80 47 104 25 172 66" stroke="#b9d9ed" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m42 27 11-13 12 17-9-5-6 7-8-3" fill="#eaf6ff" opacity=".8"/><path d="m94 37 10-12 13 15-8-4-7 6-7-5" fill="#dceefa" opacity=".8"/><path d="M8 66h164" stroke="#8fb4cc" stroke-width="1.2" opacity=".5"/></svg></div><div class="brand">Web 3D · Slopes</div><div class="load-title">Подготавливаем склон</div><div class="load-sub">Загружаем рельеф и собираем сцену</div><div class="load-track"></div><div class="load-foot">Зимняя визуализация</div></div></div>
+
+<div id="sceneLoading" aria-live="polite" aria-busy="true">
+  <div class="load-card" role="status" aria-label="Подготовка горного курорта">
+    <header class="load-header">
+      <div class="load-brand">
+        <span class="load-brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 34 30" width="34" height="30" fill="none">
+            <path d="M2 26 12.2 8.5 18 18l4.6-7.5L32 26H2Z" stroke="#d8efff" stroke-width="1.45" stroke-linejoin="round"/>
+            <path d="m9.3 13.5 2.9-5 3.1 5-2.7-1.6-1.2 1.8-2.1-.2ZM20.4 15.8l2.2-5.3 3.8 6.1-3-1.7-1.1 1.4-1.9-.5Z" fill="#f3fbff" opacity=".92"/>
+          </svg>
+        </span>
+        <span class="load-brand-copy">
+          <span class="load-brand-name">GRADE OPTIMIZER</span>
+          <span class="load-brand-edition">RESORT VISUALIZATION ENGINE</span>
+        </span>
+      </div>
+      <div class="load-live">
+        <span class="load-live-dot"></span>
+        <span id="sceneLoadingLive">LIVE · INITIALIZING</span>
+      </div>
+    </header>
+
+    <div class="load-hero">
+      <div class="load-mountain-stage" aria-hidden="true">
+        <div class="load-mountain-glow"></div>
+        <svg class="load-mountain-svg" viewBox="0 0 540 240" preserveAspectRatio="xMidYMid meet" fill="none">
+          <defs>
+            <clipPath id="sceneLoadingMountainClip">
+              <path d="M18 219 123 103 175 164 287 25 391 157 447 98 522 219Z"/>
+            </clipPath>
+            <linearGradient id="sceneLoadingMountainBase" x1="270" y1="25" x2="270" y2="220" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#213e53"/>
+              <stop offset="1" stop-color="#0b1c2a"/>
+            </linearGradient>
+            <linearGradient id="sceneLoadingMountainSnow" x1="270" y1="24" x2="270" y2="220" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#f8fdff"/>
+              <stop offset=".38" stop-color="#d8f1ff"/>
+              <stop offset="1" stop-color="#72b8df"/>
+            </linearGradient>
+            <linearGradient id="sceneLoadingMountainRidge" x1="100" y1="130" x2="480" y2="210" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#e7f7ff" stop-opacity=".04"/>
+              <stop offset=".52" stop-color="#b9e2f8" stop-opacity=".28"/>
+              <stop offset="1" stop-color="#e7f7ff" stop-opacity=".04"/>
+            </linearGradient>
+          </defs>
+
+          <path d="M0 220 70 151 132 202 205 123 279 202 370 112 448 202 492 164 540 220Z" fill="#152d3e" opacity=".64"/>
+          <path d="M18 219 123 103 175 164 287 25 391 157 447 98 522 219Z" fill="url(#sceneLoadingMountainBase)" stroke="#9bc9e4" stroke-opacity=".48" stroke-width="1.45" stroke-linejoin="round"/>
+          <g clip-path="url(#sceneLoadingMountainClip)">
+            <rect id="sceneLoadingMountainFill" class="load-mountain-fill" x="0" y="0" width="540" height="240" fill="url(#sceneLoadingMountainSnow)"/>
+            <path d="m-4 188 78-14 53 14 67-36 57 17 70-41 71 26 76-35 77 22" stroke="url(#sceneLoadingMountainRidge)" stroke-width="1.5"/>
+            <path d="m36 207 94-22 52 11 76-32 58 15 73-25 79 21 70-20" stroke="#f4fbff" stroke-opacity=".22" stroke-width="1"/>
+          </g>
+          <path d="m250 71 37-46 36 50-26-12-11 13-14-14-10 10-12-1ZM414 137l33-39 34 43-24-11-11 12-13-13-9 10-10-2Z" fill="#f4fbff" fill-opacity=".92"/>
+          <path d="m123 103 24 27 28 34M287 25l-13 28 13 12 13-12 23 24M447 98l-18 25 18 14 16-9" stroke="#f8fdff" stroke-opacity=".65" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M10 220h520" stroke="#a8d1e8" stroke-opacity=".35" stroke-width="1"/>
+          <path d="M67 233h406" stroke="#8abbd8" stroke-opacity=".13" stroke-width="1"/>
+          <circle cx="87" cy="73" r="1.6" fill="#eaf8ff" opacity=".7"/>
+          <circle cx="460" cy="54" r="1.25" fill="#eaf8ff" opacity=".66"/>
+          <circle cx="370" cy="31" r="1" fill="#eaf8ff" opacity=".45"/>
+        </svg>
+        <div class="load-mountain-caption"><span>ALTITUDE</span><strong>ALPINE / 3D</strong></div>
+      </div>
+
+      <div class="load-hero-metric">
+        <div class="load-percent"><span id="sceneLoadingPercent">00</span><span class="load-percent-sign">%</span></div>
+        <div class="load-metric-label">SCENE LOAD</div>
+        <div class="load-metric-note">REAL-TIME PROGRESS</div>
+      </div>
+    </div>
+
+    <div class="load-copy">
+      <div class="load-phase">
+        <span class="load-phase-indicator"></span>
+        <span id="sceneLoadingPhase">01 / 04</span>
+        <span class="load-phase-name" id="sceneLoadingStage">TERRAIN</span>
+      </div>
+      <div class="load-title">Создаём горный мир</div>
+      <div class="load-sub" id="sceneLoadingMessage">Подключаемся к данным рельефа и собираем зимнюю сцену</div>
+    </div>
+
+    <div class="load-progress">
+      <div id="sceneLoadingTrack" class="load-track" role="progressbar" aria-label="Загрузка 3D-сцены" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <span id="sceneLoadingProgressFill" class="load-track-fill"></span>
+      </div>
+      <div class="load-progress-meta">
+        <span>WORLD ASSEMBLY</span>
+        <span id="sceneLoadingReadout">00 / 100</span>
+      </div>
+    </div>
+
+    <footer class="load-footer">
+      <span class="load-footer-left">
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+          <path d="M8 1.5v13M2.4 4.7l11.2 6.6M2.4 11.3l11.2-6.6M5.2 2.4 8 4l2.8-1.6M5.2 13.6 8 12l2.8 1.6M1.9 7.9l2.8-1.6M14.1 7.9l-2.8-1.6M1.9 8.1l2.8 1.6M14.1 8.1l-2.8 1.6" stroke="currentColor" stroke-width=".9" stroke-linecap="round"/>
+        </svg>
+        LIVE TERRAIN PIPELINE
+      </span>
+      <span class="load-footer-right">POWERED BY WEBGPU <i></i></span>
+    </footer>
+  </div>
+  <div class="load-bottom-line"><span>GRADE OPTIMIZER</span><span>THE MOUNTAIN IS TAKING SHAPE</span></div>
+</div>
 <div id="webgpuPreviewStatus" data-state="starting">WEBGPU · INITIALIZING</div>
 <div id="webgpuPreviewError" role="alert"></div>
 <script type="importmap">{
@@ -2292,8 +2623,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=38">
-  const appUrl=new URL('./app.webgpu.v6.js?v=38',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=39">
+  const appUrl=new URL('./app.webgpu.v6.js?v=39',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2310,7 +2641,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=38',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=39',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
