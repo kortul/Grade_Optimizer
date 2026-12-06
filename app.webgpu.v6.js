@@ -6313,32 +6313,22 @@ function resetSceneLoading(){
   sceneLoadingEl.classList.remove('is-complete');
   sceneLoadingEl.setAttribute('aria-busy','true');
   if(sceneLoadingDom.title)sceneLoadingDom.title.textContent='Создаём горный мир';
-  setSceneLoadingProgress(0,'Подключаемся к данным рельефа и собираем зимнюю сцену','INITIALIZING',1);
-}
-function formatLoadingTransfer(bytes){
-  const value=Number(bytes);
-  if(!Number.isFinite(value)||value<=0)return '';
-  if(value>=1024*1024)return (value/(1024*1024)).toFixed(1)+' MB';
-  return Math.max(1,Math.round(value/1024))+' KB';
+  setSceneLoadingProgress(0,'Загружаем рельеф и собираем сцену','INITIALIZING',1);
 }
 function updateSceneLoadingAssetProgress(event,start,end,description,stage='TERRAIN',phase=1){
   const loaded=Number(event?.loaded);
   const total=Number(event?.total);
   if(Number.isFinite(total)&&total>0&&Number.isFinite(loaded)){
     const ratio=THREE.MathUtils.clamp(loaded/total,0,1);
-    const detail=Math.round(ratio*100)+'%';
-    const transfer=formatLoadingTransfer(loaded);
-    const fullSize=formatLoadingTransfer(total);
-    const bytes=transfer&&fullSize?' · '+transfer+' / '+fullSize:'';
-    setSceneLoadingProgress(start+(end-start)*ratio,description+' · '+detail+bytes,stage,phase);
+    const detail=Math.round(ratio*100);
+    setSceneLoadingProgress(start+(end-start)*ratio,description+' · '+detail+'%',stage,phase);
   }else{
-    const transfer=formatLoadingTransfer(loaded);
-    setSceneLoadingProgress(start,description+(transfer?' · '+transfer+' загружено':''),stage,phase);
+    setSceneLoadingProgress(start,description,stage,phase);
   }
 }
 async function finishSceneLoading(isCurrent=()=>true){
   if(!sceneLoadingEl)return;
-  setSceneLoadingProgress(100,'Сцена готова к исследованию','READY',4);
+  setSceneLoadingProgress(100,'Готово','READY',4);
   sceneLoadingEl.setAttribute('aria-busy','false');
   sceneLoadingEl.classList.add('is-complete');
   await new Promise(resolve=>setTimeout(resolve,340));
@@ -6834,16 +6824,16 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
   const loadSub=sceneLoadingDom.message;
   if(loadTitle)loadTitle.textContent='Создаём горный мир';
   if(loadSub)loadSub.textContent='Подключаемся к данным рельефа и собираем зимнюю сцену';
-  setSceneLoadingProgress(5,'Читаем параметры Original Terrain','INITIALIZING',1);
+  setSceneLoadingProgress(5,'Готовим рельеф','INITIALIZING',1);
   try{
     let root=null;
     let canonicalTerrain=null;
     // Every piste is optimized against the same canonical Original Terrain.
     try{
-      setSceneLoadingProgress(8,'Загружаем основной рельеф Original Terrain','TERRAIN',1);
+      setSceneLoadingProgress(8,'Загружаем рельеф','TERRAIN',1);
       canonicalTerrain=await withStartupTimeout(
         loadCanonicalTerrainFbx(isCurrentLoad,event=>{
-          if(isCurrentLoad())updateSceneLoadingAssetProgress(event,8,64,'Загружаем Original Terrain','TERRAIN',1);
+          if(isCurrentLoad())updateSceneLoadingAssetProgress(event,8,64,'Загружаем рельеф','TERRAIN',1);
         }),
         30000,
         'Основной рельеф FBX не ответил'
@@ -6854,7 +6844,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
       dbg('ОШИБКА загрузки Original Terrain FBX: '+state.canonicalTerrainError);
       console.error('[Grade Optimizer WebGPU] Canonical Original Terrain FBX failed:',realTerrainError);
       dbg('Пробую резервную модель склона '+id+'.gltf.');
-      setSceneLoadingProgress(sceneLoadingProgress,'Основной рельеф недоступен · переключаемся на резервную модель','TERRAIN',1);
+      setSceneLoadingProgress(sceneLoadingProgress,'Переключаемся на резервный рельеф','TERRAIN',1);
     }
     if(!isCurrentLoad())return;
     if(canonicalTerrain){
@@ -6862,7 +6852,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     }else{
       const gltf=await withStartupTimeout(
         loadGLTF('./assets/'+id+'.gltf'+bust(),event=>{
-          if(isCurrentLoad())updateSceneLoadingAssetProgress(event,Math.max(8,sceneLoadingProgress),64,'Загружаем резервную модель '+id,'TERRAIN',1);
+          if(isCurrentLoad())updateSceneLoadingAssetProgress(event,Math.max(8,sceneLoadingProgress),64,'Загружаем резервный склон '+id,'TERRAIN',1);
         }),
         20000,
         'Резервная модель склона GLTF не ответила'
@@ -6876,7 +6866,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     disableMaterialEmissionByDefault(root);
     scene.add(root);state.root=root;
     root.updateMatrixWorld(true);
-    setSceneLoadingProgress(70,'Рельеф загружен · собираем зимний ландшафт','LANDSCAPE',2);
+    setSceneLoadingProgress(70,'Собираем зимний ландшафт','LANDSCAPE',2);
     if(canonicalTerrain){
       state.terrain=canonicalTerrain.terrainMesh;
       setTerrainSnowMaterial(canonicalTerrain.terrainMesh,canonicalTerrain.metersPerUnit);
@@ -6909,7 +6899,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     root.updateMatrixWorld(true);
     refreshEditorAssetList();
     buildTestForest();
-    setSceneLoadingProgress(80,'Рельеф на месте · формируем зимний лес','LANDSCAPE',2);
+    setSceneLoadingProgress(80,'Формируем зимний лес','LANDSCAPE',2);
     const loadedRoot=state.root;
     loadAiPineTextures().then(textures=>{
       if(!textures||state.root!==loadedRoot)return;
@@ -6924,24 +6914,24 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     });
     dbg('Terrain загружен.');
     if(state.optimizeMode){
-      setSceneLoadingProgress(83,'Подготавливаем параметры оптимизации','OPTIMIZATION',3);
+      setSceneLoadingProgress(83,'Готовим инструменты оптимизации','OPTIMIZATION',3);
     }else{
       setSceneLoadingProgress(87,'Настраиваем освещение и камеру','LIGHTING',3);
     }
     if(state.optimizeMode){
       await loadOptimizerData(id,isCurrentLoad);
       if(!isCurrentLoad())return;
-      setSceneLoadingProgress(88,'Индексируем поверхность рельефа для быстрых выборок высоты','OPTIMIZATION',3);
+      setSceneLoadingProgress(88,'Подготавливаем данные рельефа','OPTIMIZATION',3);
       await ensureSlopeOptimizerHeightLookup();
       await ensureSlopeOptimizerStageOneSurfaceLookup();
       if(!isCurrentLoad())return;
-      setSceneLoadingProgress(92,'Поверхности проиндексированы · завершаем подготовку','OPTIMIZATION',3);
+      setSceneLoadingProgress(92,'Завершаем подготовку','OPTIMIZATION',3);
     }else{
       state.curves=null;
       document.getElementById('stats').textContent='Презентационный режим. Откройте «Оптимизация», чтобы загрузить инструменты выравнивания.';
       document.getElementById('mayaLabels').textContent='Инструменты оптимизации не загружены.';
     }
-    setSceneLoadingProgress(state.optimizeMode?93:90,'Настраиваем освещение и положение камеры','CAMERA',4);
+    setSceneLoadingProgress(state.optimizeMode?93:90,'Настраиваем освещение и камеру','CAMERA',4);
     const viewTarget=state.terrain||root;
     const box=new THREE.Box3().setFromObject(viewTarget);
     const ctr=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3()).length();
@@ -6957,7 +6947,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     restoreSavedOverviewCameraForCurrentSlope();
     focusCameraOnSelectedSlope();
     updateModeSwitcher();
-    setSceneLoadingProgress(96,'Собираем финальный кадр сцены','RENDERING',4);
+    setSceneLoadingProgress(96,'Готовим сцену к показу','RENDERING',4);
     if(state.optimizeMode){
       await new Promise(r=>setTimeout(r,50));
       if(!isCurrentLoad())return;
@@ -6970,7 +6960,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     }else{
       document.getElementById('stats').textContent='Рельеф загружен. Режим презентации готов.';
     }
-    setSceneLoadingProgress(98,'Проверяем готовность сцены к отображению','RENDERING',4);
+    setSceneLoadingProgress(98,'Проверяем готовность сцены','RENDERING',4);
   }catch(err){
     if(!isCurrentLoad())return;
     const msg=err&&(err.message||err.description)?(err.message||err.description):String(err);
@@ -7000,7 +6990,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
           await waitForRenderedFrames(1);
           if(isCurrentLoad())await finishSceneLoading(isCurrentLoad);
         }else{
-          setSceneLoadingProgress(98,'Проверяем готовность сцены и первый кадр','RENDERING',4);
+          setSceneLoadingProgress(98,'Проверяем первый кадр','RENDERING',4);
         }
         if(resumePendingSkier)requestAnimationFrame(()=>setSceneMode('skier'));
 
