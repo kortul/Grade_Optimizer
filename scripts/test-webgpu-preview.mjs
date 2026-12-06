@@ -345,3 +345,15 @@ test('WebGPU skiing renders procedural corduroy and dynamic UV-free ski grooves'
   assert.ok(snowMaterialHelper.includes("return semanticKind === 'slopes'"));
   assert.ok(snowMaterialHelper.includes("return String(material?.name || '').trim().toLowerCase() === 'slopes'"));
 });
+
+test('startup failures and stalled terrain requests cannot leave an endless loading cover',()=>{
+  assert.ok(app.includes('withStartupTimeout(renderer.init(),30000'));
+  assert.ok(app.includes('withStartupTimeout(loadCanonicalTerrainFbx(isCurrentLoad),'));
+  assert.ok(app.includes('withStartupTimeout(\n        loadGLTF('));
+  assert.ok(app.includes("withStartupTimeout(loadSlopeList(),20000,'Список склонов не загрузился')"));
+  assert.ok(app.includes('window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR?.'));
+  assert.ok(productionHtml.includes('window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR=showError'));
+  assert.ok(productionHtml.includes('Не удалось запустить 3D-сцену'));
+  assert.ok(productionHtml.includes('Не удалось загрузить модуль приложения:'));
+  assert.ok(productionHtml.includes('Перезагрузить Grade Optimizer'));
+});
