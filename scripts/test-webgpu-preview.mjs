@@ -362,9 +362,9 @@ test('startup failures and stalled terrain requests cannot leave an endless load
 
 
 test('WebGPU runtime badge is hidden outside Scene Editor and shown inside settings',()=>{
-  const style=productionHtml.match(/<style id="webgpu-preview-style">([\\s\\S]*?)<\\/style>/)?.[1]||'';
-  assert.match(style,/#webgpuPreviewStatus\\{display:none;/);
-  assert.match(style,/body:has\\(#app\\.editor-open\\) #webgpuPreviewStatus\\{display:block\\}/);
-  assert.match(style,/#webgpuPreviewError\\{display:none;/,
+  const style=productionHtml.split('<style id="webgpu-preview-style">')[1]?.split('</style>')[0]||'';
+  assert.ok(style.includes('#webgpuPreviewStatus{display:none;'));
+  assert.ok(style.includes('body:has(#app.editor-open) #webgpuPreviewStatus{display:block}'));
+  assert.ok(style.includes('#webgpuPreviewError{display:none;'),
     'the independent startup error overlay must keep its own visibility rules');
 });
