@@ -1217,12 +1217,16 @@ function getSlopeAnalysisAngleOcclusionSampler(){
 
   const stageOneAsset=getOptimizerStageOneAsset();
   const stageOneRoot=stageOneAsset?.root;
-  const stageOneLookupIsCurrent=!!(
-    stageOneRoot?.visible&&
-    slopeOptimizerStageOneSurfaceLookup&&
-    slopeOptimizerStageOneSurfaceLookupRoot===stageOneRoot&&
-    slopeOptimizerStageOneSurfaceLookupSignature===stageOneRootTransformSignature(stageOneRoot)
-  );
+  let stageOneLookupIsCurrent=false;
+  if(stageOneRoot?.visible&&slopeOptimizerStageOneSurfaceLookup&&
+     slopeOptimizerStageOneSurfaceLookupRoot===stageOneRoot){
+    // Only refresh the Stage 1 root transform. Do not traverse/update every
+    // child mesh several times per second just to validate the cached index.
+    stageOneRoot.updateWorldMatrix(true,false);
+    const signature=(stageOneRoot.matrixWorld?.elements||[])
+      .map(value=>Number(value).toFixed(5)).join(',');
+    stageOneLookupIsCurrent=signature===slopeOptimizerStageOneSurfaceLookupSignature;
+  }
   if(stageOneLookupIsCurrent){
     const surfaces=slopeOptimizerStageOneSurfaceLookup.byKind||{};
     for(const kind of ['slopes','angled']){
