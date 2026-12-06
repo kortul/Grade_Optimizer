@@ -227,6 +227,8 @@ jobs:
           node --test scripts/test-solar-position.mjs
       - name: Test isolated WebGPU site wiring
         run: node --test scripts/test-webgpu-preview.mjs
+      - name: Test premium loading screen progress and mountain reveal
+        run: node scripts/test-loading-screen-progress.mjs
       - name: Test WebGPU skier snow trails
         run: node --test scripts/test-ski-snow-trails.mjs
       - name: Test WebGPU lift stations and supports are grounded to terrain
