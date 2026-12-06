@@ -423,6 +423,17 @@ function resolveViewportPixelRatio(width=view.clientWidth,height=view.clientHeig
 }
 // This isolated preview requires a real WebGPU backend. It never silently
 // accepts WebGPURenderer's WebGL fallback as a successful WebGPU test.
+function withStartupTimeout(promise,timeoutMs,description){
+  let timeoutId=0;
+  const timeout=new Promise((_,reject)=>{
+    timeoutId=window.setTimeout(()=>{
+      reject(new Error(description+' — ожидание превысило '+Math.round(timeoutMs/1000)+' с.'));
+    },timeoutMs);
+  });
+  return Promise.race([Promise.resolve(promise),timeout])
+    .finally(()=>window.clearTimeout(timeoutId));
+}
+
 const renderer = new THREE.WebGPURenderer({
   antialias:true,
   powerPreference:'high-performance'
@@ -2345,16 +2356,7 @@ assetManager.setURLModifier(url => {
 });
 const loader = new GLTFLoader(assetManager);
 const fbxLoader = new FBXLoader(assetManager);
-function withStartupTimeout(promise,timeoutMs,description){
-  let timeoutId=0;
-  const timeout=new Promise((_,reject)=>{
-    timeoutId=window.setTimeout(()=>{
-      reject(new Error(description+' — ожидание превысило '+Math.round(timeoutMs/1000)+' с.'));
-    },timeoutMs);
-  });
-  return Promise.race([Promise.resolve(promise),timeout])
-    .finally(()=>window.clearTimeout(timeoutId));
-}
+
 function prepareFbxMaterials(root,{preserveSlopeAlbedo=false}={}){
   const converted=new Map();
   const canonicalBySourceName=new Map();
