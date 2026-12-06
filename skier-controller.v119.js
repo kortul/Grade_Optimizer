@@ -602,8 +602,8 @@ export class SkierController {
     if(!this.active||!this.inputEnabled||this.touchMode||this.cameraPresentation!=='isometric')return false;
     this.isometricCameraOrbitPointerId=pointerId;
     this.isometricCameraOrbitActive=true;
-    this.isometricCameraOrbitLastX=Number.isFinite(Number(clientX))?Number(clientX):null;
-    this.isometricCameraOrbitLastY=Number.isFinite(Number(clientY))?Number(clientY):null;
+    this.isometricCameraOrbitLastX=clientX!==null&&Number.isFinite(Number(clientX))?Number(clientX):null;
+    this.isometricCameraOrbitLastY=clientY!==null&&Number.isFinite(Number(clientY))?Number(clientY):null;
     this.mouseSteerTarget=0;
     return true;
   }
