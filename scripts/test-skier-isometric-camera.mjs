@@ -72,3 +72,43 @@ test('drone toolbar button is hidden outside skier mode and shown inside it',()=
   assert.ok(html.includes('#app:not(.skier-mode) #sceneBar #droneModeButton{display:none!important}'));
   assert.ok(html.includes('#app.skier-mode #sceneBar #droneModeButton{display:flex!important}'));
 });
+
+
+test('mobile toolbar hides service buttons but keeps layer shortcuts for Overview only',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(html.includes('#app.mobile-mode #sceneBar #multiplayerStatus,'));
+  assert.ok(html.includes('#app.mobile-mode #sceneBar #clearMyFlags,'));
+  assert.ok(html.includes('#app.mobile-mode #sceneBar #hardRefreshAppButton{display:none!important}'));
+  assert.ok(html.includes('#app.mobile-mode.skier-mode #sceneLayerSwitcher,'));
+  assert.ok(html.includes('#app.mobile-mode.drone-mode #sceneLayerSwitcher{display:none!important}'));
+});
+
+test('mobile skier actions provide a working isometric camera toggle',()=>{
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  assert.match(html,/<button id="mobileSkierIsometricToggle"[^>]*data-mobile-action="isometric"/);
+  assert.ok(html.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
+  assert.ok(app.includes("if(action==='isometric'&&state.mode==='skier'&&skierController.active)"));
+  assert.ok(app.includes("skierController.setCameraPresentation(nextPresentation)"));
+  assert.ok(app.includes("mobileIsometricToggle.setAttribute('aria-pressed',String(isometricActive))"));
+});
+
+test('camera presentation API enables and disables the isometric view',()=>{
+  const controller=Object.create(SkierController.prototype);
+  let reportedCameraView=null;
+  Object.assign(controller,{
+    cameraPresentation:'third',viewBlendTarget:1,viewMode:'third-person',
+    thirdPersonCameraInitialized:true,lookYaw:0.4,lookPitch:0.1,mouseSteerTarget:0.2,
+    velocity:{length:()=>12},slopeDeg:17,active:true,airborneWorldY:null,
+    onHud:({cameraView})=>{reportedCameraView=cameraView;}
+  });
+  assert.equal(controller.setCameraPresentation('isometric'),'isometric');
+  assert.equal(controller.cameraPresentation,'isometric');
+  assert.equal(controller.viewBlendTarget,1);
+  assert.equal(controller.viewMode,'isometric');
+  assert.equal(controller.thirdPersonCameraInitialized,false);
+  assert.equal(reportedCameraView,'isometric');
+  assert.equal(controller.setCameraPresentation('third'),'third');
+  assert.equal(controller.cameraPresentation,'third');
+  assert.equal(reportedCameraView,'third');
+});

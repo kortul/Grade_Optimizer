@@ -9986,6 +9986,15 @@ const skierController = new SkierController({
     appRoot.style.setProperty('--ski-wind-opacity',String(tuck?windIntensity:0));
     appRoot.style.setProperty('--ski-wind-duration',Math.max(0.34,1.05-speed*0.018)+'s');
     skierViewStatusEl.textContent=cameraView==='isometric'?'ИЗОМЕТРИЯ':cameraView==='third'?'3-Е ЛИЦО':'1-Е ЛИЦО';
+    const mobileIsometricToggle=document.getElementById('mobileSkierIsometricToggle');
+    if(mobileIsometricToggle){
+      const isometricActive=cameraView==='isometric';
+      mobileIsometricToggle.setAttribute('aria-pressed',String(isometricActive));
+      mobileIsometricToggle.textContent=isometricActive?'ИЗО ✓':'ИЗО';
+      mobileIsometricToggle.title=isometricActive
+        ?'Выключить изометрическую камеру'
+        :'Включить изометрическую камеру';
+    }
     updateSkierRouteAssistHud();
     speedValueEl.textContent = String(Math.round(speed*3.6));
     const mobileSpeed=document.getElementById('mobileSpeedValue');if(mobileSpeed)mobileSpeed.textContent=String(Math.round(speed*3.6));
@@ -10274,6 +10283,10 @@ mobileControlsLayer?.querySelectorAll('[data-mobile-key],[data-mobile-action]').
     const action=button.dataset.mobileAction;
     if(action==='jump'&&state.mode==='skier'&&skierController.active)skierController._tryManualJump();
     if(action==='camera'&&state.mode==='skier'&&skierController.active)skierController.toggleCameraView();
+    if(action==='isometric'&&state.mode==='skier'&&skierController.active){
+      const nextPresentation=skierController.cameraPresentation==='isometric'?'third':'isometric';
+      skierController.setCameraPresentation(nextPresentation);
+    }
   });
   button.addEventListener('pointerup',finish);
   button.addEventListener('pointercancel',finish);

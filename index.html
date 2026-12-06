@@ -1445,7 +1445,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
           <path d="M7.2 10.5h.01"/>
         </svg>
       </button>
-      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 31">v31</span>
+      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 32">v32</span>
       <button class="secondary fps-display-toggle" id="showFpsToggle" type="button" title="Показать FPS" aria-label="Показать FPS" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4.2 18a9.5 9.5 0 1 1 15.6 0"/>
@@ -2178,6 +2178,9 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
     <button type="button" data-mobile-key="shift">ТОЛЧОК</button>
     <button type="button" data-mobile-action="jump">ПРЫЖОК</button>
     <button type="button" data-mobile-action="camera">ВИД</button>
+    <button id="mobileSkierIsometricToggle" type="button" data-mobile-action="isometric"
+      aria-label="Переключить изометрическую камеру" aria-pressed="false"
+      title="Включить изометрическую камеру">ИЗО</button>
   </div>
   <div id="mobileDroneActions" class="mobile-actions mobile-actions-drone" role="group" aria-label="Действия дрона">
     <button type="button" data-mobile-key=" ">ВВЕРХ</button>
@@ -2289,8 +2292,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=31">
-  const appUrl=new URL('./app.webgpu.v6.js?v=31',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=32">
+  const appUrl=new URL('./app.webgpu.v6.js?v=32',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2307,7 +2310,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=31',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=32',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3198,5 +3201,34 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 /* Drone access belongs to the skier workflow, not the Overview toolbar. */
 #app:not(.skier-mode) #sceneBar #droneModeButton{display:none!important}
 #app.skier-mode #sceneBar #droneModeButton{display:flex!important}
+
+/* Mobile interface cleanup: keep the toolbar focused on the current task. */
+#app.mobile-mode #sceneBar #multiplayerStatus,
+#app.mobile-mode #sceneBar #clearMyFlags,
+#app.mobile-mode #sceneBar #hardRefreshAppButton{display:none!important}
+#app.mobile-mode #sceneLayerSwitcher{display:flex}
+#app.mobile-mode.skier-mode #sceneLayerSwitcher,
+#app.mobile-mode.drone-mode #sceneLayerSwitcher{display:none!important}
+#app.mobile-mode #mobileControls .mobile-actions-skier{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  width:min(292px,calc(100vw - 24px));
+}
+#app.mobile-mode #mobileControls .mobile-actions-skier #mobileSkierIsometricToggle{
+  border-color:rgba(95,210,157,.38);
+  background:rgba(26,79,59,.92);
+  color:#bdf4d7;
+}
+#app.mobile-mode #mobileControls .mobile-actions-skier #mobileSkierIsometricToggle[aria-pressed="true"]{
+  border-color:rgba(115,235,178,.72);
+  background:rgba(39,139,92,.98);
+  color:#fff;
+  box-shadow:0 0 0 2px rgba(85,215,151,.15);
+}
+@media(orientation:landscape) and (max-height:520px){
+  #app.mobile-mode #mobileControls .mobile-actions-skier{width:min(292px,44vw)}
+}
+@media(max-width:360px){
+  #app.mobile-mode #mobileControls .mobile-actions-skier{width:calc(100vw - 24px)}
+}
 </style>
 </body></html>
