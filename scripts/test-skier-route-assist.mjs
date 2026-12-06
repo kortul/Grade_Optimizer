@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v113.js';
+import { SkierController } from '../skier-controller.v114.js';
 import {
   buildRouteAssistPath,
   sampleRouteAssistAtDistance,
@@ -10,6 +10,7 @@ import {
   computeRouteAssistSteering,
   constrainRouteAssistPosition
 } from '../skier-route-assist.v1.js';
+import { computePisteNetworkSteering, constrainToNearestPiste } from '../skier-route-assist.v2.js';
 
 const straight=[ [0,100,0],[0,90,-25],[0,80,-50],[0,70,-75],[0,60,-100] ];
 
@@ -208,4 +209,57 @@ test('isometric start assist disarms when natural downhill acceleration already 
   assert.equal(controller._applyIsometricStartPush(new THREE.Vector3(0,1,0),1/60),false);
   assert.equal(controller.isometricStartPushPending,false);
   assert.ok(Math.abs(controller.velocity.length()-5/3.6)<1e-8);
+});
+
+
+test('network steering follows the nearest of all pistes, including an adjacent slope',()=>{
+  const nearestPiste={
+    label:'B1',pointX:15,pointZ:0,tangentX:0,tangentZ:-1,distance:16
+  };
+  const frame=computePisteNetworkSteering({
+    nearestPiste,position:{x:31,z:-5},velocity:{x:0,z:-5},
+    preferredDirection:{x:0,z:-1},mouseSteer:0,maxDistanceMeters:20
+  });
+  assert.ok(frame);
+  assert.equal(frame.label,'B1');
+  assert.equal(frame.networkPiste,true);
+  assert.ok(Math.abs(frame.distanceMeters-16)<1e-8);
+  assert.ok(frame.lateralAcceleration<0,
+    'the centering force must use the neighbouring piste, not the originally selected piste');
+});
+
+test('the 20m limit is measured from the nearest piste, not the selected piste centreline',()=>{
+  const nearestAdjacentPiste={
+    label:'A2',pointX:15,pointZ:0,tangentX:0,tangentZ:-1,distance:16
+  };
+  const position={x:31,z:0};
+  const inside=constrainToNearestPiste(position,nearestAdjacentPiste,20);
+  assert.equal(inside.clamped,false,
+    '16m from the adjacent piste is safe even if it is more than 20m from the originally selected piste');
+
+  const outside=constrainToNearestPiste({x:39,z:0},nearestAdjacentPiste,20);
+  assert.equal(outside.clamped,true);
+  assert.ok(Math.abs(outside.position.x-35)<1e-8);
+  assert.ok(Math.abs(outside.position.z)<1e-8);
+  assert.ok(Math.abs(Math.hypot(outside.position.x-15,outside.position.z)-20)<1e-8);
+});
+
+test('controller assisted steering uses the resort-wide nearest-piste provider',()=>{
+  const controller=Object.create(SkierController.prototype);
+  const nearestPiste={label:'G2',pointX:15,pointZ:0,tangentX:0,tangentZ:-1,distance:12};
+  Object.assign(controller,{
+    routeAssist:{
+      points:[{x:0,y:100,z:0},{x:0,y:90,z:-100}],
+      cumulative:[0,100],lengthMeters:100,lastSegmentIndex:0,corridorHalfWidthMeters:20
+    },
+    position:new THREE.Vector3(27,0,-5),
+    velocity:new THREE.Vector3(0,0,-4),
+    routeAssistSide:new THREE.Vector3(),
+    headingYaw:0,
+    getNearestPiste:()=>nearestPiste
+  });
+  const result=controller._getRouteAssistFrame(0,new THREE.Vector3(0,1,0));
+  assert.ok(result?.networkPiste);
+  assert.equal(result.label,'G2');
+  assert.equal(result.nearestPiste,nearestPiste);
 });
