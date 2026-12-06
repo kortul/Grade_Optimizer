@@ -2481,7 +2481,7 @@ function isImportedShadowCasterExcluded(object,root){
     .replace(/([A-Za-z])([0-9])/g,'$1 $2')
     .replace(/[^a-z0-9]+/gi,' ')
     .toLowerCase();
-  return /\\b(?:lift|chairlift|gondola|support|pylon|tower|bench|benches|seat|seating|tree|pine|spruce|fir|forest|vegetation)\\b/.test(normalized);
+  return /\b(?:lift|chairlift|gondola|support|pylon|tower|bench|benches|seat|seating|tree|pine|spruce|fir|forest|vegetation)\b/.test(normalized);
 }
 
 function configureImportedShadowMeshes(root,{stageOne=false}={}){
