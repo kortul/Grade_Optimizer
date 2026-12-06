@@ -2345,7 +2345,7 @@ assetManager.setURLModifier(url => {
 });
 const loader = new GLTFLoader(assetManager);
 const fbxLoader = new FBXLoader(assetManager);
-const withStartupTimeout=(promise,timeoutMs,description)=>{
+function withStartupTimeout(promise,timeoutMs,description){
   let timeoutId=0;
   const timeout=new Promise((_,reject)=>{
     timeoutId=window.setTimeout(()=>{
@@ -2354,7 +2354,7 @@ const withStartupTimeout=(promise,timeoutMs,description)=>{
   });
   return Promise.race([Promise.resolve(promise),timeout])
     .finally(()=>window.clearTimeout(timeoutId));
-};
+}
 function prepareFbxMaterials(root,{preserveSlopeAlbedo=false}={}){
   const converted=new Map();
   const canonicalBySourceName=new Map();
@@ -6758,7 +6758,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
       await new Promise(resolve=>requestAnimationFrame(resolve));
       if(isCurrentLoad()){
         if(state.mode==='overview'){controls.enabled=true;controls.update();}
-        if(!deferSceneLoadingHide)sceneLoadingEl.style.display='none';
+        if(!deferSceneLoadingHide&&!window.__GRADE_OPTIMIZER_STARTUP_FAILED)sceneLoadingEl.style.display='none';
         if(resumePendingSkier)requestAnimationFrame(()=>setSceneMode('skier'));
 
         // Resume automatic fence generation only after the terrain and first
