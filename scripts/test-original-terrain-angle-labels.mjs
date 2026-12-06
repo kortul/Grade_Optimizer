@@ -26,7 +26,7 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
   assert.ok(updater.includes("element.style.visibility=occluded?'hidden':'visible'"), 'occluded DOM labels must be hidden without removing their records');
 
   assert.ok(updater.includes("getObjectByName('SlopeAnalysis_Names')"), 'piste name labels must be included in the terrain visibility updater');
-  assert.match(updater, /const namesEnabled=.*state\.slopeAnalysisLayers\.names/, 'name label occlusion must follow the independent names-layer toggle');
+  assert.ok(updater.includes('state.slopeAnalysisLayers.names!==false'), 'name label occlusion must follow the independent names-layer toggle');
   assert.ok(updater.includes('namesGroup.updateWorldMatrix(true,true)'), 'name label world positions must include their parent transforms');
   assert.ok(updater.includes('updateTerrainOcclusion(label.element,slopeAnalysisNameLabelWorldPosition)'), 'visible names in the camera frustum must reuse terrain occlusion checks');
 
