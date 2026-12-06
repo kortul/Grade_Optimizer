@@ -12,18 +12,23 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
   const updater = app.slice(updateStart, updateEnd);
   assert.match(
     updater,
-    /const enabled=state\.sceneLayer==='queue1'&&state\.mode==='overview'/,
+    /const anglesEnabled=!!group&&state\.sceneLayer==='queue1'&&state\.mode==='overview'/,
     'angle labels must only be eligible while Queue 1 is active'
   );
   assert.ok(
-    updater.includes('if(!enabled){') && updater.includes('removeRecord(record)'),
+    updater.includes('if(!anglesEnabled){') && updater.includes('removeRecord(record)'),
     'disabling angle labels must remove already-created DOM markers'
   );
 
   assert.ok(app.includes("slope-label-occlusion.v1.js?v=1"), 'the lightweight terrain occlusion helper must be loaded');
   assert.ok(updater.includes('isSlopeLabelTerrainOccluded'), 'visible angle labels must be checked against terrain height samples');
-  assert.ok(updater.includes('SLOPE_ANGLE_LABEL_OCCLUSION_INTERVAL_MS'), 'terrain occlusion work must be throttled');
-  assert.ok(updater.includes('record.marker.element.style.visibility'), 'occluded DOM labels must be hidden without removing their records');
+  assert.ok(updater.includes('SLOPE_ANALYSIS_LABEL_OCCLUSION_INTERVAL_MS'), 'terrain occlusion work must be throttled');
+  assert.ok(updater.includes("element.style.visibility=occluded?'hidden':'visible'"), 'occluded DOM labels must be hidden without removing their records');
+
+  assert.ok(updater.includes("getObjectByName('SlopeAnalysis_Names')"), 'piste name labels must be included in the terrain visibility updater');
+  assert.ok(updater.includes('state.slopeAnalysisLayers.names!==false'), 'name label occlusion must follow the independent names-layer toggle');
+  assert.ok(updater.includes('namesGroup.updateWorldMatrix(true,true)'), 'name label world positions must include their parent transforms');
+  assert.ok(updater.includes('updateTerrainOcclusion(label.element,slopeAnalysisNameLabelWorldPosition)'), 'visible names in the camera frustum must reuse terrain occlusion checks');
 
   const switchStart = app.indexOf('async function setGlobalSceneLayer(layer){');
   const switchEnd = app.indexOf('\nfunction applyModeWeatherDefault()', switchStart);
@@ -34,7 +39,7 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     /syncGlobalSceneLayerVisibility\(\);\s*updateSlopeAnalysisAngleLabelVisibility\(true\);/,
     'switching scene layers must immediately refresh and remove stale angle labels'
   );
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=37')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app through its cache-busted module bootstrap');
+  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=38')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app through its cache-busted module bootstrap');
 });
 
 console.log('Original Terrain angle-label visibility regression passed.');
