@@ -348,6 +348,8 @@ test('WebGPU skiing renders procedural corduroy and dynamic UV-free ski grooves'
 
 test('startup failures and stalled terrain requests cannot leave an endless loading cover',()=>{
   assert.ok(app.includes('withStartupTimeout(renderer.init(),30000'));
+  assert.ok(app.indexOf('function withStartupTimeout')>=0&&app.indexOf('function withStartupTimeout')<app.indexOf('await withStartupTimeout(renderer.init()'));
+  assert.ok(app.includes("!window.__GRADE_OPTIMIZER_STARTUP_FAILED"));
   assert.ok(app.includes('withStartupTimeout(loadCanonicalTerrainFbx(isCurrentLoad),'));
   assert.ok(app.includes('withStartupTimeout(\n        loadGLTF('));
   assert.ok(app.includes("withStartupTimeout(loadSlopeList(),20000,'Список склонов не загрузился')"));
