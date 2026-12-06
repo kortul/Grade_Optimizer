@@ -47,18 +47,19 @@ export function computePisteNetworkSteering({
   const dot=clamp(headingX*aimX+headingZ*aimZ,-1,1);
   const cross=headingX*aimZ-headingZ*aimX;
   const headingError=Math.atan2(cross,dot);
-  const routeHeadingSteer=headingError*1.35-offset*0.032;
+  const routeHeadingSteer=headingError*0.55-offset*0.006;
   const halfWidth=clamp(Number(maxDistanceMeters)||20,5,50);
-  const edgeRatio=clamp((Math.abs(offset)-12)/(halfWidth-12),0,1);
+  const edgeStart=Math.min(18,halfWidth-1.5);
+  const edgeRatio=clamp((Math.abs(offset)-edgeStart)/Math.max(1,halfWidth-edgeStart),0,1);
   let pointer=clamp(Number(mouseSteer)||0,-1,1);
-  if(offset*pointer>0)pointer*=1-edgeRatio;
-  const assistSteer=clamp(routeHeadingSteer,-0.92,0.92);
-  const steer=clamp(assistSteer+pointer*0.72,-1,1);
+  if(offset*pointer>0)pointer*=1-edgeRatio*0.82;
+  const assistSteer=clamp(routeHeadingSteer,-0.5,0.5);
+  const steer=clamp(assistSteer+pointer*0.9,-1,1);
   const lateralSpeed=(Number(velocity?.x)||0)*rightX+(Number(velocity?.z)||0)*rightZ;
-  const centeringGain=Math.abs(offset)>12?0.17:0.105;
-  let lateralAcceleration=-offset*centeringGain-lateralSpeed*0.58;
-  if(Math.abs(offset)>halfWidth-2)lateralAcceleration-=Math.sign(offset)*0.8;
-  lateralAcceleration=clamp(lateralAcceleration,-2.8,2.8);
+  const centeringGain=Math.abs(offset)>15?0.025:0.016;
+  let lateralAcceleration=-offset*centeringGain-lateralSpeed*0.12;
+  if(Math.abs(offset)>halfWidth-0.65)lateralAcceleration-=Math.sign(offset)*0.12;
+  lateralAcceleration=clamp(lateralAcceleration,-0.45,0.45);
   return {
     steer,lateralAcceleration,lateralSpeed,signedOffsetMeters:offset,
     distanceMeters,label:String(nearestPiste.label||''),edgeRatio,
