@@ -6316,17 +6316,11 @@ function resetSceneLoading(){
   setSceneLoadingProgress(0,'Загружаем рельеф и собираем сцену','INITIALIZING',1);
 }
 function updateSceneLoadingAssetProgress(event,start,end,description,stage='TERRAIN',phase=1){
-  const value=Number(bytes);
-  if(!Number.isFinite(value)||value<=0)return '';
-  if(value>=1024*1024)return (value/(1024*1024)).toFixed(1)+' MB';
-  return Math.max(1,Math.round(value/1024))+' KB';
-}
-function updateSceneLoadingAssetProgress(event,start,end,description,stage='TERRAIN',phase=1){
   const loaded=Number(event?.loaded);
   const total=Number(event?.total);
   if(Number.isFinite(total)&&total>0&&Number.isFinite(loaded)){
     const ratio=THREE.MathUtils.clamp(loaded/total,0,1);
-    const detail=Math.round(ratio*100)+'%';
+    const detail=Math.round(ratio*100);
     setSceneLoadingProgress(start+(end-start)*ratio,description+' · '+detail+'%',stage,phase);
   }else{
     setSceneLoadingProgress(start,description,stage,phase);
