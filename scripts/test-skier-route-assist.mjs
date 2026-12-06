@@ -139,6 +139,29 @@ test('returning to isometric steering releases an active browser pointer lock',(
 });
 
 
+test('nearest-piste guidance leaves steering available near the middle and only fades outward input close to the 20m limit',()=>{
+  const nearestPiste={label:'A1',pointX:0,pointZ:0,tangentX:0,tangentZ:-1};
+  const middle=computePisteNetworkSteering({
+    nearestPiste,position:{x:14,z:-20},velocity:{x:0,z:-8},mouseSteer:1,maxDistanceMeters:20
+  });
+  const nearEdge=computePisteNetworkSteering({
+    nearestPiste,position:{x:19,z:-20},velocity:{x:0,z:-8},mouseSteer:1,maxDistanceMeters:20
+  });
+  assert.ok(middle.steer>0.35,'the skier can steer outward while near the piste edge');
+  assert.ok(nearEdge.steer<middle.steer,'outward input is softened only as the 20m safety edge approaches');
+  assert.ok(Math.abs(middle.lateralAcceleration)<1.2,'centering acceleration remains gentle');
+  assert.ok(Math.abs(nearEdge.lateralAcceleration)<0.85,'the edge guard is limited rather than snapping to center');
+});
+
+test('nearest-piste guidance remains almost neutral at the center when the mouse is centered',()=>{
+  const nearestPiste={label:'A1',pointX:0,pointZ:0,tangentX:0,tangentZ:-1};
+  const centered=computePisteNetworkSteering({
+    nearestPiste,position:{x:0,z:-20},velocity:{x:0,z:-8},mouseSteer:0,maxDistanceMeters:20
+  });
+  assert.ok(Math.abs(centered.steer)<0.03);
+  assert.ok(Math.abs(centered.lateralAcceleration)<0.03);
+});
+
 test('route-assist HUD state is initialized before the controller constructor can invoke onHud',()=>{
   const appSource=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
   const stateDeclaration=appSource.indexOf("let skierRouteAssistHudStateKey='';");
