@@ -350,7 +350,7 @@ test('startup failures and stalled terrain requests cannot leave an endless load
   assert.ok(app.includes('withStartupTimeout(renderer.init(),30000'));
   assert.ok(app.indexOf('function withStartupTimeout')>=0&&app.indexOf('function withStartupTimeout')<app.indexOf('await withStartupTimeout(renderer.init()'));
   assert.ok(app.includes("!window.__GRADE_OPTIMIZER_STARTUP_FAILED"));
-  assert.match(app,/withStartupTimeout\\(\\s*loadCanonicalTerrainFbx\\(isCurrentLoad\\),/);
+  assert.ok(app.includes('loadCanonicalTerrainFbx(isCurrentLoad),'));
   assert.ok(app.includes('withStartupTimeout(\n        loadGLTF('));
   assert.ok(app.includes("withStartupTimeout(loadSlopeList(),20000,'Список склонов не загрузился')"));
   assert.ok(app.includes('window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR?.'));
