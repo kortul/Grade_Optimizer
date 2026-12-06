@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
 import { SkiLiftSystem } from '../ski-lifts.v1.js';
+import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v4.js';
 
 const identity = new THREE.Matrix4().identity().toArray();
 
@@ -329,7 +330,6 @@ test('all published supports preserve Maya Base anchors and authored transforms'
     const items = [...regular, ...lead];
     const batch = record.supportBatches[0];
     assert.ok(batch, record.data.name + ' must create a visible support batch');
-    assert.equal(batch.castShadow, false, record.data.name + ' support batch must not cast sun shadows');
     assert.equal(record.supportGroundSnapCount, 0, record.data.name);
     assert.equal(record.supportGroundMissCount, 0, record.data.name);
     assert.equal(record.supportCenterlineSnapCount, 0, record.data.name);
@@ -687,12 +687,6 @@ test('station House follows its exact per-station Maya world matrix', () => {
   const system = new SkiLiftSystem({ scene: new THREE.Scene() });
   system.load(manifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
   system.root.updateWorldMatrix(true, true);
-  const stationMeshes=[];
-  system.routeRecords.forEach(record=>record.group.traverse(node=>{if(node.isMesh)stationMeshes.push(node);}));
-  assert.ok(stationMeshes.length>0,'station fixture must contain renderable meshes');
-  assert.ok(stationMeshes.every(mesh=>mesh.castShadow===false),
-    'station geometry, including the station building and benches, must not cast sun shadows');
-
   const unitScale = new THREE.Matrix4().makeScale(0.01, 0.01, 0.01);
   for (const side of ['lower', 'upper']) {
     const wrapper = system.routeRecords[0].group.children.find(
@@ -799,4 +793,35 @@ test('Ski Lifts settings are mounted inside the Scene Editor tab, not a floating
   assert.match(runtime, /getElementById\('skiLiftPanel'\)/);
   assert.doesNotMatch(runtime, /document\.body\.appendChild\(this\.panel\)/);
   assert.doesNotMatch(runtime, /position:fixed;right:18px/);
+});
+
+
+test('active WebGPU lift runtime excludes stations, supports and chairs from shadow casting', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
+  const unitScale = id => Number(manifest.templates?.[id]?.assetUnitScaleToMeters) || 0.01;
+  const assets = [
+    { id: 'lift_station', root: parsePublishedFbx('../clients/alpine-resort/models/lift_station.fbx', unitScale('station')) },
+    { id: 'lift_support', root: parsePublishedFbx('../clients/alpine-resort/models/lift_support.fbx', unitScale('support')) },
+    { id: 'lift_chair', root: parsePublishedFbx('../clients/alpine-resort/models/lift_chair.fbx', unitScale('chair')) }
+  ];
+  const system = new WebGpuSkiLiftSystem({ scene: new THREE.Scene() });
+  system.load(manifest, { assets });
+  const counts = { stations: 0, supports: 0, chairs: 0, allMeshes: 0 };
+  for (const record of system.routeRecords) {
+    assert.ok(record.stationPlacements > 0, record.data.name + ' must place station models');
+    assert.ok(record.supportBatches.length > 0, record.data.name + ' must build support batches');
+    assert.ok(record.chairBatches.length > 0, record.data.name + ' must build chair batches');
+    record.group.traverse(object => {
+      if (!object.isMesh) return;
+      counts.allMeshes++;
+      assert.equal(object.castShadow, false,
+        (record.data.name || record.data.id) + '/' + object.name + ' must not cast sun shadows');
+      if (object.name.includes('Station')) counts.stations++;
+      if (object.name.includes('Support')) counts.supports++;
+      if (object.name.includes('Chairs')) counts.chairs++;
+    });
+  }
+  assert.ok(counts.stations > 0 && counts.supports > 0 && counts.chairs > 0,
+    'station, support and moving-chair geometry must all be checked');
+  assert.ok(counts.allMeshes > 0, 'active WebGPU lift runtime must create mesh geometry');
 });
