@@ -54,7 +54,7 @@ test('skier rigs, imported benches and vegetation do not cast shadows', () => {
 
 test('index loads the shadow-fix release', () => {
   assert.match(html, /app\.webgpu\.v6\.js\?v=\d+/, 'index must load the active WebGPU module with a cache-busting version');
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=39'));
+  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=40'));
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 });
 
