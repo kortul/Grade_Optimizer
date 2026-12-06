@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v116.js';
+import { SkierController } from '../skier-controller.v117.js';
 
 function makeIsometricController(tangent={tangentX:0,tangentZ:-1}){
   const controller=Object.create(SkierController.prototype);
@@ -111,4 +111,45 @@ test('camera presentation API enables and disables the isometric view',()=>{
   assert.equal(controller.setCameraPresentation('third'),'third');
   assert.equal(controller.cameraPresentation,'third');
   assert.equal(reportedCameraView,'third');
+});
+
+
+test('mobile camera actions reliably cycle all three views and restore the previous view from ISO',()=>{
+  const controller=Object.create(SkierController.prototype);
+  let reportedCameraView=null;
+  Object.assign(controller,{
+    cameraPresentation:'first',previousNonIsometricCamera:'first',
+    viewBlendTarget:0,viewMode:'first-person',thirdPersonCameraInitialized:false,
+    lookYaw:0,lookPitch:-0.035,mouseSteerTarget:0,
+    velocity:{length:()=>0},slopeDeg:12,active:true,airborneWorldY:null,
+    onHud:({cameraView})=>{reportedCameraView=cameraView;}
+  });
+
+  assert.equal(controller.cycleCameraPresentation(),'third');
+  assert.equal(controller.cameraPresentation,'third');
+  assert.equal(controller.cycleCameraPresentation(),'isometric');
+  assert.equal(controller.cameraPresentation,'isometric');
+  assert.equal(controller.previousNonIsometricCamera,'third');
+  assert.equal(controller.toggleIsometricCamera(),'third');
+  assert.equal(controller.cameraPresentation,'third');
+  assert.equal(reportedCameraView,'third');
+
+  assert.equal(controller.toggleIsometricCamera(),'isometric');
+  assert.equal(controller.cameraPresentation,'isometric');
+  assert.equal(controller.toggleIsometricCamera(),'third');
+  assert.equal(controller.cameraPresentation,'third');
+
+  assert.equal(controller.cycleCameraPresentation(),'isometric');
+  assert.equal(controller.cycleCameraPresentation(),'first');
+  assert.equal(controller.cameraPresentation,'first');
+  assert.equal(reportedCameraView,'first');
+});
+
+test('mobile action buttons finish from window-level pointerup and never depend on pointer capture for taps',()=>{
+  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  assert.ok(app.includes("window.addEventListener('pointerup',finishMobileActionPointer,true)"));
+  assert.ok(app.includes("window.addEventListener('pointercancel',finishMobileActionPointer,true)"));
+  assert.ok(app.includes("if(action==='camera')skierController.cycleCameraPresentation()"));
+  assert.ok(app.includes("if(action==='isometric')skierController.toggleIsometricCamera()"));
+  assert.ok(app.includes("event?.type==='pointerup'&&action!==undefined&&mobileTouch.enabled"));
 });

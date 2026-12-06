@@ -33,7 +33,7 @@ assert.ok(app.includes('skierController.disembarkFromLiftChair(pose)'));
 assert.ok(app.includes('skierController.updateLiftRide(passengerPose)'));
 assert.ok(app.includes('НА ПОДЪЁМНИКЕ'));
 assert.ok(app.includes('setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes())'));
-assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=33'));
+assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=34'));
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'production must load WebGPU directly while retaining E-key lift interactions');
 assert.ok(workflow.includes('scripts/test-ski-lift-passenger.mjs'));
 

@@ -142,6 +142,7 @@ export class SkierController {
     this.firstPersonQuaternion = new THREE.Quaternion();
     this.cameraEuler = new THREE.Euler(0,0,0,'YXZ');
     this.cameraPresentation='first';
+    this.previousNonIsometricCamera='first';
     this.mouseSteeringEnabled=false;
     this.mouseSteeringPaused=false;
     this.mouseSteerTarget=0;
@@ -547,6 +548,13 @@ export class SkierController {
 
   setCameraPresentation(mode){
     if(!['first','third','isometric'].includes(mode))return false;
+    if(mode==='isometric'){
+      if(this.cameraPresentation!=='isometric'){
+        this.previousNonIsometricCamera=this.cameraPresentation==='third'?'third':'first';
+      }
+    }else{
+      this.previousNonIsometricCamera=mode;
+    }
     this.cameraPresentation=mode;
     this.viewBlendTarget=mode==='first'?0:1;
     this.viewMode=mode==='first'?'first-person':mode==='third'?'third-person':'isometric';
@@ -570,6 +578,19 @@ export class SkierController {
 
   toggleCameraView(){
     return this.setCameraPresentation(this.viewBlendTarget<0.5?'third':'first');
+  }
+
+  toggleIsometricCamera(){
+    const next=this.cameraPresentation==='isometric'
+      ?(this.previousNonIsometricCamera==='third'?'third':'first')
+      :'isometric';
+    return this.setCameraPresentation(next);
+  }
+
+  cycleCameraPresentation(){
+    const order=['first','third','isometric'];
+    const index=Math.max(0,order.indexOf(this.cameraPresentation));
+    return this.setCameraPresentation(order[(index+1)%order.length]);
   }
 
   cycleAssistedCameraPresentation(){
@@ -1486,6 +1507,7 @@ export class SkierController {
     this.viewBlendTarget=0;
     this.viewMode='first-person';
     this.cameraPresentation='first';
+    this.previousNonIsometricCamera='first';
     this.routeAssist=null;
     this.mouseSteeringEnabled=false;
     this.mouseSteeringPaused=false;
@@ -2094,6 +2116,7 @@ export class SkierController {
     this.keys.clear();
     this.clearRouteAssist({resetCamera:false});
     this.cameraPresentation='first';
+    this.previousNonIsometricCamera='first';
     this.pushCooldown=0;
     this.avatarPushPulse=0;
     this.isometricStartPushPending=false;

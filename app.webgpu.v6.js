@@ -7,7 +7,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
-import { SkierController } from './skier-controller.v116.js?v=116';
+import { SkierController } from './skier-controller.v117.js?v=117';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
@@ -10286,32 +10286,46 @@ function bindMobileStick(element,kind){
 bindMobileStick(mobileMoveStick,'move');
 bindMobileStick(mobileLookStick,'look');
 
+let mobileActionPointerId=null,mobileActionPointerButton=null;
+const finishMobileActionPointer=event=>{
+  if(mobileActionPointerId===null||
+     (event&&event.pointerId!==undefined&&event.pointerId!==mobileActionPointerId))return;
+  const button=mobileActionPointerButton;
+  const key=button?.dataset.mobileKey;
+  const action=button?.dataset.mobileAction;
+  const activateAction=event?.type==='pointerup'&&action!==undefined&&mobileTouch.enabled;
+  if(key!==undefined&&mobileHeldKeys.has(key))setMobileControllerKey(key,false);
+  button?.classList.remove('is-pressed');
+  mobileActionPointerId=null;mobileActionPointerButton=null;
+  if(!activateAction||state.mode!=='skier'||!skierController.active)return;
+  if(action==='jump')skierController._tryManualJump();
+  if(action==='camera')skierController.cycleCameraPresentation();
+  if(action==='isometric')skierController.toggleIsometricCamera();
+};
 mobileControlsLayer?.querySelectorAll('[data-mobile-key],[data-mobile-action]').forEach(button=>{
-  let pointerId=null;
-  const finish=event=>{
-    if(pointerId===null||(event&&event.pointerId!==undefined&&event.pointerId!==pointerId))return;
-    const key=button.dataset.mobileKey;
-    if(key!==undefined&&mobileHeldKeys.has(key))setMobileControllerKey(key,false);
-    button.classList.remove('is-pressed');pointerId=null;
-  };
   button.addEventListener('pointerdown',event=>{
-    if(!mobileTouch.enabled||pointerId!==null)return;
-    event.preventDefault();event.stopPropagation();pointerId=event.pointerId;
-    try{button.setPointerCapture(pointerId);}catch(error){}
+    if(!mobileTouch.enabled||mobileActionPointerId!==null)return;
+    event.preventDefault();event.stopPropagation();
+    mobileActionPointerId=event.pointerId;mobileActionPointerButton=button;
     button.classList.add('is-pressed');
-    if(button.dataset.mobileKey!==undefined)setMobileControllerKey(button.dataset.mobileKey,true);
-    const action=button.dataset.mobileAction;
-    if(action==='jump'&&state.mode==='skier'&&skierController.active)skierController._tryManualJump();
-    if(action==='camera'&&state.mode==='skier'&&skierController.active)skierController.toggleCameraView();
-    if(action==='isometric'&&state.mode==='skier'&&skierController.active){
-      const nextPresentation=skierController.cameraPresentation==='isometric'?'third':'isometric';
-      skierController.setCameraPresentation(nextPresentation);
+    const key=button.dataset.mobileKey;
+    if(key!==undefined){
+      setMobileControllerKey(key,true);
+      // Capturing held-key controls keeps Shift and movement keys released even
+      // when the finger slides off the button. Tap actions use window-level
+      // pointerup so they cannot become stuck after a lost pointer capture.
+      try{button.setPointerCapture(mobileActionPointerId);}catch(error){}
     }
   });
-  button.addEventListener('pointerup',finish);
-  button.addEventListener('pointercancel',finish);
-  button.addEventListener('lostpointercapture',()=>finish());
+  button.addEventListener('lostpointercapture',event=>{
+    if(mobileActionPointerId===event.pointerId){
+      finishMobileActionPointer({pointerId:event.pointerId,type:'pointercancel'});
+    }
+  });
 });
+window.addEventListener('pointerup',finishMobileActionPointer,true);
+window.addEventListener('pointercancel',finishMobileActionPointer,true);
+window.addEventListener('blur',()=>finishMobileActionPointer({type:'pointercancel'}));
 
 function updateMobileDeviceMode(){
   const enabled=mobileTouchQuery.matches;
