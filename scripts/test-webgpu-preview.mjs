@@ -371,6 +371,13 @@ test('WebGPU runtime badge is hidden outside Scene Editor and shown inside setti
 });
 
 
+test('clicking the skier toolbar button opens the piste picker after skier mode starts',()=>{
+  assert.ok(productionHtml.includes("openSkierRoutePicker:button.id==='skierMode'"));
+  assert.ok(productionHtml.includes("if(actual==='skier')api.openSkierRouteAssistPicker?.()"));
+  assert.ok(app.includes('window.__GRADE_OPTIMIZER_OPEN_SKIER_ROUTE_PICKER_ON_READY'));
+  assert.ok(app.includes('openSkierRouteAssistPicker(){'));
+});
+
 test('mouse route assist uses the nearest piste across the complete resort and a 20m maximum distance',()=>{
   assert.ok(skierController.includes("from './skier-route-assist.v2.js?v=3'"));
   assert.ok(skierController.includes('computePisteNetworkSteering'));
