@@ -225,7 +225,10 @@ test('isometric mouse control is more sensitive and orbit uses pointer capture w
   assert.ok(controller.includes('ISOMETRIC_MOUSE_STEERING_SENSITIVITY=2.0'));
   assert.ok(controller.includes('this.isometricMouseSteerAnchorX'));
   assert.ok(controller.includes("this.domElement.addEventListener('pointerdown',this._onPointerDown)"));
+  assert.ok(controller.includes("window.addEventListener('pointermove',this._onPointerMove,true)"));
   assert.ok(controller.includes("window.addEventListener('pointerup',this._onPointerUp,true)"));
+  assert.ok(controller.includes("window.removeEventListener('pointermove',this._onPointerMove,true)"));
+  assert.ok(controller.includes('this._onPointerMove=(e)=>'));
   assert.ok(controller.includes('this.domElement.setPointerCapture?.(e.pointerId)'));
   assert.ok(controller.includes("this.cameraPresentation!=='isometric' && !this.isMouseRoutePresentationActive()"));
   assert.ok(app.includes('ЛКМ + движение — вращение камеры'));
