@@ -46,7 +46,7 @@ test('lift stations, benches, supports and moving chairs do not cast shadows', (
 test('skier rigs, imported benches and vegetation do not cast shadows', () => {
   assert.match(skier, /for \(const root of \[this\.skiRig, this\.skierAvatar\]\)[\s\S]*?if \(object\.isMesh\) object\.castShadow = false;/);
   assert.match(app, /function isImportedShadowCasterExcluded\(object,root\)/);
-  assert.ok(app.includes('return /\b(?:lift|chairlift|gondola|support|pylon|tower|bench|benches|seat|seating|tree|pine|spruce|fir|forest|vegetation)\b/.test(normalized);'),
+  assert.ok(app.includes(String.raw`return /\b(?:lift|chairlift|gondola|support|pylon|tower|bench|benches|seat|seating|tree|pine|spruce|fir|forest|vegetation)\b/.test(normalized);`),
     'imported asset names must match the intended shadow-caster exclusions');
   assert.match(app, /object\.castShadow=!excludedFromShadowCasting/);
   assert.match(app, /mesh\.castShadow=false/);
