@@ -7,7 +7,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
-import { SkierController } from './skier-controller.v113.js?v=113';
+import { SkierController } from './skier-controller.v114.js?v=114';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
@@ -11161,12 +11161,12 @@ function startSkierMouseRoute(slot,option){
   trackedPisteName=option.label;pendingPisteName=null;pendingPisteNameSamples=0;
   closeSkierRouteAssistPicker();
   updateSkierRouteAssistHud();
-  skierLockHintEl.textContent=option.label+' · мышь — поворот · F — смена камеры · не дальше 20 м от ближайшей трассы трассы';
+  skierLockHintEl.textContent=option.label+' · мышь — поворот · F — смена камеры · не дальше 20 м от ближайшей трассы';
   dbg('ЛЫЖНИК: включено мышиное управление · '+option.label+' · вершина '+summit+
     ' · не дальше 20 м от ближайшей трассы · '+Math.round(route.lengthMeters)+' м');
   showRideAnnouncement({
     kind:'piste',number:'№',eyebrow:'УПРАВЛЕНИЕ МЫШЬЮ · ВЕРШИНА '+summit,
-    title:option.label,detail:'КУРСОР — ПОВОРОТ · КОРИДОР ±20 М',
+    title:option.label,detail:'КУРСОР — ПОВОРОТ · НЕ ДАЛЬШЕ 20 М ОТ БЛИЖАЙШЕЙ ТРАССЫ',
     accent:SKIER_ZONE_ANNOUNCEMENTS[summit]?.accent||'#caff35',duration:2600
   });
   return true;
