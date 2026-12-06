@@ -20,6 +20,11 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     'disabling angle labels must remove already-created DOM markers'
   );
 
+  assert.ok(app.includes("slope-label-occlusion.v1.js?v=1"), 'the lightweight terrain occlusion helper must be loaded');
+  assert.ok(updater.includes('isSlopeLabelTerrainOccluded'), 'visible angle labels must be checked against terrain height samples');
+  assert.ok(updater.includes('SLOPE_ANGLE_LABEL_OCCLUSION_INTERVAL_MS'), 'terrain occlusion work must be throttled');
+  assert.ok(updater.includes('record.marker.element.style.visibility'), 'occluded DOM labels must be hidden without removing their records');
+
   const switchStart = app.indexOf('async function setGlobalSceneLayer(layer){');
   const switchEnd = app.indexOf('\nfunction applyModeWeatherDefault()', switchStart);
   assert.ok(switchStart >= 0 && switchEnd > switchStart, 'global scene-layer switcher must exist');
@@ -29,7 +34,7 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     /syncGlobalSceneLayerVisibility\(\);\s*updateSlopeAnalysisAngleLabelVisibility\(true\);/,
     'switching scene layers must immediately refresh and remove stale angle labels'
   );
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=36')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app through its cache-busted module bootstrap');
+  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&html.includes('app.webgpu.v6.js?v=37')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app through its cache-busted module bootstrap');
 });
 
 console.log('Original Terrain angle-label visibility regression passed.');
