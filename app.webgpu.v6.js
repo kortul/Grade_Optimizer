@@ -196,23 +196,50 @@ function rebuildPisteCenterlineSpatialIndex(curves){
     }
     segmentCount++;
   };
+  // The exported centerlines are densely sampled; keep a 2m polyline for
+  // nearest-piste guidance instead of indexing tens of thousands of tiny
+  // segments per slope. This keeps the per-frame resort-wide query inexpensive.
+  const sampleSpacingMeters=2;
   for(const curve of (Array.isArray(curves)?curves:[])){
     const identity=extractPisteIdentity(curve);
     const points=Array.isArray(curve?.points)?curve.points:[];
     if(!identity||points.length<2)continue;
-    let previous=null,validSegments=0;
+    let previousRaw=null,sampleAnchor=null,untilNextSample=sampleSpacingMeters,validSegments=0;
     for(const raw of points){
       if(!Array.isArray(raw)||raw.length<3)continue;
       const point={x:Number(raw[0]),z:Number(raw[2])};
       if(!Number.isFinite(point.x)||!Number.isFinite(point.z))continue;
-      if(previous){
-        const dx=point.x-previous.x,dz=point.z-previous.z;
-        if(dx*dx+dz*dz>1e-5){
-          addSegment({label:identity.label,group:identity.group,ax:previous.x,az:previous.z,bx:point.x,bz:point.z});
-          validSegments++;
-        }
+      if(!previousRaw){
+        previousRaw=point;sampleAnchor=point;continue;
       }
-      previous=point;
+      const dx=point.x-previousRaw.x,dz=point.z-previousRaw.z;
+      const length=Math.hypot(dx,dz);
+      if(length<1e-6){previousRaw=point;continue;}
+      let travelled=0;
+      while(travelled+untilNextSample<=length+1e-8){
+        travelled+=untilNextSample;
+        const t=Math.max(0,Math.min(1,travelled/length));
+        const sample={x:previousRaw.x+dx*t,z:previousRaw.z+dz*t};
+        const segmentLength=Math.hypot(sample.x-sampleAnchor.x,sample.z-sampleAnchor.z);
+        if(segmentLength>0.02){
+          addSegment({
+            label:identity.label,group:identity.group,
+            ax:sampleAnchor.x,az:sampleAnchor.z,bx:sample.x,bz:sample.z
+          });
+          validSegments++;
+          sampleAnchor=sample;
+        }
+        untilNextSample=sampleSpacingMeters;
+      }
+      untilNextSample-=Math.max(0,length-travelled);
+      previousRaw=point;
+    }
+    if(sampleAnchor&&previousRaw&&Math.hypot(previousRaw.x-sampleAnchor.x,previousRaw.z-sampleAnchor.z)>0.02){
+      addSegment({
+        label:identity.label,group:identity.group,
+        ax:sampleAnchor.x,az:sampleAnchor.z,bx:previousRaw.x,bz:previousRaw.z
+      });
+      validSegments++;
     }
     if(validSegments)curveCount++;
   }
@@ -249,7 +276,11 @@ function findNearestPiste(position,maxDistance=PISTE_TRACK_MAX_DISTANCE){
         const distanceSquared=(x-px)*(x-px)+(z-pz)*(z-pz);
         if(distanceSquared<bestDistanceSquared){
           bestDistanceSquared=distanceSquared;
-          best={label:segment.label,group:segment.group,distance:Math.sqrt(distanceSquared)};
+          const segmentLength=Math.sqrt(lengthSquared)||1;
+          best={
+            label:segment.label,group:segment.group,distance:Math.sqrt(distanceSquared),
+            pointX:px,pointZ:pz,tangentX:dx/segmentLength,tangentZ:dz/segmentLength
+          };
         }
       }
     }
@@ -9948,6 +9979,7 @@ const skierController = new SkierController({
   camera,
   domElement: renderer.domElement,
   scene,
+  getNearestPiste:(position,maxDistance=100)=>findNearestPiste(position,maxDistance),
   onHud: ({speed,slope,grounded,airborne=false,acceleration=0,snowMu=0.045,pushing=false,tuck=false,cameraView='first',outsideSkiLoadN=0,insideSkiLoadN=0,totalSkiLoadN=0,outsideLoadShare=0.5,massKg=75,liftRide=false}) => {
     appRoot.classList.toggle('tuck-mode',tuck);
     const windIntensity=Math.max(0.18,Math.min(0.92,0.18+speed/48));
@@ -9975,8 +10007,8 @@ const skierController = new SkierController({
       skierLockHintEl.textContent=skierController.isMouseRoutePresentationActive?.()
         ?label+' · курсор свободен · влево/вправо — поворот · F — камера'
         :(locked
-          ?label+' · мышь захвачена для обзора · A/D — поворот · ±20 м от центра'
-          :label+' · кликни по сцене для обзора мышью · A/D — поворот · ±20 м от центра');
+          ?label+' · мышь захвачена для обзора · A/D — поворот · не дальше 20 м от ближайшей трассы'
+          :label+' · кликни по сцене для обзора мышью · A/D — поворот · не дальше 20 м от ближайшей трассы');
       return;
     }
     skierLockHintEl.textContent = locked
@@ -11037,7 +11069,7 @@ function updateSkierRouteAssistHud(){
       ?'курсор влево/вправо — поворот'
       :'мышь — обзор · A/D — поворот';
     skierRouteAssistHintEl.textContent=label+' · '+controlHint+
-      ' · коридор ±20 м · F — камера · E — подъёмник';
+      ' · не дальше 20 м от ближайшей трассы · F — камера · E — подъёмник';
   }
   if(enabled&&skierLockHintEl){
     const isometric=cameraPresentation==='isometric';
@@ -11045,8 +11077,8 @@ function updateSkierRouteAssistHud(){
     skierLockHintEl.textContent=isometric
       ?label+' · курсор свободен · влево/вправо — поворот · F — камера'
       :(pointerLocked
-        ?label+' · мышь захвачена для обзора · A/D — поворот · ±20 м от центра'
-        :label+' · кликни по сцене для обзора мышью · A/D — поворот · ±20 м от центра');
+        ?label+' · мышь захвачена для обзора · A/D — поворот · не дальше 20 м от ближайшей трассы'
+        :label+' · кликни по сцене для обзора мышью · A/D — поворот · не дальше 20 м от ближайшей трассы');
   }
 }
 
@@ -11105,7 +11137,7 @@ function selectSkierRouteAssistSummit(slot){
     skierRouteAssistRouteButtonsEl.appendChild(button);
   }
   if(skierRouteAssistStatusEl){
-    skierRouteAssistStatusEl.textContent='Выбери трассу. Лыжник начнёт с этой вершины и будет мягко удерживаться в коридоре ±20 м от центра трассы.';
+    skierRouteAssistStatusEl.textContent='Выбери трассу. Лыжник начнёт с этой вершины и будет мягко удерживаться рядом с ближайшей трассой, не удаляясь от неё более чем на 20 м.';
   }
 }
 
@@ -11129,9 +11161,9 @@ function startSkierMouseRoute(slot,option){
   trackedPisteName=option.label;pendingPisteName=null;pendingPisteNameSamples=0;
   closeSkierRouteAssistPicker();
   updateSkierRouteAssistHud();
-  skierLockHintEl.textContent=option.label+' · мышь — поворот · F — смена камеры · ±20 м от центра трассы';
+  skierLockHintEl.textContent=option.label+' · мышь — поворот · F — смена камеры · не дальше 20 м от ближайшей трассы трассы';
   dbg('ЛЫЖНИК: включено мышиное управление · '+option.label+' · вершина '+summit+
-    ' · коридор ±20 м · '+Math.round(route.lengthMeters)+' м');
+    ' · не дальше 20 м от ближайшей трассы · '+Math.round(route.lengthMeters)+' м');
   showRideAnnouncement({
     kind:'piste',number:'№',eyebrow:'УПРАВЛЕНИЕ МЫШЬЮ · ВЕРШИНА '+summit,
     title:option.label,detail:'КУРСОР — ПОВОРОТ · КОРИДОР ±20 М',
