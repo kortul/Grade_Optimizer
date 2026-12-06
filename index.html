@@ -1607,7 +1607,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
           <path d="M7.2 10.5h.01"/>
         </svg>
       </button>
-      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 40">v40</span>
+      <span id="appVersionTag" class="app-version-tag" title="Текущая версия Grade Optimizer" aria-label="Версия проекта 41">v41</span>
       <button class="secondary fps-display-toggle" id="showFpsToggle" type="button" title="Показать FPS" aria-label="Показать FPS" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4.2 18a9.5 9.5 0 1 1 15.6 0"/>
@@ -2499,8 +2499,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=40">
-  const appUrl=new URL('./app.webgpu.v6.js?v=40',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=41">
+  const appUrl=new URL('./app.webgpu.v6.js?v=41',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2517,7 +2517,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=40',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=41',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -2571,7 +2571,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
     const notice=document.getElementById('modeSwitchFeedback');
     if(notice){notice.hidden=true;notice.style.display='none';}
   }
-  async function setMode(mode){
+  async function setMode(mode,{openSkierRoutePicker=false}={}){
     const api=window.__GRADE_OPTIMIZER_MODE_API;
     if(!api||typeof api.set!=='function'){
       showModeMessage('3D-модуль ещё не готов. Проверь состояние WebGPU и консоль браузера.');
@@ -2579,6 +2579,10 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
     }
     try{
       const actual=await api.set(mode);
+      if(openSkierRoutePicker){
+        if(actual==='skier')api.openSkierRouteAssistPicker?.();
+        else if(actual==='pending')window.__GRADE_OPTIMIZER_OPEN_SKIER_ROUTE_PICKER_ON_READY=true;
+      }
       requestAnimationFrame(()=>{
         if(actual==='pending')hideModeMessage();
         else if(typeof actual==='string'&&actual.startsWith('failed:'))showModeMessage('Режим '+mode+' не запущен. '+actual.slice(7));
@@ -2611,7 +2615,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
     if(!button)return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    setMode(button.id==='skierMode'?'skier':'drone');
+    setMode(button.id==='skierMode'?'skier':'drone',{openSkierRoutePicker:button.id==='skierMode'});
   },true);
   document.addEventListener('keydown',event=>{
     if(event.code!=='KeyV'||event.repeat)return;
