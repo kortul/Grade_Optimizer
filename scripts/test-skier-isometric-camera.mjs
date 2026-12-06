@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v117.js';
+import { SkierController } from '../skier-controller.v118.js';
 
 function makeIsometricController(tangent={tangentX:0,tangentZ:-1}){
   const controller=Object.create(SkierController.prototype);
@@ -41,16 +41,34 @@ function makeIsometricController(tangent={tangentX:0,tangentZ:-1}){
   return controller;
 }
 
-test('isometric camera looks at the skier from a front three-quarter angle',()=>{
+test('desktop isometric camera is 4x farther behind the skier and centers the skier',()=>{
   const controller=makeIsometricController();
+  controller.touchMode=false;
   controller._syncCamera(0,1);
-  const offset=controller.camera.position.clone().sub(controller.position);
-  assert.ok(offset.z<-6,'camera must be ahead of the skier, not behind');
-  assert.ok(offset.x>3,'camera must keep a lateral offset for a three-quarter view');
   const target=controller.position.clone().add(new THREE.Vector3(0,1.35,0));
-  const expectedDirection=target.sub(controller.camera.position).normalize();
+  const offset=controller.camera.position.clone().sub(target);
+  assert.ok(offset.z>30,'camera must be behind the skier so the downhill view is ahead');
+  assert.ok(offset.x>15,'camera must retain a three-quarter lateral angle');
+  const expectedDistance=4*Math.hypot(8.5,4.8,5.6);
+  assert.ok(Math.abs(offset.length()-expectedDistance)<0.02,'desktop camera offset must be exactly 4x the original distance');
+  const projectedSkierCenter=target.clone().project(controller.camera);
+  assert.ok(Math.abs(projectedSkierCenter.x)<1e-4,'the skier must be horizontally centered');
+  assert.ok(Math.abs(projectedSkierCenter.y)<1e-4,'the skier must be vertically centered');
+  const expectedDirection=target.clone().sub(controller.camera.position).normalize();
   const actualDirection=controller.camera.getWorldDirection(new THREE.Vector3());
-  assert.ok(actualDirection.dot(expectedDirection)>0.995,'camera must look back toward the skier');
+  assert.ok(actualDirection.dot(expectedDirection)>0.999,'camera must aim at the skier center');
+});
+
+test('mobile isometric camera keeps its compact front three-quarter framing',()=>{
+  const controller=makeIsometricController();
+  controller.touchMode=true;
+  controller._syncCamera(0,1);
+  const target=controller.position.clone().add(new THREE.Vector3(0,1.35,0));
+  const offset=controller.camera.position.clone().sub(target);
+  assert.ok(offset.z<-6,'mobile camera keeps its previous compact front angle');
+  assert.ok(offset.x>3,'mobile camera keeps its lateral three-quarter angle');
+  assert.ok(Math.abs(offset.length()-Math.hypot(8.5,4.8,5.6))<0.02,
+    'mobile camera retains its previous compact distance');
 });
 
 test('isometric camera smoothly follows changes in the nearest piste direction',()=>{
