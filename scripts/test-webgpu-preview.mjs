@@ -158,7 +158,7 @@ test('mouse route skiing offers summit and piste selection with a ±20m assisted
   assert.ok(app.includes("const SKIER_ZONE_ANNOUNCEMENTS={"));
   assert.ok(app.includes("const maximumStartDistanceMeters=48"));
   assert.ok(app.includes("corridorHalfWidthMeters:20,sampleSpacingMeters:3"));
-  assert.ok(app.includes("skierController.setRouteAssist(routePoints"));
+  assert.ok(app.includes("skierController.setRouteAssist(routeStart.routePoints"));
   for(const id of [
     'skierRouteAssistPanel','skierRouteAssistToggle','skierRouteAssistDisable',
     'skierEasyLiftAction','skierRouteAssistSummitButtons','skierRouteAssistRouteButtons'
