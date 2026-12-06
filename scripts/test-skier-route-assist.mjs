@@ -156,7 +156,7 @@ test('nearest-piste guidance leaves steering available near the middle and only 
 test('nearest-piste guidance remains almost neutral at the center when the mouse is centered',()=>{
   const nearestPiste={label:'A1',pointX:0,pointZ:0,tangentX:0,tangentZ:-1};
   const centered=computePisteNetworkSteering({
-    nearestPiste,position:{x:0,z:-20},velocity:{x:0,z:-8},mouseSteer:0,maxDistanceMeters:20
+    nearestPiste,position:{x:0,z:0},velocity:{x:0,z:-8},mouseSteer:0,maxDistanceMeters:20
   });
   assert.ok(Math.abs(centered.steer)<0.03);
   assert.ok(Math.abs(centered.lateralAcceleration)<0.03);
