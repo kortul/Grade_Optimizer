@@ -25,6 +25,11 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
   assert.ok(updater.includes('SLOPE_ANGLE_LABEL_OCCLUSION_INTERVAL_MS'), 'terrain occlusion work must be throttled');
   assert.ok(updater.includes('record.marker.element.style.visibility'), 'occluded DOM labels must be hidden without removing their records');
 
+  assert.ok(updater.includes("getObjectByName('SlopeAnalysis_Names')"), 'piste name labels must be included in the terrain visibility updater');
+  assert.match(updater, /const namesEnabled=.*state\\.slopeAnalysisLayers\\.names/, 'name label occlusion must follow the independent names-layer toggle');
+  assert.ok(updater.includes('namesGroup.updateWorldMatrix(true,true)'), 'name label world positions must include their parent transforms');
+  assert.ok(updater.includes('updateTerrainOcclusion(label.element,slopeAnalysisNameLabelWorldPosition)'), 'visible names in the camera frustum must reuse terrain occlusion checks');
+
   const switchStart = app.indexOf('async function setGlobalSceneLayer(layer){');
   const switchEnd = app.indexOf('\nfunction applyModeWeatherDefault()', switchStart);
   assert.ok(switchStart >= 0 && switchEnd > switchStart, 'global scene-layer switcher must exist');
