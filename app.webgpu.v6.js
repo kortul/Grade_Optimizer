@@ -1206,7 +1206,7 @@ function renderParkingCurveOverlays(data){
   // world-space ribbon mesh so CAD contours remain visible in wide Overview shots.
   const positions=[];
   const indices=[];
-  const parkingHalfWidthMeters=0.32;
+  const parkingHalfWidthMeters=0.8;
   const verticalOffsetMeters=0.20;
   let renderedCurves=0,renderedPoints=0,renderedSegments=0;
 
