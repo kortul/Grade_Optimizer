@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-07T17:29:22Z",
+  "updatedAt": "2026-12-07T17:57:21Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -587,19 +587,19 @@
       "file": "models/skicenter.fbx",
       "sourceFile": "Slope_ToGaea_Land_344_CADScale.ma",
       "mayaExport": {
-        "pluginVersion": "0.11.2",
+        "pluginVersion": "0.11.3",
         "sourceScene": "Slope_ToGaea_Land_344_CADScale.ma",
         "mayaVersion": "2026",
         "linearUnit": "cm",
         "metersPerUnit": 0.01,
         "meshComponentCount": 1,
-        "exportedRootName": "skiCenter",
-        "replacement": false,
+        "exportedRootName": "polySurface852",
+        "replacement": true,
         "components": [
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|General|SkiCenter|skiCenter",
-            "name": "skiCenter",
-            "shape": "skiCenterShape",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|General|SkiCenter|polySurface852",
+            "name": "polySurface852",
+            "shape": "polySurfaceShape3291",
             "materials": [
               "openPBR_shader1",
               "zSlopes_snowRatraked"
@@ -623,7 +623,7 @@
             }
           ]
         },
-        "modelSizeBytes": 104368,
+        "modelSizeBytes": 104384,
         "fbxMaterialConversions": [
           {
             "sourceMaterial": "openPBR_shader1",
