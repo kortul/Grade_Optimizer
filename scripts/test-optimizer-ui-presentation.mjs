@@ -140,4 +140,29 @@ test('active application entrypoint and test suite are versioned consistently', 
   assert.match(html,/data-module-url="\.\/app\.webgpu\.v6\.js\?v=\d+"/);
 });
 
+
+test('toolbar icons share a size, online status is last, and flag cleanup sits beside the ruler',()=>{
+  const toolbarStart=html.indexOf('<div id="sceneBar">');
+  const layerPosition=html.indexOf('id="slopeLayersToggle"',toolbarStart);
+  const onlinePosition=html.indexOf('id="multiplayerStatus"',toolbarStart);
+  const nextViewControl=html.indexOf('id="sceneLayerSwitcher"',toolbarStart);
+  assert.ok(toolbarStart>=0&&layerPosition>toolbarStart&&onlinePosition>layerPosition);
+  assert.ok(nextViewControl>onlinePosition,'online status must be the final item in the top toolbar');
+  const toolbar=html.slice(toolbarStart,nextViewControl);
+  assert.doesNotMatch(toolbar,/id="clearMyFlags"/,'flag cleanup must not remain in the top toolbar');
+  assert.ok(html.includes('class="multiplayer-status-icon"'),'online status must use a toolbar icon');
+  assert.match(html,/#sceneBar #hardRefreshAppButton\.hard-refresh-button\{[^}]*width:38px!important[^}]*height:38px/s);
+  assert.match(html,/#sceneBar #slopeLayersToggle\.slope-layers-icon-button\{[^}]*width:38px!important[^}]*height:38px/s);
+  assert.match(html,/#sceneBar #multiplayerStatus\.multiplayer-status\{[^}]*width:38px[^}]*height:38px/s);
+  const bottomStart=html.indexOf('<button id="measureBtn"');
+  const bottomEnd=html.indexOf('<div id="screenshotStatus"',bottomStart);
+  const bottom=html.slice(bottomStart,bottomEnd);
+  assert.ok(bottom.indexOf('id="screenshotBtn"')>bottom.indexOf('id="measureBtn"'));
+  assert.ok(bottom.indexOf('id="clearMyFlags"')>bottom.indexOf('id="screenshotBtn"'));
+  assert.match(html,/#measureBtn\{right:70px!important\}/);
+  assert.match(html,/#screenshotBtn\{right:124px!important\}/);
+  assert.match(html,/#clearMyFlags\{[^}]*right:16px/s);
+  assert.match(html,/#measureBtn,#screenshotBtn,#clearMyFlags\{[^}]*width:46px!important[^}]*height:46px!important/s);
+});
+
 console.log('Optimizer legend, default display, calculation order and cut-grid checks passed.');
