@@ -7,7 +7,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
-import { SkierController } from './skier-controller.v119.js?v=123';
+import { SkierController } from './skier-controller.v119.js?v=124';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
@@ -174,6 +174,8 @@ function extractPisteIdentity(curve){
   for(const source of sources){
     const match=source.match(/(?:^|[^A-Z0-9])([ABCGUTH])\s*[-_\s]?\s*0*(\d{1,2})(?=$|[^A-Z0-9])/);
     if(match)return {label:match[1]+String(Number(match[2])),group:match[1]};
+    const standaloneC=source.match(/(?:^|[^A-Z0-9])C(?=$|[^A-Z0-9])/);
+    if(standaloneC)return {label:'C',group:'C'};
   }
   return null;
 }
@@ -11236,28 +11238,42 @@ function ensureSkierThirdPersonView(){
   if(Number(skierController.viewBlendTarget||0)<=0.5)skierController.toggleCameraView();
 }
 
-function getSkierRouteAssistOptions(slot){
-  const summit=String(slot);
-  const zone=SKIER_ZONE_ANNOUNCEMENTS[summit];
-  const spawn=state.skierSpawns?.[summit];
+function getSkierRouteAssistOptions(group){
+  const routeGroup=String(group||'').trim().toUpperCase();
   const curves=state.slopeCurvesData?.curves;
-  if(!zone||!Array.isArray(spawn?.position)||!Array.isArray(curves))return [];
-  const sx=Number(spawn.position[0]),sz=Number(spawn.position[2]);
-  if(!Number.isFinite(sx)||!Number.isFinite(sz))return [];
-  const maximumStartDistanceMeters=48;
+  if(!routeGroup||!Array.isArray(curves))return [];
+  const spawnEntries=Object.entries(state.skierSpawns||{}).filter(([,spawn])=>
+    Array.isArray(spawn?.position)&&
+    Number.isFinite(Number(spawn.position[0]))&&
+    Number.isFinite(Number(spawn.position[2]))
+  );
+  if(!spawnEntries.length)return [];
   const options=[];
   for(const curve of curves){
     const identity=extractPisteIdentity(curve);
     const points=Array.isArray(curve?.points)?curve.points:[];
-    if(!identity||identity.group!==zone.group||points.length<2)continue;
+    if(!identity||identity.group!==routeGroup||points.length<2)continue;
     const first=points[0],last=points[points.length-1];
     if(!Array.isArray(first)||!Array.isArray(last))continue;
-    const firstDistance=Math.hypot(Number(first[0])-sx,Number(first[2])-sz);
-    const lastDistance=Math.hypot(Number(last[0])-sx,Number(last[2])-sz);
-    const reverse=lastDistance<firstDistance;
-    const startDistance=reverse?lastDistance:firstDistance;
-    if(!Number.isFinite(startDistance)||startDistance>maximumStartDistanceMeters)continue;
-    options.push({label:identity.label,curve,reverse,startDistance});
+    const firstX=Number(first[0]),firstZ=Number(first[2]);
+    const lastX=Number(last[0]),lastZ=Number(last[2]);
+    if(![firstX,firstZ,lastX,lastZ].every(Number.isFinite))continue;
+    let nearestSpawn=null;
+    for(const [slot,spawn] of spawnEntries){
+      const sx=Number(spawn.position[0]),sz=Number(spawn.position[2]);
+      const firstDistance=Math.hypot(firstX-sx,firstZ-sz);
+      const lastDistance=Math.hypot(lastX-sx,lastZ-sz);
+      const startDistance=Math.min(firstDistance,lastDistance);
+      if(!Number.isFinite(startDistance))continue;
+      if(!nearestSpawn||startDistance<nearestSpawn.startDistance){
+        nearestSpawn={slot,startDistance,reverse:lastDistance<firstDistance};
+      }
+    }
+    if(!nearestSpawn)continue;
+    options.push({
+      label:identity.label,curve,reverse:nearestSpawn.reverse,
+      startDistance:nearestSpawn.startDistance,slot:nearestSpawn.slot
+    });
   }
   return options.sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
 }
@@ -11317,12 +11333,10 @@ function openSkierRouteAssistPicker(){
   if(!activeSkier&&skierController?.setMouseSteeringPaused)skierController.setMouseSteeringPaused(false);
 
   skierRouteAssistRouteButtonsEl?.replaceChildren();
-  const slotsByGroup={A:'1',B:'2',G:'4',H:'3'};
-  const groupOrder=['A','B','G','H'];
+  const groupOrder=['A','B','C','G','H','U'];
   let availableCount=0;
   for(const group of groupOrder){
-    const slot=slotsByGroup[group];
-    const options=getSkierRouteAssistOptions(slot);
+    const options=getSkierRouteAssistOptions(group);
     const section=document.createElement('section');
     section.className='assist-route-group';
     const heading=document.createElement('div');
@@ -11336,7 +11350,7 @@ function openSkierRouteAssistPicker(){
       button.className='assist-route-button';
       button.textContent=option.label;
       button.title='Начать спуск '+option.label;
-      button.addEventListener('click',()=>{void startSkierMouseRoute(slot,option);});
+      button.addEventListener('click',()=>{void startSkierMouseRoute(option.slot,option);});
       list.appendChild(button);
       availableCount++;
     }
@@ -11354,7 +11368,7 @@ function openSkierRouteAssistPicker(){
     skierRouteAssistStatusEl.textContent=activeSkier
       ?'Выбери склон для перехода. Лыжник появится примерно в 7,5 м от начала центральной линии.'
       :'Сначала выбери склон. Лыжник появится на выбранной трассе примерно в 7,5 м от её начала.';
-    if(!availableCount)skierRouteAssistStatusEl.textContent='Не удалось найти трассы A, B, G или H рядом с назначенными стартовыми точками. Проверь Stage 1 и slope-curves.json.';
+    if(!availableCount)skierRouteAssistStatusEl.textContent='Не удалось найти трассы A, B, C, G, H или U в slope-curves.json. Проверь линии склонов и стартовые точки.';
   }
   return true;
 }
@@ -11643,8 +11657,7 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
   },
   get(){return state.mode;},
   async toggle(){
-    if(state.mode==='skier')return await this.set('drone');
-    return openSkierRouteAssistPicker()?'pending':state.mode;
+    return await this.set(state.mode==='skier'?'drone':'skier');
   },
   respawnTop(){return respawnSkierAtStageOneSummit();},
   respawnSpawn(slot){return respawnSkierAtSpawnSlot(String(slot));},
