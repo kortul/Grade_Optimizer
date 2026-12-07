@@ -1202,11 +1202,14 @@ function renderParkingCurveOverlays(data){
     return;
   }
 
-  // One LineSegments draw call for every CAD contour. Separate curves are
-  // emitted as independent segment pairs so their endpoints never connect.
+  // CAD parking contours are plan overlays. Use thin ground-plane ribbons
+  // instead of WebGPU 1px line primitives: distant contours remain legible,
+  // are not faded by scene fog, and are not occluded by local terrain relief.
   const positions=[];
-  const verticalOffset=0.16;
-  let renderedCurves=0,renderedPoints=0;
+  const halfWidth=0.24; // 48 cm total width, still unobtrusive at close range.
+  const verticalOffset=0.32;
+  let renderedCurves=0,renderedPoints=0,renderedSegments=0;
+  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
   for(const curve of curves){
     const points=curve.points.filter(point=>
       Array.isArray(point)&&point.length>=3&&
@@ -1214,23 +1217,30 @@ function renderParkingCurveOverlays(data){
     );
     if(points.length<2)continue;
     const addSegment=(a,b)=>{
+      const ax=Number(a[0]),ay=Number(a[1])+verticalOffset,az=Number(a[2]);
+      const bx=Number(b[0]),by=Number(b[1])+verticalOffset,bz=Number(b[2]);
+      const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+      if(length<1e-5)return;
+      const nx=(-dz/length)*halfWidth,nz=(dx/length)*halfWidth;
+      // Two triangles form a narrow ribbon around each CAD segment.
       positions.push(
-        Number(a[0]),Number(a[1])+verticalOffset,Number(a[2]),
-        Number(b[0]),Number(b[1])+verticalOffset,Number(b[2])
+        ax+nx,ay,az+nz, ax-nx,ay,az-nz, bx+nx,by,bz+nz,
+        ax-nx,ay,az-nz, bx-nx,by,bz-nz, bx+nx,by,bz+nz
       );
+      minX=Math.min(minX,ax,bx);maxX=Math.max(maxX,ax,bx);
+      minY=Math.min(minY,ay,by);maxY=Math.max(maxY,ay,by);
+      minZ=Math.min(minZ,az,bz);maxZ=Math.max(maxZ,az,bz);
+      renderedSegments++;
     };
     for(let index=1;index<points.length;index++)addSegment(points[index-1],points[index]);
     if(curve.closed===true){
       const first=points[0],last=points[points.length-1];
-      const dx=Number(first[0])-Number(last[0]);
-      const dy=Number(first[1])-Number(last[1]);
-      const dz=Number(first[2])-Number(last[2]);
-      if(dx*dx+dy*dy+dz*dz>0.0004)addSegment(last,first);
+      addSegment(last,first);
     }
     renderedCurves++;
     renderedPoints+=points.length;
   }
-  if(positions.length<6){
+  if(positions.length<9){
     syncParkingCurvesLayerVisibility();
     return;
   }
@@ -1240,30 +1250,34 @@ function renderParkingCurveOverlays(data){
   root.userData.isParkingCurveOverlay=true;
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
-  const material=new THREE.LineBasicMaterial({
-    color:0xf2a63b,
+  const material=new THREE.MeshBasicMaterial({
+    color:0xffb43d,
     transparent:true,
-    opacity:0.98,
-    // CAD parking contours are plan overlays sampled on a flat CAD datum;
-    // do not let local terrain relief depth-occlude parts of the imported outlines.
+    opacity:1,
     depthTest:false,
     depthWrite:false,
-    toneMapped:false
+    toneMapped:false,
+    fog:false,
+    side:THREE.DoubleSide
   });
-  const lines=new THREE.LineSegments(geometry,material);
-  lines.name='ParkingContours_CAD';
-  lines.frustumCulled=false;
-  lines.renderOrder=1001;
-  lines.userData.curveCount=renderedCurves;
-  lines.userData.pointCount=renderedPoints;
-  root.add(lines);
+  const ribbons=new THREE.Mesh(geometry,material);
+  ribbons.name='ParkingContours_CAD_Ribbons';
+  ribbons.frustumCulled=false;
+  ribbons.renderOrder=10000;
+  ribbons.userData.curveCount=renderedCurves;
+  ribbons.userData.pointCount=renderedPoints;
+  ribbons.userData.segmentCount=renderedSegments;
+  ribbons.userData.bounds={min:[minX,minY,minZ],max:[maxX,maxY,maxZ]};
+  root.add(ribbons);
   state.parkingCurvesGroup=root;
   scene.add(root);
   syncParkingCurvesLayerVisibility();
   console.info('[Grade Optimizer] CAD parking contours loaded:',{
-    curveCount:renderedCurves,pointCount:renderedPoints,
-    visible:root.visible,source:state.parkingCurvesData?.source||'unknown'
+    curveCount:renderedCurves,pointCount:renderedPoints,segmentCount:renderedSegments,
+    bounds:ribbons.userData.bounds,visible:root.visible,
+    source:state.parkingCurvesData?.source||'unknown'
   });
 }
 
