@@ -41,7 +41,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
   assert.ok(app.includes("from './ski-snow-trails.v5.js?v=1'"));
-  assert.ok(app.includes("from './skier-controller.v119.js?v=122'"));
+  assert.ok(app.includes("from './skier-controller.v119.js?v=123'"));
   assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
   assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
@@ -146,7 +146,7 @@ test('isometric route steering releases pointer lock and normal camera modes res
 });
 
 test('mouse route skiing offers one grouped piste picker with square piste choices and a ±20m corridor',()=>{
-  assert.ok(app.includes("from './skier-controller.v119.js?v=122'"));
+  assert.ok(app.includes("from './skier-controller.v119.js?v=123'"));
   assert.ok(skierController.includes("from './skier-route-assist.v1.js'"));
   assert.ok(skierController.includes('isMouseRoutePresentationActive()'));
   assert.ok(skierController.includes("const order=['isometric','first','third']"));
