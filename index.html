@@ -1478,45 +1478,48 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   <div class="sceneMode">
     <button id="optimizerToggle" type="button" aria-expanded="false">ОПТИМИЗАЦИЯ СКЛОНОВ</button>
     <button id="overviewMode" class="active" type="button">ОБЗОР</button>
-    <div class="mode-pair" role="group" aria-label="Переключение лыжник / дрон">
-    <button id="skierMode" type="button" aria-label="Режим лыжника" title="Режим лыжника"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
+    <div class="mode-pair" role="group" aria-label="Режим лыжника">
+      <button id="skierMode" type="button" aria-label="Режим лыжника" title="Режим лыжника"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
+    </div>
+    <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
+      </svg>
+    </button>
     <button id="droneModeButton" type="button" aria-label="Режим дрона" title="Режим дрона"><span class="drone-mode-icon" aria-hidden="true">✥</span> ДРОН</button>
-  </div>
-    <button id="hardRefreshAppButton" class="hard-refresh-button" type="button" title="Обновить приложение без кэша · аналог Ctrl+F5" aria-label="Обновить приложение без кэша">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M20 7v5h-5"/>
-        <path d="M20 12a8 8 0 1 1-2.34-5.66L20 12"/>
-      </svg>
+    <button id="toolbarMoreToggle" class="toolbar-more-toggle" type="button" aria-label="Показать дополнительные инструменты" title="Показать дополнительные инструменты" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
     </button>
-    <button id="weatherToggle" class="weather-icon-button" type="button" aria-label="Погода" title="Настройки погоды" aria-expanded="false">
-      <svg class="weather-cloud-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M6.8 18.25h10.4a4.05 4.05 0 0 0 .3-8.09A5.55 5.55 0 0 0 6.9 8.5a4.1 4.1 0 0 0-.1 9.75Z"/>
-        <path d="M8 21h7.8" opacity=".55"/>
-      </svg>
-    </button>
-    <button id="editorToggle" class="scene-editor-icon-button" type="button" aria-label="Scene Editor" title="Scene Editor · PIN required" aria-expanded="false">
-       <svg class="scene-editor-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-         <circle cx="12" cy="12" r="3.2"/>
-         <path d="m19.4 15 .05.05a1.8 1.8 0 0 1-2.55 2.55l-.05-.05a1.8 1.8 0 0 0-3.07 1.27v.14a1.8 1.8 0 0 1-3.6 0v-.08a1.8 1.8 0 0 0-3.07-1.27l-.05.05a1.8 1.8 0 0 1-2.55-2.55l.05-.05a1.8 1.8 0 0 0-1.27-3.07H3.2a1.8 1.8 0 0 1 0-3.6h.08a1.8 1.8 0 0 0 1.27-3.07L4.5 5.2a1.8 1.8 0 0 1 2.55-2.55l.05.05a1.8 1.8 0 0 0 3.07-1.27V1.2a1.8 1.8 0 0 1 3.6 0v.08a1.8 1.8 0 0 0 3.07 1.27l.05-.05A1.8 1.8 0 0 1 19.5 5.05l-.05.05a1.8 1.8 0 0 0 1.27 3.07h.14a1.8 1.8 0 0 1 0 3.6h-.08A1.8 1.8 0 0 0 19.4 15Z" transform="translate(1 1) scale(.92)"/>
-       </svg>
-     </button>
-      <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
+    <div id="toolbarMoreIcons" class="toolbar-more-icons" aria-label="Дополнительные инструменты">
+      <button id="hardRefreshAppButton" class="hard-refresh-button" type="button" title="Обновить приложение без кэша · аналог Ctrl+F5" aria-label="Обновить приложение без кэша">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 2v6h6"/><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/>
+          <path d="M21 22v-6h-6"/><path d="M3 12a9 9 0 0 0 15 6.7l3-2.7"/>
         </svg>
       </button>
-    <div id="multiplayerStatus" class="multiplayer-status" role="status" aria-live="polite" data-state="disabled" title="Общее пространство курорта · все посетители сайта">
-      <span class="multiplayer-status-dot" aria-hidden="true"></span>
-      <svg class="multiplayer-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3.3 9.1a13.5 13.5 0 0 1 17.4 0"/>
-        <path d="M6.4 12.2a8.6 8.6 0 0 1 11.2 0"/>
-        <path d="M9.5 15.3a3.8 3.8 0 0 1 5 0"/>
-        <circle cx="12" cy="18.2" r="1"/>
-      </svg>
-      <span id="multiplayerStatusText">Сервер не настроен</span>
+      <button id="weatherToggle" class="weather-icon-button" type="button" aria-label="Погода" title="Настройки погоды" aria-expanded="false">
+        <svg class="weather-cloud-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6.8 18.25h10.4a4.05 4.05 0 0 0 .3-8.09A5.55 5.55 0 0 0 6.9 8.5a4.1 4.1 0 0 0-.1 9.75Z"/>
+          <path d="M8 21h7.8" opacity=".55"/>
+        </svg>
+      </button>
+      <button id="editorToggle" class="scene-editor-icon-button" type="button" aria-label="Scene Editor" title="Scene Editor · PIN required" aria-expanded="false">
+        <svg class="scene-editor-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="m19.4 15 .05.05a1.8 1.8 0 0 1-2.55 2.55l-.05-.05a1.8 1.8 0 0 0-3.07 1.27v.14a1.8 1.8 0 0 1-3.6 0v-.08a1.8 1.8 0 0 0-3.07-1.27l-.05.05a1.8 1.8 0 0 1-2.55-2.55l.05-.05a1.8 1.8 0 0 0-1.27-3.07H3.2a1.8 1.8 0 0 1 0-3.6h.08a1.8 1.8 0 0 0 1.27-3.07L4.5 5.2a1.8 1.8 0 0 1 2.55-2.55l.05.05a1.8 1.8 0 0 0 3.07-1.27V1.2a1.8 1.8 0 0 1 3.6 0v.08a1.8 1.8 0 0 0 3.07 1.27l.05-.05A1.8 1.8 0 0 1 19.5 5.05l-.05.05a1.8 1.8 0 0 0 1.27 3.07h.14a1.8 1.8 0 0 1 0 3.6h-.08A1.8 1.8 0 0 0 19.4 15Z" transform="translate(1 1) scale(.92)"/>
+        </svg>
+      </button>
+      <div id="multiplayerStatus" class="multiplayer-status" role="status" aria-live="polite" data-state="disabled" title="Общее пространство курорта · все посетители сайта">
+        <span class="multiplayer-status-dot" aria-hidden="true"></span>
+        <svg class="multiplayer-status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.3 9.1a13.5 13.5 0 0 1 17.4 0"/>
+          <path d="M6.4 12.2a8.6 8.6 0 0 1 11.2 0"/>
+          <path d="M9.5 15.3a3.8 3.8 0 0 1 5 0"/>
+          <circle cx="12" cy="18.2" r="1"/>
+        </svg>
+        <span id="multiplayerStatusText">Сервер не настроен</span>
+      </div>
     </div>
-    
-
       </div>
 
 </div>
@@ -1574,7 +1577,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
     <label class="slope-layer-row" for="layerSafetyFencesVisible">
       <span class="slope-layer-symbol">▥</span>
       <span><strong>Ограждения</strong><small>Сетки безопасности вдоль склонов</small></span>
-      <input id="layerSafetyFencesVisible" type="checkbox" checked/>
+      <input id="layerSafetyFencesVisible" type="checkbox"/>
     </label>
     <div id="weatherSafetyFenceCount" class="weather-fence-count" aria-live="polite">Ограждения появятся на крутых краях трасс</div>
   </div>
@@ -2278,7 +2281,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   <div class="mode-hud-header">
     <div class="mode-hud-identity">
       <span class="mode-hud-symbol" aria-hidden="true">⛷</span>
-      <div><div class="mode-hud-eyebrow">РЕЖИМ ЛЫЖНИКА</div><div class="mode-hud-title">Твой первый спуск</div></div>
+      <div><div class="mode-hud-eyebrow">РЕЖИМ ЛЫЖНИКА</div></div>
     </div>
     <div class="mode-hud-header-actions">
       <span class="mode-hud-view-label" id="skierViewStatus">ИЗОМЕТРИЯ</span>
@@ -2323,7 +2326,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <div class="control-tile"><div class="control-keys"><kbd>SHIFT</kbd></div><div><strong>Толчок палками</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>SPACE</kbd></div><div><strong>Прыжок</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>1 / 2 / 3 / 4</kbd></div><div><strong>Переместиться к другой стартовой вершине</strong></div></div>
-      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Осмотреться</strong></div></div>
+      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse" id="skierMouseSteerIndicator" data-direction="center" aria-label="Поворот мышью" title="Мышь по центру — лыжник едет прямо">⌖</kbd></div><div><strong>Осмотреться</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>F / C</kbd></div><div><strong>Переключить вид камеры</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>E</kbd></div><div><strong>Сесть на кресло / высадиться у станции (10 м)</strong></div></div>
     </div>
@@ -2585,8 +2588,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=62">
-  const appUrl=new URL('./app.webgpu.v6.js?v=62',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=63">
+  const appUrl=new URL('./app.webgpu.v6.js?v=63',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2603,7 +2606,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=62',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=63',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3537,4 +3540,157 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
   #app.mobile-mode #mobileControls .mobile-actions-skier{width:calc(100vw - 24px)}
 }
 </style>
+<style id="skier-hud-toolbar-layout-v1">
+/* HUD: let every row shrink into the viewport; the complete panel scrolls when needed. */
+.mode-hud{
+  box-sizing:border-box!important;
+  width:min(520px,calc(100vw - 24px))!important;
+  max-width:calc(100vw - 24px)!important;
+  max-height:min(72dvh,calc(100dvh - 104px))!important;
+  height:auto!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+}
+.mode-hud-header{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  justify-content:flex-start!important;
+  gap:7px!important;
+  min-width:0!important;
+}
+.mode-hud-identity{min-width:0!important;max-width:100%}
+.mode-hud-header-actions{
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  align-items:stretch!important;
+  justify-content:stretch!important;
+  gap:5px!important;
+  width:100%!important;
+  min-width:0!important;
+  flex:0 0 auto!important;
+}
+.mode-hud-header-actions .skier-first-person-shortcut,
+.mode-hud-header-actions .skier-camera-shortcut{
+  grid-column:span 2;
+  justify-content:center;
+  min-width:0!important;
+  max-width:100%;
+  padding:5px 4px;
+  white-space:nowrap;
+}
+.mode-hud-header-actions .mode-hud-status,
+.mode-hud-header-actions .mode-hud-toggle{
+  grid-column:span 3;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0!important;
+  max-width:100%;
+  width:100%!important;
+  overflow:hidden;
+}
+.mode-hud-header-actions .mode-hud-status{
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-align:center;
+}
+.mode-hud-header-actions .mode-hud-toggle{gap:5px;padding:4px 6px}
+.mode-hud-stats,.ski-load-readout,.mode-hud-collapsible,.mode-hud-foot{min-width:0!important;width:100%;max-width:100%}
+.mode-hud-collapsible{
+  grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr)!important;
+  overflow:visible!important;
+}
+.mode-tutorial,.mode-controls{min-width:0!important;max-width:100%}
+.control-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.control-tile{min-width:0!important;max-width:100%;overflow:hidden}
+.control-keys{min-width:0!important;max-width:42%;flex:0 1 42%;overflow:hidden}
+.control-tile>div:last-child{min-width:0!important;flex:1 1 0;overflow-wrap:anywhere}
+.mode-hud .key-mouse{min-width:28px;width:28px;height:24px;padding:0;font-size:17px;font-weight:700;letter-spacing:0}
+#skierMouseSteerIndicator[data-direction="left"]{color:#8ed0ff;background:rgba(42,112,159,.28);border-color:rgba(128,202,245,.5)}
+#skierMouseSteerIndicator[data-direction="right"]{color:#8ed0ff;background:rgba(42,112,159,.28);border-color:rgba(128,202,245,.5)}
+#skierMouseSteerIndicator[data-direction="center"]{color:#c4d2de}
+@media(max-width:720px){
+  .mode-hud{
+    left:8px!important;bottom:8px!important;
+    width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;
+    max-height:min(64dvh,calc(100dvh - 92px))!important;padding:9px!important;
+  }
+  .mode-hud-header-actions{gap:4px!important}
+  .mode-hud-header-actions .skier-first-person-shortcut,
+  .mode-hud-header-actions .skier-camera-shortcut{font-size:7px;padding:4px 2px;gap:3px}
+  .mode-hud-header-actions .skier-first-person-shortcut kbd,
+  .mode-hud-header-actions .skier-camera-shortcut kbd{min-width:15px;height:16px;padding:0 3px;font-size:8px}
+  .mode-hud-collapsible{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)!important;gap:5px}
+}
+@media(max-width:390px){
+  .mode-hud{max-height:min(62dvh,calc(100dvh - 84px))!important}
+  .mode-hud-header-actions{gap:3px!important}
+  .mode-hud-header-actions .skier-first-person-shortcut,
+  .mode-hud-header-actions .skier-camera-shortcut{font-size:6.5px;padding:3px 1px;letter-spacing:0}
+  .mode-hud-header-actions .mode-hud-status{font-size:7px;padding:4px}
+  .mode-hud-header-actions .mode-hud-toggle{font-size:8px;padding:3px}
+  .mode-hud-collapsible{grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr)!important;gap:4px}
+  .control-tile{gap:3px!important;padding:3px!important}
+  .control-keys{max-width:38%;flex-basis:38%}
+  .control-keys kbd{min-width:13px;font-size:6px;padding:0 2px}
+  .control-tile strong{font-size:7px!important}
+}
+@media(max-height:700px){.mode-hud{max-height:calc(100dvh - 100px)!important}}
+#skierRouteAssistPanel{
+  box-sizing:border-box;width:min(380px,calc(100vw - 24px));max-width:calc(100vw - 24px);
+  max-height:min(72dvh,calc(100dvh - 96px));overflow-x:hidden;overflow-y:auto;
+}
+#skierRouteAssistPanel .assist-route-groups,
+#skierRouteAssistPanel .assist-route-group,
+#skierRouteAssistPanel .assist-route-list{min-width:0;max-width:100%}
+
+/* The measuring tool is the left-most of the three bottom-right icons. */
+#measureBtn{right:124px!important}
+#screenshotBtn{right:70px!important}
+
+/* Compact toolbar drawer. The left chevron expands its hidden icon group to the right. */
+#sceneBar #toolbarMoreToggle{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;
+  width:38px!important;min-width:38px!important;max-width:38px;
+  height:38px;min-height:38px;padding:0!important;margin:0;
+  border:1px solid rgba(151,187,211,.25);border-radius:10px;
+  background:linear-gradient(145deg,rgba(42,61,78,.96),rgba(25,39,52,.96));
+  color:#c6d9e8;cursor:pointer;
+}
+#sceneBar #toolbarMoreToggle svg{display:block;width:20px;height:20px;transition:transform .18s ease}
+#sceneBar #toolbarMoreToggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+#sceneBar .toolbar-more-icons{display:none;align-items:center;gap:6px;min-width:0;flex:0 0 auto}
+#sceneBar .toolbar-more-icons.is-expanded{display:flex}
+#sceneBar #hardRefreshAppButton.hard-refresh-button{
+  flex:0 0 38px;width:38px!important;min-width:38px!important;max-width:38px;
+  height:38px;min-height:38px;padding:0!important;margin:0;border-radius:10px;
+}
+#sceneBar #hardRefreshAppButton.hard-refresh-button svg{width:20px;height:20px}
+#sceneBar #slopeLayersToggle.slope-layers-icon-button{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;
+  width:38px!important;min-width:38px!important;max-width:38px;
+  height:38px;min-height:38px;padding:8px!important;margin:0;border-radius:10px;
+}
+#sceneBar #slopeLayersToggle.slope-layers-icon-button svg{display:block;width:20px;height:20px}
+#sceneBar #droneModeButton{flex:0 0 auto}
+@media(max-width:700px){#sceneBar .toolbar-more-icons.is-expanded{flex-wrap:wrap}}
+#app.mobile-mode #sceneBar #toolbarMoreToggle,
+#app.mobile-mode #sceneBar #toolbarMoreIcons{display:none!important}
+</style>
+<script id="toolbar-more-menu-controller">
+(()=>{
+  const toggle=document.getElementById('toolbarMoreToggle');
+  const menu=document.getElementById('toolbarMoreIcons');
+  if(!toggle||!menu)return;
+  toggle.addEventListener('click',()=>{
+    const expanded=toggle.getAttribute('aria-expanded')!=='true';
+    toggle.setAttribute('aria-expanded',String(expanded));
+    toggle.setAttribute('aria-label',expanded?'Скрыть дополнительные инструменты':'Показать дополнительные инструменты');
+    toggle.title=expanded?'Скрыть дополнительные инструменты':'Показать дополнительные инструменты';
+    menu.classList.toggle('is-expanded',expanded);
+  });
+})();
+</script>
 </body></html>
