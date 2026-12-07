@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.11.4"
+VERSION = "0.11.5"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -2414,9 +2414,110 @@ def export_slope_centerlines(*_):
 
 
 
+def _is_supported_parking_curve_shape(node):
+    """Recognize native NURBS and Bezier curve shape nodes without relying on exact Maya type filtering."""
+    try:
+        node_type = str(cmds.nodeType(node))
+    except Exception:
+        return False
+    if node_type in ("nurbsCurve", "bezierCurve"):
+        return True
+    try:
+        inherited_types = cmds.nodeType(node, inherited=True) or []
+        return "nurbsCurve" in inherited_types
+    except Exception:
+        return False
+
+
+def _selected_parking_curve_shapes():
+    """
+    Collect every supported curve SHAPE below the current selection.
+
+    Shapes, not their parent transforms, are the identity: multiple curve shapes
+    under one transform must all be exported independently.
+    """
+    selected = cmds.ls(selection=True, long=True) or []
+    shapes = []
+    seen_shapes = set()
+
+    for selected_item in selected:
+        node = str(selected_item).split(".", 1)[0]
+        if not cmds.objExists(node):
+            continue
+
+        candidate_shapes = []
+        if _is_supported_parking_curve_shape(node):
+            candidate_shapes = [node]
+        else:
+            try:
+                node_type = cmds.nodeType(node)
+            except Exception:
+                continue
+            if node_type not in ("transform", "joint"):
+                continue
+
+            transforms = [node]
+            transforms.extend(
+                cmds.listRelatives(
+                    node,
+                    allDescendents=True,
+                    fullPath=True,
+                    type="transform"
+                ) or []
+            )
+            for transform in transforms:
+                candidate_shapes.extend(
+                    cmds.listRelatives(
+                        transform,
+                        shapes=True,
+                        noIntermediate=True,
+                        fullPath=True
+                    ) or []
+                )
+
+        for shape in candidate_shapes:
+            if shape in seen_shapes or not _is_supported_parking_curve_shape(shape):
+                continue
+            parents = cmds.listRelatives(shape, parent=True, fullPath=True) or []
+            if not parents:
+                continue
+            seen_shapes.add(shape)
+            shapes.append(shape)
+
+    return sorted(shapes, key=lambda value: str(value).lower())
+
+
+def _decode_fbxasc_name(value):
+    """Decode consecutive FBXASC### byte escapes, including UTF-8 Cyrillic names."""
+    text = str(value or "")
+
+    def decode_run(match):
+        byte_values = [
+            int(token)
+            for token in re.findall(r"FBXASC(\\d{3})", match.group(0))
+        ]
+        try:
+            return bytes(byte_values).decode("utf-8")
+        except Exception:
+            return bytes(byte_values).decode("utf-8", "replace")
+
+    return re.sub(r"(?:FBXASC\\d{3})+", decode_run, text).strip()
+
+
 def _sample_parking_curve_points(curve):
-    """Sample a CAD parking NURBS curve in project-world metres."""
-    shape = _slope_curve_shape(curve)
+    """Sample one NURBS or Bezier shape in project-world metres."""
+    shape = curve
+    if not _is_supported_parking_curve_shape(shape):
+        shapes = cmds.listRelatives(
+            curve, shapes=True, noIntermediate=True, fullPath=True
+        ) or []
+        shapes = [item for item in shapes if _is_supported_parking_curve_shape(item)]
+        if not shapes:
+            raise RuntimeError("Не найдена NURBS/Bezier curve shape у парковки: " + str(curve))
+        shape = shapes[0]
+
+    # Maya's bezierCurve shape inherits kNurbsCurve and is compatible with
+    # MFnNurbsCurve, so both curve types use the same world-space sampler.
     selection = om2.MSelectionList()
     selection.add(shape)
     curve_fn = om2.MFnNurbsCurve(selection.getDagPath(0))
@@ -2433,39 +2534,70 @@ def _sample_parking_curve_points(curve):
         not all(math.isfinite(float(value)) for value in point)
         for point in points
     ):
-        raise RuntimeError("NURBS-кривая парковки содержит некорректные точки: " + str(curve))
+        raise RuntimeError("Кривая парковки содержит некорректные точки: " + str(shape))
     closed = int(curve_fn.form) != int(om2.MFnNurbsCurve.kOpen)
     return points, closed
 
 
 def export_parking_curves(*_):
-    """Replace the complete exported CAD parking-contour set with the Maya selection."""
+    """Replace the complete exported CAD parking-contour set with every selected curve shape."""
     try:
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
         git_info = _inspect_git_worktree(repo)
-        curves = _selected_nurbs_curve_transforms()
-        if not curves:
+        curve_shapes = _selected_parking_curve_shapes()
+        if not curve_shapes:
             raise RuntimeError(
-                "Выдели все CAD NURBS-кривые парковок или их общую родительскую группу. "
-                "Mesh-объекты для этого экспорта не подходят."
+                "Выдели CAD NURBS/Bezier curve-shapes или их общую родительскую группу. "
+                "Будут собраны все подходящие shape внутри выделенной иерархии."
             )
 
         client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        parent_by_shape = {}
+        shapes_per_parent = {}
+        for shape in curve_shapes:
+            parents = cmds.listRelatives(shape, parent=True, fullPath=True) or []
+            if not parents:
+                continue
+            parent = parents[0]
+            parent_by_shape[shape] = parent
+            shapes_per_parent[parent] = shapes_per_parent.get(parent, 0) + 1
+
         ordered_curves = []
         total_points = 0
         closed_count = 0
         used_ids = set()
-        for curve in sorted(curves, key=lambda value: str(value).lower()):
-            points, closed = _sample_parking_curve_points(curve)
-            uuids = cmds.ls(curve, uuid=True) or []
-            source_uuid = str(uuids[0]) if uuids else ""
-            short_name = str(curve).rsplit("|", 1)[-1]
+        type_counts = {}
+        used_names = set()
+
+        for shape in curve_shapes:
+            parent = parent_by_shape.get(shape)
+            if not parent:
+                continue
+
+            points, closed = _sample_parking_curve_points(shape)
+            shape_type = str(cmds.nodeType(shape))
+            type_counts[shape_type] = type_counts.get(shape_type, 0) + 1
+
+            shape_uuids = cmds.ls(shape, uuid=True) or []
+            source_uuid = str(shape_uuids[0]) if shape_uuids else ""
+            raw_parent_name = str(parent).rsplit("|", 1)[-1]
+            raw_shape_name = str(shape).rsplit("|", 1)[-1]
+            decoded_parent_name = _decode_fbxasc_name(raw_parent_name) or raw_parent_name
+            decoded_shape_name = _decode_fbxasc_name(raw_shape_name) or raw_shape_name
+
+            display_name = decoded_parent_name
+            if shapes_per_parent.get(parent, 0) > 1:
+                display_name = "%s · %s" % (decoded_parent_name, decoded_shape_name)
+            if display_name in used_names:
+                display_name = "%s · %s" % (display_name, (source_uuid or "shape")[:8])
+            used_names.add(display_name)
+
             identity = source_uuid.replace("-", "")[:10].lower()
             digest_payload = json.dumps(points, ensure_ascii=False, separators=(",", ":"))
             source_digest = hashlib.sha256(digest_payload.encode("utf-8")).hexdigest()
             if not identity:
                 identity = source_digest[:10]
-            base_id = _safe_asset_id(short_name) + "_" + identity
+            base_id = _safe_asset_id(display_name) + "_" + identity
             curve_id = base_id
             suffix = 2
             while curve_id in used_ids:
@@ -2473,11 +2605,14 @@ def export_parking_curves(*_):
                 suffix += 1
             used_ids.add(curve_id)
 
-            bridge_context = _slope_bridge_context(curve)
+            bridge_context = _slope_bridge_context(shape)
             record = {
                 "id": curve_id,
-                "name": short_name,
-                "sourcePath": str(curve),
+                "name": display_name,
+                "sourceName": raw_parent_name,
+                "sourcePath": str(parent),
+                "sourceShapePath": str(shape),
+                "shapeType": shape_type,
                 "sourceUuid": source_uuid or identity,
                 "sourceDigest": source_digest,
                 "closed": bool(closed),
@@ -2490,9 +2625,12 @@ def export_parking_curves(*_):
             if closed:
                 closed_count += 1
 
+        if not ordered_curves:
+            raise RuntimeError("В выбранной иерархии не удалось собрать ни одной curve shape.")
+
         manifest["parkingCurves"] = {
             "schemaVersion": "1.0",
-            "source": "maya-nurbs-parking-curves",
+            "source": "maya-nurbs-bezier-parking-curves",
             "sourceScene": cmds.file(query=True, sceneName=True, shortName=True) or "",
             "generatedAtUtc": datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
             "coordinateSystem": "project-world",
@@ -2507,22 +2645,33 @@ def export_parking_curves(*_):
         )
         git_result = _git_changes_for_paths(repo, changed_paths)
         git_report = _format_git_export_report(git_info, git_result)
+
+        parent_count = len(set(parent_by_shape.values()))
+        type_labels = []
+        for shape_type in sorted(type_counts):
+            friendly = "Bezier" if shape_type == "bezierCurve" else (
+                "NURBS" if shape_type == "nurbsCurve" else shape_type
+            )
+            type_labels.append("%s %d" % (friendly, type_counts[shape_type]))
+        type_summary = " · ".join(type_labels) if type_labels else "не определены"
+
         message = (
-            "CAD-контуры парковок экспортированы в clients/%s/data/parking-curves.json.\n\n"
-            "Кривых: %d · замкнутых контуров: %d · точек: %s\n"
+            "CAD-контуры парковок экспортированы в clients/%s/data/parking-curves.json.\\n\\n"
+            "Кривых shape: %d · родительских transform: %d · замкнутых: %d\\n"
+            "Типы shape: %s · точек: %s\\n"
             "Координаты взяты из Maya MSpace.kWorld и переведены в метры; "
-            "CAD Bridge inverse не применяется — контуры используют ту же working-world систему, что и рельеф.\n"
-            "Текущий выбор полностью заменяет весь предыдущий набор парковок текущим выделением.\n\n%s"
+            "CAD Bridge inverse не применяется — контуры используют ту же working-world систему, что и рельеф.\\n"
+            "Каждый curve-shape экспортируется отдельно, даже если у нескольких shape один parent transform.\\n\\n%s"
         ) % (
-            client_slug, len(ordered_curves), closed_count,
-            format(total_points, ",").replace(",", " "), git_report
+            client_slug, len(ordered_curves), parent_count, closed_count,
+            type_summary, format(total_points, ",").replace(",", " "), git_report
         )
         cmds.confirmDialog(
             title="Grade Optimizer · Экспорт парковок",
             message=message,
             button=["OK"]
         )
-        print("[Grade Optimizer] " + message.replace("\n", " | "))
+        print("[Grade Optimizer] " + message.replace("\\n", " | "))
     except Exception as exc:
         cmds.warning("[Grade Optimizer] Parking curve export failed: " + str(exc))
         cmds.confirmDialog(
