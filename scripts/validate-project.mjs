@@ -809,6 +809,25 @@ assert.ok(!entrySource.includes('function buildStoredZip('), 'ZIP exporter must 
 assert.ok(entrySource.includes("clients/'+slug+'/scene.json"), 'direct folder sync must write project manifest under clients/<slug>');
 assert.ok(entrySource.includes("clients/'+slug+'/'+item.file"), 'published model path must remain compatible with viewer loader');
 pass('browser backup and direct local repository auto-sync are present');
+const queue1DemoTerrainStart=entrySource.indexOf('function setTerrainSnowMaterial(');
+const queue1DemoTerrainEnd=entrySource.indexOf('function applySnowCorduroyToStageOneAsset',queue1DemoTerrainStart);
+const queue1DemoTerrainSource=queue1DemoTerrainStart>=0&&queue1DemoTerrainEnd>queue1DemoTerrainStart
+  ?entrySource.slice(queue1DemoTerrainStart,queue1DemoTerrainEnd):'';
+const queue1DemoForestStart=entrySource.indexOf('function buildTestForest(');
+const queue1DemoForestEnd=entrySource.indexOf('const forestUp',queue1DemoForestStart);
+const queue1DemoForestSource=queue1DemoForestStart>=0&&queue1DemoForestEnd>queue1DemoForestStart
+  ?entrySource.slice(queue1DemoForestStart,queue1DemoForestEnd):'';
+assert.ok(queue1DemoTerrainSource.includes('color:QUEUE1_DEMO_MODE?0xdcebd2:0xffffff'),
+  'Queue 1 demo must apply a soft green tint to Original Terrain only');
+assert.ok(queue1DemoForestSource.includes("reason:'disabled-for-queue1-demo'")&&
+  queue1DemoForestSource.includes('return;')&&
+  entrySource.includes('treesLayerVisibilityInput.disabled=QUEUE1_DEMO_MODE'),
+  'Queue 1 demo must skip forest geometry generation and lock its tree toggle off');
+assert.ok(entrySource.includes("state.treesVisible=QUEUE1_DEMO_MODE?false:!!visible")&&
+  entrySource.includes('if(!QUEUE1_DEMO_MODE){'),
+  'Queue 1 demo must keep trees off without overwriting the main app tree preference');
+pass('Queue 1 demo: green-tinted Original Terrain and forest disabled without changing the main app');
+
 
 const mayaExporter = read('maya/grade_optimizer_exporter.py').toString('utf8');
 const mayaPlugin = read('maya/plug-ins/grade_optimizer.py').toString('utf8');
