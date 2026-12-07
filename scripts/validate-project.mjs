@@ -842,9 +842,9 @@ assert.ok(productionWebGpuSource.includes("if(!STRAIGHT_SLOPES_DEMO_MODE){")&&
   productionWebGpuSource.includes("reason:QUEUE1_DEMO_MODE?'disabled-for-queue1-demo':'disabled-for-straight-slopes-demo'")&&
   productionWebGpuSource.includes('if(!DEMO_TREES_DISABLED){'),
   'the all-straight-slopes demo must skip billboard labels and forest without changing main preferences');
-assert.ok(index.includes('#app.straight-slopes-demo #panel')&&
-  index.includes('#app.straight-slopes-demo #sceneBar')&&
-  index.includes('data-module-url="./app.webgpu.v6.js?v=77"'),
+assert.ok(html.includes('#app.straight-slopes-demo #panel')&&
+  html.includes('#app.straight-slopes-demo #sceneBar')&&
+  html.includes('data-module-url="./app.webgpu.v6.js?v=77"'),
   'the straight-slope demo must hide settings chrome and load the cache-busted app module');
 pass('Straight-slope demo: all regular pistes in one scene, no left settings, no forest or billboard labels');
 
