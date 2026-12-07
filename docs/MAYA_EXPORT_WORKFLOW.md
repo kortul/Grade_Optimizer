@@ -7,6 +7,10 @@ Only the selected Maya hierarchy and its child meshes are exported. The exporter
 - `clients/<slug>/models/<asset-id>.fbx`
 - `clients/<slug>/scene.json` (the asset is added to or updated in the `assets` array)
 
+## Экспорт здания ски-центра во все очереди
+
+В секции **03 · МОДЕЛИ СЦЕНЫ · FBX / GLB** выдели общий root здания в Maya Outliner и нажми **ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ**. Exporter использует тот же FBX pipeline, hierarchy, материалы, Maya world transforms и CAD Bridge handling, что и обычный экспорт модели. Здание регистрируется в `clients/<slug>/scene.json` как `category: "building"`, `phase: "always"`, `visible: true`, `collision: false`, `forestBlocker: true`. Так модель не привязана к `queue1` или `queue2` и остаётся общей для всех фаз очередей. Для последующих правок выбери опубликованную запись здания в списке моделей и используй **ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA**: ID, category и phase будут сохранены.
+
 The replacement list accepts published FBX and GLB files. GLB is converted to a same-stem FBX on replacement because Maya's exporter writes FBX; the manifest switches to the new FBX only after a successful export.
 
 Re-exporting a model with the same root name updates that model's FBX only. The base surface pair `assets/real-terrain.fbx` / `assets/real-terrain.json` is never touched by this exporter. Replacing the base terrain must be an explicit, separate action.
