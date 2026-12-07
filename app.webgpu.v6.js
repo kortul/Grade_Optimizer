@@ -519,6 +519,67 @@ renderer.onDeviceLost=info=>{
 renderer.setPixelRatio(resolveViewportPixelRatio(view.clientWidth,view.clientHeight));
 renderer.setSize(view.clientWidth, view.clientHeight);
 renderer.info.autoReset = false;
+
+// Optional, short-lived diagnostics for the actual WebGPU draw submissions.
+// The capture is off by default and wraps the same Info.update() used by r187.
+const rendererObjectDrawDiagnostics={
+  enabled:false,framesRemaining:0,framesCaptured:0,
+  frameContributors:new Map(),aggregateContributors:new Map(),
+  latestFrame:null
+};
+const originalRendererInfoUpdate=renderer.info.update.bind(renderer.info);
+renderer.info.update=function(object,count,instanceCount){
+  if(rendererObjectDrawDiagnostics.enabled&&object){
+    const key=String(object.uuid||object.id||object.name||'unnamed');
+    let item=rendererObjectDrawDiagnostics.frameContributors.get(key);
+    if(!item){
+      let sceneRoot=object;
+      while(sceneRoot.parent&&sceneRoot.parent!==scene)sceneRoot=sceneRoot.parent;
+      const materials=Array.isArray(object.material)
+        ?object.material
+        :(object.material?[object.material]:[]);
+      item={
+        key,
+        name:object.name||object.type||'unnamed',
+        type:object.type||'Object3D',
+        sceneRoot:sceneRoot.name||sceneRoot.type||'unnamed',
+        geometry:object.geometry?.name||object.geometry?.type||null,
+        geometryGroups:object.geometry?.groups?.length||0,
+        materialNames:materials.map(material=>material?.name||material?.type||'unnamed'),
+        isInstanced:!!object.isInstancedMesh,
+        drawCalls:0,triangles:0,instances:0,submittedCount:0
+      };
+      rendererObjectDrawDiagnostics.frameContributors.set(key,item);
+    }
+    const safeCount=Math.max(0,Number(count)||0);
+    const safeInstances=Math.max(0,Number(instanceCount)||0);
+    item.drawCalls++;
+    item.instances+=safeInstances;
+    item.submittedCount+=safeCount;
+    if(object.isMesh||object.isSprite)item.triangles+=safeCount/3*safeInstances;
+  }
+  return originalRendererInfoUpdate(object,count,instanceCount);
+};
+function getRendererObjectDrawDiagnostics(){
+  const capture=rendererObjectDrawDiagnostics;
+  const frame=capture.latestFrame;
+  const averageContributors=[...capture.aggregateContributors.values()]
+    .map(item=>({
+      ...item,
+      averageDrawCallsPerFrame:capture.framesCaptured?item.drawCalls/capture.framesCaptured:0,
+      averageTrianglesPerFrame:capture.framesCaptured?item.triangles/capture.framesCaptured:0,
+      averageInstancesPerFrame:capture.framesCaptured?item.instances/capture.framesCaptured:0
+    }))
+    .sort((a,b)=>b.averageTrianglesPerFrame-a.averageTrianglesPerFrame)
+    .slice(0,30);
+  return {
+    enabled:capture.enabled,
+    framesRemaining:capture.framesRemaining,
+    framesCaptured:capture.framesCaptured,
+    latestFrame:frame,
+    topContributors:averageContributors
+  };
+}
 function getRendererMaxAnisotropy(){
   try{
     const value=typeof renderer.getMaxAnisotropy==='function'
@@ -11850,6 +11911,17 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
     return openSkierRouteAssistPicker();
   },
   get(){return state.mode;},
+  captureRenderObjectDiagnostics(frames=45){
+    const count=Math.max(1,Math.min(180,Math.floor(Number(frames)||45)));
+    const capture=rendererObjectDrawDiagnostics;
+    capture.enabled=true;
+    capture.framesRemaining=count;
+    capture.framesCaptured=0;
+    capture.frameContributors.clear();
+    capture.aggregateContributors.clear();
+    capture.latestFrame=null;
+    return {enabled:true,framesRemaining:count,instruction:'Call diagnostics().renderObjectDiagnostics after the requested frames have been captured.'};
+  },
   setPostProcessingForDiagnostics(enabled){
     cameraOptics.enabled=!!enabled;
     return {enabled:cameraOptics.enabled,mode:state.mode,temporary:true};
@@ -11859,7 +11931,7 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
   },
   respawnTop(){return respawnSkierAtStageOneSummit();},
   respawnSpawn(slot){return respawnSkierAtSpawnSlot(String(slot));},
-  diagnostics(){return {mode:state.mode,sceneLayer:state.sceneLayer,terrain:!!state.terrain,baseTerrain:!!state.baseTerrain,optimizerTerrainResolution:state.optimizerTerrainResolutionDiagnostics||null,lastModeSwitchError,treeAreaCount:state.treeAreas.length,treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeSpriteCount:state.forestEdgeSpriteCount,forestEdgeDensity:state.forestEdgeDensity,treeAreaDrawing,skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),skierSpawnDrawing:skierSpawnPlacementStep,root:!!state.root,skierTerrainName:skierController.terrain?.name||null,skierSpawn:skierController.lastSpawnInfo,startError:skierController.lastStartError,start:skierController.lastStartDiagnostics,skierModePreparing,controlsEnabled:controls.enabled,sceneLoadingVisible:sceneLoadingEl.getClientRects().length>0,terrainPerformance:skierController.getTerrainPerformanceDiagnostics(),slopeLabels:{total:slopeAnalysisAngleLabelRecords.length,active:slopeAnalysisActiveAngleLabels.size,spatialCells:slopeAnalysisAngleLabelIndex.cells.size,maxDistanceMeters:state.slopeAnalysisAngleMaxDistanceMeters,culling:'camera-frustum'},skiTrails:skierSnowTrails.getStats(),pisteTitle:{indexedCurves:pisteCenterlineSpatialIndex.curveCount,indexedSegments:pisteCenterlineSpatialIndex.segmentCount,activeName:trackedPisteName,pendingName:pendingPisteName},skierInput:skierController.diagnostics(),renderPipeline:{maxFps:RENDER_FPS_LIMIT,targetFrameMs:RENDER_FRAME_INTERVAL_MS,maxRenderWidth:MAX_RENDER_WIDTH,maxRenderHeight:MAX_RENDER_HEIGHT,postProcessing:!!cameraOptics?.enabled&&!cameraOptics?.composerFailed,quality:cameraOptics?.quality??null,postProcessingPixelRatio:typeof cameraOptics?.qualityPixelRatio==='function'?cameraOptics.qualityPixelRatio():renderer.getPixelRatio(),bloom:!!cameraOptics?.bloomPass?.enabled,volumetricClouds:weatherSystem.cloudVolume.visible,shadows:renderer.shadowMap.enabled,sunCastsShadows:!!sun.castShadow,shadowMapSize:sun.shadow.mapSize.x,shadowHalfSpanMeters:activeShadowHalfSpan,pixelRatio:renderer.getPixelRatio(),drawingBufferSize:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),devicePixelRatio:window.devicePixelRatio||1,skierResolutionProfile:!!skierPerformanceRestore,slopeOverlayVisible:!!state.slopeAnalysisGroup?.visible,activeAngleLabels:slopeAnalysisActiveAngleLabels.size},sceneRenderBreakdown:collectRenderSceneBreakdown(),frameTimingSummary:summarizeFramePerformance(),importedAssets:collectImportedAssetDiagnostics(),multiplayer:multiplayerClient.diagnostics(),skiLiftLayer:{userEnabled:state.skiLiftsLayerVisible!==false,displayEnabled:skiLiftSystem.displayEnabled,effectiveVisible:skiLiftSystem.root.visible,routeCount:skiLiftSystem.routeRecords.length,visibleRoutes:skiLiftSystem.routeRecords.filter(record=>record.group.visible).length,hiddenRoutes:skiLiftSystem.routeRecords.filter(record=>!record.group.visible).length},skiLifts:skiLiftSystem.diagnostics(),runtimePerformance:{...runtimePerformance}};}
+  diagnostics(){return {mode:state.mode,sceneLayer:state.sceneLayer,terrain:!!state.terrain,baseTerrain:!!state.baseTerrain,optimizerTerrainResolution:state.optimizerTerrainResolutionDiagnostics||null,lastModeSwitchError,treeAreaCount:state.treeAreas.length,treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeSpriteCount:state.forestEdgeSpriteCount,forestEdgeDensity:state.forestEdgeDensity,treeAreaDrawing,skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),skierSpawnDrawing:skierSpawnPlacementStep,root:!!state.root,skierTerrainName:skierController.terrain?.name||null,skierSpawn:skierController.lastSpawnInfo,startError:skierController.lastStartError,start:skierController.lastStartDiagnostics,skierModePreparing,controlsEnabled:controls.enabled,sceneLoadingVisible:sceneLoadingEl.getClientRects().length>0,terrainPerformance:skierController.getTerrainPerformanceDiagnostics(),slopeLabels:{total:slopeAnalysisAngleLabelRecords.length,active:slopeAnalysisActiveAngleLabels.size,spatialCells:slopeAnalysisAngleLabelIndex.cells.size,maxDistanceMeters:state.slopeAnalysisAngleMaxDistanceMeters,culling:'camera-frustum'},skiTrails:skierSnowTrails.getStats(),pisteTitle:{indexedCurves:pisteCenterlineSpatialIndex.curveCount,indexedSegments:pisteCenterlineSpatialIndex.segmentCount,activeName:trackedPisteName,pendingName:pendingPisteName},skierInput:skierController.diagnostics(),renderPipeline:{maxFps:RENDER_FPS_LIMIT,targetFrameMs:RENDER_FRAME_INTERVAL_MS,maxRenderWidth:MAX_RENDER_WIDTH,maxRenderHeight:MAX_RENDER_HEIGHT,postProcessing:!!cameraOptics?.enabled&&!cameraOptics?.composerFailed,quality:cameraOptics?.quality??null,postProcessingPixelRatio:typeof cameraOptics?.qualityPixelRatio==='function'?cameraOptics.qualityPixelRatio():renderer.getPixelRatio(),bloom:!!cameraOptics?.bloomPass?.enabled,volumetricClouds:weatherSystem.cloudVolume.visible,shadows:renderer.shadowMap.enabled,sunCastsShadows:!!sun.castShadow,shadowMapSize:sun.shadow.mapSize.x,shadowHalfSpanMeters:activeShadowHalfSpan,pixelRatio:renderer.getPixelRatio(),drawingBufferSize:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),devicePixelRatio:window.devicePixelRatio||1,skierResolutionProfile:!!skierPerformanceRestore,slopeOverlayVisible:!!state.slopeAnalysisGroup?.visible,activeAngleLabels:slopeAnalysisActiveAngleLabels.size},sceneRenderBreakdown:collectRenderSceneBreakdown(),renderObjectDiagnostics:getRendererObjectDrawDiagnostics(),frameTimingSummary:summarizeFramePerformance(),importedAssets:collectImportedAssetDiagnostics(),multiplayer:multiplayerClient.diagnostics(),skiLiftLayer:{userEnabled:state.skiLiftsLayerVisible!==false,displayEnabled:skiLiftSystem.displayEnabled,effectiveVisible:skiLiftSystem.root.visible,routeCount:skiLiftSystem.routeRecords.length,visibleRoutes:skiLiftSystem.routeRecords.filter(record=>record.group.visible).length,hiddenRoutes:skiLiftSystem.routeRecords.filter(record=>!record.group.visible).length},skiLifts:skiLiftSystem.diagnostics(),runtimePerformance:{...runtimePerformance}};}
 });
 document.getElementById('sceneLayerOriginal').addEventListener('click',()=>setGlobalSceneLayer('original'));
 const queue1SwitcherButton=document.getElementById('sceneLayerQueue1');
@@ -12127,6 +12199,7 @@ const framePerformanceSamples=[];
   }
   const dt = Math.min(Math.max(rafIntervalMs/1000,0),0.04);
   renderer.info.reset();
+  if(rendererObjectDrawDiagnostics.enabled)rendererObjectDrawDiagnostics.frameContributors.clear();
   if(state.autoTime){
     state.dayTime += dt*0.16;
     if(state.dayTime >= 24) state.dayTime = 0;
@@ -12210,6 +12283,42 @@ const framePerformanceSamples=[];
   runtimePerformance.points=renderer.info.render.points;
   runtimePerformance.geometries=renderer.info.memory.geometries;
   runtimePerformance.textures=renderer.info.memory.textures;
+  if(rendererObjectDrawDiagnostics.enabled){
+    const capture=rendererObjectDrawDiagnostics;
+    const entries=[...capture.frameContributors.values()];
+    const capturedDrawCalls=entries.reduce((sum,item)=>sum+item.drawCalls,0);
+    const capturedTriangles=entries.reduce((sum,item)=>sum+item.triangles,0);
+    capture.latestFrame={
+      drawCalls:rendererFrameStats.drawCalls,
+      triangles:renderer.info.render.triangles,
+      capturedDrawCalls,
+      capturedTriangles,
+      unattributedDrawCalls:rendererFrameStats.drawCalls-capturedDrawCalls,
+      unattributedTriangles:renderer.info.render.triangles-capturedTriangles,
+      contributors:entries
+        .sort((a,b)=>b.triangles-a.triangles||b.drawCalls-a.drawCalls)
+        .slice(0,40)
+    };
+    for(const entry of entries){
+      let total=capture.aggregateContributors.get(entry.key);
+      if(!total){
+        total={
+          key:entry.key,name:entry.name,type:entry.type,sceneRoot:entry.sceneRoot,
+          geometry:entry.geometry,geometryGroups:entry.geometryGroups,
+          materialNames:entry.materialNames,isInstanced:entry.isInstanced,
+          drawCalls:0,triangles:0,instances:0,submittedCount:0
+        };
+        capture.aggregateContributors.set(entry.key,total);
+      }
+      total.drawCalls+=entry.drawCalls;
+      total.triangles+=entry.triangles;
+      total.instances+=entry.instances;
+      total.submittedCount+=entry.submittedCount;
+    }
+    capture.framesCaptured++;
+    capture.framesRemaining=Math.max(0,capture.framesRemaining-1);
+    if(capture.framesRemaining===0)capture.enabled=false;
+  }
   runtimePerformance.frameCount++;
   framePerformanceSamples.push({
     frameMs:runtimePerformance.frameMs,
