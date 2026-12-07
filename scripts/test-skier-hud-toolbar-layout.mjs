@@ -74,7 +74,7 @@ test('toolbar places Layers immediately after Skier and puts refresh, weather, s
   const drawer=html.indexOf('id="toolbarMoreToggle"',toolbarStart);
   const menu=html.indexOf('id="toolbarMoreIcons"',toolbarStart);
   assert.ok(toolbarStart>=0&&skier>toolbarStart&&drone>skier&&layers>drone);
-  assert.match(html.slice(skier,menu),/id="skierMode"[\s\S]*?<\/div>\s*<button id="slopeLayersToggle"/);
+  assert.match(html.slice(skier,menu),/id="skierMode"[\s\S]*?id="droneModeButton"[\s\S]*?id="slopeLayersToggle"/);
   assert.ok(drawer>drone&&menu>drawer);
   const more=html.slice(menu,html.indexOf('</div>',html.indexOf('id="multiplayerStatusText"',menu)));
   for(const id of ['hardRefreshAppButton','weatherToggle','editorToggle','multiplayerStatus'])assert.ok(more.includes('id="'+id+'"'));
