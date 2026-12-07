@@ -281,7 +281,7 @@ function terrainRayHit(terrainRoot, x, z) {
 test('published WebGPU app cache-busts the ski-lift runtime module', () => {
   const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v4\.js\?v=4'/,
+  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v4\.js\?v=5'/,
     'active WebGPU app must load the versioned WebGPU ski-lift runtime');
   assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v6\.js\?v=\d+/.test(html),
     'index must cache-bust and activate the production WebGPU app through its module bootstrap');
