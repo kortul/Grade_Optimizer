@@ -2289,6 +2289,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <span class="skier-camera-shortcut" title="Z — вид сверху"><kbd>Z</kbd><span>ВИД СВЕРХУ</span></span>
       <span class="mode-hud-status" id="groundState">Обычная езда</span>
       <button id="toggleSkierTutorial" class="mode-hud-toggle" type="button" aria-expanded="false" aria-controls="skierTutorialContent" title="Показать подсказки · H"><span class="tutorial-toggle-label">Показать</span><kbd>H</kbd></button>
+      <kbd class="key-mouse" id="skierMouseSteerIndicator" data-direction="center" aria-label="Поворот мышью" title="Мышь по центру — лыжник едет прямо">⌖</kbd>
     </div>
   </div>
 
@@ -2325,7 +2326,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <div class="control-tile"><div class="control-keys"><kbd>SHIFT</kbd></div><div><strong>Толчок палками</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>SPACE</kbd></div><div><strong>Прыжок</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>1 / 2 / 3 / 4</kbd></div><div><strong>Переместиться к другой стартовой вершине</strong></div></div>
-      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse" id="skierMouseSteerIndicator" data-direction="center" aria-label="Поворот мышью" title="Мышь по центру — лыжник едет прямо">⌖</kbd></div><div><strong>Осмотреться</strong></div></div>
+      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Осмотреться</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>F / C</kbd></div><div><strong>Переключить вид камеры</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>E</kbd></div><div><strong>Сесть на кресло / высадиться у станции (10 м)</strong></div></div>
     </div>
@@ -3581,7 +3582,7 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 }
 .mode-hud-header-actions .mode-hud-status,
 .mode-hud-header-actions .mode-hud-toggle{
-  grid-column:span 3;
+  grid-column:span 2;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -3596,6 +3597,10 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
   text-align:center;
 }
 .mode-hud-header-actions .mode-hud-toggle{gap:5px;padding:4px 6px}
+.mode-hud-header-actions #skierMouseSteerIndicator{
+  grid-column:span 2;justify-self:center;align-self:center;
+  width:30px;min-width:30px;height:26px;
+}
 .mode-hud-stats,.ski-load-readout,.mode-hud-collapsible,.mode-hud-foot{min-width:0!important;width:100%;max-width:100%}
 .mode-hud-collapsible{
   grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr)!important;
@@ -3675,6 +3680,7 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 #sceneBar #slopeLayersToggle.slope-layers-icon-button svg{display:block;width:20px;height:20px}
 #sceneBar #droneModeButton{flex:0 0 auto}
 @media(max-width:700px){#sceneBar .toolbar-more-icons.is-expanded{flex-wrap:wrap}}
+#app.mobile-mode #sceneBar #slopeLayersToggle,
 #app.mobile-mode #sceneBar #toolbarMoreToggle,
 #app.mobile-mode #sceneBar #toolbarMoreIcons{display:none!important}
 </style>
