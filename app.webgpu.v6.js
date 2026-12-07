@@ -12020,6 +12020,50 @@ function collectRenderSceneBreakdown(){
   return {...totals,topContributors:rows.slice(0,18),topTriangleContributors:rows.slice().sort((a,b)=>b.triangles-a.triangles).slice(0,18)};
 }
 
+const renderLayerDiagnosticSnapshot=new Map();
+function getRenderLayerDiagnosticTargets(layer){
+  switch(String(layer||'')){
+    case 'originalTerrain':
+      return state.baseTerrain?[state.baseTerrain]:[];
+    case 'stageOne':
+      return state.importedAssets
+        .filter(isPreferredStageOneSkierSlopeAsset)
+        .map(asset=>asset.root);
+    case 'slopeAnalysis':
+      return state.slopeAnalysisGroup?[state.slopeAnalysisGroup]:[];
+    case 'forest':
+      return state.forestGroup?[state.forestGroup]:[];
+    case 'safetyFences':
+      return state.safetyFenceGroup?[state.safetyFenceGroup]:[];
+    default:
+      throw new RangeError('Unknown diagnostic render layer: '+String(layer));
+  }
+}
+function setRenderLayerVisibilityForDiagnostics(layer,visible){
+  if(layer==='restore'){
+    let restored=0;
+    for(const [object,wasVisible] of renderLayerDiagnosticSnapshot){
+      object.visible=wasVisible;
+      restored++;
+    }
+    renderLayerDiagnosticSnapshot.clear();
+    return {restored,temporary:true};
+  }
+  const targets=getRenderLayerDiagnosticTargets(layer);
+  const changed=[];
+  for(const object of targets){
+    if(!renderLayerDiagnosticSnapshot.has(object)){
+      renderLayerDiagnosticSnapshot.set(object,object.visible);
+    }
+    object.visible=!!visible;
+    changed.push({
+      name:object.name||object.type||'unnamed',
+      visible:object.visible
+    });
+  }
+  return {layer:String(layer),requestedVisible:!!visible,targetCount:changed.length,targets:changed,temporary:true};
+}
+
 let lastModeSwitchError=null;
 window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
   async set(mode){
@@ -12077,6 +12121,9 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
       drawingBuffer:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),
       temporary:true
     };
+  },
+  setRenderLayerVisibilityForDiagnostics(layer,visible){
+    return setRenderLayerVisibilityForDiagnostics(layer,visible);
   },
   async toggle(){
     return await this.set(state.mode==='skier'?'drone':'skier');
