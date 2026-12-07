@@ -10072,10 +10072,6 @@ const skierLockHintEl = document.getElementById('skierLockHint');
 const skierRouteAssistPanelEl=document.getElementById('skierRouteAssistPanel');
 const skierRouteAssistRouteButtonsEl=document.getElementById('skierRouteAssistRouteButtons');
 const skierRouteAssistStatusEl=document.getElementById('skierRouteAssistStatus');
-const skierRouteAssistToggleButton=document.getElementById('skierRouteAssistToggle');
-const skierRouteAssistDisableButton=document.getElementById('skierRouteAssistDisable');
-const skierEasyLiftActionButton=document.getElementById('skierEasyLiftAction');
-const skierRouteAssistHintEl=document.getElementById('skierRouteAssistHint');
 let skierRouteAssistSelectedPiste='';
 const SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS=28;
 const SKIER_AUTO_ROUTE_PICKER_REARM_METERS=32;
@@ -10188,22 +10184,7 @@ const skierController = new SkierController({
     }
     updateSkierRouteAssistHud();
     maybeOpenSkierRoutePickerAtLowAltitude();
-    const mouseSteerIndicator=document.getElementById('skierMouseSteerIndicator');
-    if(mouseSteerIndicator){
-      let mouseSteer=0;
-      if(state.mode==='skier'&&cameraView==='isometric'&&
-         skierController.isMouseRoutePresentationActive?.()&&!skierController.mouseSteeringPaused){
-        mouseSteer=Number(skierController.mouseSteerTarget)||0;
-      }
-      const mouseDirection=Math.abs(mouseSteer)<0.12?'center':mouseSteer<0?'left':'right';
-      mouseSteerIndicator.dataset.direction=mouseDirection;
-      mouseSteerIndicator.textContent=mouseDirection==='left'?'←':mouseDirection==='right'?'→':'⌖';
-      mouseSteerIndicator.title=mouseDirection==='left'
-        ?'Мышь смещена влево — лыжник поворачивает влево'
-        :mouseDirection==='right'
-          ?'Мышь смещена вправо — лыжник поворачивает вправо'
-          :'Мышь по центру — лыжник едет прямо';
-    }
+    updateSkierSteeringCursor();
     speedValueEl.textContent = String(Math.round(speed*3.6));
     const mobileSpeed=document.getElementById('mobileSpeedValue');if(mobileSpeed)mobileSpeed.textContent=String(Math.round(speed*3.6));
     slopeValueEl.textContent = Number(slope).toFixed(1);
@@ -11068,7 +11049,8 @@ function resolveSkierTerrainForDroneSpawn(position){
   }
   return preferred;
 }
-async function setSceneMode(mode,{skierSpawnHint=null}={}){
+async function setSceneMode(mode,{
+  if(mode!=='skier'&&renderer?.domElement)renderer.domElement.style.cursor='default';skierSpawnHint=null}={}){
   if(QUEUE1_DEMO_MODE&&mode!=='overview')return;
   if(state.sceneLayer==='original'&&mode!=='overview'){
     const message='Режимы лыжника и дрона доступны только в Очереди 1.';
@@ -11304,37 +11286,45 @@ function getSkierRouteAssistOptions(group){
   return options.sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
 }
 
+const SKIER_STEER_CURSOR_LEFT_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="M25 5 7 16l18 11v-8h5v-6h-5z" fill="#ffffff" stroke="#142331" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+const SKIER_STEER_CURSOR_RIGHT_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path d="M7 5 25 16 7 27v-8H2v-6h5z" fill="#ffffff" stroke="#142331" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+const SKIER_STEER_CURSORS=Object.freeze({
+  left:'url("data:image/svg+xml,'+encodeURIComponent(SKIER_STEER_CURSOR_LEFT_SVG)+'") 7 16, w-resize',
+  right:'url("data:image/svg+xml,'+encodeURIComponent(SKIER_STEER_CURSOR_RIGHT_SVG)+'") 25 16, e-resize',
+  center:'crosshair'
+});
+function updateSkierSteeringCursor(){
+  const canvas=renderer?.domElement;
+  if(!canvas)return;
+  const active=state.mode==='skier'&&skierController?.cameraPresentation==='isometric'&&
+    skierController.isMouseRoutePresentationActive?.()&&!skierController.mouseSteeringPaused&&
+    document.pointerLockElement!==canvas;
+  let nextCursor='default';
+  if(active){
+    const steer=Number(skierController.mouseSteerTarget)||0;
+    const direction=Math.abs(steer)<0.12?'center':steer<0?'left':'right';
+    nextCursor=SKIER_STEER_CURSORS[direction]||SKIER_STEER_CURSORS.center;
+  }
+  if(canvas.style.cursor!==nextCursor)canvas.style.cursor=nextCursor;
+}
+
 function updateSkierRouteAssistHud(){
   const enabled=!!(skierController?.mouseSteeringEnabled&&skierController?.routeAssist);
   const cameraPresentation=skierController?.cameraPresentation||'first';
   const label=enabled?(skierController.routeAssist.label||skierRouteAssistSelectedPiste||'Трасса'):'';
   const stateKey=[enabled,cameraPresentation,label].join('|');
+  appRoot.classList.toggle('mouse-route-drive',enabled&&cameraPresentation==='isometric');
+  updateSkierSteeringCursor();
   if(stateKey===skierRouteAssistHudStateKey)return;
   skierRouteAssistHudStateKey=stateKey;
-  appRoot.classList.toggle('mouse-route-drive',enabled&&cameraPresentation==='isometric');
-  if(skierRouteAssistToggleButton){
-    skierRouteAssistToggleButton.textContent=enabled?'Выбрать другую трассу':'Выбрать склон';
-    skierRouteAssistToggleButton.classList.toggle('primary',!enabled);
-  }
-  if(skierRouteAssistDisableButton)skierRouteAssistDisableButton.hidden=!enabled;
-  if(skierEasyLiftActionButton)skierEasyLiftActionButton.hidden=!enabled;
-  if(skierRouteAssistHintEl)skierRouteAssistHintEl.hidden=!enabled;
-  if(enabled&&skierRouteAssistHintEl){
-    const isometric=cameraPresentation==='isometric';
-    const controlHint=isometric
-      ?'курсор влево/вправо — поворот (2×) · ЛКМ + движение — вращение камеры'
-      :'мышь — обзор · A/D — поворот';
-    skierRouteAssistHintEl.textContent=label+' · '+controlHint+
-      ' · F — первое лицо · E — подъёмник · не дальше 20 м от ближайшей трассы';
-  }
   if(enabled&&skierLockHintEl){
     const isometric=cameraPresentation==='isometric';
     const pointerLocked=globalThis.document?.pointerLockElement===renderer.domElement;
     skierLockHintEl.textContent=isometric
-      ?label+' · курсор свободен · поворот 2× · ЛКМ + движение — вращение камеры · F — первое лицо'
+      ?label+' · курсор — поворот · ЛКМ + движение — камера · F — первое лицо'
       :(pointerLocked
-        ?label+' · мышь захвачена для обзора · A/D — поворот · F — первое лицо · не дальше 20 м от ближайшей трассы'
-        :label+' · кликни по сцене для обзора мышью · A/D — поворот · F — первое лицо · не дальше 20 м от ближайшей трассы');
+        ?label+' · мышь захвачена для обзора · A/D — поворот · F — первое лицо'
+        :label+' · кликни по сцене для обзора мышью · A/D — поворот · F — первое лицо');
   }
 }
 
@@ -11440,9 +11430,7 @@ function openSkierRouteAssistPicker(){
     skierRouteAssistRouteButtonsEl?.appendChild(section);
   }
   if(skierRouteAssistStatusEl){
-    skierRouteAssistStatusEl.textContent=activeSkier
-      ?'Выбери склон для перехода. Лыжник появится примерно в 7,5 м от начала центральной линии.'
-      :'Сначала выбери склон. Лыжник появится на выбранной трассе примерно в 7,5 м от её начала.';
+    skierRouteAssistStatusEl.textContent='';
     if(!availableCount)skierRouteAssistStatusEl.textContent='Не удалось найти трассы A, B, C, G, H или U в slope-curves.json. Проверь линии склонов и стартовые точки.';
   }
   return true;
@@ -11557,21 +11545,6 @@ async function startSkierMouseRoute(slot,option){
   });
   return true;
 }
-
-function disableSkierMouseRouteMode(){
-  if(!skierController?.mouseSteeringEnabled)return;
-  skierController.clearRouteAssist();
-  skierRouteAssistSelectedPiste='';
-  appRoot.classList.remove('mouse-route-drive');
-  updateSkierRouteAssistHud();
-  skierLockHintEl.textContent='Обычное управление · A/D — поворот · W — скоростная стойка · S — тормоз · C/F — камера';
-  dbg('ЛЫЖНИК: возвращено стандартное клавиатурное управление.');
-}
-
-skierRouteAssistToggleButton?.addEventListener('click',openSkierRouteAssistPicker);
-skierRouteAssistDisableButton?.addEventListener('click',disableSkierMouseRouteMode);
-skierEasyLiftActionButton?.addEventListener('click',handleSkierLiftInteraction);
-document.getElementById('closeSkierRouteAssist')?.addEventListener('click',closeSkierRouteAssistPicker);
 
 
 function respawnSkierAtSpawnSlot(slot){
@@ -11783,7 +11756,7 @@ function setTutorialVisible(mode,visible){
   panel.button.setAttribute('aria-expanded',String(visible));
   const label=panel.button.querySelector('.tutorial-toggle-label');
   if(label)label.textContent=visible?'Скрыть':'Показать';
-  panel.button.title=(visible?'Скрыть':'Показать')+' туториал · H';
+  panel.button.title=(visible?'Скрыть':'Показать')+' туториал · H'+(mode==='drone'?' · V — лыжник (изометрия по умолчанию)':'');
   scheduleModeHudFit();
 }
 for(const mode of ['skier','drone']){
