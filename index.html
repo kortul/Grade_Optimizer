@@ -2580,8 +2580,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=76">
-  const appUrl=new URL('./app.webgpu.v6.js?v=72',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=77">
+  const appUrl=new URL('./app.webgpu.v6.js?v=77',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2598,7 +2598,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=72',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=77',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3738,6 +3738,20 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 }
 #droneHud .drone-skier-header-action:hover{filter:brightness(1.12)}
 #droneHud .mode-actions{grid-template-columns:minmax(0,1fr)!important}
+
+/* Straight-slope presentation demo: keep the full canvas and remove all editing/settings chrome. */
+#app.straight-slopes-demo #panel,
+#app.straight-slopes-demo #sceneEditorPanel,
+#app.straight-slopes-demo #sceneHierarchyPanel,
+#app.straight-slopes-demo #weatherPanel,
+#app.straight-slopes-demo #slopeLayersPanel,
+#app.straight-slopes-demo #materialLibraryWindow,
+#app.straight-slopes-demo #legend,
+#app.straight-slopes-demo #sceneBar,
+#app.straight-slopes-demo #sceneLayerSwitcher,
+#app.straight-slopes-demo #fpsHud{display:none!important}
+#app.straight-slopes-demo #view{width:100%;min-width:0;flex:1 1 100%}
+
 </style>
 <script id="toolbar-more-menu-controller">
 (()=>{
