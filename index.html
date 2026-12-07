@@ -1518,9 +1518,9 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 
 </div>
 
-<div id="slopeLayersPanel" role="region" aria-label="Слои анализа склонов" hidden>
+<div id="slopeLayersPanel" role="region" aria-label="Слои сцены и склонов" hidden>
   <div class="slope-layers-head">
-    <div><strong>СЛОИ СКЛОНОВ</strong></div>
+    <div><strong>СЛОИ СЦЕНЫ И СКЛОНОВ</strong></div>
     <button id="slopeLayersClose" type="button" aria-label="Закрыть слои">×</button>
   </div>
   <div class="slope-layer-block">
@@ -1559,6 +1559,13 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <label for="slopeLayerOpacity_names">Прозрачность <strong id="slopeLayerOpacityValue_names">65%</strong></label>
       <input id="slopeLayerOpacity_names" type="range" min="0" max="100" step="1" value="65"/>
     </div>
+  </div>
+  <div class="slope-layer-block">
+    <label class="slope-layer-row" for="layerParkingCurvesVisible">
+      <span class="slope-layer-symbol">P</span>
+      <span><strong>Парковки</strong><small>Контуры площадок, экспортированные из CAD</small></span>
+      <input id="layerParkingCurvesVisible" type="checkbox" checked disabled/>
+    </label>
   </div>
   <div class="slope-layer-block">
     <label class="slope-layer-row" for="layerTreesVisible">
@@ -2573,8 +2580,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=71">
-  const appUrl=new URL('./app.webgpu.v6.js?v=71',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=73">
+  const appUrl=new URL('./app.webgpu.v6.js?v=72',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2591,7 +2598,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=71',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=72',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
