@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from '../slope-line-lod.v1.js';
 
 const html=readFileSync(new URL('../webgpu-test.html',import.meta.url),'utf8');
 const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
@@ -53,7 +54,12 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
   assert.ok(app.includes('new THREE.Line2NodeMaterial'));
   assert.ok(app.includes('linewidth:SLOPE_ANALYSIS_LINE_WIDTH_PX'));
-  assert.ok(app.includes('geometry.setColors(curveColors)'));
+  assert.ok(app.includes("from './slope-line-lod.v1.js?v=1'"));
+  assert.ok(app.includes('const linePositions=resampleSlopeAnalysisLinePositions('));
+  assert.ok(app.includes('geometry.setPositions(linePositions)'));
+  assert.ok(app.includes('geometry.setColors(lineColors)'));
+  assert.ok(app.includes('slopeAnalysisRenderedPointCount'));
+  assert.ok(!app.includes('geometry.setColors(curveColors)'));
   assert.ok(app.includes('new Line2(geometry,material)'));
   assert.ok(!app.includes("from 'three/addons/lines/LineMaterial.js'"));
   assert.ok(!app.includes('new THREE.LineBasicMaterial({\n        vertexColors:true'));
@@ -472,4 +478,37 @@ test('mouse route assist uses the nearest piste across the complete resort and a
   assert.ok(skierRouteAssistNetwork.includes('export function constrainToNearestPiste'));
   assert.ok(app.includes('не дальше 20 м от ближайшей трассы'));
   assert.ok(!app.includes('коридор ±20 м от центра трассы'));
+});
+
+
+test('dense slope-analysis polylines are resampled in world space with endpoints preserved',()=>{
+  assert.equal(SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS,0.5);
+  const dense=[];
+  for(let index=0;index<=500;index++){
+    const x=index*0.02;
+    dense.push(x,Math.sin(x*0.4)*0.4,Math.cos(x*0.3)*0.2);
+  }
+
+  const sampled=resampleSlopeAnalysisLinePositions(dense);
+  assert.ok(sampled.length/3<dense.length/3/15,'dense centerline should lose at least 15x points');
+  assert.deepEqual(sampled.slice(0,3),dense.slice(0,3));
+  assert.deepEqual(sampled.slice(-3),dense.slice(-3));
+
+  let maxSegmentLength=0;
+  for(let index=3;index<sampled.length;index+=3){
+    maxSegmentLength=Math.max(maxSegmentLength,Math.hypot(
+      sampled[index]-sampled[index-3],
+      sampled[index+1]-sampled[index-2],
+      sampled[index+2]-sampled[index-1]
+    ));
+  }
+  assert.ok(maxSegmentLength<=SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS+1e-5);
+});
+
+test('slope-analysis line resampler tolerates duplicate and short input points',()=>{
+  assert.deepEqual(resampleSlopeAnalysisLinePositions([0,1,2]),[0,1,2]);
+  assert.deepEqual(
+    resampleSlopeAnalysisLinePositions([0,0,0,0,0,0,1,0,0,2,0,0],1),
+    [0,0,0,1,0,0,2,0,0]
+  );
 });
