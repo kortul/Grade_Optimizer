@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.11.3"
+VERSION = "0.11.4"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -2414,6 +2414,124 @@ def export_slope_centerlines(*_):
 
 
 
+def _sample_parking_curve_points(curve):
+    """Sample a CAD parking NURBS curve in project-world metres."""
+    shape = _slope_curve_shape(curve)
+    selection = om2.MSelectionList()
+    selection.add(shape)
+    curve_fn = om2.MFnNurbsCurve(selection.getDagPath(0))
+    minimum, maximum = curve_fn.knotDomain
+    sample_count = max(128, min(8192, int(curve_fn.numSpans) * 64))
+    sampled = []
+    for index in range(sample_count + 1):
+        fraction = float(index) / float(sample_count)
+        parameter = minimum + (maximum - minimum) * fraction
+        point = curve_fn.getPointAtParam(parameter, om2.MSpace.kWorld)
+        sampled.append((float(point.x), float(point.y), float(point.z)))
+    points = _slope_points_cm_to_meters(sampled)
+    if len(points) < 2 or any(
+        not all(math.isfinite(float(value)) for value in point)
+        for point in points
+    ):
+        raise RuntimeError("NURBS-кривая парковки содержит некорректные точки: " + str(curve))
+    closed = int(curve_fn.form) != int(om2.MFnNurbsCurve.kOpen)
+    return points, closed
+
+
+def export_parking_curves(*_):
+    """Replace the complete exported CAD parking-contour set with the Maya selection."""
+    try:
+        repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        git_info = _inspect_git_worktree(repo)
+        curves = _selected_nurbs_curve_transforms()
+        if not curves:
+            raise RuntimeError(
+                "Выдели все CAD NURBS-кривые парковок или их общую родительскую группу. "
+                "Mesh-объекты для этого экспорта не подходят."
+            )
+
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        ordered_curves = []
+        total_points = 0
+        closed_count = 0
+        used_ids = set()
+        for curve in sorted(curves, key=lambda value: str(value).lower()):
+            points, closed = _sample_parking_curve_points(curve)
+            uuids = cmds.ls(curve, uuid=True) or []
+            source_uuid = str(uuids[0]) if uuids else ""
+            short_name = str(curve).rsplit("|", 1)[-1]
+            identity = source_uuid.replace("-", "")[:10].lower()
+            digest_payload = json.dumps(points, ensure_ascii=False, separators=(",", ":"))
+            source_digest = hashlib.sha256(digest_payload.encode("utf-8")).hexdigest()
+            if not identity:
+                identity = source_digest[:10]
+            base_id = _safe_asset_id(short_name) + "_" + identity
+            curve_id = base_id
+            suffix = 2
+            while curve_id in used_ids:
+                curve_id = base_id + "_" + str(suffix)
+                suffix += 1
+            used_ids.add(curve_id)
+
+            bridge_context = _slope_bridge_context(curve)
+            record = {
+                "id": curve_id,
+                "name": short_name,
+                "sourcePath": str(curve),
+                "sourceUuid": source_uuid or identity,
+                "sourceDigest": source_digest,
+                "closed": bool(closed),
+                "points": points
+            }
+            if bridge_context:
+                record["workingGroup"] = bridge_context["group"]
+            ordered_curves.append(record)
+            total_points += len(points)
+            if closed:
+                closed_count += 1
+
+        manifest["parkingCurves"] = {
+            "schemaVersion": "1.0",
+            "source": "maya-nurbs-parking-curves",
+            "sourceScene": cmds.file(query=True, sceneName=True, shortName=True) or "",
+            "generatedAtUtc": datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
+            "coordinateSystem": "project-world",
+            "worldFrame": "maya-working-world",
+            "coordinateFrameVersion": 2,
+            "units": "meters",
+            "curves": ordered_curves
+        }
+        manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+        changed_paths = _write_scene_manifest_atomic(
+            scene_path, manifest, ".parking-curves.tmp"
+        )
+        git_result = _git_changes_for_paths(repo, changed_paths)
+        git_report = _format_git_export_report(git_info, git_result)
+        message = (
+            "CAD-контуры парковок экспортированы в clients/%s/data/parking-curves.json.\n\n"
+            "Кривых: %d · замкнутых контуров: %d · точек: %s\n"
+            "Координаты взяты из Maya MSpace.kWorld и переведены в метры; "
+            "CAD Bridge inverse не применяется — контуры используют ту же working-world систему, что и рельеф.\n"
+            "Текущий выбор полностью заменяет весь предыдущий набор парковок текущим выделением.\n\n%s"
+        ) % (
+            client_slug, len(ordered_curves), closed_count,
+            format(total_points, ",").replace(",", " "), git_report
+        )
+        cmds.confirmDialog(
+            title="Grade Optimizer · Экспорт парковок",
+            message=message,
+            button=["OK"]
+        )
+        print("[Grade Optimizer] " + message.replace("\n", " | "))
+    except Exception as exc:
+        cmds.warning("[Grade Optimizer] Parking curve export failed: " + str(exc))
+        cmds.confirmDialog(
+            title="Grade Optimizer · Ошибка экспорта парковок",
+            message=str(exc),
+            button=["OK"]
+        )
+
+
 # ============================================================================
 # SLOPE OPTIMIZATION BOUNDARIES — separate from the shared centerline set
 # ============================================================================
@@ -4081,10 +4199,11 @@ def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None):
 # SKI LIFTS — export reusable templates + exact route data from Builder JSON
 # ============================================================================
 
-LIFT_DATA_SIDECAR_PATHS = {
+CLIENT_DATA_SIDECAR_PATHS = {
     "slopeCurves": "data/slope-curves.json",
     "slopeAnalysis": "data/slope-analysis.json",
-    "skiLifts": "data/ski-lifts.json"
+    "skiLifts": "data/ski-lifts.json",
+    "parkingCurves": "data/parking-curves.json"
 }
 
 
@@ -4094,7 +4213,7 @@ def _stage_client_scene_data_sidecars(manifest, client_dir):
     if not isinstance(data_files, dict):
         raise RuntimeError("Поле dataFiles в scene.json должно быть JSON-объектом.")
     for key, relative in data_files.items():
-        if key not in LIFT_DATA_SIDECAR_PATHS:
+        if key not in CLIENT_DATA_SIDECAR_PATHS:
             raise RuntimeError("Неизвестный тип данных в dataFiles: " + str(key))
         normalized = str(relative or "").replace("\\", "/")
         if not re.match(r"^data/[A-Za-z0-9_.-]+\.json$", normalized, re.IGNORECASE):
@@ -4107,7 +4226,7 @@ def _stage_client_scene_data_sidecars(manifest, client_dir):
         os.makedirs(data_dir)
 
     try:
-        for key, relative_path in LIFT_DATA_SIDECAR_PATHS.items():
+        for key, relative_path in CLIENT_DATA_SIDECAR_PATHS.items():
             payload = manifest.get(key)
             if payload is None:
                 continue
@@ -5136,6 +5255,45 @@ def show():
         ),
         align="left",
         height=58,
+        wordWrap=True
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+    # CAD parking contours — shared Overview overlay.
+    cmds.frameLayout(
+        WINDOW + "_parking_curves_frame",
+        label="CAD PARKING · ПАРКОВКИ",
+        collapsable=True,
+        collapse=False,
+        marginWidth=10,
+        marginHeight=9,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
+    cmds.text(
+        label=(
+            "Выдели все NURBS-кривые из CAD, которые обозначают границы парковок, "
+            "или одну общую группу. Поддерживаются открытые и замкнутые кривые."
+        ),
+        align="left",
+        height=42,
+        wordWrap=True
+    )
+    cmds.button(
+        WINDOW + "_parking_curves_export",
+        label="ЭКСПОРТИРОВАТЬ КОНТУРЫ ПАРКОВОК",
+        height=42,
+        backgroundColor=(0.22, 0.43, 0.64),
+        command=export_parking_curves
+    )
+    cmds.text(
+        label=(
+            "Экспорт заменяет весь предыдущий набор parkingCurves. В Overview контуры "
+            "показываются отдельным переключаемым слоем «Парковки»; в режиме лыжника, дрона и оптимизации скрываются."
+        ),
+        align="left",
+        height=44,
         wordWrap=True
     )
     cmds.setParent("..")
