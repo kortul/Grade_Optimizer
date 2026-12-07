@@ -117,6 +117,14 @@ test('skier GPU diagnostics expose triangle-heavy scene groups and a temporary p
   assert.ok(app.includes('return {enabled:cameraOptics.enabled,mode:state.mode,temporary:true}'));
 });
 
+test('ski-trail geometry updates are timed separately from the skier controller and frame residual',()=>{
+  assert.ok(app.includes('const skiTrailsUpdateStarted=performance.now()'));
+  assert.ok(app.includes('runtimePerformance.skiTrailsUpdateMs=performance.now()-skiTrailsUpdateStarted'));
+  assert.ok(app.includes("'skiTrailsUpdateMs'"));
+  assert.ok(app.includes('runtimePerformance.skiTrailsUpdateMs'));
+  assert.ok(app.includes('runtimePerformance.skierUpdateMs-runtimePerformance.skiTrailsUpdateMs'));
+});
+
 test('WebGPU camera optics keeps the legacy performance-pass contract',()=>{
   assert.ok(optics.includes("from 'three/tsl'"));
   assert.ok(optics.includes('motionBlur('));
