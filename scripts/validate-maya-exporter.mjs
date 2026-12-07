@@ -20,7 +20,16 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.11.1"'), 'Maya exporter must be 0.11.1');
+assert.ok(maya.includes('VERSION = "0.11.2"'), 'Maya exporter must be 0.11.2');
+assert.ok(maya.includes('def export_ski_center_building(*_):') &&
+          maya.includes('_export_scene(asset_category="building", asset_phase="always")') &&
+          maya.includes('asset_category_override=asset_category, asset_phase_override=asset_phase'),
+          'Maya exporter must provide a dedicated all-queues ski-center building export');
+assert.ok(maya.includes('"forestBlocker": category in ("slope", "building", "infrastructure", "lift")'),
+          'new building assets must block forest placement by default');
+assert.ok(maya.includes('ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ') &&
+          maya.includes('phase=always'),
+          'Maya exporter UI must expose the dedicated all-queues building action');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
