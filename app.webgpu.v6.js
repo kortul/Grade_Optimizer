@@ -10104,13 +10104,14 @@ const runtimePerformance={
   fps:0,fpsLastCompletedWindow:0,rafIntervalMs:0,rafSampleCount:0,fpsHudLastUpdate:0,
   frameMs:0,skierUpdateMs:0,weatherUpdateMs:0,forestUpdateMs:0,opticsMs:0,labelsMs:0,renderMs:0,
   drawCalls:0,renderCallsThisFrame:0,renderCallsTotal:0,triangles:0,points:0,geometries:0,textures:0,
+  skiTrailsUpdateMs:0,
   frameCount:0,fpsWindowStarted:performance.now(),fpsWindowFrames:0,
   callbacksSkippedByCap:0
 };
 
 function summarizeFramePerformance(){
   if(!framePerformanceSamples.length)return {sampleCount:0,windowSeconds:0,metrics:{}};
-  const keys=['frameMs','unaccountedMs','skierUpdateMs','weatherUpdateMs','forestUpdateMs','opticsMs','labelsMs'];
+  const keys=['frameMs','unaccountedMs','skierUpdateMs','skiTrailsUpdateMs','weatherUpdateMs','forestUpdateMs','opticsMs','labelsMs'];
   const metrics={};
   for(const key of keys){
     const values=framePerformanceSamples.map(sample=>Number(sample[key])||0).sort((a,b)=>a-b);
@@ -12150,8 +12151,10 @@ const framePerformanceSamples=[];
     updatePisteTitleTracker();
     runtimePerformance.skierUpdateMs=performance.now()-skierUpdateStarted;
   }else runtimePerformance.skierUpdateMs=0;
+  const skiTrailsUpdateStarted=performance.now();
   skierSnowTrails.update(skierController, { enabled:state.mode==='skier'&&!state.optimizeMode, dt });
   skierSnowTrails.setVisible(!state.optimizeMode&&['overview','skier','drone'].includes(state.mode));
+  runtimePerformance.skiTrailsUpdateMs=performance.now()-skiTrailsUpdateStarted;
   if(state.mode==='drone')droneController.update(dt);
   if(modeCameraTransition)advanceModeCameraTransition(dt);
   if(state.mode === 'overview' && targetDist!==null){
@@ -12210,8 +12213,9 @@ const framePerformanceSamples=[];
   runtimePerformance.frameCount++;
   framePerformanceSamples.push({
     frameMs:runtimePerformance.frameMs,
-    unaccountedMs:Math.max(0,runtimePerformance.frameMs-runtimePerformance.skierUpdateMs-runtimePerformance.weatherUpdateMs-runtimePerformance.forestUpdateMs-runtimePerformance.renderMs),
+    unaccountedMs:Math.max(0,runtimePerformance.frameMs-runtimePerformance.skierUpdateMs-runtimePerformance.skiTrailsUpdateMs-runtimePerformance.weatherUpdateMs-runtimePerformance.forestUpdateMs-runtimePerformance.renderMs),
     skierUpdateMs:runtimePerformance.skierUpdateMs,
+    skiTrailsUpdateMs:runtimePerformance.skiTrailsUpdateMs,
     weatherUpdateMs:runtimePerformance.weatherUpdateMs,
     forestUpdateMs:runtimePerformance.forestUpdateMs,
     opticsMs:runtimePerformance.opticsMs,
