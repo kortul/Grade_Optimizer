@@ -11818,7 +11818,7 @@ function collectRenderSceneBreakdown(){
     if(row.visibleDrawables||row.hiddenDrawables)rows.push(row);
   }
   rows.sort((a,b)=>b.estimatedDrawCalls-a.estimatedDrawCalls||b.hiddenEstimatedDrawCalls-a.hiddenEstimatedDrawCalls||b.visibleDrawables-a.visibleDrawables);
-  return {...totals,topContributors:rows.slice(0,18)};
+  return {...totals,topContributors:rows.slice(0,18),topTriangleContributors:rows.slice().sort((a,b)=>b.triangles-a.triangles).slice(0,18)};
 }
 
 let lastModeSwitchError=null;
@@ -11849,6 +11849,10 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
     return openSkierRouteAssistPicker();
   },
   get(){return state.mode;},
+  setPostProcessingForDiagnostics(enabled){
+    cameraOptics.enabled=!!enabled;
+    return {enabled:cameraOptics.enabled,mode:state.mode,temporary:true};
+  },
   async toggle(){
     return await this.set(state.mode==='skier'?'drone':'skier');
   },
