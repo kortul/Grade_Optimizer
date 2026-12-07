@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-03T07:00:57Z",
+  "updatedAt": "2026-12-07T17:29:22Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -429,7 +429,7 @@
     },
     {
       "id": "lift_station",
-      "name": "Lift Station Template",
+      "name": "Lift_Ref_Assets",
       "file": "models/lift_station.fbx",
       "category": "lift",
       "phase": "always",
@@ -438,25 +438,6 @@
       "forestBlocker": false,
       "activeTerrain": false,
       "templateOnly": true,
-      "transform": {
-        "position": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "rotation": [
-          0.0,
-          0.0,
-          0.0
-        ],
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "nodeVisibility": [],
-      "nodeMetadata": [],
       "mayaExport": {
         "pluginVersion": "0.11.1",
         "sourceScene": "Slope_ToGaea_Land_344_CADScale.ma",
@@ -468,29 +449,17 @@
         "templateUuid": "B98CAA67-4DC9-0BA9-BA19-9E83B70A1840",
         "meshComponentCount": 7,
         "modelSizeBytes": 6514192
-      }
-    },
-    {
-      "id": "lift_support",
-      "name": "Lift Support Template",
-      "file": "models/lift_support.fbx",
-      "category": "lift",
-      "phase": "always",
-      "visible": false,
-      "collision": false,
-      "forestBlocker": false,
-      "activeTerrain": false,
-      "templateOnly": true,
+      },
       "transform": {
         "position": [
-          0.0,
-          0.0,
-          0.0
+          0,
+          0,
+          0
         ],
         "rotation": [
-          0.0,
-          0.0,
-          0.0
+          0,
+          0,
+          0
         ],
         "scale": [
           0.01,
@@ -499,7 +468,19 @@
         ]
       },
       "nodeVisibility": [],
-      "nodeMetadata": [],
+      "nodeMetadata": []
+    },
+    {
+      "id": "lift_support",
+      "name": "Lift_Ref_Assets",
+      "file": "models/lift_support.fbx",
+      "category": "lift",
+      "phase": "always",
+      "visible": false,
+      "collision": false,
+      "forestBlocker": false,
+      "activeTerrain": false,
+      "templateOnly": true,
       "mayaExport": {
         "pluginVersion": "0.11.1",
         "sourceScene": "Slope_ToGaea_Land_344_CADScale.ma",
@@ -511,29 +492,17 @@
         "templateUuid": "C823094C-4118-28B3-1C4C-3088E7544DB8",
         "meshComponentCount": 1,
         "modelSizeBytes": 2716272
-      }
-    },
-    {
-      "id": "lift_chair",
-      "name": "Lift Chair Template",
-      "file": "models/lift_chair.fbx",
-      "category": "lift",
-      "phase": "always",
-      "visible": false,
-      "collision": false,
-      "forestBlocker": false,
-      "activeTerrain": false,
-      "templateOnly": true,
+      },
       "transform": {
         "position": [
-          0.0,
-          0.0,
-          0.0
+          0,
+          0,
+          0
         ],
         "rotation": [
-          0.0,
-          0.0,
-          0.0
+          0,
+          0,
+          0
         ],
         "scale": [
           0.01,
@@ -542,7 +511,19 @@
         ]
       },
       "nodeVisibility": [],
-      "nodeMetadata": [],
+      "nodeMetadata": []
+    },
+    {
+      "id": "lift_chair",
+      "name": "Lift_Ref_Assets",
+      "file": "models/lift_chair.fbx",
+      "category": "lift",
+      "phase": "always",
+      "visible": false,
+      "collision": false,
+      "forestBlocker": false,
+      "activeTerrain": false,
+      "templateOnly": true,
       "mayaExport": {
         "pluginVersion": "0.11.1",
         "sourceScene": "Slope_ToGaea_Land_344_CADScale.ma",
@@ -554,12 +535,109 @@
         "templateUuid": "DCBCE699-469B-7CF1-D7D6-7995449FD7BF",
         "meshComponentCount": 1,
         "modelSizeBytes": 1802576
+      },
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.01,
+          0.01,
+          0.01
+        ]
+      },
+      "nodeVisibility": [],
+      "nodeMetadata": []
+    },
+    {
+      "category": "building",
+      "phase": "always",
+      "visible": true,
+      "collision": false,
+      "forestBlocker": true,
+      "activeTerrain": false,
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.01,
+          0.01,
+          0.01
+        ]
+      },
+      "nodeVisibility": [],
+      "nodeMetadata": [],
+      "id": "skicenter",
+      "name": "skiCenter",
+      "file": "models/skicenter.fbx",
+      "sourceFile": "Slope_ToGaea_Land_344_CADScale.ma",
+      "mayaExport": {
+        "pluginVersion": "0.11.2",
+        "sourceScene": "Slope_ToGaea_Land_344_CADScale.ma",
+        "mayaVersion": "2026",
+        "linearUnit": "cm",
+        "metersPerUnit": 0.01,
+        "meshComponentCount": 1,
+        "exportedRootName": "skiCenter",
+        "replacement": false,
+        "components": [
+          {
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|General|SkiCenter|skiCenter",
+            "name": "skiCenter",
+            "shape": "skiCenterShape",
+            "materials": [
+              "openPBR_shader1",
+              "zSlopes_snowRatraked"
+            ]
+          }
+        ],
+        "geometryBakedToMayaWorld": true,
+        "stageOneHierarchyNormalizedAtExport": false,
+        "cadBridge": {
+          "inverseApplied": true,
+          "workingTransformPreserved": false,
+          "workingGroups": [
+            {
+              "workingGroup": "|MAYA_WORKING_SCENE_001",
+              "originalOffset": [
+                218704.14299926758,
+                0.0,
+                -50152.88024902344
+              ],
+              "originalScale": 1000.0
+            }
+          ]
+        },
+        "modelSizeBytes": 104368,
+        "fbxMaterialConversions": [
+          {
+            "sourceMaterial": "openPBR_shader1",
+            "sourceType": "openPBRSurface",
+            "exportMaterial": "GO_FBX_openPBR_shader1_MAT",
+            "colorAttribute": "baseColor"
+          }
+        ]
       }
     }
   ],
   "editorSettings": {
     "schemaVersion": "1.0",
-    "savedAt": "2026-12-02T21:03:11.974Z",
+    "savedAt": "2026-12-05T11:55:43.550Z",
     "units": "meters",
     "assets": [
       {
@@ -650,7 +728,7 @@
       "toneMapping": "aces",
       "quality": "balanced",
       "sunIntensity": 247,
-      "sunRotation": 0,
+      "sunRotation": 254,
       "ambientFill": 100,
       "sunEnabled": true,
       "shadowQuality": 1
