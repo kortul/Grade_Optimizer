@@ -700,7 +700,7 @@ const jumpTakeoffSpeed=255/referenceMassKg;
 const jumpApexM=jumpTakeoffSpeed*jumpTakeoffSpeed/(2*9.81);
 assert.ok(jumpApexM>0.57&&jumpApexM<0.61, 'manual jump should be a modest ~0.59 m hop');
 const skierHudSource = html.slice(html.indexOf('<div id="skierHud"'), html.indexOf('<div id="droneHud"'));
-assert.ok(skierHudSource.includes('<kbd>SHIFT</kbd> — толчок палками. <kbd>SPACE</kbd> — прыжок.'), 'skier tutorial must document separate push and jump keys');
+assert.ok(skierHudSource.includes('<kbd>SHIFT</kbd></div><div><strong>Толчок палками</strong>'), 'skier control grid must show a separate pole-push key');
 assert.ok(skierHudSource.includes('<kbd>SPACE</kbd></div><div><strong>Прыжок</strong>'), 'skier control grid must show Space jump');
 assert.ok(!skierHudSource.includes('<kbd>SHIFT</kbd> / <kbd>SPACE</kbd> — толчок'), 'old combined push hint must be removed');
 assert.ok(skierSource.includes('const yaw=this.headingYaw;'), 'pole strokes must follow ski heading, not camera look direction');
