@@ -125,6 +125,15 @@ test('ski-trail geometry updates are timed separately from the skier controller 
   assert.ok(app.includes('runtimePerformance.skierUpdateMs-runtimePerformance.skiTrailsUpdateMs'));
 });
 
+test('WebGPU draw diagnostics capture actual per-object submissions only when explicitly enabled',()=>{
+  assert.ok(app.includes('const originalRendererInfoUpdate=renderer.info.update.bind(renderer.info)'));
+  assert.ok(app.includes('renderer.info.update=function(object,count,instanceCount)'));
+  assert.ok(app.includes('captureRenderObjectDiagnostics(frames=45)'));
+  assert.ok(app.includes('rendererObjectDrawDiagnostics.enabled'));
+  assert.ok(app.includes('unattributedTriangles:renderer.info.render.triangles-capturedTriangles'));
+  assert.ok(app.includes('renderObjectDiagnostics:getRendererObjectDrawDiagnostics()'));
+});
+
 test('WebGPU camera optics keeps the legacy performance-pass contract',()=>{
   assert.ok(optics.includes("from 'three/tsl'"));
   assert.ok(optics.includes('motionBlur('));
