@@ -984,7 +984,7 @@ assert.ok(skierHudMarkup.indexOf('id="accelerationValue"') < skierHudMarkup.inde
 assert.ok(droneHudMarkup.indexOf('id="droneSpeedValue"') < droneHudMarkup.indexOf('id="droneTutorialContent"'), 'drone speed must stay outside collapsible tutorial');
 assert.match(html, /\.mode-hud-collapsible\[hidden\]/, 'collapsed tutorial display rule missing');
 assert.match(html, /max-height:calc\(100dvh - 84px\)/, 'viewport-aware HUD sizing missing');
-assert.match(html, /КАК НАЧАТЬ/, 'beginner skier tutorial missing');
+assert.match(skierHudMarkup, /УПРАВЛЕНИЕ/, 'compact skier control section missing');
 assert.match(html, /КАК УПРАВЛЯТЬ/, 'beginner drone tutorial missing');
 assert.ok(!html.includes('V / TAB') && !html.includes('<kbd>TAB</kbd>'), 'Tab shortcut must be removed from the mode switch UI');
 assert.ok(html.includes('SHIFT</kbd> — ускорение до 200 км/ч'), 'drone tutorial must document Shift boost to 200 km/h');
