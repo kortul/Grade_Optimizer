@@ -71,14 +71,17 @@ const FOREST_EDGE_MAX_DISTANCE_METERS=85;
 const TREE_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_trees_visible_v1';
 const SAFETY_FENCE_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_safety_fences_visible_v1';
 const SKI_LIFTS_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_ski_lifts_visible_v1';
+const PARKING_CURVES_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_parking_curves_visible_v1';
 let initialTreesVisible=true;
 let initialSkiLiftsVisible=true;
+let initialParkingCurvesVisible=true;
 // Safety fences stay off on a fresh install; users can enable them explicitly.
 let initialSafetyFencesVisible=false;
 let safetyFenceAutoStartAllowed=false;
 try{const storedTreesVisible=localStorage.getItem(TREE_VISIBILITY_STORAGE_KEY);if(storedTreesVisible!==null)initialTreesVisible=storedTreesVisible!=='false';}catch{}
 try{const storedFences=localStorage.getItem(SAFETY_FENCE_VISIBILITY_STORAGE_KEY);if(storedFences!==null)initialSafetyFencesVisible=storedFences!=='false';}catch{}
 try{const storedSkiLifts=localStorage.getItem(SKI_LIFTS_VISIBILITY_STORAGE_KEY);if(storedSkiLifts!==null)initialSkiLiftsVisible=storedSkiLifts!=='false';}catch{}
+try{const storedParkingCurves=localStorage.getItem(PARKING_CURVES_VISIBILITY_STORAGE_KEY);if(storedParkingCurves!==null)initialParkingCurvesVisible=storedParkingCurves!=='false';}catch{}
 function normalizeForestEdgeDensity(value){
   const number=Number(value);
   return Number.isFinite(number)?Math.round(Math.max(0,Math.min(400,number))):DEFAULT_FOREST_EDGE_DENSITY;
@@ -111,6 +114,7 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   safetyFencesVisible:initialSafetyFencesVisible,safetyFenceGroup:null,safetyFenceCount:0,safetyFenceBuildRevision:0,safetyFenceFootprint:null,safetyFenceAssets:[],safetyFenceAnalysisFootprint:null,safetyFenceAssetStats:[],safetyFenceStatus:'Ожидаю анализ видимых склонов.',safetyFenceTerrainLookup:null,safetyFenceTerrainLookupRoot:null,safetyFenceCacheKey:'',safetyFenceBuilding:false,
   skierSpawns:{},selectedSkierSpawnSlot:'1',skierSpawnGroup:null,
   slopeAnalysisData:null,slopeCurvesData:null,slopeAnalysisGroup:null,
+  parkingCurvesData:null,parkingCurvesGroup:null,parkingCurvesVisible:initialParkingCurvesVisible,
   slopeOptimizationData:null,
   skiLiftsData:null,
   skiLiftsLayerVisible:initialSkiLiftsVisible,
@@ -1073,7 +1077,8 @@ async function loadClientManifestDataFiles(manifest,slug){
   const specs=[
     ['slopeCurves','центральные линии склонов'],
     ['slopeAnalysis','предрассчитанный анализ склонов'],
-    ['skiLifts','подъёмники']
+    ['skiLifts','подъёмники'],
+    ['parkingCurves','контуры парковок']
   ];
   for(const [key,label] of specs){
     const relative=files[key];
@@ -1152,6 +1157,111 @@ async function buildSlopeAnalysisFromManifest(manifest){
     source:'browser-analysis',
     intervalMeters:SLOPE_ANALYSIS_INTERVAL_METERS,
     curves
+  });
+}
+
+function disposeParkingCurveOverlays(){
+  const root=state.parkingCurvesGroup;
+  if(!root){state.parkingCurvesGroup=null;return;}
+  root.traverse(object=>{
+    if(object.geometry)object.geometry.dispose();
+    if(object.material){
+      const materials=Array.isArray(object.material)?object.material:[object.material];
+      materials.forEach(material=>material.dispose());
+    }
+  });
+  root.parent?.remove(root);
+  state.parkingCurvesGroup=null;
+}
+function syncParkingCurvesLayerVisibility(){
+  const root=state.parkingCurvesGroup;
+  if(root){
+    root.visible=state.parkingCurvesVisible&&state.mode==='overview'&&!state.optimizeMode;
+  }
+  const input=document.getElementById('layerParkingCurvesVisible');
+  if(input){
+    input.checked=!!state.parkingCurvesVisible;
+    input.disabled=!Array.isArray(state.parkingCurvesData?.curves)||!state.parkingCurvesData.curves.length;
+  }
+}
+function applyParkingCurvesVisibility(visible){
+  state.parkingCurvesVisible=!!visible;
+  syncParkingCurvesLayerVisibility();
+  try{
+    localStorage.setItem(PARKING_CURVES_VISIBILITY_STORAGE_KEY,String(state.parkingCurvesVisible));
+  }catch(error){console.warn('Не удалось сохранить видимость парковок:',error);}
+}
+function renderParkingCurveOverlays(data){
+  disposeParkingCurveOverlays();
+  state.parkingCurvesData=data&&Array.isArray(data.curves)?data:null;
+  const curves=(state.parkingCurvesData?.curves||[]).filter(curve=>
+    curve&&Array.isArray(curve.points)&&curve.points.length>=2
+  );
+  if(!curves.length){
+    syncParkingCurvesLayerVisibility();
+    return;
+  }
+
+  // One LineSegments draw call for every CAD contour. Separate curves are
+  // emitted as independent segment pairs so their endpoints never connect.
+  const positions=[];
+  const verticalOffset=0.16;
+  let renderedCurves=0,renderedPoints=0;
+  for(const curve of curves){
+    const points=curve.points.filter(point=>
+      Array.isArray(point)&&point.length>=3&&
+      [Number(point[0]),Number(point[1]),Number(point[2])].every(Number.isFinite)
+    );
+    if(points.length<2)continue;
+    const addSegment=(a,b)=>{
+      positions.push(
+        Number(a[0]),Number(a[1])+verticalOffset,Number(a[2]),
+        Number(b[0]),Number(b[1])+verticalOffset,Number(b[2])
+      );
+    };
+    for(let index=1;index<points.length;index++)addSegment(points[index-1],points[index]);
+    if(curve.closed===true){
+      const first=points[0],last=points[points.length-1];
+      const dx=Number(first[0])-Number(last[0]);
+      const dy=Number(first[1])-Number(last[1]);
+      const dz=Number(first[2])-Number(last[2]);
+      if(dx*dx+dy*dy+dz*dz>0.0004)addSegment(last,first);
+    }
+    renderedCurves++;
+    renderedPoints+=points.length;
+  }
+  if(positions.length<6){
+    syncParkingCurvesLayerVisibility();
+    return;
+  }
+
+  const root=new THREE.Group();
+  root.name='GradeOptimizer_ParkingCurves';
+  root.userData.isParkingCurveOverlay=true;
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.computeBoundingSphere();
+  const material=new THREE.LineBasicMaterial({
+    color:0xf2a63b,
+    transparent:true,
+    opacity:0.98,
+    depthTest:true,
+    depthWrite:false,
+    toneMapped:false
+  });
+  const lines=new THREE.LineSegments(geometry,material);
+  lines.name='ParkingContours_CAD';
+  lines.frustumCulled=false;
+  lines.renderOrder=1001;
+  lines.userData.curveCount=renderedCurves;
+  lines.userData.pointCount=renderedPoints;
+  root.add(lines);
+  state.parkingCurvesGroup=root;
+  scene.add(root);
+  syncParkingCurvesLayerVisibility();
+  console.info('[Grade Optimizer] CAD parking contours loaded:',{
+    curveCount:renderedCurves,pointCount:renderedPoints,
+    visible:root.visible,source:state.parkingCurvesData?.source||'unknown'
   });
 }
 
@@ -1511,6 +1621,10 @@ function bindSlopeAnalysisLayerControls(){
         try{localStorage.setItem(SKI_LIFTS_VISIBILITY_STORAGE_KEY,String(state.skiLiftsLayerVisible));}
         catch(error){console.warn('Не удалось сохранить видимость подъёмников:',error);}
         syncSkiLiftLayerVisibility();
+        return;
+      }
+      if(target?.id==='layerParkingCurvesVisible'&&target.type==='checkbox'){
+        applyParkingCurvesVisibility(!!target.checked);
         return;
       }
       const match=/^slopeLayer_(angles|difficulty|names)$/.exec(target?.id||'');
@@ -7332,6 +7446,7 @@ async function setOptimizerOpen(open) {
   syncTreesVisibility();
   syncSafetyFenceModeVisibility();
   applySlopeAnalysisLayerVisibility();
+  syncParkingCurvesLayerVisibility();
   syncSlopeAnalysisLabelRendererVisibility();
   optimizerToggleButton.classList.toggle('active',open);
   optimizerToggleButton.textContent = open ? 'ЗАКРЫТЬ ОПТИМИЗАЦИЮ' : 'ОПТИМИЗАЦИЯ СКЛОНОВ';
@@ -8906,6 +9021,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
   state.slopeCurvesData=null;
   state.slopeOptimizationData=null;
   state.skiLiftsData=null;
+  renderParkingCurveOverlays(null);
   rebuildPisteCenterlineSpatialIndex([]);
   renderSlopeAnalysisOverlays(null);
   currentClientSlug=slug;
@@ -8973,6 +9089,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     const backupBuffers=useBrowserBackup?localBackup.assetBuffers:null;
     await loadClientManifestDataFiles(manifest,slug);
     await buildSlopeAnalysisFromManifest(manifest);
+    renderParkingCurveOverlays(manifest?.parkingCurves||null);
     await loadSlopeList();
     state.treeAreas=normalizeTreeAreas(manifest.treeAreas);
     state.forestEdgeDensity=normalizeForestEdgeDensity(manifest.forestEdgeDensity??DEFAULT_FOREST_EDGE_DENSITY);
@@ -9275,7 +9392,7 @@ async function collectClientManifest(slug){
     };
   });
   const editorSettings=await collectProjectEditorSettings();
-  return {schemaVersion:'1.0',clientId:slug,updatedAt:new Date().toISOString(),assets,editorSettings,overviewCameras:normalizeOverviewCameraMap(state.savedOverviewCameras),treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeDensity:normalizeForestEdgeDensity(state.forestEdgeDensity),skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),slopeAnalysis:state.slopeAnalysisData||undefined,slopeCurves:state.slopeCurvesData||undefined,slopeOptimization:state.slopeOptimizationData||undefined,skiLifts:state.skiLiftsData||undefined};
+  return {schemaVersion:'1.0',clientId:slug,updatedAt:new Date().toISOString(),assets,editorSettings,overviewCameras:normalizeOverviewCameraMap(state.savedOverviewCameras),treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeDensity:normalizeForestEdgeDensity(state.forestEdgeDensity),skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),slopeAnalysis:state.slopeAnalysisData||undefined,slopeCurves:state.slopeCurvesData||undefined,slopeOptimization:state.slopeOptimizationData||undefined,skiLifts:state.skiLiftsData||undefined,parkingCurves:state.parkingCurvesData||undefined};
 }
 
 async function exportAssetForClientPublish(asset){
@@ -9400,7 +9517,8 @@ async function writeProjectSnapshotToFolder(slug,manifest){
   const sidecarSpecs=[
     {key:'slopeCurves',file:'data/slope-curves.json'},
     {key:'slopeAnalysis',file:'data/slope-analysis.json'},
-    {key:'skiLifts',file:'data/ski-lifts.json'}
+    {key:'skiLifts',file:'data/ski-lifts.json'},
+    {key:'parkingCurves',file:'data/parking-curves.json'}
   ];
   const diskManifest={...manifest};
   const dataFiles={};
@@ -10958,6 +11076,7 @@ function syncGlobalSceneLayerVisibility(){
   syncTreesVisibility();
   syncSafetyFenceModeVisibility();
   applySlopeAnalysisLayerVisibility();
+  syncParkingCurvesLayerVisibility();
   syncSlopeBoundaryPreviewVisibility();
   updateSkierSpawnOverlayVisibility();
   updateTreeAreaOverlayVisibility();
@@ -11406,6 +11525,7 @@ async function setSceneMode(mode,{skierSpawnHint=null}={}){
   if(mode==='skier'&&state.terrain)state.terrain.visible=true;
   if(previousMode!==mode&&(mode==='skier'||mode==='drone'))autoExpandTutorialOnModeEntry(mode);
   applySlopeAnalysisLayerVisibility();
+  syncParkingCurvesLayerVisibility();
   syncSlopeAnalysisLabelRendererVisibility();
   if(handoffCameraPose)beginModeCameraTransition(handoffCameraPose.position,handoffCameraPose.quaternion);
   if(mode==='skier'){
@@ -11948,7 +12068,7 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
   },
   respawnTop(){return respawnSkierAtStageOneSummit();},
   respawnSpawn(slot){return respawnSkierAtSpawnSlot(String(slot));},
-  diagnostics(){return {mode:state.mode,sceneLayer:state.sceneLayer,terrain:!!state.terrain,baseTerrain:!!state.baseTerrain,optimizerTerrainResolution:state.optimizerTerrainResolutionDiagnostics||null,lastModeSwitchError,treeAreaCount:state.treeAreas.length,treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeSpriteCount:state.forestEdgeSpriteCount,forestEdgeDensity:state.forestEdgeDensity,treeAreaDrawing,skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),skierSpawnDrawing:skierSpawnPlacementStep,root:!!state.root,skierTerrainName:skierController.terrain?.name||null,skierSpawn:skierController.lastSpawnInfo,startError:skierController.lastStartError,start:skierController.lastStartDiagnostics,skierModePreparing,controlsEnabled:controls.enabled,sceneLoadingVisible:sceneLoadingEl.getClientRects().length>0,terrainPerformance:skierController.getTerrainPerformanceDiagnostics(),slopeLabels:{total:slopeAnalysisAngleLabelRecords.length,active:slopeAnalysisActiveAngleLabels.size,spatialCells:slopeAnalysisAngleLabelIndex.cells.size,maxDistanceMeters:state.slopeAnalysisAngleMaxDistanceMeters,culling:'camera-frustum'},skiTrails:skierSnowTrails.getStats(),pisteTitle:{indexedCurves:pisteCenterlineSpatialIndex.curveCount,indexedSegments:pisteCenterlineSpatialIndex.segmentCount,activeName:trackedPisteName,pendingName:pendingPisteName},skierInput:skierController.diagnostics(),renderPipeline:{maxFps:RENDER_FPS_LIMIT,targetFrameMs:RENDER_FRAME_INTERVAL_MS,maxRenderWidth:MAX_RENDER_WIDTH,maxRenderHeight:MAX_RENDER_HEIGHT,postProcessing:!!cameraOptics?.enabled&&!cameraOptics?.composerFailed,quality:cameraOptics?.quality??null,postProcessingPixelRatio:typeof cameraOptics?.qualityPixelRatio==='function'?cameraOptics.qualityPixelRatio():renderer.getPixelRatio(),bloom:!!cameraOptics?.bloomPass?.enabled,volumetricClouds:weatherSystem.cloudVolume.visible,shadows:renderer.shadowMap.enabled,sunCastsShadows:!!sun.castShadow,shadowMapSize:sun.shadow.mapSize.x,shadowHalfSpanMeters:activeShadowHalfSpan,pixelRatio:renderer.getPixelRatio(),drawingBufferSize:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),devicePixelRatio:window.devicePixelRatio||1,skierResolutionProfile:!!skierPerformanceRestore,slopeOverlayVisible:!!state.slopeAnalysisGroup?.visible,activeAngleLabels:slopeAnalysisActiveAngleLabels.size},sceneRenderBreakdown:collectRenderSceneBreakdown(),renderObjectDiagnostics:getRendererObjectDrawDiagnostics(),frameTimingSummary:summarizeFramePerformance(),importedAssets:collectImportedAssetDiagnostics(),multiplayer:multiplayerClient.diagnostics(),skiLiftLayer:{userEnabled:state.skiLiftsLayerVisible!==false,displayEnabled:skiLiftSystem.displayEnabled,effectiveVisible:skiLiftSystem.root.visible,routeCount:skiLiftSystem.routeRecords.length,visibleRoutes:skiLiftSystem.routeRecords.filter(record=>record.group.visible).length,hiddenRoutes:skiLiftSystem.routeRecords.filter(record=>!record.group.visible).length},skiLifts:skiLiftSystem.diagnostics(),runtimePerformance:{...runtimePerformance}};}
+  diagnostics(){return {mode:state.mode,sceneLayer:state.sceneLayer,terrain:!!state.terrain,baseTerrain:!!state.baseTerrain,optimizerTerrainResolution:state.optimizerTerrainResolutionDiagnostics||null,lastModeSwitchError,treeAreaCount:state.treeAreas.length,treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeSpriteCount:state.forestEdgeSpriteCount,forestEdgeDensity:state.forestEdgeDensity,treeAreaDrawing,skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),skierSpawnDrawing:skierSpawnPlacementStep,root:!!state.root,skierTerrainName:skierController.terrain?.name||null,skierSpawn:skierController.lastSpawnInfo,startError:skierController.lastStartError,start:skierController.lastStartDiagnostics,skierModePreparing,controlsEnabled:controls.enabled,sceneLoadingVisible:sceneLoadingEl.getClientRects().length>0,terrainPerformance:skierController.getTerrainPerformanceDiagnostics(),slopeLabels:{total:slopeAnalysisAngleLabelRecords.length,active:slopeAnalysisActiveAngleLabels.size,spatialCells:slopeAnalysisAngleLabelIndex.cells.size,maxDistanceMeters:state.slopeAnalysisAngleMaxDistanceMeters,culling:'camera-frustum'},skiTrails:skierSnowTrails.getStats(),pisteTitle:{indexedCurves:pisteCenterlineSpatialIndex.curveCount,indexedSegments:pisteCenterlineSpatialIndex.segmentCount,activeName:trackedPisteName,pendingName:pendingPisteName},skierInput:skierController.diagnostics(),renderPipeline:{maxFps:RENDER_FPS_LIMIT,targetFrameMs:RENDER_FRAME_INTERVAL_MS,maxRenderWidth:MAX_RENDER_WIDTH,maxRenderHeight:MAX_RENDER_HEIGHT,postProcessing:!!cameraOptics?.enabled&&!cameraOptics?.composerFailed,quality:cameraOptics?.quality??null,postProcessingPixelRatio:typeof cameraOptics?.qualityPixelRatio==='function'?cameraOptics.qualityPixelRatio():renderer.getPixelRatio(),bloom:!!cameraOptics?.bloomPass?.enabled,volumetricClouds:weatherSystem.cloudVolume.visible,shadows:renderer.shadowMap.enabled,sunCastsShadows:!!sun.castShadow,shadowMapSize:sun.shadow.mapSize.x,shadowHalfSpanMeters:activeShadowHalfSpan,pixelRatio:renderer.getPixelRatio(),drawingBufferSize:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),devicePixelRatio:window.devicePixelRatio||1,skierResolutionProfile:!!skierPerformanceRestore,slopeOverlayVisible:!!state.slopeAnalysisGroup?.visible,activeAngleLabels:slopeAnalysisActiveAngleLabels.size},sceneRenderBreakdown:collectRenderSceneBreakdown(),renderObjectDiagnostics:getRendererObjectDrawDiagnostics(),frameTimingSummary:summarizeFramePerformance(),importedAssets:collectImportedAssetDiagnostics(),multiplayer:multiplayerClient.diagnostics(),parkingCurves:{curveCount:state.parkingCurvesData?.curves?.length||0,visible:!!state.parkingCurvesGroup?.visible,userEnabled:state.parkingCurvesVisible!==false},skiLiftLayer:{userEnabled:state.skiLiftsLayerVisible!==false,displayEnabled:skiLiftSystem.displayEnabled,effectiveVisible:skiLiftSystem.root.visible,routeCount:skiLiftSystem.routeRecords.length,visibleRoutes:skiLiftSystem.routeRecords.filter(record=>record.group.visible).length,hiddenRoutes:skiLiftSystem.routeRecords.filter(record=>!record.group.visible).length},skiLifts:skiLiftSystem.diagnostics(),runtimePerformance:{...runtimePerformance}};}
 });
 document.getElementById('sceneLayerOriginal').addEventListener('click',()=>setGlobalSceneLayer('original'));
 const queue1SwitcherButton=document.getElementById('sceneLayerQueue1');
