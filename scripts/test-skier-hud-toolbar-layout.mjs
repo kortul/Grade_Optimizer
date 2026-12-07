@@ -37,6 +37,9 @@ test('the piste picker opens on first low-altitude entry and on descent through 
   assert.ok(handler.includes('altitude>=SKIER_AUTO_ROUTE_PICKER_REARM_METERS'));
   assert.ok(handler.includes('skierLowAltitudePickerOpenedForDescent'));
   assert.ok(handler.includes('openSkierRouteAssistPicker()'));
+  const pickerOpen=app.slice(app.indexOf('function openSkierRouteAssistPicker(){'),app.indexOf('function sampleSkierCurveStartAfterDistance',app.indexOf('function openSkierRouteAssistPicker(){')));
+  assert.ok(pickerOpen.includes('document.exitPointerLock?.()'),
+    'the route picker must release the captured cursor so its buttons can be selected');
   assert.ok(app.includes('skierLowAltitudePickerLastY=routeStart.position[1]'),
     'the selected spawn baseline must prevent the same picker from reopening immediately');
 });
