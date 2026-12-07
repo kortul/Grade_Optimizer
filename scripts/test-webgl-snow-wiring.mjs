@@ -23,7 +23,7 @@ assert.ok(!terrainMaterialFactory.includes('bumpMap'),
   'Original Terrain must remain a smooth snow surface without corduroy bump');
 
 assert.ok(productionHtml.includes('id="gradeOptimizerAppModuleBootstrap"'));
-assert.match(productionHtml,/app\\.webgpu\\.v6\\.js\\?v=\\d+/,
+assert.match(productionHtml,/app\.webgpu\.v6\.js\?v=\d+/,
   'production must load a versioned active WebGPU application module');
 assert.ok(!productionHtml.includes('app.v295.js')&&!productionHtml.includes('renderer-bootstrap.v1.js'),
   'production must not load the archived WebGL app or its renderer bootstrap');
