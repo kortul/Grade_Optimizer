@@ -132,7 +132,10 @@ assert.ok(entrySource.includes("SAFETY_FENCE_VISIBILITY_STORAGE_KEY='grade_optim
 assert.ok(entrySource.includes('stationSpacing:3.5')&&entrySource.includes('maxPanels:1200'),'full A/B/C/G/U/T/H piste coverage must use short panel spacing without the former sparse 420-panel cap');
 assert.ok(!entrySource.includes('scheduleSafetyFenceBuild(')&&!entrySource.includes('slopeAssets.slice(0,3)')&&entrySource.includes("coverageMode:'full'"),'H-piste test placement must use continuous sampled edge runs rather than the legacy sparse hazard-only pass');
 assert.ok(entrySource.includes('curve.name||curve.id')&&entrySource.includes('stageOneAsset.meta?.name||stageOneAsset.name')&&entrySource.includes('A/B/C/G/U/T/H safety-fence inputs'),'fence diagnostics must expose each piste curve and the Stage1 asset name');
-assert.ok(html.includes('weatherSafetyFencesToggle')&&html.includes('weatherSafetyFenceCount'),'weather settings must expose the safety-fence visibility control and section count');
+const slopeLayersStart=html.indexOf('<div id="slopeLayersPanel"');
+const weatherPanelStart=html.indexOf('<div id="weatherPanel"',slopeLayersStart);
+const slopeLayersMarkup=html.slice(slopeLayersStart,weatherPanelStart);
+assert.ok(slopeLayersMarkup.includes('id="layerSafetyFencesVisible"')&&slopeLayersMarkup.includes('id="weatherSafetyFenceCount"'),'Layers panel must expose the safety-fence visibility checkbox and section count');
 assert.ok(existsSync(resolve(root,'assets/safety-fences/orange-safety-net.svg')),'safety-fence texture asset is missing');
 pass('all-piste A/B/C/G/U/T/H safety fences, continuous full-coverage placement, shared-edge deduplication, inset grounding and controls are wired');
 assert.ok(!entrySource.includes('slopeAnalysisOcclusionRaycaster')&&!entrySource.includes('updateSlopeAnalysisLabelOcclusion('),'slope-label visibility must not add per-label raycasts over terrain geometry');
