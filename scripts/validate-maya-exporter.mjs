@@ -30,7 +30,7 @@ assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
           maya.includes('def export_parking_curves(*_):') &&
           maya.includes('"parkingCurves": "data/parking-curves.json"') &&
           maya.includes('CLIENT_DATA_SIDECAR_PATHS') &&
-          maya.includes('Текущий выбор полностью заменяет весь предыдущий набор парковок текущим выделением'),
+          maya.includes('Каждый curve-shape экспортируется отдельно'),
           'Maya exporter must sample CAD parking NURBS curves and publish a parkingCurves sidecar in project-world metres');
 assert.ok(maya.includes('WINDOW + "_parking_curves_export"') &&
           maya.includes('ЭКСПОРТИРОВАТЬ КОНТУРЫ ПАРКОВОК'),
@@ -44,7 +44,7 @@ assert.ok(app.includes('function renderParkingCurveOverlays(data)') &&
           app.includes('layerParkingCurvesVisible'),
           'WebGPU client must render CAD parking contours only in Overview and provide a visibility toggle');
 const parkingRenderStart = app.indexOf('function renderParkingCurveOverlays(data)');
-const parkingRenderEnd = app.indexOf('\\nfunction ', parkingRenderStart + 10);
+const parkingRenderEnd = app.indexOf('function renderSlopeAnalysisOverlays(data)', parkingRenderStart + 10);
 const parkingRenderSource = parkingRenderStart >= 0 && parkingRenderEnd > parkingRenderStart
   ? app.slice(parkingRenderStart, parkingRenderEnd) : '';
 assert.ok(parkingRenderSource.includes('parkingHalfWidthMeters=0.32') &&
