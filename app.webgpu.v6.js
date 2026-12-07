@@ -73,6 +73,8 @@ const SAFETY_FENCE_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_safety_fences_
 const SKI_LIFTS_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_ski_lifts_visible_v1';
 const PARKING_CURVES_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_parking_curves_visible_v1';
 const QUEUE1_DEMO_TREES_OFF=new URLSearchParams(window.location.search).get('demo')==='queue1';
+const STRAIGHT_SLOPES_DEMO_MODE=new URLSearchParams(window.location.search).get('demo')==='straight-slopes';
+const DEMO_TREES_DISABLED=QUEUE1_DEMO_TREES_OFF||STRAIGHT_SLOPES_DEMO_MODE;
 let initialTreesVisible=true;
 let initialSkiLiftsVisible=true;
 let initialParkingCurvesVisible=true;
@@ -83,7 +85,7 @@ try{const storedTreesVisible=localStorage.getItem(TREE_VISIBILITY_STORAGE_KEY);i
 try{const storedFences=localStorage.getItem(SAFETY_FENCE_VISIBILITY_STORAGE_KEY);if(storedFences!==null)initialSafetyFencesVisible=storedFences!=='false';}catch{}
 try{const storedSkiLifts=localStorage.getItem(SKI_LIFTS_VISIBILITY_STORAGE_KEY);if(storedSkiLifts!==null)initialSkiLiftsVisible=storedSkiLifts!=='false';}catch{}
 try{const storedParkingCurves=localStorage.getItem(PARKING_CURVES_VISIBILITY_STORAGE_KEY);if(storedParkingCurves!==null)initialParkingCurvesVisible=storedParkingCurves!=='false';}catch{}
-if(QUEUE1_DEMO_TREES_OFF)initialTreesVisible=false;
+if(DEMO_TREES_DISABLED)initialTreesVisible=false;
 function normalizeForestEdgeDensity(value){
   const number=Number(value);
   return Number.isFinite(number)?Math.round(Math.max(0,Math.min(400,number))):DEFAULT_FOREST_EDGE_DENSITY;
@@ -1977,20 +1979,19 @@ const weatherStatus = document.getElementById('weatherStatus');
 const weatherPresetButtons = [...document.querySelectorAll('[data-weather-preset]')];
 
 function syncTreesVisibility(){
-  const visible=!QUEUE1_DEMO_MODE&&state.treesVisible&&!state.optimizeMode;
+  const visible=!DEMO_TREES_DISABLED&&state.treesVisible&&!state.optimizeMode;
   if(state.forestGroup)state.forestGroup.visible=visible;
   if(treesLayerVisibilityInput){
-    treesLayerVisibilityInput.checked=QUEUE1_DEMO_MODE?false:!!state.treesVisible;
-    treesLayerVisibilityInput.disabled=QUEUE1_DEMO_MODE;
+    treesLayerVisibilityInput.checked=DEMO_TREES_DISABLED?false:!!state.treesVisible;
+    treesLayerVisibilityInput.disabled=DEMO_TREES_DISABLED;
   }
 }
 function applyTreesVisibility(visible){
-  // The Queue 1 demo always excludes the forest and must not change the
-  // user's saved tree preference for the main application.
-  state.treesVisible=QUEUE1_DEMO_MODE?false:!!visible;
+  // Demo pages exclude the forest without changing the main app's saved preference.
+  state.treesVisible=DEMO_TREES_DISABLED?false:!!visible;
   syncTreesVisibility();
   if(treesLayerVisibilityInput)treesLayerVisibilityInput.checked=!!state.treesVisible;
-  if(!QUEUE1_DEMO_MODE){
+  if(!DEMO_TREES_DISABLED){
     try{localStorage.setItem(TREE_VISIBILITY_STORAGE_KEY,String(state.treesVisible));}
     catch(error){console.warn('Не удалось сохранить видимость деревьев:',error);}
   }
@@ -4237,9 +4238,8 @@ function clearTestForest() {
 }
 
 function buildTestForest({reusePlacements=false}={}) {
-  if(QUEUE1_DEMO_MODE){
-    // No forest geometry is built for this demo; this also keeps later rebuild
-    // callbacks from accidentally bringing trees back.
+  if(DEMO_TREES_DISABLED){
+    // Demo pages do not build forest geometry; later callbacks cannot bring trees back.
     state.treesVisible=false;
     if(state.forestGroup){
       scene.remove(state.forestGroup);
@@ -4258,7 +4258,7 @@ function buildTestForest({reusePlacements=false}={}) {
     state.billboardTrees=[];
     state.forestEdgeSpriteCount=0;
     state.forestBuildDiagnostics={
-      reason:'disabled-for-queue1-demo',
+      reason:QUEUE1_DEMO_MODE?'disabled-for-queue1-demo':'disabled-for-straight-slopes-demo',
       treeCount:0,
       visible:false
     };
@@ -6375,6 +6375,7 @@ async function rebuild(){
   }
 
   const rows=eng.labelRows(best);
+  if(!STRAIGHT_SLOPES_DEMO_MODE){
   const labelDiv=document.getElementById('labels');
   labelDiv.innerHTML=rows.map(r=>{
     const s=r.slope===null?'—':r.slope.toFixed(1);
@@ -6420,6 +6421,10 @@ async function rebuild(){
   applyLabelOpacity();
 
   dbg('3D-подписей создано: проект '+lg.children.length+', рельеф '+tg.children.length+'.');
+  }else{
+    const labelDiv=document.getElementById('labels');
+    if(labelDiv)labelDiv.textContent='Подписи отключены в демо всех прямых склонов.';
+  }
   if(idx.length<3)throw new Error('Проектная геометрия не содержит ни одного треугольника. Проверь координаты Left / Right и сэмплинг Original Terrain.');
 
   const f=v=>Number(v).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -7469,6 +7474,7 @@ document.getElementById('reset').addEventListener('click',()=>{
 
 
 const appRoot = document.getElementById('app');
+if(STRAIGHT_SLOPES_DEMO_MODE)appRoot.classList.add('straight-slopes-demo');
 const SLOPE_LABEL_MENU_PANEL_IDS=[
   'panel','sceneHierarchyPanel','sceneEditorPanel',
   'weatherPanel','slopeLayersPanel','materialLibraryWindow'
@@ -7501,6 +7507,7 @@ const optimizerToggleButton = document.getElementById('optimizerToggle');
 const overviewModeButton = document.getElementById('overviewMode');
 async function setOptimizerOpen(open) {
   if(QUEUE1_DEMO_MODE&&open)return false;
+  if(STRAIGHT_SLOPES_DEMO_MODE&&!open)return false;
   if(open)closeSkierRouteAssistPicker();
   if(open&&state.sceneLayer==='original'){
     showModeSwitchFeedback('Оптимизация склонов доступна только в Очереди 1.');
@@ -7578,6 +7585,123 @@ async function setOptimizerOpen(open) {
     loadingEl.style.display='none';
   }
 }
+
+async function buildStraightSlopesDemo(){
+  const rawRecords=Array.isArray(state.slopeOptimizationData?.slopes)
+    ?state.slopeOptimizationData.slopes:[];
+  const records=rawRecords.filter(item=>{
+    const kind=String(item?.boundaryGeneration?.materialKind||
+      item?.boundaryGeneration?.diagnostics?.materialKind||'').trim().toLowerCase();
+    return kind==='slopes'&&
+      Array.isArray(item.left?.points)&&item.left.points.length>=2&&
+      Array.isArray(item.right?.points)&&item.right.points.length>=2;
+  });
+  const seen=new Set();
+  const names=records.map(item=>String(item.centerlineName||item.name||item.centerlineId||item.id||'').trim())
+    .filter(name=>{
+      const key=slopeOptimizationNameKey(name);
+      if(!key||seen.has(key))return false;
+      seen.add(key);return true;
+    })
+    .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  if(!names.length)throw new Error('В sidecar-файле не найдены прямые склоны с полной парой границ Left / Right.');
+
+  const previousSlope=state.slope;
+  const startedAt=performance.now();
+  const combined=new THREE.Group();
+  combined.name='GO_StraightSlopes_Demo_All';
+  const completed=[],failed=[];
+  loadingEl.style.display='flex';
+  try{
+    await ensureSlopeOptimizerHeightLookup();
+    await ensureSlopeOptimizerStageOneSurfaceLookup();
+    for(let index=0;index<names.length;index++){
+      const name=names[index];
+      try{
+        setOptimizerLoadingText('Строим прямые склоны '+(index+1)+' / '+names.length+' · '+name+'…');
+        const canReuseCurrent=state.slope===name&&state.curves&&optimizerHasRenderedGeometry();
+        if(!canReuseCurrent){
+          state.slope=name;
+          await loadOptimizerData(name);
+          if(!state.curves)throw new Error('Не удалось загрузить центральную линию и границы Left / Right.');
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          await rebuild();
+        }
+        if(!optimizerHasRenderedGeometry())throw new Error('Результат не содержит треугольников.');
+        const design=state.designGroup;
+        if(!design)throw new Error('Не создана группа проектной геометрии.');
+        scene.remove(design);
+        design.name='GO_StraightSlope_'+name;
+        combined.add(design);
+        state.designGroup=null;
+
+        // Keep each piste's cyan/orange boundary guides alongside its surface.
+        const boundary=state.slopeBoundaryPreviewGroup;
+        if(boundary){
+          scene.remove(boundary);
+          boundary.visible=true;
+          combined.add(boundary);
+          state.slopeBoundaryPreviewGroup=null;
+        }
+        state.labelsGroup=clearGroup(state.labelsGroup);
+        state.terrainLabelsGroup=clearGroup(state.terrainLabelsGroup);
+        completed.push(name);
+      }catch(error){
+        failed.push({name,error:error?.message||String(error)});
+        state.designGroup=clearGroup(state.designGroup);
+        state.labelsGroup=clearGroup(state.labelsGroup);
+        state.terrainLabelsGroup=clearGroup(state.terrainLabelsGroup);
+        clearSlopeBoundaryPreview();
+        console.warn('[Grade Optimizer] Straight-slope demo skipped '+name+':',error);
+      }
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+    if(!completed.length)throw new Error('Не удалось построить ни одного прямого склона. Проверьте sidecar и диагностические сообщения.');
+    scene.add(combined);
+    state.designGroup=combined;
+    state.labelsGroup=null;
+    state.terrainLabelsGroup=null;
+    state.slope=previousSlope;
+    state.curves=null;
+    applyDesignLook();
+    clearSlopeBoundaryPreview();
+
+    const bounds=new THREE.Box3().setFromObject(combined);
+    if(!bounds.isEmpty()){
+      const center=bounds.getCenter(new THREE.Vector3());
+      const size=bounds.getSize(new THREE.Vector3());
+      const radius=Math.max(size.length()*0.5,50);
+      const direction=camera.position.clone().sub(controls.target);
+      if(!Number.isFinite(direction.lengthSq())||direction.lengthSq()<1e-8)direction.set(1,0.68,1);
+      direction.normalize();
+      const distance=radius/Math.max(0.1,Math.sin(THREE.MathUtils.degToRad(camera.fov*0.5)))*1.22;
+      camera.position.copy(center).addScaledVector(direction,distance);
+      camera.near=0.5;
+      camera.far=Math.max(camera.far||0,20000,distance+radius*20);
+      camera.updateProjectionMatrix();
+      controls.target.copy(center);
+      camera.lookAt(center);
+      camera.updateMatrixWorld(true);
+      controls.update();
+      targetDist=null;
+      lightingCenter.copy(center);
+      updateDaylight(state.dayTime);
+      state.homePos=camera.position.clone();
+      state.homeTarget=controls.target.clone();
+    }
+    const resultText='Показано прямых склонов: '+completed.length+' из '+names.length+
+      (failed.length?' · пропущено: '+failed.map(item=>item.name).join(', '):'');
+    const stats=document.getElementById('stats');
+    if(stats)stats.textContent=resultText;
+    console.info('[Grade Optimizer] Straight-slope demo complete:',{
+      completed,failed,meshCount:combined.children.length,
+      elapsedMs:Math.round(performance.now()-startedAt)
+    });
+  }finally{
+    loadingEl.style.display='none';
+  }
+}
+
 optimizerToggleButton.addEventListener('click',()=>setOptimizerOpen(!state.optimizeMode));
 
 /* ---------- Scene Editor / GLB import / PBR material inspector · v132 ---------- */
@@ -12414,6 +12538,11 @@ withStartupTimeout(loadSlopeList(),20000,'Список склонов не за�
   if(currentClientSlug){
     try{
       await openClientWorkspace(currentClientSlug,{updateUrl:false});
+      if(STRAIGHT_SLOPES_DEMO_MODE){
+        state.sceneLayer='queue1';
+        await setOptimizerOpen(true);
+        await buildStraightSlopesDemo();
+      }
     }finally{
       // The remote manifest may replace the terrain, restore a saved camera, and import
       // Stage 1 after loadSlope() has completed. Keep the loading cover until that final
