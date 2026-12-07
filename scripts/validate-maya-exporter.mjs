@@ -20,8 +20,13 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.11.4"'), 'Maya exporter must be 0.11.4');
+assert.ok(maya.includes('VERSION = "0.11.5"'), 'Maya exporter must be 0.11.4');
 assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
+          maya.includes('def _selected_parking_curve_shapes():') &&
+          maya.includes('def _decode_fbxasc_name(value):') &&
+          maya.includes('"sourceShapePath": str(shape)') &&
+          maya.includes('"shapeType": shape_type') &&
+          maya.includes('bezierCurve') &&
           maya.includes('def export_parking_curves(*_):') &&
           maya.includes('"parkingCurves": "data/parking-curves.json"') &&
           maya.includes('CLIENT_DATA_SIDECAR_PATHS') &&
@@ -38,11 +43,24 @@ assert.ok(app.includes('function renderParkingCurveOverlays(data)') &&
           app.includes("state.mode==='overview'&&!state.optimizeMode") &&
           app.includes('layerParkingCurvesVisible'),
           'WebGPU client must render CAD parking contours only in Overview and provide a visibility toggle');
+const parkingRenderStart = app.indexOf('function renderParkingCurveOverlays(data)');
+const parkingRenderEnd = app.indexOf('\\nfunction ', parkingRenderStart + 10);
+const parkingRenderSource = parkingRenderStart >= 0 && parkingRenderEnd > parkingRenderStart
+  ? app.slice(parkingRenderStart, parkingRenderEnd) : '';
+assert.ok(parkingRenderSource.includes('parkingHalfWidthMeters=0.32') &&
+          parkingRenderSource.includes('new THREE.Mesh(geometry,material)') &&
+          parkingRenderSource.includes('segmentCount:renderedSegments') &&
+          !parkingRenderSource.includes('new THREE.LineSegments'),
+          'Parking CAD contours must use visible world-space ribbon geometry instead of one-pixel GPU lines');
 assert.ok(html.includes('id="layerParkingCurvesVisible"'),
           'Overview layer panel must expose the Parking contours toggle');
 assert.ok(sceneSchema.properties?.dataFiles?.properties?.parkingCurves?.pattern &&
           sceneSchema.properties?.parkingCurves?.properties?.curves?.items?.properties?.closed,
           'Scene manifest schema must define parkingCurves sidecar paths and open / closed NURBS records');
+const parkingCurveSchema = sceneSchema.properties?.parkingCurves?.properties?.curves?.items;
+assert.ok(parkingCurveSchema?.properties?.sourceShapePath &&
+          parkingCurveSchema?.properties?.shapeType?.enum?.includes('bezierCurve'),
+          'Parking schema must accept shape-level provenance for NURBS and Bezier curves');
 
 assert.ok(maya.includes('def _asset_delete_block_reason(asset):') &&
           maya.includes('def delete_selected_scene_asset(*_):') &&
