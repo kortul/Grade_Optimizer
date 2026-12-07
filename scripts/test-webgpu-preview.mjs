@@ -10,7 +10,7 @@ const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'u
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const hardRefreshWorker=readFileSync(new URL('../grade-optimizer-hard-refresh-sw.js',import.meta.url),'utf8');
 const webglApp=readFileSync(new URL('../app.v295.js',import.meta.url),'utf8');
-const skierController=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
+const skierController=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
 const skierRouteAssist=readFileSync(new URL('../skier-route-assist.v1.js',import.meta.url),'utf8');
 const skierRouteAssistNetwork=readFileSync(new URL('../skier-route-assist.v2.js',import.meta.url),'utf8');
 
@@ -41,7 +41,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
   assert.ok(app.includes("from './ski-snow-trails.v5.js?v=1'"));
-  assert.ok(app.includes("from './skier-controller.v119.js?v=124'"));
+  assert.ok(app.includes("from './skier-controller.v120.js?v=125'"));
   assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
   assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
@@ -135,7 +135,7 @@ test('WebGPU ski-lift cables use Line2NodeMaterial with 3px screen-space width',
 });
 
 test('isometric route steering releases pointer lock and normal camera modes restore mouse-look',()=>{
-  const controller=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
+  const controller=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
   assert.ok(controller.includes("if(globalThis.document&&globalThis.document.pointerLockElement===this.domElement)"));
   assert.ok(controller.includes('globalThis.document.exitPointerLock?.()'));
   assert.ok(controller.includes("const mouseRouteControl=this.isMouseRoutePresentationActive()"));
@@ -146,7 +146,7 @@ test('isometric route steering releases pointer lock and normal camera modes res
 });
 
 test('mouse route skiing offers one grouped piste picker with square piste choices and a ±20m corridor',()=>{
-  assert.ok(app.includes("from './skier-controller.v119.js?v=124'"));
+  assert.ok(app.includes("from './skier-controller.v120.js?v=125'"));
   assert.ok(skierController.includes("from './skier-route-assist.v1.js'"));
   assert.ok(skierController.includes('isMouseRoutePresentationActive()'));
   assert.ok(skierController.includes("const order=['isometric','first','third']"));
@@ -309,10 +309,21 @@ test('Queue 1 demo is a separate Overview-only entry that reuses the live produc
   assert.ok(productionHtml.includes('aria-label="Версия проекта 41">v41</span>'));
 });
 
-test('toolbar hard refresh button performs a cache-busted app reload beside the flag basket',()=>{
+test('toolbar hard refresh button performs a cache-busted reload and the online status is last',()=>{
   assert.ok(productionHtml.includes('id="clearMyFlags"'));
   assert.ok(productionHtml.includes('id="hardRefreshAppButton"'));
-  assert.ok(productionHtml.indexOf('id="hardRefreshAppButton"')>productionHtml.indexOf('id="clearMyFlags"'));
+  const toolbarStart=productionHtml.indexOf('<div id="sceneBar">');
+  const layerPosition=productionHtml.indexOf('id="slopeLayersToggle"',toolbarStart);
+  const onlinePosition=productionHtml.indexOf('id="multiplayerStatus"',toolbarStart);
+  assert.ok(productionHtml.indexOf('id="hardRefreshAppButton"',toolbarStart)<onlinePosition);
+  assert.ok(onlinePosition>layerPosition,'online status must be the final top-toolbar item');
+  const measurePosition=productionHtml.indexOf('id="measureBtn"');
+  const screenshotPosition=productionHtml.indexOf('id="screenshotBtn"');
+  const basketPosition=productionHtml.indexOf('id="clearMyFlags"',measurePosition);
+  assert.ok(screenshotPosition>measurePosition&&basketPosition>screenshotPosition);
+  assert.ok(productionHtml.includes('#measureBtn{right:70px!important}'));
+  assert.ok(productionHtml.includes('#screenshotBtn{right:124px!important}'));
+  assert.ok(productionHtml.includes('width:46px!important;height:46px!important'));
   assert.ok(productionHtml.includes('Обновить приложение без кэша'));
   assert.ok(productionHtml.includes("__go_force_refresh"));
   assert.ok(productionHtml.includes("cache:'reload'"));

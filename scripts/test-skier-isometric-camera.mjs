@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v119.js';
+import { SkierController } from '../skier-controller.v120.js';
 
 function makeIsometricController(tangent={tangentX:0,tangentZ:-1}){
   const controller=Object.create(SkierController.prototype);
@@ -220,7 +220,7 @@ test('isometric orbit changes the camera angle while keeping the skier as the lo
 });
 
 test('isometric mouse control is more sensitive and orbit uses pointer capture without enabling pointer lock',()=>{
-  const controller=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
+  const controller=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
   const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
   assert.ok(controller.includes('ISOMETRIC_MOUSE_STEERING_SENSITIVITY=2.0'));
   assert.ok(controller.includes('this.isometricMouseSteerAnchorX'));
