@@ -7203,6 +7203,7 @@ const optimizerToggleButton = document.getElementById('optimizerToggle');
 const overviewModeButton = document.getElementById('overviewMode');
 async function setOptimizerOpen(open) {
   if(QUEUE1_DEMO_MODE&&open)return false;
+  if(open)closeSkierRouteAssistPicker();
   if(open&&state.sceneLayer==='original'){
     showModeSwitchFeedback('Оптимизация склонов доступна только в Очереди 1.');
     return false;
@@ -10073,6 +10074,7 @@ const skierRouteAssistPanelEl=document.getElementById('skierRouteAssistPanel');
 const skierRouteAssistRouteButtonsEl=document.getElementById('skierRouteAssistRouteButtons');
 const skierRouteAssistStatusEl=document.getElementById('skierRouteAssistStatus');
 let skierRouteAssistSelectedPiste='';
+let skierDroneHandoffState=null;
 const SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS=28;
 const SKIER_AUTO_ROUTE_PICKER_REARM_METERS=32;
 let skierLowAltitudePickerLastY=null;
@@ -11049,6 +11051,72 @@ function resolveSkierTerrainForDroneSpawn(position){
   }
   return preferred;
 }
+function captureSkierDroneHandoffState(){
+  const route=skierController?.routeAssist||null;
+  const routePoints=Array.isArray(route?.points)
+    ?route.points.map(point=>[
+      Number(Array.isArray(point)?point[0]:point?.x),
+      Number(Array.isArray(point)?point[1]:point?.y),
+      Number(Array.isArray(point)?point[2]:point?.z)
+    ]).filter(point=>point.every(Number.isFinite))
+    :[];
+  skierDroneHandoffState={
+    cameraPresentation:['first','third','isometric'].includes(skierController?.cameraPresentation)
+      ?skierController.cameraPresentation:'isometric',
+    previousNonIsometricCamera:skierController?.previousNonIsometricCamera==='third'?'third':'first',
+    isometricCameraOrbitYaw:Number(skierController?.isometricCameraOrbitYaw)||0,
+    isometricCameraOrbitPitch:Number(skierController?.isometricCameraOrbitPitch)||0,
+    selectedPiste:String(skierRouteAssistSelectedPiste||route?.label||''),
+    trackedPisteName:String(trackedPisteName||''),
+    routeAssist:routePoints.length>=2?{
+      points:routePoints,label:String(route?.label||skierRouteAssistSelectedPiste||''),
+      corridorHalfWidthMeters:Number(route?.corridorHalfWidthMeters)||20,
+      sampleSpacingMeters:Number(route?.sampleSpacingMeters)||3
+    }:null
+  };
+  return skierDroneHandoffState;
+}
+
+function restoreSkierDroneHandoffState(){
+  const saved=skierDroneHandoffState;
+  if(!saved||!skierController?.active)return false;
+  let routeRestored=false;
+  if(saved.routeAssist?.points?.length>=2){
+    const route=skierController.setRouteAssist(saved.routeAssist.points,{
+      label:saved.routeAssist.label,
+      corridorHalfWidthMeters:saved.routeAssist.corridorHalfWidthMeters,
+      sampleSpacingMeters:saved.routeAssist.sampleSpacingMeters
+    });
+    routeRestored=!!route;
+    if(routeRestored){
+      skierRouteAssistSelectedPiste=saved.selectedPiste||saved.routeAssist.label;
+      trackedPisteName=saved.trackedPisteName||skierRouteAssistSelectedPiste||null;
+      pendingPisteName=null;pendingPisteNameSamples=0;
+    }else{
+      dbg('ЛЫЖНИК: не удалось восстановить прежнюю линию управления после дрона.');
+    }
+  }else{
+    skierRouteAssistSelectedPiste=saved.selectedPiste||'';
+    trackedPisteName=saved.trackedPisteName||null;
+  }
+
+  const cameraView=['first','third','isometric'].includes(saved.cameraPresentation)
+    ?saved.cameraPresentation:'isometric';
+  skierController.setCameraPresentation(cameraView);
+  skierController.previousNonIsometricCamera=saved.previousNonIsometricCamera;
+  if(cameraView==='isometric'){
+    skierController.isometricCameraOrbitYaw=saved.isometricCameraOrbitYaw;
+    skierController.isometricCameraOrbitPitch=saved.isometricCameraOrbitPitch;
+    skierController._syncCamera?.(0);
+  }
+  skierController.setMouseSteeringPaused(false);
+  skierDroneHandoffState=null;
+  updateSkierRouteAssistHud();
+  updateSkierSteeringCursor();
+  dbg('ЛЫЖНИК: восстановлен предыдущий вид камеры'+(routeRestored?' и управление по выбранной трассе':'')+'.');
+  return true;
+}
+
 async function setSceneMode(mode,{skierSpawnHint=null}={}){
   if(mode!=='skier'&&renderer?.domElement)renderer.domElement.style.cursor='default';
   if(QUEUE1_DEMO_MODE&&mode!=='overview')return;
@@ -11058,11 +11126,17 @@ async function setSceneMode(mode,{skierSpawnHint=null}={}){
     return;
   }
   if(!['overview','skier','drone'].includes(mode)||state.mode==='loading'||skierModePreparing)return;
+  if(mode!=='skier'&&skierRouteAssistPanelEl&&!skierRouteAssistPanelEl.hidden)closeSkierRouteAssistPicker();
   if(mode!=='overview'&&treeAreaDrawing)stopTreeAreaDrawing();
   if(mode!=='overview'&&skierSpawnPlacementStep)cancelSkierSpawnPlacement();
   clearMobileTouchInput();
   if(mode===state.mode&&(mode==='overview'||(mode==='skier'&&skierController.active)||(mode==='drone'&&droneController.active)))return;
   const previousMode=state.mode;
+  if(previousMode==='skier'&&mode==='drone'){
+    captureSkierDroneHandoffState();
+  }else if(mode==='overview'||(mode==='drone'&&previousMode!=='skier')){
+    skierDroneHandoffState=null;
+  }
   // Preserve the current overview camera pose too, so Overview -> Skier
   // uses the same eased camera handoff as Drone -> Skier.
   const handoffCameraPose=(previousMode!==mode&&(
@@ -11196,6 +11270,9 @@ async function setSceneMode(mode,{skierSpawnHint=null}={}){
       appRoot.classList.remove('skier-mode','drone-mode');updateModeSwitcher();resizeSceneAfterModeChange();return;
     }
 
+    if(previousMode==='drone'&&!skierSpawnHint&&skierDroneHandoffState){
+      restoreSkierDroneHandoffState();
+    }
     controls.enabled=false;syncSlopeAnalysisLabelRendererVisibility();
     appRoot.classList.add('skier-mode');appRoot.classList.remove('drone-mode');
   }else if(mode==='drone'){
@@ -11308,6 +11385,11 @@ function updateSkierSteeringCursor(){
   if(canvas.style.cursor!==nextCursor)canvas.style.cursor=nextCursor;
 }
 
+window.addEventListener('mousemove',updateSkierSteeringCursor,{passive:true});
+window.addEventListener('pointermove',updateSkierSteeringCursor,{passive:true});
+document.addEventListener('pointerlockchange',updateSkierSteeringCursor);
+window.addEventListener('blur',updateSkierSteeringCursor);
+
 function updateSkierRouteAssistHud(){
   const enabled=!!(skierController?.mouseSteeringEnabled&&skierController?.routeAssist);
   const cameraPresentation=skierController?.cameraPresentation||'first';
@@ -11329,8 +11411,17 @@ function updateSkierRouteAssistHud(){
 }
 
 function closeSkierRouteAssistPicker(){
-  if(skierRouteAssistPanelEl)skierRouteAssistPanelEl.hidden=true;
+  const panel=skierRouteAssistPanelEl;
+  if(panel){
+    panel.hidden=true;
+    panel.setAttribute('hidden','');
+    panel.setAttribute('aria-hidden','true');
+    panel.style.setProperty('display','none','important');
+    appRoot.classList.remove('route-picker-open');
+  }
   if(skierController?.setMouseSteeringPaused)skierController.setMouseSteeringPaused(false);
+  updateSkierSteeringCursor();
+  return true;
 }
 
 function maybeOpenSkierRoutePickerAtLowAltitude(){
@@ -11390,7 +11481,13 @@ function openSkierRouteAssistPicker(){
   if(activeSkier&&document.pointerLockElement===renderer.domElement){
     document.exitPointerLock?.();
   }
-  if(skierRouteAssistPanelEl)skierRouteAssistPanelEl.hidden=false;
+  if(skierRouteAssistPanelEl){
+    skierRouteAssistPanelEl.hidden=false;
+    skierRouteAssistPanelEl.removeAttribute('hidden');
+    skierRouteAssistPanelEl.setAttribute('aria-hidden','false');
+    skierRouteAssistPanelEl.style.removeProperty('display');
+    appRoot.classList.add('route-picker-open');
+  }
   if(activeSkier&&Number(skierController.position?.y)<SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS){
     skierLowAltitudePickerOpenedForDescent=true;
   }
@@ -11742,7 +11839,12 @@ overviewModeButton.addEventListener('click',()=>{
 document.getElementById('exitSkier').addEventListener('click',()=>setSceneMode('overview'));
 document.getElementById('exitDrone').addEventListener('click',()=>setSceneMode('overview'));
 document.getElementById('skierSwitchDrone').addEventListener('click',()=>setSceneMode('drone'));
-document.getElementById('droneSwitchSkier').addEventListener('click',openSkierRouteAssistPicker);
+document.getElementById('droneSwitchSkier').addEventListener('click',()=>setSceneMode('skier'));
+document.getElementById('closeSkierRouteAssist')?.addEventListener('click',event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  closeSkierRouteAssistPicker();
+},true);
 
 const tutorialPanels={
   skier:{content:document.getElementById('skierTutorialContent'),button:document.getElementById('toggleSkierTutorial')},
@@ -11756,7 +11858,7 @@ function setTutorialVisible(mode,visible){
   panel.button.setAttribute('aria-expanded',String(visible));
   const label=panel.button.querySelector('.tutorial-toggle-label');
   if(label)label.textContent=visible?'Скрыть':'Показать';
-  panel.button.title=(visible?'Скрыть':'Показать')+' туториал · H'+(mode==='drone'?' · V — лыжник (изометрия по умолчанию)':'');
+  panel.button.title=(visible?'Скрыть':'Показать')+' туториал · H'+(mode==='drone'?' · V — прежний вид лыжника':'');
   scheduleModeHudFit();
 }
 for(const mode of ['skier','drone']){
