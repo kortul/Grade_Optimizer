@@ -7,6 +7,9 @@ const [html, app] = await Promise.all([
 ]);
 
 assert.ok(html.includes('id="sceneLoading"'), 'the branded scene-loading overlay must exist');
+assert.ok(html.includes('Подготавливаем склоны'), 'the loading title must say that the pistes are being prepared');
+assert.ok(app.includes("sceneLoadingDom.title.textContent='Подготавливаем склоны'"), 'the active loader must use the requested title');
+assert.ok(!app.includes('Создаём горный мир'), 'the old loading title must be removed');
 assert.ok(html.includes('id="sceneLoadingMountainFill"'), 'the mountain silhouette must be fillable');
 assert.ok(html.includes('id="sceneLoadingPercent"'), 'the live percentage must be visible');
 assert.ok(html.includes('id="sceneLoadingTrack"') && html.includes('role="progressbar"'), 'the progress track must be accessible');
