@@ -307,7 +307,9 @@ const duplicateIds = ids.filter((id, i) => ids.indexOf(id) !== i);
 assert.deepEqual([...new Set(duplicateIds)], [], 'duplicate HTML ids: ' + [...new Set(duplicateIds)].join(', '));
 pass('HTML ids are unique (' + ids.length + ')');
 
-const staticDomRefs = [...entrySource.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]);
+// HTML is paired with the active WebGPU application; the archived WebGL parity source
+// retains legacy weather-panel controls that have intentionally moved into the Layers panel.
+const staticDomRefs = [...productionWebGpuSource.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]);
 assert.ok(staticDomRefs.length > 0, 'expected to find static DOM lookups in the app');
 const missingDomRefs = [...new Set(staticDomRefs.filter(id => !ids.includes(id)))];
 assert.deepEqual(missingDomRefs, [], 'app references missing HTML ids: ' + missingDomRefs.join(', '));
