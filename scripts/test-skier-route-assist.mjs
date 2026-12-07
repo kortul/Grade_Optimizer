@@ -183,10 +183,21 @@ test('mouse idle blends held steering back to neutral from 3 to 10 seconds and i
     'network piste centering must remain capped rather than snapping sideways');
 });
 
-test('F selects first-person directly while assisted camera cycling remains available as a separate API',()=>{
+test('F, C and Z select first-person, third-person and overhead camera views directly',()=>{
   const controllerSource=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
   assert.ok(controllerSource.includes("this.setCameraPresentation('first');"));
+  assert.ok(controllerSource.includes("this.setCameraPresentation('third')"));
+  assert.ok(controllerSource.includes("this.setCameraPresentation('isometric')"));
   assert.ok(controllerSource.includes('cycleAssistedCameraPresentation(){'));
+});
+
+test('mouse steering starts at 10% sensitivity and smoothly reaches full sensitivity by 28m',()=>{
+  const controller=Object.create(SkierController.prototype);
+  assert.ok(Math.abs(controller._getRouteStartMouseSensitivity(0)-0.10)<1e-8);
+  const halfway=controller._getRouteStartMouseSensitivity(14);
+  assert.ok(halfway>0.10&&halfway<1);
+  assert.equal(controller._getRouteStartMouseSensitivity(28),1);
+  assert.equal(controller._getRouteStartMouseSensitivity(40),1);
 });
 
 test('nearest-piste guidance remains almost neutral at the center when the mouse is centered',()=>{
