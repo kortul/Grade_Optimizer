@@ -11049,8 +11049,8 @@ function resolveSkierTerrainForDroneSpawn(position){
   }
   return preferred;
 }
-async function setSceneMode(mode,{
-  if(mode!=='skier'&&renderer?.domElement)renderer.domElement.style.cursor='default';skierSpawnHint=null}={}){
+async function setSceneMode(mode,{skierSpawnHint=null}={}){
+  if(mode!=='skier'&&renderer?.domElement)renderer.domElement.style.cursor='default';
   if(QUEUE1_DEMO_MODE&&mode!=='overview')return;
   if(state.sceneLayer==='original'&&mode!=='overview'){
     const message='Режимы лыжника и дрона доступны только в Очереди 1.';
