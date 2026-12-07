@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.11.1"
+VERSION = "0.11.2"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -933,7 +933,8 @@ def refresh_git_asset_list(*_):
 
 
 def prepare_client_asset_export(repo, components, node_metadata, replace_asset_id=None,
-                                source_root_name_override=None):
+                                source_root_name_override=None, asset_category_override=None,
+                                asset_phase_override=None):
     client_slug, scene_path, manifest, assets = _read_client_scene(repo)
     client_dir = os.path.dirname(scene_path)
     selected = _selected_transforms()
@@ -988,8 +989,14 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
     lower_name = source_root_name.lower()
     is_slope = "slope" in lower_name or "piste" in lower_name
     is_stage_one = "stage1" in lower_name or "stage_1" in lower_name
-    category = "slope" if is_slope else "prop"
-    phase = "stage_1" if is_stage_one else "always"
+    inferred_category = "slope" if is_slope else "prop"
+    inferred_phase = "stage_1" if is_stage_one else "always"
+    category = str(asset_category_override or inferred_category).strip().lower()
+    phase = str(asset_phase_override or inferred_phase).strip().lower()
+    if category not in ("terrain", "slope", "forest", "building", "lift", "infrastructure", "vegetation", "prop", "lighting"):
+        raise RuntimeError("Недопустимая категория модели: " + category)
+    if phase not in ("always", "stage_1", "stage_2"):
+        raise RuntimeError("Недопустимая фаза модели: " + phase)
 
     # Merge Maya-authored Role / Tags with existing Web Editor node flags.
     old_node_metadata = [dict(item) for item in (existing or {}).get("nodeMetadata", []) if isinstance(item, dict)]
@@ -1006,7 +1013,7 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
     if not existing:
         entry.update({
             "category": category, "phase": phase, "visible": True, "collision": False,
-            "forestBlocker": is_slope, "activeTerrain": False,
+            "forestBlocker": category in ("slope", "building", "infrastructure", "lift"), "activeTerrain": False,
             "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0],
                           "scale": [meters_per_unit, meters_per_unit, meters_per_unit]},
             "nodeVisibility": [], "nodeMetadata": []
@@ -2900,6 +2907,11 @@ def export_scene(*_):
     _export_scene()
 
 
+def export_ski_center_building(*_):
+    """Export the selected ski-center building as a shared all-queues asset."""
+    _export_scene(asset_category="building", asset_phase="always")
+
+
 def _terrain_mesh_shape_path(component):
     """Resolve one component record to its exact Maya mesh shape path."""
     transform = component.get("dagPath")
@@ -3583,7 +3595,7 @@ def replace_selected_scene_asset(*_):
     _export_scene(replace_asset_id=asset.get("id"))
 
 
-def _export_scene(replace_asset_id=None):
+def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None):
     repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
     remember_export_settings()
 
@@ -3660,7 +3672,8 @@ def _export_scene(replace_asset_id=None):
         source_root_override = None
         export_info = prepare_client_asset_export(
             repo, components, node_metadata, replace_asset_id=replace_asset_id,
-            source_root_name_override=source_root_override
+            source_root_name_override=source_root_override,
+            asset_category_override=asset_category, asset_phase_override=asset_phase
         )
         target_entry = next(
             item for item in export_info["manifest"]["assets"]
@@ -3834,6 +3847,8 @@ def _export_scene(replace_asset_id=None):
         )
         if size >= 90 * 1024 * 1024:
             message += "\n\nВНИМАНИЕ: размер достиг 90 MiB — обычный Git не подходит."
+        if asset_category == "building":
+            message += "\n\nЗДАНИЕ СКИ-ЦЕНТРА: category=building · phase=always · visible=true. Объект показывается во всех очередях; Forest blocker включён."
         if material_conversion_summary:
             message += "\n\nСовместимость материалов: %d неподдерживаемых shader узлов временно переведены в Lambert. Назначения faces и исходные материалы Maya восстановлены." % len(material_conversion_summary)
         if 'temporary_export_roots' in locals() and temporary_export_roots:
@@ -4991,6 +5006,24 @@ def show():
         command=refresh_git_asset_list
     )
     cmds.setParent("..")
+
+    cmds.button(
+        WINDOW + "_building_export",
+        label="ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ",
+        height=40,
+        backgroundColor=(0.24, 0.40, 0.58),
+        command=export_ski_center_building
+    )
+    cmds.text(
+        label=(
+            "Выдели в Outliner общий root здания и нажми кнопку. Будет создан отдельный FBX "
+            "с category=building и phase=always — здание останется видимым в Queue 1, Queue 2 "
+            "и последующих очередях, независимо от назначения склонов."
+        ),
+        align="left",
+        height=46,
+        wordWrap=True
+    )
 
     cmds.treeView(
         WINDOW + "_git_asset_tree",
