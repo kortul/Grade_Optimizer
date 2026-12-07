@@ -1475,12 +1475,12 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
     <div class="mode-pair" role="group" aria-label="Режим лыжника">
       <button id="skierMode" type="button" aria-label="Режим лыжника" title="Режим лыжника"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
     </div>
+    <button id="droneModeButton" type="button" aria-label="Режим дрона" title="Режим дрона"><span class="drone-mode-icon" aria-hidden="true">✥</span> ДРОН</button>
     <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
       </svg>
     </button>
-    <button id="droneModeButton" type="button" aria-label="Режим дрона" title="Режим дрона"><span class="drone-mode-icon" aria-hidden="true">✥</span> ДРОН</button>
     <button id="toolbarMoreToggle" class="toolbar-more-toggle" type="button" aria-label="Показать дополнительные инструменты" title="Показать дополнительные инструменты" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
     </button>
@@ -2342,11 +2342,12 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   <div class="mode-hud-header">
     <div class="mode-hud-identity">
       <span class="mode-hud-symbol drone-symbol" aria-hidden="true">✥</span>
-      <div><div class="mode-hud-eyebrow">РЕЖИМ ДРОНА</div><div class="mode-hud-title">Свободный полёт</div><div class="drone-mode-shortcut-note"><kbd>V</kbd><span>Лыжник · изометрия по умолчанию</span></div></div>
+      <div><div class="mode-hud-eyebrow">РЕЖИМ ДРОНА</div><div class="mode-hud-title">Свободный полёт</div><div class="drone-mode-shortcut-note"><kbd>V</kbd><span>Вернуться к лыжнику в прежнем виде</span></div></div>
     </div>
     <div class="mode-hud-header-actions">
+      <button id="droneSwitchSkier" class="drone-skier-header-action" type="button" title="V — вернуться к лыжнику в прежнем виде">⛷ ЛЫЖНИК</button>
       <span class="mode-hud-status drone-status">● В ПОЛЁТЕ</span>
-      <button id="toggleDroneTutorial" class="mode-hud-toggle drone-hud-toggle" type="button" aria-expanded="false" aria-controls="droneTutorialContent" title="Показать подсказки · H · V — лыжник (изометрия по умолчанию)"><span class="tutorial-toggle-label">Показать</span><kbd>H</kbd></button>
+      <button id="toggleDroneTutorial" class="mode-hud-toggle drone-hud-toggle" type="button" aria-expanded="false" aria-controls="droneTutorialContent" title="Показать подсказки · H · V — прежний вид лыжника"><span class="tutorial-toggle-label">Показать</span><kbd>H</kbd></button>
     </div>
   </div>
 
@@ -2373,13 +2374,12 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <div class="control-tile"><div class="control-keys control-keys-wide"><kbd>SPACE</kbd><span>/</span><kbd>CTRL</kbd></div><div><strong>Выше / ниже</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>SHIFT</kbd></div><div><strong>Ускорение · 200 км/ч</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Направление</strong></div></div>
-      <div class="control-tile control-tile-switch"><div class="control-keys"><kbd>V</kbd></div><div><strong>Лыжник · изометрия по умолчанию</strong></div></div>
+      <div class="control-tile control-tile-switch"><div class="control-keys"><kbd>V</kbd></div><div><strong>Вернуться к лыжнику в прежнем виде</strong></div></div>
     </div>
   </section>
 
   <div class="mode-hud-foot">
     <div class="mode-actions">
-      <button id="droneSwitchSkier" class="mode-switch-action drone-switch-action" type="button"><span>Встать на лыжи</span><span class="action-shortcut">V&nbsp; ↗</span></button>
       <button id="exitDrone" class="mode-overview-action" type="button"><span>Общий обзор</span><kbd>Q</kbd></button>
     </div>
     <div id="droneLockHint" class="mode-lock-hint">Кликни по сцене, чтобы включить управление мышью · ESC освобождает курсор</div>
@@ -2566,7 +2566,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=64">
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=65">
   const appUrl=new URL('./app.webgpu.v6.js?v=63',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
@@ -3669,6 +3669,60 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
   #droneHud .drone-mode-shortcut-note{font-size:8px;gap:4px}
   #droneHud .drone-mode-shortcut-note kbd{height:17px;min-width:18px}
 }
+
+/* Full-width, compact skier piste chooser: all route groups fit without an inner scrollbar. */
+#skierRouteAssistPanel{
+  position:fixed!important;top:10px!important;left:50%!important;right:auto!important;
+  transform:translateX(-50%)!important;
+  box-sizing:border-box!important;width:min(1120px,calc(100vw - 24px))!important;
+  max-width:calc(100vw - 24px)!important;max-height:none!important;
+  overflow:visible!important;overflow-x:visible!important;overflow-y:visible!important;
+  padding:10px 12px!important;z-index:90!important;
+}
+#skierRouteAssistPanel:not([hidden]){display:block!important}
+#skierRouteAssistPanel .assist-panel-header{margin-bottom:5px!important}
+#skierRouteAssistPanel .assist-panel-step{margin:4px 0 5px!important;font-size:9px!important}
+#skierRouteAssistPanel .assist-route-groups{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-items:start;gap:6px!important;overflow:visible!important;
+}
+#skierRouteAssistPanel .assist-route-group{
+  min-width:0!important;padding:5px!important;gap:4px!important;overflow:visible!important;
+}
+#skierRouteAssistPanel .assist-route-group-title{font-size:9px!important;letter-spacing:.8px!important}
+#skierRouteAssistPanel .assist-route-list{
+  display:grid!important;grid-template-columns:repeat(auto-fill,minmax(26px,30px))!important;
+  justify-content:start!important;align-content:start;gap:3px!important;
+}
+#skierRouteAssistPanel .assist-route-button{
+  box-sizing:border-box!important;width:30px!important;min-width:30px!important;max-width:30px!important;
+  height:30px!important;min-height:30px!important;aspect-ratio:auto!important;
+  padding:2px!important;border-radius:5px!important;font-size:9px!important;line-height:1!important;
+}
+#skierRouteAssistPanel .assist-panel-footer{margin-top:5px!important}
+#skierRouteAssistPanel .assist-panel-close{position:relative;z-index:2;flex:0 0 32px;cursor:pointer;pointer-events:auto}
+#skierRouteAssistPanel[hidden]{display:none!important}
+@media(max-width:700px){
+  #skierRouteAssistPanel{top:8px!important;width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;padding:8px!important}
+  #skierRouteAssistPanel .assist-route-groups{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}
+  #skierRouteAssistPanel .assist-route-group{padding:4px!important}
+  #skierRouteAssistPanel .assist-route-list{grid-template-columns:repeat(auto-fill,minmax(23px,26px))!important;gap:2px!important}
+  #skierRouteAssistPanel .assist-route-button{width:26px!important;min-width:26px!important;max-width:26px!important;height:26px!important;min-height:26px!important;font-size:8px!important}
+}
+@media(max-width:380px){
+  #skierRouteAssistPanel{padding:6px!important}
+  #skierRouteAssistPanel .assist-route-groups{gap:3px!important}
+  #skierRouteAssistPanel .assist-route-group{padding:3px!important}
+}
+#droneHud .drone-skier-header-action{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:29px;margin:0;padding:5px 9px;border:1px solid rgba(143,205,255,.32);
+  border-radius:8px;background:linear-gradient(135deg,#286da5,#418fca);
+  color:#fff;font-size:9px;font-weight:850;letter-spacing:.35px;white-space:nowrap;
+  cursor:pointer;box-shadow:0 3px 10px rgba(38,112,170,.18)
+}
+#droneHud .drone-skier-header-action:hover{filter:brightness(1.12)}
+#droneHud .mode-actions{grid-template-columns:minmax(0,1fr)!important}
 </style>
 <script id="toolbar-more-menu-controller">
 (()=>{
