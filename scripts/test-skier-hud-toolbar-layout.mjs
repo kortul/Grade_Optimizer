@@ -73,7 +73,7 @@ test('toolbar places Layers immediately after Skier and puts refresh, weather, s
   const drone=html.indexOf('id="droneModeButton"',toolbarStart);
   const drawer=html.indexOf('id="toolbarMoreToggle"',toolbarStart);
   const menu=html.indexOf('id="toolbarMoreIcons"',toolbarStart);
-  assert.ok(toolbarStart>=0&&skier>toolbarStart&&layers>skier&&drone>layers);
+  assert.ok(toolbarStart>=0&&skier>toolbarStart&&drone>skier&&layers>drone);
   assert.match(html.slice(skier,menu),/id="skierMode"[\s\S]*?<\/div>\s*<button id="slopeLayersToggle"/);
   assert.ok(drawer>drone&&menu>drawer);
   const more=html.slice(menu,html.indexOf('</div>',html.indexOf('id="multiplayerStatusText"',menu)));
@@ -116,11 +116,60 @@ test('drone H panel explains that V switches to the skier in isometric mode by d
   const droneEnd=html.indexOf('<div id="mobileControls"',droneStart);
   const drone=html.slice(droneStart,droneEnd);
   assert.ok(drone.includes('drone-mode-shortcut-note'));
-  assert.ok(drone.includes('Лыжник · изометрия по умолчанию'));
+  assert.ok(drone.includes('Вернуться к лыжнику в прежнем виде'));
   assert.ok(drone.includes('<kbd>V</kbd>'));
-  assert.ok(drone.includes('title="Показать подсказки · H · V — лыжник (изометрия по умолчанию)"'));
-  assert.ok(drone.includes('<strong>Лыжник · изометрия по умолчанию</strong>'));
-  assert.ok(app.includes("mode==='drone'?' · V — лыжник (изометрия по умолчанию)':'"));
+  assert.ok(drone.includes('title="Показать подсказки · H · V — прежний вид лыжника"'));
+  assert.ok(drone.includes('<strong>Вернуться к лыжнику в прежнем виде</strong>'));
+  assert.ok(app.includes("mode==='drone'?' · V — прежний вид лыжника':'"));
+});
+
+
+test('toolbar order is Skier, Drone, then Layers while service icons stay in the drawer',()=>{
+  const toolbarStart=html.indexOf('<div id="sceneBar">');
+  const skier=html.indexOf('id="skierMode"',toolbarStart);
+  const drone=html.indexOf('id="droneModeButton"',toolbarStart);
+  const layers=html.indexOf('id="slopeLayersToggle"',toolbarStart);
+  const drawer=html.indexOf('id="toolbarMoreToggle"',toolbarStart);
+  assert.ok(toolbarStart>=0&&skier>toolbarStart&&drone>skier&&layers>drone&&drawer>layers);
+});
+
+test('V and the Drone header button return to the saved skier view and preserve the active piste route',()=>{
+  assert.ok(app.includes('function captureSkierDroneHandoffState(){'));
+  assert.ok(app.includes('function restoreSkierDroneHandoffState(){'));
+  assert.ok(app.includes("if(previousMode==='skier'&&mode==='drone')"));
+  assert.ok(app.includes("if(previousMode==='drone'&&!skierSpawnHint&&skierDroneHandoffState)"));
+  assert.ok(app.includes('skierController.setRouteAssist(saved.routeAssist.points'));
+  assert.ok(app.includes('skierController.setCameraPresentation(cameraView)'));
+  assert.ok(app.includes('saved.isometricCameraOrbitYaw'));
+  assert.ok(app.includes("document.getElementById('droneSwitchSkier').addEventListener('click',()=>setSceneMode('skier'))"));
+  assert.ok(html.includes('id="droneSwitchSkier" class="drone-skier-header-action"'));
+  assert.ok(html.indexOf('id="droneSwitchSkier"')<html.indexOf('id="toggleDroneTutorial"'));
+  assert.ok(html.includes('Вернуться к лыжнику в прежнем виде'));
+  assert.ok(html.includes("if(event.code!=='KeyV'||event.repeat)return"));
+});
+
+test('the real isometric steering cursor refreshes after mouse movement and drone handoff',()=>{
+  assert.ok(app.includes("window.addEventListener('mousemove',updateSkierSteeringCursor"));
+  assert.ok(app.includes("window.addEventListener('pointermove',updateSkierSteeringCursor"));
+  assert.ok(app.includes('restoreSkierDroneHandoffState();'));
+  assert.ok(app.includes('updateSkierSteeringCursor();'));
+});
+
+test('the piste picker is top-aligned, fully expanded, scroll-free and uses half-size route buttons',()=>{
+  assert.ok(html.includes('top:10px!important;left:50%!important'));
+  assert.ok(html.includes('max-height:none!important'));
+  assert.ok(html.includes('overflow-y:visible!important'));
+  assert.ok(html.includes('grid-template-columns:repeat(3,minmax(0,1fr))!important'));
+  assert.ok(html.includes('width:30px!important;min-width:30px!important;max-width:30px!important'));
+  assert.ok(html.includes('height:30px!important;min-height:30px!important'));
+});
+
+test('piste picker reliably closes and is always dismissed before Slope Optimization',()=>{
+  assert.ok(app.includes("panel.setAttribute('hidden','')"));
+  assert.ok(app.includes("panel.style.setProperty('display','none','important')"));
+  assert.ok(app.includes("document.getElementById('closeSkierRouteAssist')?.addEventListener('click',event=>"));
+  assert.ok(app.includes('if(open)closeSkierRouteAssistPicker();'));
+  assert.ok(app.includes("mode!=='skier'&&skierRouteAssistPanelEl&&!skierRouteAssistPanelEl.hidden"));
 });
 
 console.log('Skier HUD, low-altitude piste picker, toolbar drawer and default fence checks passed.');
