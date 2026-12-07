@@ -333,6 +333,9 @@ export class ResortMultiplayer {
     if(!this.diagnosticVisualsEnabled){
       for(const peer of this.players.values())peer.group.visible=false;
     }
+    const showSharedVisuals=next!=='C';
+    for(const marker of this.markers.values())marker.group.visible=showSharedVisuals;
+    for(const measurement of this.measurements.values())measurement.group.visible=showSharedVisuals;
     const networkEnabled=next!=='C';
     if(!networkEnabled&&this.diagnosticNetworkEnabled){
       this.diagnosticNetworkEnabled=false;
@@ -729,7 +732,7 @@ export class ResortMultiplayer {
     const number=Math.max(1,Math.min(10,Math.floor(Number(marker.number)||1))),createdAt=Number(marker.createdAt)||Date.now();
     const existing=this.markers.get(id);
     if(existing){existing.group.position.fromArray(p);existing.owner=owner;existing.ownerId=ownerId;existing.number=number;existing.createdAt=createdAt;existing.setNumber?.(number);return true;}
-    const visual=makeFlagMarker(number);visual.root.position.fromArray(p);visual.root.userData.gradeOptimizerSharedMarkerId=id;this.scene.add(visual.root);
+    const visual=makeFlagMarker(number);visual.root.position.fromArray(p);visual.root.userData.gradeOptimizerSharedMarkerId=id;visual.root.visible=this.diagnosticsMode!=='C';this.scene.add(visual.root);
     this.markers.set(id,{group:visual.root,dispose:visual.dispose,setNumber:visual.setNumber,owner,ownerId,number,createdAt});
     while(this.markers.size>MAX_VISIBLE_MARKERS)this.removeMarker(this.markers.keys().next().value);
     return true;
@@ -801,6 +804,7 @@ export class ResortMultiplayer {
     this.removeMeasurement(ownerId);
     const data={id,ownerId,owner:String(measurement.owner||'Лыжник').slice(0,20),points};
     const visual=makeSharedMeasurementVisual(data);
+    visual.root.visible=this.diagnosticsMode!=='C';
     this.scene.add(visual.root);
     this.measurements.set(ownerId,{...data,group:visual.root,dispose:visual.dispose});
     return true;
