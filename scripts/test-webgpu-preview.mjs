@@ -110,6 +110,13 @@ test('WebGPU runtime reports per-frame draw calls separately from cumulative ren
   assert.ok(!app.includes('runtimePerformance.drawCalls=renderer.info.render.calls'));
 });
 
+test('skier GPU diagnostics expose triangle-heavy scene groups and a temporary post-processing A/B switch',()=>{
+  assert.ok(app.includes('topTriangleContributors:rows.slice().sort((a,b)=>b.triangles-a.triangles).slice(0,18)'));
+  assert.ok(app.includes('setPostProcessingForDiagnostics(enabled)'));
+  assert.ok(app.includes('cameraOptics.enabled=!!enabled'));
+  assert.ok(app.includes('return {enabled:cameraOptics.enabled,mode:state.mode,temporary:true}'));
+});
+
 test('WebGPU camera optics keeps the legacy performance-pass contract',()=>{
   assert.ok(optics.includes("from 'three/tsl'"));
   assert.ok(optics.includes('motionBlur('));
