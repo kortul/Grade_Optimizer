@@ -262,8 +262,10 @@ test('isometric start assist uses the selected piste direction, reaches 7 km/h a
   controller.isometricStartPushCooldown=0;
   assert.equal(controller._applyIsometricStartPush(normal,1/60),true,
     'the assist must rearm when the skier slows below 3 km/h');
-  assert.ok(controller.velocity.length()>2.9/3.6);
-  assert.equal(controller.isometricStartPushPending,true);
+  assert.ok(Math.abs(controller.velocity.length()-targetSpeed)<1e-8,
+    'the rearmed push must again bring the skier up to 7 km/h');
+  assert.equal(controller.isometricStartPushPending,false,
+    'the assist disarms again once the target speed is reached');
 
   controller.velocity.set(0,0,8/3.6);
   controller.isometricStartPushCooldown=0;
