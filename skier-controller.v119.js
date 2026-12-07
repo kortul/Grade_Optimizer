@@ -1644,7 +1644,7 @@ export class SkierController {
 
 
   _applyIsometricStartPush(normal,dt) {
-    if(!this.isometricStartPushPending||this.cameraPresentation!=='isometric'||
+    if(this.cameraPresentation!=='isometric'||
        this.liftRide||this.airborneWorldY!==null)return false;
 
     const targetSpeed=7/3.6;
