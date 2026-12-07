@@ -2494,14 +2494,14 @@ def _decode_fbxasc_name(value):
     def decode_run(match):
         byte_values = [
             int(token)
-            for token in re.findall(r"FBXASC(\\d{3})", match.group(0))
+            for token in re.findall(r"FBXASC(\d{3})", match.group(0))
         ]
         try:
             return bytes(byte_values).decode("utf-8")
         except Exception:
             return bytes(byte_values).decode("utf-8", "replace")
 
-    return re.sub(r"(?:FBXASC\\d{3})+", decode_run, text).strip()
+    return re.sub(r"(?:FBXASC\d{3})+", decode_run, text).strip()
 
 
 def _sample_parking_curve_points(curve):
