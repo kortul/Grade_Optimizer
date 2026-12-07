@@ -146,6 +146,7 @@ export class SkierController {
     this.mouseSteeringEnabled=false;
     this.mouseSteeringPaused=false;
     this.mouseSteerTarget=0;
+    this.lastMouseSteeringActivityAt=0;
     this.isometricCameraOrbitYaw=0;
     this.isometricCameraOrbitPitch=0;
     this.isometricCameraOrbitPointerId=null;
@@ -183,7 +184,7 @@ export class SkierController {
       if(e.code==='KeyF'){
         e.preventDefault();e.stopPropagation();
         if(!e.repeat&&this.inputEnabled){
-          if(this.routeAssist)this.cycleAssistedCameraPresentation();
+          if(this.routeAssist)this.setCameraPresentation('first');
           else this.toggleCameraView();
         }
         return;
@@ -244,6 +245,7 @@ export class SkierController {
     this._onMouseMove = (e) => {
       if (!this.active || !this.inputEnabled) return;
       if(this.isometricCameraOrbitActive){
+        this.lastMouseSteeringActivityAt=performance.now();
         this.mouseSteerTarget=0;
         return;
       }
@@ -258,6 +260,8 @@ export class SkierController {
         if(this.mouseSteeringPaused||overHud||outsideCanvas){
           this.mouseSteerTarget=0;return;
         }
+        // A real mouse-move event on the slope restarts the 3-second idle grace.
+        this.lastMouseSteeringActivityAt=performance.now();
         const steeringOriginX=Number.isFinite(this.isometricMouseSteerAnchorX)
           ?this.isometricMouseSteerAnchorX
           :rect.left+rect.width*0.5;
@@ -639,6 +643,7 @@ export class SkierController {
       if(this.cameraPresentation!=='isometric'){
         this.previousNonIsometricCamera=this.cameraPresentation==='third'?'third':'first';
       }
+      this.lastMouseSteeringActivityAt=performance.now();
     }else{
       this.previousNonIsometricCamera=mode;
       this.isometricCameraOrbitActive=false;
@@ -705,6 +710,7 @@ export class SkierController {
     this.mouseSteeringEnabled=true;
     this.mouseSteeringPaused=false;
     this.mouseSteerTarget=0;
+    this.lastMouseSteeringActivityAt=performance.now();
     this.keys.clear();
     if(document.pointerLockElement===this.domElement)document.exitPointerLock?.();
     this.setCameraPresentation('isometric');
@@ -721,6 +727,7 @@ export class SkierController {
     this.mouseSteeringEnabled=false;
     this.mouseSteeringPaused=false;
     this.mouseSteerTarget=0;
+    this.lastMouseSteeringActivityAt=0;
     this.keys.clear();
     if(resetCamera&&this.cameraPresentation==='isometric')this.setCameraPresentation('third');
     return wasActive;
@@ -732,10 +739,11 @@ export class SkierController {
 
   setMouseSteeringPaused(paused){
     this.mouseSteeringPaused=!!paused;
+    this.lastMouseSteeringActivityAt=performance.now();
     if(this.mouseSteeringPaused)this.mouseSteerTarget=0;
   }
 
-  _getRouteAssistFrame(mouseSteer,normal){
+  _getRouteAssistFrame(mouseSteer,normal,centeringMultiplier=1){
     const route=this.routeAssist;
     if(!route)return null;
     const projection=projectRouteAssist(route,this.position,route.lastSegmentIndex);
@@ -756,7 +764,11 @@ export class SkierController {
       if(this.routeAssistSide.lengthSq()>1e-8)this.routeAssistSide.normalize();
       route.lastNetworkPisteLabel=networkResult.label;
       return {
-        ...networkResult,segmentIndex:projection?.segmentIndex??route.lastSegmentIndex??0,
+        ...networkResult,
+        lateralAcceleration:THREE.MathUtils.clamp(
+          (Number(networkResult.lateralAcceleration)||0)*centeringMultiplier,-1.35,1.35
+        ),
+        segmentIndex:projection?.segmentIndex??route.lastSegmentIndex??0,
         projection,nearestPiste,networkPiste:true
       };
     }
@@ -770,7 +782,11 @@ export class SkierController {
     this.routeAssistSide.set(projection.rightX,0,projection.rightZ).projectOnPlane(normal);
     if(this.routeAssistSide.lengthSq()>1e-8)this.routeAssistSide.normalize();
     return {
-      ...result,segmentIndex:projection.segmentIndex,projection,
+      ...result,
+      lateralAcceleration:THREE.MathUtils.clamp(
+        (Number(result.lateralAcceleration)||0)*centeringMultiplier,-4.2,4.2
+      ),
+      segmentIndex:projection.segmentIndex,projection,
       rightX:projection.rightX,rightZ:projection.rightZ,networkPiste:false
     };
   }
@@ -2520,11 +2536,21 @@ export class SkierController {
     const tuck=!mouseRouteControl&&(this.keys.has('w')||this.keys.has('arrowup'));
     const brake=!mouseRouteControl&&(this.keys.has('s')||this.keys.has('arrowdown'));
     const push=!mouseRouteControl&&this.keys.has('shift');
+    const now=performance.now();
+    const mouseIdleSeconds=mouseRouteControl&&!this.mouseSteeringPaused
+      ?Math.max(0,(now-(Number(this.lastMouseSteeringActivityAt)||now))/1000)
+      :0;
+    const idleRamp=THREE.MathUtils.clamp((mouseIdleSeconds-3)/7,0,1);
+    const idleReturnBlend=idleRamp*idleRamp*(3-2*idleRamp);
+    // After 3 seconds without mouse response, fade the held steering command
+    // and increase piste-centering pressure continuously until the 10-second cap.
+    const effectiveMouseSteer=this.mouseSteerTarget*(1-idleReturnBlend);
+    const routeCenteringMultiplier=1+3*idleReturnBlend;
     const inputSteer=mouseRouteControl
-      ?(this.mouseSteeringPaused?0:this.mouseSteerTarget)
+      ?(this.mouseSteeringPaused?0:effectiveMouseSteer)
       :(right?1:0)-(left?1:0);
     const routeAssistFrame=!airborneAtStart&&this.routeAssist
-      ?this._getRouteAssistFrame(inputSteer,normal)
+      ?this._getRouteAssistFrame(inputSteer,normal,routeCenteringMultiplier)
       :null;
     const steer=routeAssistFrame?routeAssistFrame.steer:inputSteer;
     const mobileSteerScale=this.touchMode?0.68:1;
