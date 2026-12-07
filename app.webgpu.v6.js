@@ -11397,6 +11397,9 @@ function openSkierRouteAssistPicker(){
     showModeSwitchFeedback('Геометрия трасс ещё загружается. Открой выбор склона после загрузки линий трасс.');
     return false;
   }
+  if(activeSkier&&document.pointerLockElement===renderer.domElement){
+    document.exitPointerLock?.();
+  }
   if(skierRouteAssistPanelEl)skierRouteAssistPanelEl.hidden=false;
   if(activeSkier&&Number(skierController.position?.y)<SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS){
     skierLowAltitudePickerOpenedForDescent=true;
