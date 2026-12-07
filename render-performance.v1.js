@@ -40,3 +40,19 @@ export function resolveMaxResolutionPixelRatio(
     performancePixelRatio
   });
 }
+
+
+/**
+ * Read the WebGPU renderer's current-frame draw metrics without mistaking
+ * render.calls (a lifetime invocation counter) for per-frame draw calls.
+ */
+export function resolveRendererFrameStats(renderInfo = {}) {
+  const drawCalls = Number(renderInfo?.drawCalls);
+  const frameCalls = Number(renderInfo?.frameCalls);
+  const totalCalls = Number(renderInfo?.calls);
+  return {
+    drawCalls: Number.isFinite(drawCalls) && drawCalls >= 0 ? drawCalls : 0,
+    renderCallsThisFrame: Number.isFinite(frameCalls) && frameCalls >= 0 ? frameCalls : 0,
+    renderCallsTotal: Number.isFinite(totalCalls) && totalCalls >= 0 ? totalCalls : 0
+  };
+}
