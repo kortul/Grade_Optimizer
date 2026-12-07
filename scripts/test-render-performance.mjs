@@ -24,7 +24,7 @@ test('explicitly disabled volumetrics and invalid coverage never activate the cl
 });
 
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from '../stage-one-shadow-proxies.v2.js';
-import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from '../render-performance.v1.js';
+import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps, resolveRendererFrameStats } from '../render-performance.v1.js';
 
 test('viewport resizes preserve the active skier resolution cap', () => {
   assert.equal(resolveRendererPixelRatio(2), 2);
@@ -40,6 +40,21 @@ test('rolling FPS uses real animation-frame intervals rather than a stale comple
   assert.equal(calculateRollingFps([20,20,20,20,20]), 50);
   assert.equal(calculateRollingFps([200,200,200,200,200]), 5);
   assert.equal(calculateRollingFps([0,NaN,-1,1000,16,16,16,16,16]), 62.5);
+});
+
+test('WebGPU renderer diagnostics separate frame draw calls from lifetime render calls', () => {
+  assert.deepEqual(
+    resolveRendererFrameStats({ calls: 89011, frameCalls: 3, drawCalls: 147 }),
+    { drawCalls: 147, renderCallsThisFrame: 3, renderCallsTotal: 89011 }
+  );
+  assert.deepEqual(
+    resolveRendererFrameStats({ calls: 12, frameCalls: 1, drawCalls: 0 }),
+    { drawCalls: 0, renderCallsThisFrame: 1, renderCallsTotal: 12 }
+  );
+  assert.deepEqual(
+    resolveRendererFrameStats({}),
+    { drawCalls: 0, renderCallsThisFrame: 0, renderCallsTotal: 0 }
+  );
 });
 
 test('main and post-processing render targets never exceed 1920x1080', () => {
