@@ -102,6 +102,14 @@ test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
   assert.ok(!weather.includes('.uniforms.'));
 });
 
+test('WebGPU runtime reports per-frame draw calls separately from cumulative render invocations',()=>{
+  assert.ok(app.includes('resolveRendererFrameStats(renderer.info.render)'));
+  assert.ok(app.includes('runtimePerformance.drawCalls=rendererFrameStats.drawCalls'));
+  assert.ok(app.includes('runtimePerformance.renderCallsThisFrame=rendererFrameStats.renderCallsThisFrame'));
+  assert.ok(app.includes('runtimePerformance.renderCallsTotal=rendererFrameStats.renderCallsTotal'));
+  assert.ok(!app.includes('runtimePerformance.drawCalls=renderer.info.render.calls'));
+});
+
 test('WebGPU camera optics keeps the legacy performance-pass contract',()=>{
   assert.ok(optics.includes("from 'three/tsl'"));
   assert.ok(optics.includes('motionBlur('));
