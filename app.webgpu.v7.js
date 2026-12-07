@@ -10615,12 +10615,31 @@ if(clearMyFlagsButton){
   multiplayerClient.onMarkersChanged=updateClearMyFlagsButton;
   updateClearMyFlagsButton();
 }
+let multiplayerPublishTimer=null;
+function setMultiplayerPublishTimerEnabled(enabled){
+  if(enabled){
+    if(multiplayerPublishTimer)return;
+    multiplayerPublishTimer=window.setInterval(()=>{
+      const buildStarted=performance.now();
+      const snapshot=buildMultiplayerState();
+      runtimePerformance.multiplayerBuildStateMs=performance.now()-buildStarted;
+      const publishStarted=performance.now();
+      multiplayerClient.publish(snapshot);
+      runtimePerformance.multiplayerPublishMs=performance.now()-publishStarted;
+    },40);
+  }else if(multiplayerPublishTimer){
+    window.clearInterval(multiplayerPublishTimer);
+    multiplayerPublishTimer=null;
+  }
+}
+
 function setMultiplayerDiagnosticsMode(mode){
   const next=String(mode||'A').toUpperCase();
   if(!['A','B','C'].includes(next))throw new RangeError('Multiplayer diagnostic mode must be A, B or C.');
   const previous=multiplayerDiagnosticsMode;
   const result=multiplayerClient.setDiagnosticsMode(next);
   multiplayerDiagnosticsMode=next;
+  setMultiplayerPublishTimerEnabled(next!=='C');
   runtimePerformance.multiplayerBuildStateMs=0;
   runtimePerformance.multiplayerPublishMs=0;
   multiplayerPerformanceSamples.length=0;
@@ -10679,21 +10698,9 @@ async function runMultiplayerABTest(options={}){
   return {results,restoredMode:multiplayerDiagnosticsMode,warmupMs,durationMs};
 }
 
-const multiplayerPublishTimer=window.setInterval(()=>{
-  if(multiplayerDiagnosticsMode==='C'){
-    runtimePerformance.multiplayerBuildStateMs=0;
-    runtimePerformance.multiplayerPublishMs=0;
-    return;
-  }
-  const buildStarted=performance.now();
-  const snapshot=buildMultiplayerState();
-  runtimePerformance.multiplayerBuildStateMs=performance.now()-buildStarted;
-  const publishStarted=performance.now();
-  multiplayerClient.publish(snapshot);
-  runtimePerformance.multiplayerPublishMs=performance.now()-publishStarted;
-},40);
+setMultiplayerPublishTimerEnabled(true);
 window.addEventListener('pagehide',()=>{
-  window.clearInterval(multiplayerPublishTimer);
+  setMultiplayerPublishTimerEnabled(false);
   multiplayerClient.dispose();
 },{once:true});
 
@@ -12590,9 +12597,11 @@ const framePerformanceSamples=[];
   syncSunShadowCoverage(now);
   if(editorSelectionHelper&&editorSelectionHelper.visible)editorSelectionHelper.update();
   updateEditorSelectionPulses(now);
-  const multiplayerUpdateStarted=performance.now();
-  multiplayerClient.update(dt,state.mode);
-  runtimePerformance.multiplayerUpdateMs=performance.now()-multiplayerUpdateStarted;
+  if(multiplayerDiagnosticsMode!=='C'){
+    const multiplayerUpdateStarted=performance.now();
+    multiplayerClient.update(dt,state.mode);
+    runtimePerformance.multiplayerUpdateMs=performance.now()-multiplayerUpdateStarted;
+  }else runtimePerformance.multiplayerUpdateMs=0;
   multiplayerPerformanceSamples.push({
     updateMs:runtimePerformance.multiplayerUpdateMs,
     buildStateMs:runtimePerformance.multiplayerBuildStateMs,
