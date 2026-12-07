@@ -11696,30 +11696,10 @@ for(const mode of ['skier','drone']){
   panel.button.addEventListener('click',()=>setTutorialVisible(mode,panel.content.hidden));
 }
 
-const TUTORIAL_AUTO_EXPAND_LIMIT=3;
-const TUTORIAL_MODE_ENTRY_SESSION_KEY='grade_optimizer_tutorial_mode_entries_v1';
-let tutorialModeEntryCounts={skier:0,drone:0};
-try{
-  const stored=JSON.parse(sessionStorage.getItem(TUTORIAL_MODE_ENTRY_SESSION_KEY)||'null');
-  if(stored&&typeof stored==='object'){
-    for(const mode of ['skier','drone']){
-      const count=Number(stored[mode]);
-      tutorialModeEntryCounts[mode]=Number.isFinite(count)
-        ?Math.min(TUTORIAL_AUTO_EXPAND_LIMIT+1,Math.max(0,Math.floor(count)))
-        :0;
-    }
-  }
-}catch{}
 function autoExpandTutorialOnModeEntry(mode){
-  if(!Object.prototype.hasOwnProperty.call(tutorialModeEntryCounts,mode))return;
+  if(!tutorialPanels[mode])return;
   // Keep the mode HUD compact on entry; H or the Show button opens guidance.
   setTutorialVisible(mode,false);
-  return;
-  tutorialModeEntryCounts[mode]=Math.min(TUTORIAL_AUTO_EXPAND_LIMIT+1,tutorialModeEntryCounts[mode]+1);
-  try{
-    sessionStorage.setItem(TUTORIAL_MODE_ENTRY_SESSION_KEY,JSON.stringify(tutorialModeEntryCounts));
-  }catch{}
-  setTutorialVisible(mode,tutorialModeEntryCounts[mode]<=TUTORIAL_AUTO_EXPAND_LIMIT);
 }
 function getSkierSpawnKeyFromEvent(event){
   if(event?.shiftKey||event?.ctrlKey||event?.altKey||event?.metaKey)return '';
