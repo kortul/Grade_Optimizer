@@ -172,4 +172,23 @@ test('piste picker reliably closes and is always dismissed before Slope Optimiza
   assert.ok(app.includes("mode!=='skier'&&skierRouteAssistPanelEl&&!skierRouteAssistPanelEl.hidden"));
 });
 
+
+test('ski-lift visibility control sits directly below the Layers toolbar button, not in the project queue switcher',()=>{
+  const toolbarStart=html.indexOf('<div id="sceneBar">');
+  const stackStart=html.indexOf('class="scene-layer-tools-stack"',toolbarStart);
+  const stackEnd=html.indexOf('</div>',stackStart);
+  const stack=html.slice(stackStart,stackEnd);
+  const layers=stack.indexOf('id="slopeLayersToggle"');
+  const lifts=stack.indexOf('id="sceneLayerLifts"');
+  const projectSwitcherStart=html.indexOf('<div id="sceneLayerSwitcher"');
+  const projectSwitcherEnd=html.indexOf('</div>',projectSwitcherStart);
+  const projectSwitcher=html.slice(projectSwitcherStart,projectSwitcherEnd);
+  assert.ok(toolbarStart>=0&&stackStart>toolbarStart&&stackEnd>stackStart);
+  assert.ok(layers>=0&&lifts>layers,'the lift toggle must follow the Layers button in the same vertical stack');
+  assert.doesNotMatch(projectSwitcher,/sceneLayerLifts/,'the project queue switcher must not contain the lift toggle');
+  assert.ok(html.includes('#sceneBar .scene-layer-tools-stack{'));
+  assert.ok(html.includes('flex-direction:column'));
+  assert.ok(app.includes("document.getElementById('sceneLayerLifts')?.addEventListener('click'"));
+});
+
 console.log('Skier HUD, low-altitude piste picker, toolbar drawer and default fence checks passed.');
