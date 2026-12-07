@@ -306,9 +306,22 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "slopeCurves": {"type": "string", "pattern": "^data/[A-Za-z0-9_.-]+\\.json$"},
-        "slopeAnalysis": {"type": "string", "pattern": "^data/[A-Za-z0-9_.-]+\\.json$"},
-        "skiLifts": {"type": "string", "pattern": "^data/[A-Za-z0-9_.-]+\\.json$"}
+        "slopeCurves": {
+          "type": "string",
+          "pattern": "^data/[A-Za-z0-9_.-]+\\.json$"
+        },
+        "slopeAnalysis": {
+          "type": "string",
+          "pattern": "^data/[A-Za-z0-9_.-]+\\.json$"
+        },
+        "skiLifts": {
+          "type": "string",
+          "pattern": "^data/[A-Za-z0-9_.-]+\\.json$"
+        },
+        "parkingCurves": {
+          "type": "string",
+          "pattern": "^data/[A-Za-z0-9_.-]+\\\\.json$"
+        }
       }
     },
     "skiLifts": {
@@ -464,6 +477,101 @@
             "stationLeadSupportCount": {
               "type": "integer",
               "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "parkingCurves": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "coordinateSystem",
+        "worldFrame",
+        "coordinateFrameVersion",
+        "units",
+        "curves"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1.0"
+        },
+        "source": {
+          "const": "maya-nurbs-parking-curves"
+        },
+        "sourceScene": {
+          "type": "string"
+        },
+        "generatedAtUtc": {
+          "type": "string"
+        },
+        "coordinateSystem": {
+          "const": "project-world"
+        },
+        "worldFrame": {
+          "const": "maya-working-world"
+        },
+        "coordinateFrameVersion": {
+          "const": 2
+        },
+        "units": {
+          "const": "meters"
+        },
+        "curves": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "sourcePath",
+              "sourceUuid",
+              "sourceDigest",
+              "closed",
+              "points"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourcePath": {
+                "type": "string"
+              },
+              "sourceUuid": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceDigest": {
+                "type": "string",
+                "minLength": 1
+              },
+              "closed": {
+                "type": "boolean"
+              },
+              "workingGroup": {
+                "type": "string"
+              },
+              "points": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              }
             }
           }
         }
