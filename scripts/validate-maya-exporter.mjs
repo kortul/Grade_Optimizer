@@ -20,7 +20,30 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.11.3"'), 'Maya exporter must be 0.11.3');
+assert.ok(maya.includes('VERSION = "0.11.4"'), 'Maya exporter must be 0.11.4');
+assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
+          maya.includes('def export_parking_curves(*_):') &&
+          maya.includes('"parkingCurves": "data/parking-curves.json"') &&
+          maya.includes('CLIENT_DATA_SIDECAR_PATHS') &&
+          maya.includes('Текущий выбор полностью заменяет весь предыдущий набор парковок текущим выделением'),
+          'Maya exporter must sample CAD parking NURBS curves and publish a parkingCurves sidecar in project-world metres');
+assert.ok(maya.includes('WINDOW + "_parking_curves_export"') &&
+          maya.includes('ЭКСПОРТИРОВАТЬ КОНТУРЫ ПАРКОВОК'),
+          'Maya exporter must expose a dedicated parking-contour export section');
+assert.ok(app.includes("['parkingCurves','контуры парковок']") &&
+          app.includes("file:'data/parking-curves.json'") &&
+          app.includes('parkingCurves:state.parkingCurvesData||undefined'),
+          'WebGPU client must load, snapshot and publish parkingCurves through a dedicated sidecar');
+assert.ok(app.includes('function renderParkingCurveOverlays(data)') &&
+          app.includes("state.mode==='overview'&&!state.optimizeMode") &&
+          app.includes('layerParkingCurvesVisible'),
+          'WebGPU client must render CAD parking contours only in Overview and provide a visibility toggle');
+assert.ok(html.includes('id="layerParkingCurvesVisible"'),
+          'Overview layer panel must expose the Parking contours toggle');
+assert.ok(sceneSchema.properties?.dataFiles?.properties?.parkingCurves?.pattern &&
+          sceneSchema.properties?.parkingCurves?.properties?.curves?.items?.properties?.closed,
+          'Scene manifest schema must define parkingCurves sidecar paths and open / closed NURBS records');
+
 assert.ok(maya.includes('def _asset_delete_block_reason(asset):') &&
           maya.includes('def delete_selected_scene_asset(*_):') &&
           maya.includes('os.replace(model_path, backup_model_path)') &&
