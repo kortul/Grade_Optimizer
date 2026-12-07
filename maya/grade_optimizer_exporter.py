@@ -831,7 +831,7 @@ def _update_git_asset_details(*_):
 
     cmds.text(WINDOW + "_git_asset_info", edit=True, label=message)
     if cmds.control(WINDOW + "_replace_asset", exists=True):
-        cmds.button(WINDOW + "_replace_asset", edit=True, enable=bool(asset) and not bool(asset.get("_canonical_terrain")))
+        cmds.button(WINDOW + "_replace_asset", edit=True, enable=bool(asset))
     if cmds.control(WINDOW + "_delete_asset", exists=True):
         cmds.button(WINDOW + "_delete_asset", edit=True, enable=bool(asset) and not bool(_asset_delete_block_reason(asset)))
 
@@ -3663,6 +3663,17 @@ def delete_selected_scene_asset(*_):
         relative_file = str(target.get("file") or "").replace("\\", "/")
         if relative_file != str(asset.get("_relative_file") or ""):
             raise RuntimeError("Путь модели изменился после загрузки списка. Обнови список и повтори удаление.")
+        shared_references = [
+            item for item in assets
+            if isinstance(item, dict)
+            and str(item.get("id") or "") != asset_id
+            and str(item.get("file") or "").replace("\\", "/").lower() == relative_file.lower()
+        ]
+        if shared_references:
+            raise RuntimeError(
+                "Этот FBX / GLB используется несколькими записями scene.json. "
+                "Файл не удалён, чтобы не сломать другие модели."
+            )
         model_path = _safe_existing_client_model_path(client_dir, relative_file, require_exists=True)
         models_root = os.path.realpath(os.path.join(client_dir, "models"))
         real_model_path = os.path.realpath(model_path)
@@ -3697,7 +3708,7 @@ def delete_selected_scene_asset(*_):
 
         with open(temporary_manifest_path, "w", encoding="utf-8") as stream:
             json.dump(manifest, stream, ensure_ascii=False, indent=2)
-            stream.write("\\n")
+            stream.write("\n")
 
         model_moved = False
         manifest_replaced = False
@@ -3722,7 +3733,7 @@ def delete_selected_scene_asset(*_):
                 if os.path.isfile(backup_path):
                     os.remove(backup_path)
             except Exception as cleanup_error:
-                cleanup_warning += "\\nНе удалось убрать резервный файл %s: %s" % (backup_path, cleanup_error)
+                cleanup_warning += "\nНе удалось убрать резервный файл %s: %s" % (backup_path, cleanup_error)
 
         refresh_git_asset_list()
         status_message = "Удалена модель: %s [%s]. Обновлены scene.json и %s." % (
@@ -3732,9 +3743,9 @@ def delete_selected_scene_asset(*_):
             status_message += cleanup_warning
         try:
             git_result = _git_changes_for_paths(repo, [model_path, scene_path])
-            status_message += "\\n\\nПроверка Git:\\n" + _format_git_export_report(git_info, git_result)
+            status_message += "\n\nПроверка Git:\n" + _format_git_export_report(git_info, git_result)
         except Exception as git_error:
-            status_message += "\\n\\nGit не смог проверить изменения: " + str(git_error)
+            status_message += "\n\nGit не смог проверить изменения: " + str(git_error)
         if cmds.control(WINDOW + "_git_asset_status", exists=True):
             cmds.text(WINDOW + "_git_asset_status", edit=True, label=status_message)
         cmds.confirmDialog(
