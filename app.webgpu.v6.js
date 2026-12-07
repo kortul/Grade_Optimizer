@@ -11321,7 +11321,7 @@ function updateSkierRouteAssistHud(){
     const isometric=cameraPresentation==='isometric';
     const pointerLocked=globalThis.document?.pointerLockElement===renderer.domElement;
     skierLockHintEl.textContent=isometric
-      ?label+' · курсор — поворот · ЛКМ + движение — камера · F — первое лицо'
+      ?label+' · курсор — поворот · ЛКМ + движение — вращение камеры · F — первое лицо'
       :(pointerLocked
         ?label+' · мышь захвачена для обзора · A/D — поворот · F — первое лицо'
         :label+' · кликни по сцене для обзора мышью · A/D — поворот · F — первое лицо');
