@@ -2656,12 +2656,12 @@ def export_parking_curves(*_):
         type_summary = " · ".join(type_labels) if type_labels else "не определены"
 
         message = (
-            "CAD-контуры парковок экспортированы в clients/%s/data/parking-curves.json.\\n\\n"
-            "Кривых shape: %d · родительских transform: %d · замкнутых: %d\\n"
-            "Типы shape: %s · точек: %s\\n"
+            "CAD-контуры парковок экспортированы в clients/%s/data/parking-curves.json.\n\n"
+            "Кривых shape: %d · родительских transform: %d · замкнутых: %d\n"
+            "Типы shape: %s · точек: %s\n"
             "Координаты взяты из Maya MSpace.kWorld и переведены в метры; "
-            "CAD Bridge inverse не применяется — контуры используют ту же working-world систему, что и рельеф.\\n"
-            "Каждый curve-shape экспортируется отдельно, даже если у нескольких shape один parent transform.\\n\\n%s"
+            "CAD Bridge inverse не применяется — контуры используют ту же working-world систему, что и рельеф.\n"
+            "Каждый curve-shape экспортируется отдельно, даже если у нескольких shape один parent transform.\n\n%s"
         ) % (
             client_slug, len(ordered_curves), parent_count, closed_count,
             type_summary, format(total_points, ",").replace(",", " "), git_report
@@ -2671,7 +2671,7 @@ def export_parking_curves(*_):
             message=message,
             button=["OK"]
         )
-        print("[Grade Optimizer] " + message.replace("\\n", " | "))
+        print("[Grade Optimizer] " + message.replace("\n", " | "))
     except Exception as exc:
         cmds.warning("[Grade Optimizer] Parking curve export failed: " + str(exc))
         cmds.confirmDialog(
