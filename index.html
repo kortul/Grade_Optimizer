@@ -2636,7 +2636,16 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
     if(!button)return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    setMode(button.id==='skierMode'?'skier':'drone',{openSkierRoutePicker:button.id==='skierMode'});
+    if(button.id==='skierMode'){
+      const api=window.__GRADE_OPTIMIZER_MODE_API;
+      if(typeof api?.openSkierRouteAssistPicker!=='function'){
+        showModeMessage('3D-модуль ещё не готов. Дождись загрузки сцены и повтори выбор склона.');
+        return;
+      }
+      if(api.openSkierRouteAssistPicker())hideModeMessage();
+      return;
+    }
+    setMode('drone');
   },true);
   document.addEventListener('keydown',event=>{
     if(event.code!=='KeyV'||event.repeat)return;
