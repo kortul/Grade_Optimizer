@@ -1,0 +1,46 @@
+name: WebGPU multiplayer diagnostics
+on:
+  pull_request:
+    paths:
+      - "app.webgpu.v7.js"
+      - "multiplayer.v20.js"
+      - "webgpu-test.html"
+      - ".github/workflows/webgpu-multiplayer-diagnostics.yml"
+  push:
+    branches: [main]
+    paths:
+      - "app.webgpu.v7.js"
+      - "multiplayer.v20.js"
+      - "webgpu-test.html"
+jobs:
+  syntax-and-wiring:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax-check WebGPU modules
+        run: |
+          node --input-type=module --check < multiplayer.v20.js
+          node --input-type=module --check < app.webgpu.v7.js
+      - name: Verify A/B/C diagnostic wiring
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const app = readFileSync('app.webgpu.v7.js', 'utf8');
+          const multiplayer = readFileSync('multiplayer.v20.js', 'utf8');
+          const page = readFileSync('webgpu-test.html', 'utf8');
+
+          assert.ok(app.includes("from './multiplayer.v20.js'"), 'preview app must load multiplayer v20');
+          assert.ok(app.includes('runMultiplayerABTest'), 'preview app must expose the A/B/C runner');
+          assert.ok(app.includes("setMultiplayerDiagnosticsMode('A')"), 'A/B/C runner must restore normal mode');
+          assert.ok(app.includes("if(multiplayerDiagnosticsMode==='C')"), 'mode C must skip state construction');
+          assert.ok(multiplayer.includes('setDiagnosticsMode(mode)'), 'multiplayer class must expose reversible diagnostic modes');
+          assert.ok(multiplayer.includes('if(!this.diagnosticVisualsEnabled)return;'), 'mode B/C must skip per-frame peer updates');
+          assert.ok(multiplayer.includes('!this.diagnosticNetworkEnabled'), 'mode C must pause network activity');
+          assert.ok(page.includes('./app.webgpu.v7.js?v=25'), 'preview page must load the diagnostic app');
+          assert.ok(page.includes("const moduleUrl='./app.webgpu.v7.js?v=25'"), 'preview mode bridge must reference the same app URL');
+          console.log('WebGPU multiplayer diagnostic wiring verified.');
+          NODE
