@@ -1245,7 +1245,9 @@ function renderParkingCurveOverlays(data){
     color:0xf2a63b,
     transparent:true,
     opacity:0.98,
-    depthTest:true,
+    // CAD parking contours are plan overlays sampled on a flat CAD datum;
+    // do not let local terrain relief depth-occlude parts of the imported outlines.
+    depthTest:false,
     depthWrite:false,
     toneMapped:false
   });
