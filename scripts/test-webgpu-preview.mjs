@@ -19,7 +19,7 @@ test('production and preview pages start the native WebGPU app directly',()=>{
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
     if(page===html)assert.match(page,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
-    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&page.includes('app.webgpu.v6.js?v=41'));
+    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\\.webgpu\\.v6\\.js\\?v=\\d+/.test(page));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -41,7 +41,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
   assert.ok(app.includes("from './ski-snow-trails.v5.js?v=1'"));
-  assert.ok(app.includes("from './skier-controller.v119.js?v=120'"));
+  assert.ok(app.includes("from './skier-controller.v119.js?v=122'"));
   assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
   assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
@@ -77,7 +77,7 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="gradeOptimizerAppModuleBootstrap"'));
-  assert.ok(productionHtml.includes('app.webgpu.v6.js?v=41'));
+  assert.match(productionHtml,/app\\.webgpu\\.v6\\.js\\?v=\\d+/);
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
@@ -145,7 +145,7 @@ test('isometric route steering releases pointer lock and normal camera modes res
   assert.ok(app.includes('мышь захвачена для обзора'));
 });
 
-test('mouse route skiing offers summit and piste selection with a ±20m assisted corridor',()=>{
+test('mouse route skiing offers one grouped piste picker with square piste choices and a ±20m corridor',()=>{
   assert.ok(app.includes("from './skier-controller.v119.js?v=120'"));
   assert.ok(skierController.includes("from './skier-route-assist.v1.js'"));
   assert.ok(skierController.includes('isMouseRoutePresentationActive()'));
@@ -159,6 +159,11 @@ test('mouse route skiing offers summit and piste selection with a ±20m assisted
   assert.ok(app.includes("const maximumStartDistanceMeters=48"));
   assert.ok(app.includes("corridorHalfWidthMeters:20,sampleSpacingMeters:3"));
   assert.ok(app.includes("skierController.setRouteAssist(routeStart.routePoints"));
+  assert.ok(productionHtml.includes('aria-label="Выбор склона для лыжника"'));
+  assert.ok(productionHtml.includes('class="assist-route-groups"'));
+  assert.ok(!productionHtml.includes('skierRouteAssistSummitButtons'));
+  assert.ok(!productionHtml.includes('м от вершины'));
+  assert.ok(productionHtml.includes('aspect-ratio:1'));
   for(const id of [
     'skierRouteAssistPanel','skierRouteAssistToggle','skierRouteAssistDisable',
     'skierEasyLiftAction','skierRouteAssistSummitButtons','skierRouteAssistRouteButtons'
@@ -312,7 +317,7 @@ test('toolbar hard refresh button performs a cache-busted app reload beside the 
   assert.ok(productionHtml.includes("import(appUrl.href)"));
   assert.ok(productionHtml.includes("cleanUrl.searchParams.delete('__go_force_refresh')"));
   assert.ok(productionHtml.includes("window.location.replace(nextUrl.href)"));
-  assert.ok(productionHtml.includes("app.webgpu.v6.js?v=41"));
+  assert.match(productionHtml,/app\\.webgpu\\.v6\\.js\\?v=\\d+/);
 });
 
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
@@ -371,11 +376,18 @@ test('WebGPU runtime badge is hidden outside Scene Editor and shown inside setti
 });
 
 
-test('clicking the skier toolbar button opens the piste picker after skier mode starts',()=>{
-  assert.ok(productionHtml.includes("openSkierRoutePicker:button.id==='skierMode'"));
-  assert.ok(productionHtml.includes("if(actual==='skier')api.openSkierRouteAssistPicker?.()"));
-  assert.ok(app.includes('window.__GRADE_OPTIMIZER_OPEN_SKIER_ROUTE_PICKER_ON_READY'));
-  assert.ok(app.includes('openSkierRouteAssistPicker(){'));
+test('clicking the skier toolbar button opens the piste picker, including from active skier mode',()=>{
+  const bridgeStart=productionHtml.indexOf('<script id="grade-optimizer-mode-bridge">');
+  const bridgeEnd=productionHtml.indexOf('</script>',bridgeStart);
+  const bridge=productionHtml.slice(bridgeStart,bridgeEnd);
+  assert.ok(bridge.includes('api.openSkierRouteAssistPicker()'));
+  assert.ok(!bridge.includes("api?.get?.()==='skier'"),
+    'the skier toolbar button must not interpret a second click as a switch to drone');
+  assert.ok(app.includes('function openSkierRouteAssistPicker(){'));
+  assert.ok(app.includes("const activeSkier=state.mode==='skier'&&skierController.active"));
+  assert.ok(app.includes('if(activeSkier&&skierController.setMouseSteeringPaused)'));
+  assert.ok(app.includes("if(!alreadyActive){"));
+  assert.ok(app.includes("await setSceneMode('skier',{skierSpawnHint:selectedSpawnHint})"));
 });
 
 test('mouse route assist uses the nearest piste across the complete resort and a 20m maximum distance',()=>{
