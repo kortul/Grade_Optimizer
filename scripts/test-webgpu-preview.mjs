@@ -19,7 +19,7 @@ test('production and preview pages start the native WebGPU app directly',()=>{
     assert.ok(page.includes('three@0.187.0/build/three.webgpu.js'));
     assert.ok(page.includes('three@0.187.0/build/three.tsl.js'));
     if(page===html)assert.match(page,/src=["']\.\/app\.webgpu\.v6\.js\?v=\d+["']/);
-    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\\.webgpu\\.v6\\.js\\?v=\\d+/.test(page));
+    else assert.ok(page.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v6\.js\?v=\d+/.test(page));
     assert.ok(page.includes('id="webgpuPreviewStatus"'));
     assert.ok(page.includes('id="webgpuPreviewError"'));
     assert.ok(page.includes('id="screenshotStatus"'));
@@ -77,7 +77,7 @@ test('realistic resort sun uses calendar date, geographic position, lux and colo
   assert.ok(productionHtml.includes('id="sunMonth"'));
   assert.ok(productionHtml.includes('100 000 lux'));
   assert.ok(productionHtml.includes('id="gradeOptimizerAppModuleBootstrap"'));
-  assert.match(productionHtml,/app\\.webgpu\\.v6\\.js\\?v=\\d+/);
+  assert.match(productionHtml,/app\.webgpu\.v6\.js\?v=\d+/);
 });
 
 test('WebGPU weather uses TSL volumes and GPU-instanced TSL snowfall',()=>{
@@ -318,7 +318,7 @@ test('toolbar hard refresh button performs a cache-busted app reload beside the 
   assert.ok(productionHtml.includes("import(appUrl.href)"));
   assert.ok(productionHtml.includes("cleanUrl.searchParams.delete('__go_force_refresh')"));
   assert.ok(productionHtml.includes("window.location.replace(nextUrl.href)"));
-  assert.match(productionHtml,/app\\.webgpu\\.v6\\.js\\?v=\\d+/);
+  assert.match(productionHtml,/app\.webgpu\.v6\.js\?v=\d+/);
 });
 
 test('runtime WebGPU device loss is reported and never switches to WebGL',()=>{
