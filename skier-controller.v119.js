@@ -184,8 +184,7 @@ export class SkierController {
       if(e.code==='KeyF'){
         e.preventDefault();e.stopPropagation();
         if(!e.repeat&&this.inputEnabled){
-          if(this.routeAssist)this.setCameraPresentation('first');
-          else this.toggleCameraView();
+          this.setCameraPresentation('first');
         }
         return;
       }
