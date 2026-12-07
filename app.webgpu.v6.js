@@ -7,7 +7,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
-import { SkierController } from './skier-controller.v119.js?v=120';
+import { SkierController } from './skier-controller.v119.js?v=121';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
@@ -1710,8 +1710,8 @@ const weatherSunIntensityInput = document.getElementById('weatherSunIntensity');
 const weatherSunIntensityValue = document.getElementById('weatherSunIntensityValue');
 const weatherGroundFogInput = document.getElementById('weatherGroundFog');
 const weatherVolumetricsInput = document.getElementById('weatherVolumetrics');
-const weatherTreesToggleButton = document.getElementById('weatherTreesToggle');
-const weatherSafetyFencesToggleButton = document.getElementById('weatherSafetyFencesToggle');
+const treesLayerVisibilityInput=document.getElementById('layerTreesVisible');
+const safetyFencesLayerVisibilityInput=document.getElementById('layerSafetyFencesVisible');
 const weatherSafetyFenceCount = document.getElementById('weatherSafetyFenceCount');
 const weatherCloudsValue = document.getElementById('weatherCloudsValue');
 const weatherSnowValue = document.getElementById('weatherSnowValue');
@@ -1725,10 +1725,7 @@ function syncTreesVisibility(){
 function applyTreesVisibility(visible){
   state.treesVisible=!!visible;
   syncTreesVisibility();
-  if(weatherTreesToggleButton){
-    weatherTreesToggleButton.textContent=state.treesVisible?'ВЫКЛЮЧИТЬ ДЕРЕВЬЯ':'ВКЛЮЧИТЬ ДЕРЕВЬЯ';
-    weatherTreesToggleButton.setAttribute('aria-pressed',String(!state.treesVisible));
-  }
+  if(treesLayerVisibilityInput)treesLayerVisibilityInput.checked=!!state.treesVisible;
   try{localStorage.setItem(TREE_VISIBILITY_STORAGE_KEY,String(state.treesVisible));}catch(error){console.warn('Не удалось сохранить видимость деревьев:',error);}
 }
 function getSafetyFenceCenterlineRecords(){
@@ -1749,15 +1746,12 @@ function syncSafetyFenceControls(){
   const stageOne=getSafetyFenceStageOneAsset();
   const hasSources=curves.length>0&&!!stageOne;
   const preview=names.join(', ')||'A/B/C/G/U/T/H не найдена';
-  if(weatherSafetyFencesToggleButton){
+  if(safetyFencesLayerVisibilityInput){
     const hasGeometry=!!state.safetyFenceGroup;
-    weatherSafetyFencesToggleButton.textContent=state.safetyFencesVisible
-      ?'ВЫКЛЮЧИТЬ ОГРАЖДЕНИЯ A/B/C/G/U/T/H'
-      :(state.safetyFenceBuilding?'СТРОЮ ОГРАЖДЕНИЯ A/B/C/G/U/T/H':'ВКЛЮЧИТЬ ОГРАЖДЕНИЯ A/B/C/G/U/T/H');
-    weatherSafetyFencesToggleButton.setAttribute('aria-pressed',String(state.safetyFencesVisible));
-    weatherSafetyFencesToggleButton.disabled=state.safetyFenceBuilding||(!hasGeometry&&!hasSources);
-    weatherSafetyFencesToggleButton.title='Ограждения '+(state.safetyFencesVisible?'включены':'выключены')+
-      '. Отображаются во всех режимах: «Обзор», «Лыжник» и «Дрон». Охват: '+(names.join(', ')||'трассы A/B/C/G/U/T/H');
+    safetyFencesLayerVisibilityInput.checked=!!state.safetyFencesVisible;
+    safetyFencesLayerVisibilityInput.disabled=state.safetyFenceBuilding||(!hasGeometry&&!hasSources);
+    safetyFencesLayerVisibilityInput.title='Показывать ограждения '+(state.safetyFencesVisible?'включены':'выключены')+
+      '. Охват: '+(names.join(', ')||'трассы A/B/C/G/U/T/H');
   }
   if(weatherSafetyFenceCount){
     weatherSafetyFenceCount.title=names.join('\n');
@@ -1927,10 +1921,7 @@ function updateWeatherControls() {
   syncWeatherSunIntensityControl();
   if(weatherGroundFogInput)weatherGroundFogInput.checked=!!settings.groundFog;
   if(weatherVolumetricsInput)weatherVolumetricsInput.checked=settings.volumetrics!==false;
-  if(weatherTreesToggleButton){
-    weatherTreesToggleButton.textContent=state.treesVisible?'ВЫКЛЮЧИТЬ ДЕРЕВЬЯ':'ВКЛЮЧИТЬ ДЕРЕВЬЯ';
-    weatherTreesToggleButton.setAttribute('aria-pressed',String(!state.treesVisible));
-  }
+  if(treesLayerVisibilityInput)treesLayerVisibilityInput.checked=!!state.treesVisible;
   syncSafetyFenceControls();
   const sceneGroundFog=document.getElementById('sceneGroundFog');
   if(sceneGroundFog)sceneGroundFog.checked=!!settings.groundFog;
@@ -1998,8 +1989,8 @@ const sceneGroundFogInput=document.getElementById('sceneGroundFog');
 if(sceneGroundFogInput)sceneGroundFogInput.addEventListener('change',applyGroundFogToggle);
 function applyVolumetricsToggle(event){weatherSystem.setVolumetrics(!!event.target.checked);updateWeatherControls();persistWeatherSettings();markClientProjectDirty('настройки volumetric effects');}
 if(weatherVolumetricsInput)weatherVolumetricsInput.addEventListener('change',applyVolumetricsToggle);
-if(weatherTreesToggleButton)weatherTreesToggleButton.addEventListener('click',()=>applyTreesVisibility(!state.treesVisible));
-if(weatherSafetyFencesToggleButton)weatherSafetyFencesToggleButton.addEventListener('click',()=>applySafetyFencesVisibility(!state.safetyFencesVisible));
+if(treesLayerVisibilityInput)treesLayerVisibilityInput.addEventListener('change',event=>applyTreesVisibility(event.target.checked));
+if(safetyFencesLayerVisibilityInput)safetyFencesLayerVisibilityInput.addEventListener('change',event=>applySafetyFencesVisibility(event.target.checked));
 const sceneVolumetricsInput=document.getElementById('sceneVolumetrics');
 if(sceneVolumetricsInput)sceneVolumetricsInput.addEventListener('change',applyVolumetricsToggle);
 
