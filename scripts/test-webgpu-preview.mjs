@@ -151,6 +151,7 @@ test('mouse route skiing offers one grouped piste picker with square piste choic
   assert.ok(skierController.includes('isMouseRoutePresentationActive()'));
   assert.ok(skierController.includes("const order=['isometric','first','third']"));
   assert.ok(skierController.includes('this.setCameraPresentation(order[(index+1)%order.length])'));
+  assert.ok(skierController.includes("if(this.routeAssist)this.setCameraPresentation('first');"));
   assert.ok(skierController.includes('corridorHalfWidthMeters:THREE.MathUtils.clamp(Number(corridorHalfWidthMeters)||20,5,50)'));
   assert.ok(skierController.includes('const mouseRouteControl=this.isMouseRoutePresentationActive()'));
   assert.ok(skierRouteAssist.includes('export function computeRouteAssistSteering'));
@@ -168,7 +169,8 @@ test('mouse route skiing offers one grouped piste picker with square piste choic
     'skierRouteAssistPanel','skierRouteAssistToggle','skierRouteAssistDisable',
     'skierEasyLiftAction','skierRouteAssistRouteButtons'
   ])assert.ok(productionHtml.includes('id="'+id+'"'),'missing mouse route UI: '+id);
-  assert.ok(productionHtml.includes('F</kbd> — смена камеры'));
+  assert.ok(productionHtml.includes('title="F — первое лицо"'));
+  assert.ok(productionHtml.includes('<kbd>F</kbd><span>1-Е ЛИЦО</span>'));
 });
 
 console.log('WebGPU test-copy wiring checks passed.');
