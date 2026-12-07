@@ -12035,6 +12035,8 @@ function getRenderLayerDiagnosticTargets(layer){
       return state.forestGroup?[state.forestGroup]:[];
     case 'safetyFences':
       return state.safetyFenceGroup?[state.safetyFenceGroup]:[];
+    case 'skiLifts':
+      return skiLiftSystem?.root?[skiLiftSystem.root]:[];
     default:
       throw new RangeError('Unknown diagnostic render layer: '+String(layer));
   }
@@ -12042,8 +12044,12 @@ function getRenderLayerDiagnosticTargets(layer){
 function setRenderLayerVisibilityForDiagnostics(layer,visible){
   if(layer==='restore'){
     let restored=0;
-    for(const [object,wasVisible] of renderLayerDiagnosticSnapshot){
-      object.visible=wasVisible;
+    for(const [object,snapshot] of renderLayerDiagnosticSnapshot){
+      if(snapshot&&Object.prototype.hasOwnProperty.call(snapshot,'displayEnabled')){
+        skiLiftSystem.setDisplayEnabled(snapshot.displayEnabled);
+      }else{
+        object.visible=!!snapshot.visible;
+      }
       restored++;
     }
     renderLayerDiagnosticSnapshot.clear();
@@ -12053,9 +12059,18 @@ function setRenderLayerVisibilityForDiagnostics(layer,visible){
   const changed=[];
   for(const object of targets){
     if(!renderLayerDiagnosticSnapshot.has(object)){
-      renderLayerDiagnosticSnapshot.set(object,object.visible);
+      renderLayerDiagnosticSnapshot.set(
+        object,
+        object===skiLiftSystem.root
+          ?{displayEnabled:skiLiftSystem.displayEnabled}
+          :{visible:object.visible}
+      );
     }
-    object.visible=!!visible;
+    if(object===skiLiftSystem.root){
+      skiLiftSystem.setDisplayEnabled(!!visible);
+    }else{
+      object.visible=!!visible;
+    }
     changed.push({
       name:object.name||object.type||'unnamed',
       visible:object.visible
