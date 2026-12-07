@@ -249,6 +249,19 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
     {id:'lift_chair',root:chair}
   ]});
   assert.equal(system.routeRecords.length,manifest.routes.length);
+  const originallyVisible=system.routeRecords.filter(record=>record.visible).length;
+  system.setDisplayEnabled(false);
+  assert.equal(system.root.visible,false,'disabling the lift layer must hide the lift-system root');
+  assert.ok(system.routeRecords.every(record=>record.group.visible===false),
+    'disabling the lift layer must also hide every route group, including instanced chairs, supports and station meshes');
+  assert.equal(system.diagnostics().effectiveVisible,false,
+    'lift diagnostics must report the layer as effectively hidden');
+  assert.equal(system.getSupportCollisionBoxes().length,0,
+    'hidden lifts must not contribute support collision boxes');
+  system.setDisplayEnabled(true);
+  assert.equal(system.root.visible,true,'re-enabling the lift layer must restore its root');
+  assert.equal(system.routeRecords.filter(record=>record.group.visible).length,originallyVisible,
+    're-enabling the lift layer must restore each route according to its own visibility preference');
   const supportBase=manifest.templates.support.anchors.base.localPositionMeters||[0,0,0];
   let stationCount=0,supportCount=0,stationLeadCount=0;
   for(const record of system.routeRecords){

@@ -173,22 +173,25 @@ test('piste picker reliably closes and is always dismissed before Slope Optimiza
 });
 
 
-test('ski-lift visibility control sits directly below the Layers toolbar button, not in the project queue switcher',()=>{
+test('ski-lift visibility checkbox is inside the Layers popup and absent from both toolbar and project queue switcher',()=>{
   const toolbarStart=html.indexOf('<div id="sceneBar">');
-  const stackStart=html.indexOf('class="scene-layer-tools-stack"',toolbarStart);
-  const stackEnd=html.indexOf('</div>',stackStart);
-  const stack=html.slice(stackStart,stackEnd);
-  const layers=stack.indexOf('id="slopeLayersToggle"');
-  const lifts=stack.indexOf('id="sceneLayerLifts"');
+  const toolbarEnd=html.indexOf('</div>',html.indexOf('id="toolbarMoreIcons"',toolbarStart));
+  const toolbar=html.slice(toolbarStart,toolbarEnd);
+  const menuStart=html.indexOf('<div id="slopeLayersPanel"');
+  const menuEnd=html.indexOf('</div>',html.indexOf('id="layerSafetyFencesVisible"',menuStart));
+  const menu=html.slice(menuStart,menuEnd);
   const projectSwitcherStart=html.indexOf('<div id="sceneLayerSwitcher"');
   const projectSwitcherEnd=html.indexOf('</div>',projectSwitcherStart);
   const projectSwitcher=html.slice(projectSwitcherStart,projectSwitcherEnd);
-  assert.ok(toolbarStart>=0&&stackStart>toolbarStart&&stackEnd>stackStart);
-  assert.ok(layers>=0&&lifts>layers,'the lift toggle must follow the Layers button in the same vertical stack');
-  assert.doesNotMatch(projectSwitcher,/sceneLayerLifts/,'the project queue switcher must not contain the lift toggle');
-  assert.ok(html.includes('#sceneBar .scene-layer-tools-stack{'));
-  assert.ok(html.includes('flex-direction:column'));
-  assert.ok(app.includes("document.getElementById('sceneLayerLifts')?.addEventListener('click'"));
+  assert.ok(menuStart>toolbarStart&&menuEnd>menuStart);
+  assert.match(menu,/id="layerSkiLiftsVisible" type="checkbox" checked/);
+  assert.match(menu,/for="layerSkiLiftsVisible"[\s\S]*?Подъёмники[\s\S]*?Станции, опоры, кресла и тросы/);
+  assert.doesNotMatch(toolbar,/sceneLayerLifts|layerSkiLiftsVisible/);
+  assert.doesNotMatch(projectSwitcher,/sceneLayerLifts|layerSkiLiftsVisible/);
+  assert.doesNotMatch(html,/scene-layer-tools-stack|ski-lifts-toolbar-placement/);
+  assert.ok(app.includes("target?.id==='layerSkiLiftsVisible'&&target.type==='checkbox'"));
+  assert.ok(app.includes('syncSkiLiftLayerVisibility();'));
+  assert.ok(app.includes('SKI_LIFTS_VISIBILITY_STORAGE_KEY'));
 });
 
 console.log('Skier HUD, low-altitude piste picker, toolbar drawer and default fence checks passed.');

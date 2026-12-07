@@ -43,12 +43,12 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes("from './ski-snow-trails.v5.js?v=1'"));
   assert.ok(app.includes("from './skier-controller.v120.js?v=125'"));
   assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
-  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=5'"));
   assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
   assert.ok(app.includes('const RENDERER_SUN_REFERENCE_LUX=100000'));
   assert.ok(app.includes('hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale'));
   assert.ok(!app.includes('/RESORT_SOLAR.sunIlluminanceLux'));
-  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=5'"));
   assert.ok(app.includes("from 'three/addons/lines/webgpu/Line2.js'"));
   assert.ok(app.includes("from 'three/addons/lines/LineGeometry.js'"));
   assert.ok(app.includes('new THREE.Line2NodeMaterial'));
@@ -254,7 +254,7 @@ test('Safety fences find Stage 1 by stable asset id and retry after client asset
 });
 
 test('WebGPU v6 grounds station entrances and House bottom geometry independently',()=>{
-  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=5'"));
   assert.ok(lifts.includes('function buildTerrainHeightSampler('));
   assert.ok(lifts.includes('_resolveVerticalDatumCorrection(record,templates.support,templates.station)'));
   assert.ok(lifts.includes('supportSamples,stationSamples,entranceSamples,houseSamples'));

@@ -1426,29 +1426,6 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 #app.skier-mode #clearMyFlags,#app.drone-mode #clearMyFlags,
 #app.mobile-mode #clearMyFlags,html.queue1-demo #clearMyFlags{display:none!important}
 </style>
-
-<style id="ski-lifts-toolbar-placement">
-#sceneBar .sceneMode{align-items:flex-start}
-#sceneBar .scene-layer-tools-stack{
-  display:flex;flex:0 0 38px;flex-direction:column;align-items:center;gap:5px;
-  width:38px;min-width:38px;pointer-events:auto;
-}
-#sceneBar .scene-layer-tools-stack #sceneLayerLifts{
-  display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;
-  width:38px!important;min-width:38px!important;max-width:38px;height:38px;min-height:38px;
-  margin:0;padding:8px!important;border:1px solid rgba(202,220,236,.2);border-radius:10px;
-  background:rgba(35,45,57,.94);color:#c9d6e2;box-shadow:0 5px 16px rgba(0,0,0,.32);
-  cursor:pointer;
-}
-#sceneBar .scene-layer-tools-stack #sceneLayerLifts svg{display:block;width:20px;height:20px}
-#sceneBar .scene-layer-tools-stack #sceneLayerLifts.active{
-  color:#fff3d8;background:rgba(105,77,37,.98);border:2px solid rgba(241,194,111,.88);
-  box-shadow:0 0 0 3px rgba(225,169,83,.15),0 5px 16px rgba(0,0,0,.32);
-}
-#sceneBar .scene-layer-tools-stack #sceneLayerLifts:focus-visible{
-  outline:2px solid #a9d8f6;outline-offset:3px;
-}
-</style>
 </head>
 <body>
 <div id="app"><div id="panel">
@@ -1499,20 +1476,11 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <button id="skierMode" type="button" aria-label="Режим лыжника" title="Режим лыжника"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
     </div>
     <button id="droneModeButton" type="button" aria-label="Режим дрона" title="Режим дрона"><span class="drone-mode-icon" aria-hidden="true">✥</span> ДРОН</button>
-    <div class="scene-layer-tools-stack" role="group" aria-label="Слои">
-      <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
-        </svg>
-      </button>
-      <button id="sceneLayerLifts" type="button" aria-label="Подъёмники" aria-pressed="true" title="Скрыть подъёмники">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M2.5 5.2h19M6 5.2v13.6m12-13.6v13.6M3.8 19h4.4m7.6 0h4.4"/>
-          <path d="M9.3 7.5v3.2l2.7 2 2.7-2V7.5M9.3 10.7h5.4"/>
-          <path d="M11 12.7v1.4m5.7-6.6v2.8l1.8 1.4 1.8-1.4V7.5"/>
-        </svg>
-      </button>
-    </div>
+    <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
+      </svg>
+    </button>
     <button id="toolbarMoreToggle" class="toolbar-more-toggle" type="button" aria-label="Показать дополнительные инструменты" title="Показать дополнительные инструменты" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
     </button>
@@ -1597,6 +1565,13 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <span class="slope-layer-symbol">♣</span>
       <span><strong>Деревья</strong><small>Показывать лес на сцене</small></span>
       <input id="layerTreesVisible" type="checkbox" checked/>
+    </label>
+  </div>
+  <div class="slope-layer-block">
+    <label class="slope-layer-row" for="layerSkiLiftsVisible">
+      <span class="slope-layer-symbol lift-layer-symbol">↟</span>
+      <span><strong>Подъёмники</strong><small>Станции, опоры, кресла и тросы</small></span>
+      <input id="layerSkiLiftsVisible" type="checkbox" checked/>
     </label>
   </div>
   <div class="slope-layer-block" style="border-bottom:0">
@@ -2598,8 +2573,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=66">
-  const appUrl=new URL('./app.webgpu.v6.js?v=66',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=67">
+  const appUrl=new URL('./app.webgpu.v6.js?v=67',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2616,7 +2591,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=66',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=67',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3391,6 +3366,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 .slope-layer-row small{display:block;margin-top:3px;color:#879bac;font-size:9px}
 .slope-layer-row input{width:16px;height:16px;margin:0;accent-color:#42bd87}
 .slope-layer-symbol{display:flex;align-items:center;justify-content:center;width:27px;height:27px;border:1px solid rgba(160,195,220,.16);border-radius:7px;background:rgba(118,160,190,.08);color:#9fd0ee;font-size:16px;font-weight:800}
+#slopeLayersPanel .lift-layer-symbol{color:#e8c27d;border-color:rgba(232,194,125,.2);background:rgba(184,139,62,.09)}
 .slope-difficulty-symbol{gap:2px}
 .slope-difficulty-symbol i{width:5px;height:15px;border-radius:2px;background:#128342}
 .slope-difficulty-symbol i:nth-child(2){background:#3988ff}
