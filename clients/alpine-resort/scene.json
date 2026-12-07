@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-07T17:57:21Z",
+  "updatedAt": "2026-12-07T18:03:02Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -36190,6 +36190,7 @@
   "dataFiles": {
     "slopeCurves": "data/slope-curves.json",
     "slopeAnalysis": "data/slope-analysis.json",
-    "skiLifts": "data/ski-lifts.json"
+    "skiLifts": "data/ski-lifts.json",
+    "parkingCurves": "data/parking-curves.json"
   }
 }
