@@ -12063,6 +12063,21 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
     cameraOptics.enabled=!!enabled;
     return {enabled:cameraOptics.enabled,mode:state.mode,temporary:true};
   },
+  setRenderPixelRatioForDiagnostics(value){
+    const requested=Number(value);
+    if(!Number.isFinite(requested)||requested<0.25||requested>2){
+      throw new RangeError('Diagnostic pixel ratio must be between 0.25 and 2.0.');
+    }
+    const previousPixelRatio=renderer.getPixelRatio();
+    renderer.setPixelRatio(requested);
+    renderer.setSize(view.clientWidth,view.clientHeight,false);
+    return {
+      previousPixelRatio,
+      pixelRatio:renderer.getPixelRatio(),
+      drawingBuffer:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),
+      temporary:true
+    };
+  },
   async toggle(){
     return await this.set(state.mode==='skier'?'drone':'skier');
   },
