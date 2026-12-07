@@ -395,7 +395,8 @@ export class SkiLiftSystem {
         }
       };
       record.group.name = 'Lift_' + (route.name || route.id || route.pairId);
-      record.group.visible = record.visible; this.root.add(record.group); this.routeRecords.push(record);
+      record.group.visible = record.visible && this.settings.visible && this.displayEnabled;
+      this.root.add(record.group); this.routeRecords.push(record);
       this._resolveVerticalDatumCorrection(record,templates.support,templates.station);
       this._buildCable(record);
       this._buildCorridors(record);
@@ -1333,13 +1334,21 @@ export class SkiLiftSystem {
   }
   setDisplayEnabled(enabled) {
     this.displayEnabled = !!enabled;
-    this.root.visible = this.settings.visible && this.displayEnabled;
+    const effectiveVisible = this.settings.visible && this.displayEnabled;
+    this.root.visible = effectiveVisible;
+    for (const record of this.routeRecords) {
+      record.group.visible = effectiveVisible && record.visible;
+    }
   }
   setSettings(patch, { persist = true } = {}) {
     const rebuildKeys = ['distributionMode', 'spacingMeters', 'countPerBranch', 'endOffsetMeters', 'phaseMeters'];
     const shouldRebuild = rebuildKeys.some(key => Object.prototype.hasOwnProperty.call(patch, key));
     this.settings = normalizedSettings({ ...this.settings, ...patch });
-    this.root.visible = this.settings.visible && this.displayEnabled;
+    const effectiveVisible = this.settings.visible && this.displayEnabled;
+    this.root.visible = effectiveVisible;
+    for (const record of this.routeRecords) {
+      record.group.visible = effectiveVisible && record.visible;
+    }
     if (shouldRebuild) this._rebuildAllChairs();
     this._syncPanelValues();
     this._setStatus(this._statusText());
@@ -1348,7 +1357,9 @@ export class SkiLiftSystem {
   setRouteVisible(routeId, visible) {
     const record = this.routeRecords.find(item => String(item.data.id) === String(routeId));
     if (!record) return;
-    record.visible = !!visible; record.group.visible = record.visible; record.data.visible = record.visible;
+    record.visible = !!visible;
+    record.group.visible = record.visible && this.settings.visible && this.displayEnabled;
+    record.data.visible = record.visible;
     this._notifyChange();
   }
   toManifest() {
