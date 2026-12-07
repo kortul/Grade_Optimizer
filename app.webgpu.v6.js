@@ -7677,7 +7677,7 @@ async function buildStraightSlopesDemo(){
       const distance=radius/Math.max(0.1,Math.sin(THREE.MathUtils.degToRad(camera.fov*0.5)))*1.22;
       camera.position.copy(center).addScaledVector(direction,distance);
       camera.near=0.5;
-      camera.far=Math.max(camera.far||0,20000,distance+radius*20);
+      camera.far=Math.max(20000,camera.far||0,distance+radius*20);
       camera.updateProjectionMatrix();
       controls.target.copy(center);
       camera.lookAt(center);
