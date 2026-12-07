@@ -20,7 +20,21 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.11.2"'), 'Maya exporter must be 0.11.2');
+assert.ok(maya.includes('VERSION = "0.11.3"'), 'Maya exporter must be 0.11.3');
+assert.ok(maya.includes('def _asset_delete_block_reason(asset):') &&
+          maya.includes('def delete_selected_scene_asset(*_):') &&
+          maya.includes('os.replace(model_path, backup_model_path)') &&
+          maya.includes('os.replace(temporary_manifest_path, scene_path)') &&
+          maya.includes('УДАЛИТЬ МОДЕЛЬ'),
+          'Maya exporter must support confirmed, rollback-safe deletion of one selected client asset and its manifest entry');
+assert.ok(maya.includes('asset_id in ("slopes_stage1", "lift_station", "lift_support", "lift_chair")') &&
+          maya.includes('if category == "terrain" or asset.get("activeTerrain"):') &&
+          maya.includes('if category == "lift":'),
+          'asset deletion must protect Stage1, terrain and ski-lift templates');
+assert.ok(maya.includes('WINDOW + "_delete_asset"') &&
+          maya.includes('УДАЛИТЬ ВЫБРАННУЮ МОДЕЛЬ') &&
+          maya.includes('enable=bool(asset) and not bool(_asset_delete_block_reason(asset))'),
+          'Maya exporter UI must show a selected-model delete action and disable it for protected assets');
 assert.ok(maya.includes('def export_ski_center_building(*_):') &&
           maya.includes('_export_scene(asset_category="building", asset_phase="always")') &&
           maya.includes('asset_category_override=asset_category, asset_phase_override=asset_phase'),
