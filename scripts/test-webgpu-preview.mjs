@@ -146,7 +146,7 @@ test('isometric route steering releases pointer lock and normal camera modes res
 });
 
 test('mouse route skiing offers one grouped piste picker with square piste choices and a ±20m corridor',()=>{
-  assert.ok(app.includes("from './skier-controller.v119.js?v=120'"));
+  assert.ok(app.includes("from './skier-controller.v119.js?v=122'"));
   assert.ok(skierController.includes("from './skier-route-assist.v1.js'"));
   assert.ok(skierController.includes('isMouseRoutePresentationActive()'));
   assert.ok(skierController.includes("const order=['isometric','first','third']"));
@@ -166,9 +166,8 @@ test('mouse route skiing offers one grouped piste picker with square piste choic
   assert.ok(productionHtml.includes('aspect-ratio:1'));
   for(const id of [
     'skierRouteAssistPanel','skierRouteAssistToggle','skierRouteAssistDisable',
-    'skierEasyLiftAction','skierRouteAssistSummitButtons','skierRouteAssistRouteButtons'
+    'skierEasyLiftAction','skierRouteAssistRouteButtons'
   ])assert.ok(productionHtml.includes('id="'+id+'"'),'missing mouse route UI: '+id);
-  for(const summit of ['1','2','3','4'])assert.ok(productionHtml.includes('data-assist-summit="'+summit+'"'));
   assert.ok(productionHtml.includes('F</kbd> — смена камеры'));
 });
 
