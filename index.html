@@ -2638,6 +2638,10 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
     event.stopImmediatePropagation();
     if(button.id==='skierMode'){
       const api=window.__GRADE_OPTIMIZER_MODE_API;
+      if(api?.get?.()==='skier'){
+        setMode('drone');
+        return;
+      }
       if(typeof api?.openSkierRouteAssistPicker!=='function'){
         showModeMessage('3D-модуль ещё не готов. Дождись загрузки сцены и повтори выбор склона.');
         return;
