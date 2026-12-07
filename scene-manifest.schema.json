@@ -571,6 +571,19 @@
                     "type": "number"
                   }
                 }
+              },
+              "sourceName": {
+                "type": "string"
+              },
+              "sourceShapePath": {
+                "type": "string"
+              },
+              "shapeType": {
+                "type": "string",
+                "enum": [
+                  "nurbsCurve",
+                  "bezierCurve"
+                ]
               }
             }
           }
