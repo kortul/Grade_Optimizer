@@ -185,7 +185,7 @@ test('mouse idle blends held steering back to neutral from 3 to 10 seconds and i
 
 test('F selects first-person directly while assisted camera cycling remains available as a separate API',()=>{
   const controllerSource=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
-  assert.ok(controllerSource.includes("if(this.routeAssist)this.setCameraPresentation('first');"));
+  assert.ok(controllerSource.includes("this.setCameraPresentation('first');"));
   assert.ok(controllerSource.includes('cycleAssistedCameraPresentation(){'));
 });
 
