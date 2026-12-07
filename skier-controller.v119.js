@@ -1647,8 +1647,17 @@ export class SkierController {
     if(!this.isometricStartPushPending||this.cameraPresentation!=='isometric'||
        this.liftRide||this.airborneWorldY!==null)return false;
 
-    const targetSpeed=5/3.6;
+    const targetSpeed=7/3.6;
+    const rearmSpeed=3/3.6;
     const currentSpeed=this.velocity.length();
+
+    // Keep pushing only while the skier is below 7 km/h. Once the assist
+    // has completed, arm it again whenever the skier slows below 3 km/h.
+    if(!this.isometricStartPushPending){
+      if(currentSpeed>=rearmSpeed-1e-3)return false;
+      this.isometricStartPushPending=true;
+      this.isometricStartPushCooldown=0;
+    }
     if(currentSpeed>=targetSpeed-1e-3){
       this.isometricStartPushPending=false;
       return false;
