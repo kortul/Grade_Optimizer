@@ -7224,7 +7224,7 @@ async function setOptimizerOpen(open) {
     }
   }
   state.optimizeMode = open;
-  syncSkiLiftLayerVisibility();
+  skiLiftSystem.setDisplayEnabled(!open);
   syncEffectiveSunIntensityControls();
   syncStageOneShadowCasterOverrides();
   syncSlopeBoundaryPreviewVisibility();
@@ -7232,6 +7232,7 @@ async function setOptimizerOpen(open) {
   weatherSystem.setVolumetricsVisible(!open);
   updateDaylight(state.dayTime);
   applyStageOneGeometryOpacity();
+  syncSkiLiftLayerVisibility();
   // Re-apply the mode gate in both directions. Leaving optimization restores
   // opaque terrain and hides every optimizer-only layer.
   applyTerrainLook();
