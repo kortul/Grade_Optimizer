@@ -72,6 +72,7 @@ const TREE_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_trees_visible_v1';
 const SAFETY_FENCE_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_safety_fences_visible_v1';
 const SKI_LIFTS_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_ski_lifts_visible_v1';
 const PARKING_CURVES_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_parking_curves_visible_v1';
+const QUEUE1_DEMO_TREES_OFF=new URLSearchParams(window.location.search).get('demo')==='queue1';
 let initialTreesVisible=true;
 let initialSkiLiftsVisible=true;
 let initialParkingCurvesVisible=true;
@@ -82,6 +83,7 @@ try{const storedTreesVisible=localStorage.getItem(TREE_VISIBILITY_STORAGE_KEY);i
 try{const storedFences=localStorage.getItem(SAFETY_FENCE_VISIBILITY_STORAGE_KEY);if(storedFences!==null)initialSafetyFencesVisible=storedFences!=='false';}catch{}
 try{const storedSkiLifts=localStorage.getItem(SKI_LIFTS_VISIBILITY_STORAGE_KEY);if(storedSkiLifts!==null)initialSkiLiftsVisible=storedSkiLifts!=='false';}catch{}
 try{const storedParkingCurves=localStorage.getItem(PARKING_CURVES_VISIBILITY_STORAGE_KEY);if(storedParkingCurves!==null)initialParkingCurvesVisible=storedParkingCurves!=='false';}catch{}
+if(QUEUE1_DEMO_TREES_OFF)initialTreesVisible=false;
 function normalizeForestEdgeDensity(value){
   const number=Number(value);
   return Number.isFinite(number)?Math.round(Math.max(0,Math.min(400,number))):DEFAULT_FOREST_EDGE_DENSITY;
@@ -1975,13 +1977,23 @@ const weatherStatus = document.getElementById('weatherStatus');
 const weatherPresetButtons = [...document.querySelectorAll('[data-weather-preset]')];
 
 function syncTreesVisibility(){
-  if(state.forestGroup)state.forestGroup.visible=state.treesVisible&&!state.optimizeMode;
+  const visible=!QUEUE1_DEMO_MODE&&state.treesVisible&&!state.optimizeMode;
+  if(state.forestGroup)state.forestGroup.visible=visible;
+  if(treesLayerVisibilityInput){
+    treesLayerVisibilityInput.checked=QUEUE1_DEMO_MODE?false:!!state.treesVisible;
+    treesLayerVisibilityInput.disabled=QUEUE1_DEMO_MODE;
+  }
 }
 function applyTreesVisibility(visible){
-  state.treesVisible=!!visible;
+  // The Queue 1 demo always excludes the forest and must not change the
+  // user's saved tree preference for the main application.
+  state.treesVisible=QUEUE1_DEMO_MODE?false:!!visible;
   syncTreesVisibility();
   if(treesLayerVisibilityInput)treesLayerVisibilityInput.checked=!!state.treesVisible;
-  try{localStorage.setItem(TREE_VISIBILITY_STORAGE_KEY,String(state.treesVisible));}catch(error){console.warn('Не удалось сохранить видимость деревьев:',error);}
+  if(!QUEUE1_DEMO_MODE){
+    try{localStorage.setItem(TREE_VISIBILITY_STORAGE_KEY,String(state.treesVisible));}
+    catch(error){console.warn('Не удалось сохранить видимость деревьев:',error);}
+  }
 }
 function getSafetyFenceCenterlineRecords(){
   const curves=state.slopeCurvesData?.curves;
@@ -2176,7 +2188,10 @@ function updateWeatherControls() {
   syncWeatherSunIntensityControl();
   if(weatherGroundFogInput)weatherGroundFogInput.checked=!!settings.groundFog;
   if(weatherVolumetricsInput)weatherVolumetricsInput.checked=settings.volumetrics!==false;
-  if(treesLayerVisibilityInput)treesLayerVisibilityInput.checked=!!state.treesVisible;
+  if(treesLayerVisibilityInput){
+    treesLayerVisibilityInput.checked=QUEUE1_DEMO_MODE?false:!!state.treesVisible;
+    treesLayerVisibilityInput.disabled=QUEUE1_DEMO_MODE;
+  }
   syncSafetyFenceControls();
   const sceneGroundFog=document.getElementById('sceneGroundFog');
   if(sceneGroundFog)sceneGroundFog.checked=!!settings.groundFog;
@@ -3864,7 +3879,8 @@ function setTerrainSnowMaterial(mesh, metersPerLocalUnit = 1) {
   geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   const tex=makeSnowTextures();
   const material=new THREE.MeshStandardMaterial({
-    color:0xffffff,
+    // Give only the Queue 1 demo's Original Terrain a soft sage-green cast.
+    color:QUEUE1_DEMO_MODE?0xdcebd2:0xffffff,
     map:tex.map,
     roughness:1,
     metalness:0,
@@ -4221,6 +4237,34 @@ function clearTestForest() {
 }
 
 function buildTestForest({reusePlacements=false}={}) {
+  if(QUEUE1_DEMO_MODE){
+    // No forest geometry is built for this demo; this also keeps later rebuild
+    // callbacks from accidentally bringing trees back.
+    state.treesVisible=false;
+    if(state.forestGroup){
+      scene.remove(state.forestGroup);
+      disposeObjectTree(state.forestGroup);
+    }
+    if(treeBillboardMaterial){
+      treeBillboardMaterial.map?.dispose();
+      treeBillboardMaterial.normalMap?.dispose();
+      treeBillboardMaterial.dispose();
+      treeBillboardMaterial=null;
+    }
+    treeLightingMaterials=[];
+    state.forestGroup=null;
+    state.billboardMesh=null;
+    state.billboardMeshes=[];
+    state.billboardTrees=[];
+    state.forestEdgeSpriteCount=0;
+    state.forestBuildDiagnostics={
+      reason:'disabled-for-queue1-demo',
+      treeCount:0,
+      visible:false
+    };
+    syncTreesVisibility();
+    return;
+  }
   clearTestForest();
   const forestTerrain=state.baseTerrain?.isObject3D
     ?state.baseTerrain
