@@ -16,7 +16,7 @@ import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStage
 import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=3';
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from './stage-one-shadow-proxies.v2.js';
 import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
-import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps } from './render-performance.v1.js';
+import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps, resolveRendererFrameStats } from './render-performance.v1.js';
 import { CameraOptics } from './camera-optics.webgpu.v2.js';
 import { buildSlopeAngleSpatialIndex, forEachSlopeAngleSpatialCandidate } from './slope-label-index.v1.js';
 import { isSlopeLabelTerrainOccluded } from './slope-label-occlusion.v1.js?v=1';
@@ -10103,7 +10103,7 @@ let modeCameraTransition = null;
 const runtimePerformance={
   fps:0,fpsLastCompletedWindow:0,rafIntervalMs:0,rafSampleCount:0,fpsHudLastUpdate:0,
   frameMs:0,skierUpdateMs:0,weatherUpdateMs:0,forestUpdateMs:0,opticsMs:0,labelsMs:0,renderMs:0,
-  drawCalls:0,triangles:0,points:0,geometries:0,textures:0,
+  drawCalls:0,renderCallsThisFrame:0,renderCallsTotal:0,triangles:0,points:0,geometries:0,textures:0,
   frameCount:0,fpsWindowStarted:performance.now(),fpsWindowFrames:0,
   callbacksSkippedByCap:0
 };
@@ -12195,7 +12195,10 @@ const framePerformanceSamples=[];
   runtimePerformance.renderMs=performance.now()-renderStarted;
   runtimePerformance.frameMs=performance.now()-now;
   renderedFrameSerial++;
-  runtimePerformance.drawCalls=renderer.info.render.calls;
+  const rendererFrameStats=resolveRendererFrameStats(renderer.info.render);
+  runtimePerformance.drawCalls=rendererFrameStats.drawCalls;
+  runtimePerformance.renderCallsThisFrame=rendererFrameStats.renderCallsThisFrame;
+  runtimePerformance.renderCallsTotal=rendererFrameStats.renderCallsTotal;
   runtimePerformance.triangles=renderer.info.render.triangles;
   runtimePerformance.points=renderer.info.render.points;
   runtimePerformance.geometries=renderer.info.memory.geometries;
