@@ -7,7 +7,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
-import { SkierController } from './skier-controller.v119.js?v=121';
+import { SkierController } from './skier-controller.v119.js?v=122';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
@@ -10766,9 +10766,10 @@ function applySkierPresentation(){
 function updateModeSwitcher(){
   syncSafetyFenceModeVisibility();
   const isDrone=state.mode==='drone';
+  const isSkier=state.mode==='skier';
   modeSwitchIcon.innerHTML=isDrone?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10h8l2 4H6l2-4Z"/><path d="M12 10V6M9 6h6M6 8 3 6M18 8l3-2M6 15l-2 2M18 15l2 2"/><circle cx="3" cy="5" r="1.8"/><circle cx="21" cy="5" r="1.8"/><circle cx="4" cy="18" r="1.8"/><circle cx="20" cy="18" r="1.8"/></svg>':'⛷';
-  skierModeButton.setAttribute('aria-label',isDrone?'Переключиться на режим лыжника':'Переключиться на режим дрона');
-  skierModeButton.title=isDrone?'Переключить на лыжника':'Переключить на дрон';
+  skierModeButton.setAttribute('aria-label',isSkier?'Выбрать другой склон':'Выбрать склон');
+  skierModeButton.title=isSkier?'Открыть список склонов для повторного спауна':'Открыть список склонов';
   skierModeButton.classList.toggle('active',state.mode==='skier');
   droneModeButton.classList.toggle('active',state.mode==='drone');
   overviewModeButton.classList.toggle('active',state.mode==='overview');
@@ -11282,16 +11283,16 @@ function updateSkierRouteAssistHud(){
       ?'курсор влево/вправо — поворот (2×) · ЛКМ + движение — вращение камеры'
       :'мышь — обзор · A/D — поворот';
     skierRouteAssistHintEl.textContent=label+' · '+controlHint+
-      ' · не дальше 20 м от ближайшей трассы · F — камера · E — подъёмник';
+      ' · F — первое лицо · E — подъёмник · не дальше 20 м от ближайшей трассы';
   }
   if(enabled&&skierLockHintEl){
     const isometric=cameraPresentation==='isometric';
     const pointerLocked=globalThis.document?.pointerLockElement===renderer.domElement;
     skierLockHintEl.textContent=isometric
-      ?label+' · курсор свободен · поворот 2× · ЛКМ + движение — вращение камеры · F — камера'
+      ?label+' · курсор свободен · поворот 2× · ЛКМ + движение — вращение камеры · F — первое лицо'
       :(pointerLocked
-        ?label+' · мышь захвачена для обзора · A/D — поворот · не дальше 20 м от ближайшей трассы'
-        :label+' · кликни по сцене для обзора мышью · A/D — поворот · не дальше 20 м от ближайшей трассы');
+        ?label+' · мышь захвачена для обзора · A/D — поворот · F — первое лицо · не дальше 20 м от ближайшей трассы'
+        :label+' · кликни по сцене для обзора мышью · A/D — поворот · F — первое лицо · не дальше 20 м от ближайшей трассы');
   }
 }
 
@@ -11449,7 +11450,7 @@ async function startSkierMouseRoute(slot,option){
   trackedPisteName=option.label;pendingPisteName=null;pendingPisteNameSamples=0;
   closeSkierRouteAssistPicker();
   updateSkierRouteAssistHud();
-  skierLockHintEl.textContent=option.label+' · мышь — поворот · F — смена камеры · не дальше 20 м от ближайшей трассы';
+  skierLockHintEl.textContent=option.label+' · мышь — поворот · F — первое лицо · C — 1-е / 3-е лицо · не дальше 20 м от ближайшей трассы';
   dbg('ЛЫЖНИК: выбран склон '+option.label+' · вершина '+summit+
     ' · спаун ~7,5 м после начала линии · не дальше 20 м от ближайшей трассы · '+
     Math.round(route.lengthMeters)+' м');
@@ -11711,6 +11712,9 @@ try{
 }catch{}
 function autoExpandTutorialOnModeEntry(mode){
   if(!Object.prototype.hasOwnProperty.call(tutorialModeEntryCounts,mode))return;
+  // Keep the mode HUD compact on entry; H or the Show button opens guidance.
+  setTutorialVisible(mode,false);
+  return;
   tutorialModeEntryCounts[mode]=Math.min(TUTORIAL_AUTO_EXPAND_LIMIT+1,tutorialModeEntryCounts[mode]+1);
   try{
     sessionStorage.setItem(TUTORIAL_MODE_ENTRY_SESSION_KEY,JSON.stringify(tutorialModeEntryCounts));
