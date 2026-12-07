@@ -828,6 +828,27 @@ assert.ok(productionWebGpuSource.includes("state.treesVisible=QUEUE1_DEMO_MODE?f
   'Queue 1 demo must keep trees off without overwriting the main app tree preference');
 pass('Queue 1 demo: green-tinted Original Terrain and forest disabled without changing the main app');
 
+const straightSlopesDemoPage=read('demo-slope-optimization.html').toString('utf8');
+assert.ok(straightSlopesDemoPage.includes('src="./index.html?demo=straight-slopes"')&&
+  straightSlopesDemoPage.includes("forwarded.set('demo','straight-slopes')"),
+  'the standalone all-straight-slopes demo page must forward its dedicated mode');
+assert.ok(productionWebGpuSource.includes("get('demo')==='straight-slopes'")&&
+  productionWebGpuSource.includes("return kind==='slopes'")&&
+  productionWebGpuSource.includes('async function buildStraightSlopesDemo()')&&
+  productionWebGpuSource.includes("design.name='GO_StraightSlope_'+name")&&
+  productionWebGpuSource.includes('combined.add(design)'),
+  'the straight-slope demo must build and preserve every regular Slopes surface in one scene');
+assert.ok(productionWebGpuSource.includes("if(!STRAIGHT_SLOPES_DEMO_MODE){")&&
+  productionWebGpuSource.includes("reason:QUEUE1_DEMO_MODE?'disabled-for-queue1-demo':'disabled-for-straight-slopes-demo'")&&
+  productionWebGpuSource.includes('if(!DEMO_TREES_DISABLED){'),
+  'the all-straight-slopes demo must skip billboard labels and forest without changing main preferences');
+assert.ok(index.includes('#app.straight-slopes-demo #panel')&&
+  index.includes('#app.straight-slopes-demo #sceneBar')&&
+  index.includes('data-module-url="./app.webgpu.v6.js?v=77"'),
+  'the straight-slope demo must hide settings chrome and load the cache-busted app module');
+pass('Straight-slope demo: all regular pistes in one scene, no left settings, no forest or billboard labels');
+
+
 
 const mayaExporter = read('maya/grade_optimizer_exporter.py').toString('utf8');
 const mayaPlugin = read('maya/plug-ins/grade_optimizer.py').toString('utf8');
