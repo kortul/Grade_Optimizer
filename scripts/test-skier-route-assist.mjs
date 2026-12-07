@@ -153,6 +153,42 @@ test('nearest-piste guidance leaves steering available near the middle and only 
   assert.ok(Math.abs(nearEdge.lateralAcceleration)<0.85,'the edge guard is limited rather than snapping to center');
 });
 
+test('mouse idle blends held steering back to neutral from 3 to 10 seconds and increases center pressure',()=>{
+  const controllerSource=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
+  assert.ok(controllerSource.includes('const idleRamp=THREE.MathUtils.clamp((mouseIdleSeconds-3)/7,0,1);'));
+  assert.ok(controllerSource.includes('const idleReturnBlend=idleRamp*idleRamp*(3-2*idleRamp);'));
+  assert.ok(controllerSource.includes('const effectiveMouseSteer=this.mouseSteerTarget*(1-idleReturnBlend);'));
+  assert.ok(controllerSource.includes('const routeCenteringMultiplier=1+3*idleReturnBlend;'));
+
+  const controller=Object.create(SkierController.prototype);
+  const nearestPiste={label:'A1',pointX:0,pointZ:0,tangentX:0,tangentZ:-1};
+  Object.assign(controller,{
+    routeAssist:{
+      points:[{x:0,y:100,z:0},{x:0,y:90,z:-100}],
+      cumulative:[0,100],lengthMeters:100,lastSegmentIndex:0,corridorHalfWidthMeters:20
+    },
+    position:new THREE.Vector3(12,0,-20),
+    velocity:new THREE.Vector3(0,0,-8),
+    routeAssistSide:new THREE.Vector3(),
+    headingYaw:0,
+    getNearestPiste:()=>nearestPiste
+  });
+  const normal=new THREE.Vector3(0,1,0);
+  const normalPressure=controller._getRouteAssistFrame(0,normal,1);
+  const maxIdlePressure=controller._getRouteAssistFrame(0,normal,4);
+  assert.ok(normalPressure.lateralAcceleration<0);
+  assert.ok(maxIdlePressure.lateralAcceleration<normalPressure.lateralAcceleration,
+    'at the 10-second limit, the centering force must be stronger toward the piste center');
+  assert.ok(Math.abs(maxIdlePressure.lateralAcceleration)<=1.35,
+    'network piste centering must remain capped rather than snapping sideways');
+});
+
+test('F selects first-person directly while assisted camera cycling remains available as a separate API',()=>{
+  const controllerSource=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
+  assert.ok(controllerSource.includes("if(this.routeAssist)this.setCameraPresentation('first');"));
+  assert.ok(controllerSource.includes('cycleAssistedCameraPresentation(){'));
+});
+
 test('nearest-piste guidance remains almost neutral at the center when the mouse is centered',()=>{
   const nearestPiste={label:'A1',pointX:0,pointZ:0,tangentX:0,tangentZ:-1};
   const centered=computePisteNetworkSteering({
