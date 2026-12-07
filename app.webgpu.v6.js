@@ -12064,6 +12064,7 @@ function setRenderLayerVisibilityForDiagnostics(layer,visible){
   return {layer:String(layer),requestedVisible:!!visible,targetCount:changed.length,targets:changed,temporary:true};
 }
 
+let skipSceneRenderForDiagnostics=false;
 let lastModeSwitchError=null;
 window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
   async set(mode){
@@ -12124,6 +12125,16 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
   },
   setRenderLayerVisibilityForDiagnostics(layer,visible){
     return setRenderLayerVisibilityForDiagnostics(layer,visible);
+  },
+  setSceneRenderingSkippedForDiagnostics(skipped){
+    const previous=skipSceneRenderForDiagnostics;
+    skipSceneRenderForDiagnostics=!!skipped;
+    return {
+      previous,
+      skipped:skipSceneRenderForDiagnostics,
+      mode:state.mode,
+      temporary:true
+    };
   },
   async toggle(){
     return await this.set(state.mode==='skier'?'drone':'skier');
@@ -12465,11 +12476,15 @@ const framePerformanceSamples=[];
     state.mode==='skier'&&!skierController.liftRide&&skierController.cameraPresentation!=='isometric'
       ?skierController.velocity.length():0
   );
-  cameraOptics.render(dt, weatherSystem.sunGlow, opticsFocusTarget);
+  if(!skipSceneRenderForDiagnostics){
+    cameraOptics.render(dt, weatherSystem.sunGlow, opticsFocusTarget);
+  }
   runtimePerformance.opticsMs=performance.now()-opticsStarted;
   const labelsStarted=performance.now();
   updateSlopeAnalysisAngleLabelVisibility();
-  if(labelRenderer.domElement.style.display !== 'none') labelRenderer.render(scene,camera);
+  if(!skipSceneRenderForDiagnostics&&labelRenderer.domElement.style.display !== 'none'){
+    labelRenderer.render(scene,camera);
+  }
   runtimePerformance.labelsMs=performance.now()-labelsStarted;
   runtimePerformance.renderMs=performance.now()-renderStarted;
   runtimePerformance.frameMs=performance.now()-now;
