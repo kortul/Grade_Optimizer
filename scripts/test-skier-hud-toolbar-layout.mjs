@@ -43,6 +43,9 @@ test('the piste picker opens on first low-altitude entry and on descent through 
 
 test('isometric skier mouse indicator points in the actual steering direction and stays centered at neutral',()=>{
   assert.ok(html.includes('id="skierMouseSteerIndicator" data-direction="center"'));
+  const hudStart=html.indexOf('<div id="skierHud"');
+  const hudHeader=html.slice(html.indexOf('<div class="mode-hud-header">',hudStart),html.indexOf('<div class="mode-hud-stats">',hudStart));
+  assert.ok(hudHeader.includes('id="skierMouseSteerIndicator"'),'steering direction must remain visible when the tutorial is collapsed');
   assert.ok(app.includes("mouseDirection=Math.abs(mouseSteer)<0.12?'center':mouseSteer<0?'left':'right'"));
   assert.ok(app.includes("mouseDirection==='left'?'←':mouseDirection==='right'?'→':'⌖'"));
   assert.ok(html.includes('#skierMouseSteerIndicator[data-direction="center"]'));
