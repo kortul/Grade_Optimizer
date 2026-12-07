@@ -819,12 +819,12 @@ const queue1DemoForestSource=queue1DemoForestStart>=0&&queue1DemoForestEnd>queue
   ?productionWebGpuSource.slice(queue1DemoForestStart,queue1DemoForestEnd):'';
 assert.ok(queue1DemoTerrainSource.includes('color:QUEUE1_DEMO_MODE?0xdcebd2:0xffffff'),
   'Queue 1 demo must apply a soft green tint to Original Terrain only');
-assert.ok(queue1DemoForestSource.includes("reason:'disabled-for-queue1-demo'")&&
+assert.ok(queue1DemoForestSource.includes("reason:QUEUE1_DEMO_MODE?'disabled-for-queue1-demo':'disabled-for-straight-slopes-demo'")&&
   queue1DemoForestSource.includes('return;')&&
-  productionWebGpuSource.includes('treesLayerVisibilityInput.disabled=QUEUE1_DEMO_MODE'),
+  productionWebGpuSource.includes('treesLayerVisibilityInput.disabled=DEMO_TREES_DISABLED'),
   'Queue 1 demo must skip forest geometry generation and lock its tree toggle off');
-assert.ok(productionWebGpuSource.includes("state.treesVisible=QUEUE1_DEMO_MODE?false:!!visible")&&
-  productionWebGpuSource.includes('if(!QUEUE1_DEMO_MODE){'),
+assert.ok(productionWebGpuSource.includes("state.treesVisible=DEMO_TREES_DISABLED?false:!!visible")&&
+  productionWebGpuSource.includes('if(!DEMO_TREES_DISABLED){'),
   'Queue 1 demo must keep trees off without overwriting the main app tree preference');
 pass('Queue 1 demo: green-tinted Original Terrain and forest disabled without changing the main app');
 
