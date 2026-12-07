@@ -11,6 +11,12 @@ Only the selected Maya hierarchy and its child meshes are exported. The exporter
 
 В секции **03 · МОДЕЛИ СЦЕНЫ · FBX / GLB** выдели общий root здания в Maya Outliner и нажми **ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ**. Exporter использует тот же FBX pipeline, hierarchy, материалы, Maya world transforms и CAD Bridge handling, что и обычный экспорт модели. Здание регистрируется в `clients/<slug>/scene.json` как `category: "building"`, `phase: "always"`, `visible: true`, `collision: false`, `forestBlocker: true`. Так модель не привязана к `queue1` или `queue2` и остаётся общей для всех фаз очередей. Для последующих правок выбери опубликованную запись здания в списке моделей и используй **ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA**: ID, category и phase будут сохранены.
 
+## Экспорт CAD-контуров парковок в Overview
+
+В Maya Exporter раскрой **CAD PARKING · ПАРКОВКИ**. Выдели все NURBS-кривые, которыми CAD обозначает парковочные площадки, или общую группу, содержащую эти кривые, и нажми **ЭКСПОРТИРОВАТЬ КОНТУРЫ ПАРКОВОК**. Открытые и замкнутые NURBS-кривые поддерживаются. Выбранный набор полностью заменяет предыдущий — перед экспортом выделяй весь актуальный набор парковок, а не только одну изменённую кривую.
+
+Maya записывает `clients/<slug>/data/parking-curves.json`, а `scene.json` хранит ссылку `dataFiles.parkingCurves`. Точки берутся в `MSpace.kWorld` после всех Maya / CAD Bridge parent transforms, конвертируются в метры и остаются в `maya-working-world`, как и основной рельеф. В браузере контуры собираются в один `LineSegments` draw call и отображаются отдельным слоем **Парковки** в Overview. Видимость запоминается в браузере; слой скрывается в Skier, Drone и Slope Optimization и не участвует в физике или геометрии оптимизатора.
+
 ## Удаление ошибочно добавленной модели
 
 В блоке **03 · МОДЕЛИ СЦЕНЫ** выбери запись модели в дереве и нажми **УДАЛИТЬ ВЫБРАННУЮ МОДЕЛЬ**. После отдельного подтверждения Exporter удаляет файл FBX / GLB из `clients/<slug>/models/` и запись с тем же ID из `scene.json`. Операция проверяет ID и путь повторно, использует временную пару файлов и откатывает оба изменения при ошибке. Основной рельеф, Stage 1, активный terrain, и шаблоны / модели подъёмников защищены. Изменения остаются локальными до Commit → Push в GitHub Desktop.
@@ -32,7 +38,7 @@ The operation preserves each matched record's stable ID while updating its Maya 
 The regular **ЭКСПОРТИРОВАТЬ КРИВЫЕ СКЛОНОВ** action also reads this hierarchy for new and changed curves. If the projected-output hierarchy is flat, the transform's stored Maya queue/group attributes are used; an existing manifest queue remains the fallback for ordinary curves with no projection metadata. All curves are prepared before the manifest is written once atomically. A missing name, duplicate selected name, ambiguous manifest name, or sampling error aborts batch replacement without a partial manifest update. It does not create new slope records; it replaces existing entries only.
 
 
-The Maya Exporter UI contains four workflows: slope centerlines, scene FBX / GLB models, Toro Survey tree markers, and Ski Lifts (Lift Station Builder diagnostics → reusable lift FBX templates + route data). The former object-metadata panel has been removed; existing scene metadata is still preserved by the scene manifest and can be managed in the Web Editor.
+The Maya Exporter UI contains five workflows: slope centerlines, CAD parking contours, scene FBX / GLB models, Toro Survey tree markers, and Ski Lifts (Lift Station Builder diagnostics → reusable lift FBX templates + route data). The former object-metadata panel has been removed; existing scene metadata is still preserved by the scene manifest and can be managed in the Web Editor.
 
 The FBX contains hierarchy, transforms, geometry and supported material assignments. Semantic metadata is written to the client scene manifest rather than relying on arbitrary custom Maya attributes to survive FBX export.
 
