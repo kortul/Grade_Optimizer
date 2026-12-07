@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [html,app]=await Promise.all([
+const [html,app,skierController]=await Promise.all([
   readFile(new URL('../index.html',import.meta.url),'utf8'),
-  readFile(new URL('../app.webgpu.v6.js',import.meta.url),'utf8')
+  readFile(new URL('../app.webgpu.v6.js',import.meta.url),'utf8'),
+  readFile(new URL('../skier-controller.v120.js',import.meta.url),'utf8')
 ]);
 
 test('skier HUD removes the beginner headline and keeps camera shortcuts in a responsive grid',()=>{
@@ -44,14 +45,18 @@ test('the piste picker opens on first low-altitude entry and on descent through 
     'the selected spawn baseline must prevent the same picker from reopening immediately');
 });
 
-test('isometric skier mouse indicator points in the actual steering direction and stays centered at neutral',()=>{
-  assert.ok(html.includes('id="skierMouseSteerIndicator" data-direction="center"'));
-  const hudStart=html.indexOf('<div id="skierHud"');
-  const hudHeader=html.slice(html.indexOf('<div class="mode-hud-header">',hudStart),html.indexOf('<div class="mode-hud-stats">',hudStart));
-  assert.ok(hudHeader.includes('id="skierMouseSteerIndicator"'),'steering direction must remain visible when the tutorial is collapsed');
-  assert.ok(app.includes("mouseDirection=Math.abs(mouseSteer)<0.12?'center':mouseSteer<0?'left':'right'"));
-  assert.ok(app.includes("mouseDirection==='left'?'←':mouseDirection==='right'?'→':'⌖'"));
-  assert.ok(html.includes('#skierMouseSteerIndicator[data-direction="center"]'));
+test('isometric skier changes the actual on-screen cursor with steering direction',()=>{
+  assert.doesNotMatch(html,/skierMouseSteerIndicator/);
+  assert.ok(app.includes('function updateSkierSteeringCursor(){'));
+  assert.ok(app.includes("left:'url("));
+  assert.ok(app.includes("right:'url("));
+  assert.ok(app.includes("center:'crosshair'"));
+  assert.ok(app.includes("Math.abs(steer)<0.12?'center':steer<0?'left':'right'"));
+  assert.ok(app.includes('canvas.style.cursor!==nextCursor'));
+  assert.ok(app.includes('document.pointerLockElement!==canvas'));
+  assert.ok(app.includes("renderer.domElement.style.cursor='default'"));
+  assert.ok(skierController.includes("this.setCameraPresentation('isometric')"),
+    'mouse route mode must continue to default to isometric camera');
 });
 
 test('fresh Overview sessions keep safety fences disabled while preserving a saved user preference',()=>{
@@ -85,6 +90,37 @@ test('the bottom-right ruler is left of the screenshot camera and the trash can 
   assert.ok(html.includes('#measureBtn{right:124px!important}'));
   assert.ok(html.includes('#screenshotBtn{right:70px!important}'));
   assert.match(html,/#clearMyFlags\{[^}]*right:16px/s);
+});
+
+test('the route picker no longer shows the 7.5m explanatory sentence but still spawns 7.5m down the piste',()=>{
+  assert.doesNotMatch(html,/Сначала выбери склон\. Лыжник появится на выбранной трассе примерно в 7,5 м от её начала\./);
+  assert.doesNotMatch(app,/Выбери склон для перехода\. Лыжник появится примерно в 7,5 м от начала центральной линии\./);
+  assert.ok(app.includes("skierRouteAssistStatusEl.textContent=''"));
+  assert.ok(app.includes('sampleSkierCurveStartAfterDistance(orderedPoints,7.5)'));
+});
+
+test('the skier H panel contains one clean control section and no redundant route/lift buttons',()=>{
+  const hudStart=html.indexOf('<div id="skierHud"');
+  const hudEnd=html.indexOf('<div id="skierRouteAssistPanel"',hudStart);
+  const hud=html.slice(hudStart,hudEnd);
+  assert.doesNotMatch(hud,/skierRouteAssistToggle|skierRouteAssistDisable|skierEasyLiftAction|skierRouteAssistHint/);
+  assert.doesNotMatch(hud,/<section class="mode-tutorial">/);
+  assert.ok(hud.includes('<section class="mode-controls">'));
+  assert.ok(hud.includes('id="skierSwitchDrone"'));
+  assert.ok(hud.includes('id="exitSkier"'));
+  assert.ok(html.includes('#skierHud .mode-hud-collapsible{grid-template-columns:minmax(0,1fr)!important;'));
+});
+
+test('drone H panel explains that V switches to the skier in isometric mode by default',()=>{
+  const droneStart=html.indexOf('<div id="droneHud"');
+  const droneEnd=html.indexOf('<div id="mobileControls"',droneStart);
+  const drone=html.slice(droneStart,droneEnd);
+  assert.ok(drone.includes('drone-mode-shortcut-note'));
+  assert.ok(drone.includes('Лыжник · изометрия по умолчанию'));
+  assert.ok(drone.includes('<kbd>V</kbd>'));
+  assert.ok(drone.includes('title="Показать подсказки · H · V — лыжник (изометрия по умолчанию)"'));
+  assert.ok(drone.includes('<strong>Лыжник · изометрия по умолчанию</strong>'));
+  assert.ok(app.includes("mode==='drone'?' · V — лыжник (изометрия по умолчанию)':'"));
 });
 
 console.log('Skier HUD, low-altitude piste picker, toolbar drawer and default fence checks passed.');

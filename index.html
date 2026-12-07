@@ -135,12 +135,6 @@ details summary{cursor:pointer;font-size:13px;color:#9ab;text-transform:uppercas
 #skierHud .hudMetric small{font-size:11px;color:#a9b6c5}
 #skierHud .hudControls{font-size:11px;line-height:1.65;color:#c1ccda;border-top:1px solid rgba(255,255,255,.12);padding-top:8px}
 #skierHud #skierLockHint{color:#f3cf79;margin-top:5px}
-#skierHud .skier-assist-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
-#skierHud .skier-assist-actions button{margin:0;min-height:38px;padding:8px 10px;font-size:11px;letter-spacing:.25px;background:#315b70}
-#skierHud .skier-assist-actions button.primary{background:#2ea36a}
-#skierHud .skier-assist-actions button.warning{background:#76512f}
-#skierHud .skier-assist-actions button[hidden]{display:none!important}
-#skierRouteAssistHint{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(38,93,76,.28);border:1px solid rgba(126,220,174,.22);color:#c7f5de;font-size:11px;line-height:1.45}
 #skierRouteAssistPanel{display:none;position:absolute;z-index:24;top:76px;left:16px;width:min(380px,calc(100% - 32px));max-height:calc(100% - 110px);overflow:auto;padding:14px;border:1px solid rgba(197,218,237,.22);border-radius:13px;background:rgba(13,22,32,.94);color:#edf4fb;box-shadow:0 12px 36px rgba(0,0,0,.4);backdrop-filter:blur(16px);pointer-events:auto}
 #skierRouteAssistPanel:not([hidden]){display:block}
 #skierRouteAssistPanel[hidden]{display:none!important}
@@ -2289,7 +2283,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <span class="skier-camera-shortcut" title="Z — вид сверху"><kbd>Z</kbd><span>ВИД СВЕРХУ</span></span>
       <span class="mode-hud-status" id="groundState">Обычная езда</span>
       <button id="toggleSkierTutorial" class="mode-hud-toggle" type="button" aria-expanded="false" aria-controls="skierTutorialContent" title="Показать подсказки · H"><span class="tutorial-toggle-label">Показать</span><kbd>H</kbd></button>
-      <kbd class="key-mouse" id="skierMouseSteerIndicator" data-direction="center" aria-label="Поворот мышью" title="Мышь по центру — лыжник едет прямо">⌖</kbd>
+      
     </div>
   </div>
 
@@ -2307,18 +2301,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   </div>
 
   <div id="skierTutorialContent" class="mode-hud-collapsible" hidden>
-  <section class="mode-tutorial">
-    <div class="mode-section-heading"><span>КАК НАЧАТЬ</span><span class="mode-section-note">ВСЁ ПРОСТО</span></div>
-    <div class="tutorial-steps">
-      <div class="tutorial-step"><span class="step-number">1</span><div><strong>Кликни по склону</strong><small>Клик — захват мыши. Двигай мышью, чтобы осмотреться.</small></div></div>
-      <div class="tutorial-step"><span class="step-number">2</span><div><strong>Оттолкнись и прыгай</strong><small><kbd>SHIFT</kbd> — толчок палками. <kbd>SPACE</kbd> — прыжок.</small></div></div>
-      <div class="tutorial-step"><span class="step-number">3</span><div><strong>Поворачивай и тормози</strong><small><kbd>A</kbd> / <kbd>D</kbd> — поворот. <kbd>S</kbd> — тормоз.</small></div></div>
-      <div class="tutorial-step"><span class="step-number">4</span><div><strong>Переключай вид камеры</strong><small><kbd>F</kbd> — первое лицо; <kbd>C</kbd> — переключение первого / третьего лица.</small></div></div>
-    </div>
-  </section>
-
-  <section class="mode-controls">
-    <div class="mode-section-heading"><span>КЛАВИШИ УПРАВЛЕНИЯ</span><span class="mode-section-note">МОЖНО НА РУССКОЙ РАСКЛАДКЕ</span></div>
+<section class="mode-controls">
+    <div class="mode-section-heading"><span>УПРАВЛЕНИЕ</span><span class="mode-section-note">МОЖНО НА РУССКОЙ РАСКЛАДКЕ</span></div>
     <div class="control-grid">
       <div class="control-tile"><div class="control-keys"><kbd>W</kbd><span>/</span><kbd>↑</kbd></div><div><strong>Скоростная стойка</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>S</kbd><span>/</span><kbd>↓</kbd></div><div><strong>Тормозить</strong></div></div>
@@ -2326,24 +2310,18 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <div class="control-tile"><div class="control-keys"><kbd>SHIFT</kbd></div><div><strong>Толчок палками</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>SPACE</kbd></div><div><strong>Прыжок</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>1 / 2 / 3 / 4</kbd></div><div><strong>Переместиться к другой стартовой вершине</strong></div></div>
-      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Осмотреться</strong></div></div>
+      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Поворот курсором · ЛКМ — камера</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>F / C</kbd></div><div><strong>Переключить вид камеры</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>E</kbd></div><div><strong>Сесть на кресло / высадиться у станции (10 м)</strong></div></div>
     </div>
   </section>
 
   <div class="mode-hud-foot">
-    <div class="skier-assist-actions">
-      <button id="skierRouteAssistToggle" class="primary" type="button">Управление мышью · выбрать трассу</button>
-      <button id="skierRouteAssistDisable" class="warning" type="button" hidden>Обычное управление</button>
-      <button id="skierEasyLiftAction" type="button" hidden>Сесть / выйти с подъёмника</button>
-    </div>
-    <div id="skierRouteAssistHint" hidden>Мышь — поворот · F — смена камеры · E — подъёмник</div>
     <div class="mode-actions">
       <button id="skierSwitchDrone" class="mode-switch-action" type="button"><span>Полететь на дроне</span><span class="action-shortcut">V&nbsp; ↗</span></button>
       <button id="exitSkier" class="mode-overview-action" type="button"><span>Общий обзор</span><kbd>Q</kbd></button>
     </div>
-    <div id="skierLockHint" class="mode-lock-hint">Кликни по склону · E — сесть/высадиться у станции · ESC освобождает курсор</div>
+    <div id="skierLockHint" class="mode-lock-hint">E — подъёмник · ESC — освободить мышь</div>
   </div>
 
 
@@ -2357,18 +2335,18 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   </div>
   <div class="assist-panel-step">СКЛОНЫ</div>
   <div id="skierRouteAssistRouteButtons" class="assist-route-groups"></div>
-  <div id="skierRouteAssistStatus" class="assist-panel-footer">Сначала выбери склон — лыжник появится на его центральной линии.</div>
+  <div id="skierRouteAssistStatus" class="assist-panel-footer" aria-live="polite"></div>
 </div>
 
 <div id="droneHud" class="mode-hud drone-hud" role="region" aria-label="Подсказки управления дроном">
   <div class="mode-hud-header">
     <div class="mode-hud-identity">
       <span class="mode-hud-symbol drone-symbol" aria-hidden="true">✥</span>
-      <div><div class="mode-hud-eyebrow">РЕЖИМ ДРОНА</div><div class="mode-hud-title">Свободный полёт</div></div>
+      <div><div class="mode-hud-eyebrow">РЕЖИМ ДРОНА</div><div class="mode-hud-title">Свободный полёт</div><div class="drone-mode-shortcut-note"><kbd>V</kbd><span>Лыжник · изометрия по умолчанию</span></div></div>
     </div>
     <div class="mode-hud-header-actions">
       <span class="mode-hud-status drone-status">● В ПОЛЁТЕ</span>
-      <button id="toggleDroneTutorial" class="mode-hud-toggle drone-hud-toggle" type="button" aria-expanded="false" aria-controls="droneTutorialContent" title="Показать подсказки · H"><span class="tutorial-toggle-label">Показать</span><kbd>H</kbd></button>
+      <button id="toggleDroneTutorial" class="mode-hud-toggle drone-hud-toggle" type="button" aria-expanded="false" aria-controls="droneTutorialContent" title="Показать подсказки · H · V — лыжник (изометрия по умолчанию)"><span class="tutorial-toggle-label">Показать</span><kbd>H</kbd></button>
     </div>
   </div>
 
@@ -2395,7 +2373,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <div class="control-tile"><div class="control-keys control-keys-wide"><kbd>SPACE</kbd><span>/</span><kbd>CTRL</kbd></div><div><strong>Выше / ниже</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>SHIFT</kbd></div><div><strong>Ускорение · 200 км/ч</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Направление</strong></div></div>
-      <div class="control-tile control-tile-switch"><div class="control-keys"><kbd>V</kbd></div><div><strong>Сменить режим</strong></div></div>
+      <div class="control-tile control-tile-switch"><div class="control-keys"><kbd>V</kbd></div><div><strong>Лыжник · изометрия по умолчанию</strong></div></div>
     </div>
   </section>
 
@@ -2588,7 +2566,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=63">
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=64">
   const appUrl=new URL('./app.webgpu.v6.js?v=63',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
@@ -3597,10 +3575,6 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
   text-align:center;
 }
 .mode-hud-header-actions .mode-hud-toggle{gap:5px;padding:4px 6px}
-.mode-hud-header-actions #skierMouseSteerIndicator{
-  grid-column:span 2;justify-self:center;align-self:center;
-  width:30px;min-width:30px;height:26px;
-}
 .mode-hud-stats,.ski-load-readout,.mode-hud-collapsible,.mode-hud-foot{min-width:0!important;width:100%;max-width:100%}
 .mode-hud-collapsible{
   grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr)!important;
@@ -3612,9 +3586,6 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 .control-keys{min-width:0!important;max-width:42%;flex:0 1 42%;overflow:hidden}
 .control-tile>div:last-child{min-width:0!important;flex:1 1 0;overflow-wrap:anywhere}
 .mode-hud .key-mouse{min-width:28px;width:28px;height:24px;padding:0;font-size:17px;font-weight:700;letter-spacing:0}
-#skierMouseSteerIndicator[data-direction="left"]{color:#8ed0ff;background:rgba(42,112,159,.28);border-color:rgba(128,202,245,.5)}
-#skierMouseSteerIndicator[data-direction="right"]{color:#8ed0ff;background:rgba(42,112,159,.28);border-color:rgba(128,202,245,.5)}
-#skierMouseSteerIndicator[data-direction="center"]{color:#c4d2de}
 @media(max-width:720px){
   .mode-hud{
     left:8px!important;bottom:8px!important;
@@ -3683,6 +3654,21 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 #app.mobile-mode #sceneBar #slopeLayersToggle,
 #app.mobile-mode #sceneBar #toolbarMoreToggle,
 #app.mobile-mode #sceneBar #toolbarMoreIcons{display:none!important}
+
+/* Skier help: one readable column, no duplicate action row or HUD cursor badge. */
+#skierHud .mode-hud-collapsible{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+#skierHud .mode-controls{margin:0;padding:11px 12px}
+#skierHud .control-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px}
+#skierHud .mode-hud-foot{gap:7px;margin-top:8px}
+#skierHud .mode-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+#skierHud .mode-lock-hint{margin-top:0;font-size:9px;line-height:1.35}
+#skierRouteAssistPanel .assist-panel-footer:empty{display:none!important}
+#droneHud .drone-mode-shortcut-note{display:flex;align-items:center;gap:6px;margin-top:3px;color:#b9d1e4;font-size:9px;font-weight:650;line-height:1.2}
+#droneHud .drone-mode-shortcut-note kbd{height:18px;min-width:19px;padding:0 4px;font-size:9px}
+@media(max-width:720px){
+  #droneHud .drone-mode-shortcut-note{font-size:8px;gap:4px}
+  #droneHud .drone-mode-shortcut-note kbd{height:17px;min-width:18px}
+}
 </style>
 <script id="toolbar-more-menu-controller">
 (()=>{

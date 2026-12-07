@@ -168,10 +168,18 @@ test('mouse route skiing offers one grouped piste picker with square piste choic
   assert.ok(!productionHtml.includes('skierRouteAssistSummitButtons'));
   assert.ok(!productionHtml.includes('м от вершины'));
   assert.ok(productionHtml.includes('aspect-ratio:1'));
-  for(const id of [
-    'skierRouteAssistPanel','skierRouteAssistToggle','skierRouteAssistDisable',
-    'skierEasyLiftAction','skierRouteAssistRouteButtons'
-  ])assert.ok(productionHtml.includes('id="'+id+'"'),'missing mouse route UI: '+id);
+  for(const id of ['skierRouteAssistPanel','skierRouteAssistRouteButtons']){
+    assert.ok(productionHtml.includes('id="'+id+'"'),'missing mouse route picker UI: '+id);
+  }
+  for(const id of ['skierRouteAssistToggle','skierRouteAssistDisable','skierEasyLiftAction']){
+    assert.ok(!productionHtml.includes('id="'+id+'"'),'redundant skier H-panel action must stay removed: '+id);
+  }
+  const skierHudStart=productionHtml.indexOf('<div id="skierHud"');
+  const skierPickerStart=productionHtml.indexOf('<div id="skierRouteAssistPanel"',skierHudStart);
+  const skierHudMarkup=productionHtml.slice(skierHudStart,skierPickerStart);
+  assert.ok(!skierHudMarkup.includes('skierRouteAssistToggle'));
+  assert.ok(!skierHudMarkup.includes('skierRouteAssistDisable'));
+  assert.ok(!skierHudMarkup.includes('skierEasyLiftAction'));
   assert.ok(productionHtml.includes('title="F — первое лицо"'));
   assert.ok(productionHtml.includes('<kbd>F</kbd><span>1-Е ЛИЦО</span>'));
   assert.ok(productionHtml.includes('title="C — третье лицо"'));

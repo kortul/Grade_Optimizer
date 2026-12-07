@@ -700,7 +700,7 @@ const jumpTakeoffSpeed=255/referenceMassKg;
 const jumpApexM=jumpTakeoffSpeed*jumpTakeoffSpeed/(2*9.81);
 assert.ok(jumpApexM>0.57&&jumpApexM<0.61, 'manual jump should be a modest ~0.59 m hop');
 const skierHudSource = html.slice(html.indexOf('<div id="skierHud"'), html.indexOf('<div id="droneHud"'));
-assert.ok(skierHudSource.includes('<kbd>SHIFT</kbd> — толчок палками. <kbd>SPACE</kbd> — прыжок.'), 'skier tutorial must document separate push and jump keys');
+assert.ok(skierHudSource.includes('<kbd>SHIFT</kbd></div><div><strong>Толчок палками</strong>'), 'skier control grid must show a separate pole-push key');
 assert.ok(skierHudSource.includes('<kbd>SPACE</kbd></div><div><strong>Прыжок</strong>'), 'skier control grid must show Space jump');
 assert.ok(!skierHudSource.includes('<kbd>SHIFT</kbd> / <kbd>SPACE</kbd> — толчок'), 'old combined push hint must be removed');
 assert.ok(skierSource.includes('const yaw=this.headingYaw;'), 'pole strokes must follow ski heading, not camera look direction');
@@ -984,7 +984,7 @@ assert.ok(skierHudMarkup.indexOf('id="accelerationValue"') < skierHudMarkup.inde
 assert.ok(droneHudMarkup.indexOf('id="droneSpeedValue"') < droneHudMarkup.indexOf('id="droneTutorialContent"'), 'drone speed must stay outside collapsible tutorial');
 assert.match(html, /\.mode-hud-collapsible\[hidden\]/, 'collapsed tutorial display rule missing');
 assert.match(html, /max-height:calc\(100dvh - 84px\)/, 'viewport-aware HUD sizing missing');
-assert.match(html, /КАК НАЧАТЬ/, 'beginner skier tutorial missing');
+assert.match(skierHudMarkup, /УПРАВЛЕНИЕ/, 'compact skier control section missing');
 assert.match(html, /КАК УПРАВЛЯТЬ/, 'beginner drone tutorial missing');
 assert.ok(!html.includes('V / TAB') && !html.includes('<kbd>TAB</kbd>'), 'Tab shortcut must be removed from the mode switch UI');
 assert.ok(html.includes('SHIFT</kbd> — ускорение до 200 км/ч'), 'drone tutorial must document Shift boost to 200 km/h');
