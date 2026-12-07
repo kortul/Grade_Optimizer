@@ -36,7 +36,8 @@ jobs:
           assert.ok(app.includes("from './multiplayer.v20.js'"), 'preview app must load multiplayer v20');
           assert.ok(app.includes('runMultiplayerABTest'), 'preview app must expose the A/B/C runner');
           assert.ok(app.includes("setMultiplayerDiagnosticsMode('A')"), 'A/B/C runner must restore normal mode');
-          assert.ok(app.includes("if(multiplayerDiagnosticsMode==='C')"), 'mode C must skip state construction');
+          assert.ok(app.includes("setMultiplayerPublishTimerEnabled(next!=='C')"), 'mode C must stop the 25 Hz state timer');
+          assert.ok(app.includes("if(multiplayerDiagnosticsMode!=='C')"), 'mode C must skip the render-loop client update');
           assert.ok(multiplayer.includes('setDiagnosticsMode(mode)'), 'multiplayer class must expose reversible diagnostic modes');
           assert.ok(multiplayer.includes('if(!this.diagnosticVisualsEnabled)return;'), 'mode B/C must skip per-frame peer updates');
           assert.ok(multiplayer.includes('!this.diagnosticNetworkEnabled'), 'mode C must pause network activity');
