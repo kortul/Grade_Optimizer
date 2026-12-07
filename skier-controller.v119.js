@@ -195,10 +195,14 @@ export class SkierController {
         return;
       }
       if (!this.inputEnabled) return;
-      if (e.code === 'KeyC') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!e.repeat) this.toggleCameraView();
+      if(e.code==='KeyC'){
+        e.preventDefault();e.stopPropagation();
+        if(!e.repeat&&this.inputEnabled)this.setCameraPresentation('third');
+        return;
+      }
+      if(e.code==='KeyZ'){
+        e.preventDefault();e.stopPropagation();
+        if(!e.repeat&&this.inputEnabled)this.setCameraPresentation('isometric');
         return;
       }
       if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(key)) {
@@ -742,17 +746,29 @@ export class SkierController {
     if(this.mouseSteeringPaused)this.mouseSteerTarget=0;
   }
 
+  _getRouteStartMouseSensitivity(distanceAlongMeters){
+    const progress=THREE.MathUtils.clamp((Number(distanceAlongMeters)||0)/28,0,1);
+    const eased=progress*progress*(3-2*progress);
+    return 0.10+0.90*eased;
+  }
+
   _getRouteAssistFrame(mouseSteer,normal,centeringMultiplier=1){
     const route=this.routeAssist;
     if(!route)return null;
     const projection=projectRouteAssist(route,this.position,route.lastSegmentIndex);
     if(projection)route.lastSegmentIndex=projection.segmentIndex;
+    // Keep pointer steering deliberately gentle near the spawn. The camera
+    // cursor can already be far left/right when the skier appears on a run.
+    const startMouseSensitivity=projection
+      ?this._getRouteStartMouseSensitivity(projection.distanceAlongMeters)
+      :1;
+    const pisteMouseSteer=mouseSteer*startMouseSensitivity;
 
     let nearestPiste=null;
     try{nearestPiste=this.getNearestPiste(this.position,100);}
     catch(error){console.warn('Не удалось определить ближайший склон для route assist:',error);}
     const networkResult=computePisteNetworkSteering({
-      nearestPiste,position:this.position,velocity:this.velocity,mouseSteer,
+      nearestPiste,position:this.position,velocity:this.velocity,mouseSteer:pisteMouseSteer,
       preferredDirection:projection
         ?{x:projection.tangentX,z:projection.tangentZ}
         :{x:-Math.sin(this.headingYaw),z:-Math.cos(this.headingYaw)},
@@ -775,7 +791,7 @@ export class SkierController {
     if(!projection)return null;
     const result=computeRouteAssistSteering({
       projection,route,position:this.position,velocity:this.velocity,
-      mouseSteer,corridorHalfWidthMeters:route.corridorHalfWidthMeters
+      mouseSteer:pisteMouseSteer,corridorHalfWidthMeters:route.corridorHalfWidthMeters
     });
     if(!result)return null;
     this.routeAssistSide.set(projection.rightX,0,projection.rightZ).projectOnPlane(normal);
