@@ -1942,6 +1942,7 @@ export class SkierController {
     onProgress({phase:'spawn',progress:0});
     const spawnStarted=performance.now();
     const isDroneSpawn=spawnHint?.fromDrone===true;
+    const isPisteSpawn=spawnHint?.fromPiste===true;
     let spawnFound=false;
 
     if(isDroneSpawn){
@@ -2034,13 +2035,25 @@ export class SkierController {
           this._syncCamera(0);
           this._updateSkiRig();
         }
-        this.lastSpawnInfo={...this.lastSpawnInfo,spawnType:'scene-editor',slot:String(spawnHint.slot||'')};
+        this.lastSpawnInfo={
+          ...this.lastSpawnInfo,
+          spawnType:isPisteSpawn?'selected-piste':'scene-editor',
+          slot:String(spawnHint.slot||'')
+        };
         spawnFound=true;
+      }else if(isPisteSpawn){
+        this.lastStartError='SELECTED_PISTE_START_NOT_USABLE';
+        this.lastStartDiagnostics={
+          selectedPisteSlot:String(spawnHint.slot||''),
+          requestedPosition:[x,Number.isFinite(Number(rawPosition?.y))?Number(rawPosition.y):null,z],
+          groundFound:!!hit
+        };
       }
     }
 
-    // A drone handoff never silently relocates to another piste.
-    if(!spawnFound&&!isDroneSpawn){
+    // A drone handoff or a selected piste must never silently relocate to
+    // Stage 1 / spawn 1 when its explicitly requested position is invalid.
+    if(!spawnFound&&!isDroneSpawn&&!isPisteSpawn){
       // Match the explicit key-1 summit respawn; never use a multiplayer slot here.
       const defaultHit=this._findSpawn(0);
       spawnFound=!!defaultHit;
@@ -2050,7 +2063,7 @@ export class SkierController {
     if(buildToken!==this.terrainBuildToken||!isCurrent())return false;
     onProgress({phase:'spawn',progress:1});
     if(!spawnFound){
-      if(!isDroneSpawn)this.lastStartError='NO_USABLE_SLOPE';
+      if(!isDroneSpawn&&!isPisteSpawn)this.lastStartError='NO_USABLE_SLOPE';
       this.lastStartDiagnostics=this.lastStartDiagnostics||{
         bounds:{min:this.bounds.min.toArray(),max:this.bounds.max.toArray()},
         lookupReady:!!lookupReady,
