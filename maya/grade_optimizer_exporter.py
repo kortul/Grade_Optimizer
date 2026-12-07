@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.11.2"
+VERSION = "0.11.3"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -785,6 +785,28 @@ def _git_asset_tree_select(item, state):
     return item in GIT_ASSET_TREE_MAP
 
 
+def _asset_delete_block_reason(asset):
+    """Return a human-readable reason when a project asset must not be deleted here."""
+    if not isinstance(asset, dict):
+        return "Сначала выбери модель."
+    if asset.get("_canonical_terrain"):
+        return "Основной рельеф — системный объект, удаление запрещено."
+    if asset.get("templateOnly"):
+        return "Служебный шаблон нельзя удалить из списка обычных моделей."
+    asset_id = str(asset.get("id") or "").strip().lower()
+    category = str(asset.get("category") or "").strip().lower()
+    if asset_id in ("slopes_stage1", "lift_station", "lift_support", "lift_chair"):
+        return "Это системная геометрия проекта / шаблон подъёмника."
+    if category == "terrain" or asset.get("activeTerrain"):
+        return "Активный или базовый рельеф нельзя удалить этой кнопкой."
+    if category == "lift":
+        return "Служебная геометрия подъёмника защищена от удаления."
+    relative_file = str(asset.get("_relative_file") or asset.get("file") or "").replace("\\", "/")
+    if not re.match(r"^models/[A-Za-z0-9_.-]+\.(?:fbx|glb)$", relative_file, re.IGNORECASE):
+        return "Удаляются только опубликованные FBX / GLB из папки models."
+    return ""
+
+
 def _update_git_asset_details(*_):
     asset = _selected_git_asset()
     if not cmds.control(WINDOW + "_git_asset_info", exists=True):
@@ -796,17 +818,22 @@ def _update_git_asset_details(*_):
         size_mib = asset.get("_size_bytes", 0) / float(1024 * 1024)
         category = str(asset.get("category") or "model").replace("_", " ")
         phase = str(asset.get("phase") or "always").replace("_", " ")
-        message = "%s    ·    ID: %s    ·    %s / %s    ·    %.1f MiB" % (
+        block_reason = _asset_delete_block_reason(asset)
+        delete_note = ("Удаление защищено: " + block_reason) if block_reason else "Можно удалить после подтверждения."
+        message = "%s    ·    ID: %s    ·    %s / %s    ·    %.1f MiB\n%s" % (
             (asset.get("_relative_file", "") + (" → " + asset.get("_replacement_relative_file", "") if asset.get("_format_conversion") else "")),
             asset.get("id", ""),
             category,
             phase,
-            size_mib
+            size_mib,
+            delete_note
         )
 
     cmds.text(WINDOW + "_git_asset_info", edit=True, label=message)
     if cmds.control(WINDOW + "_replace_asset", exists=True):
-        cmds.button(WINDOW + "_replace_asset", edit=True, enable=bool(asset))
+        cmds.button(WINDOW + "_replace_asset", edit=True, enable=bool(asset) and not bool(asset.get("_canonical_terrain")))
+    if cmds.control(WINDOW + "_delete_asset", exists=True):
+        cmds.button(WINDOW + "_delete_asset", edit=True, enable=bool(asset) and not bool(_asset_delete_block_reason(asset)))
 
 
 def refresh_git_asset_list(*_):
@@ -926,6 +953,8 @@ def refresh_git_asset_list(*_):
                 label="Проверь путь к репозиторию и обнови список."
             )
             cmds.button(WINDOW + "_replace_asset", edit=True, enable=False)
+            if cmds.control(WINDOW + "_delete_asset", exists=True):
+                cmds.button(WINDOW + "_delete_asset", edit=True, enable=False)
         except Exception:
             pass
         cmds.warning("[Grade Optimizer] Could not load Git asset list: " + str(exc))
@@ -3595,6 +3624,138 @@ def replace_selected_scene_asset(*_):
     _export_scene(replace_asset_id=asset.get("id"))
 
 
+
+def delete_selected_scene_asset(*_):
+    """Remove one eligible client asset from scene.json and its referenced model file."""
+    asset = _selected_git_asset()
+    if not asset:
+        cmds.confirmDialog(
+            title="Grade Optimizer",
+            message="Сначала обнови список моделей и выбери объект, который нужно удалить.",
+            button=["OK"]
+        )
+        return
+
+    block_reason = _asset_delete_block_reason(asset)
+    if block_reason:
+        cmds.confirmDialog(
+            title="Grade Optimizer · Удаление недоступно",
+            message=block_reason,
+            button=["OK"]
+        )
+        return
+
+    repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+    try:
+        git_info = _inspect_git_worktree(repo)
+        client_slug, scene_path, manifest, assets = _read_client_scene(repo)
+        client_dir = os.path.dirname(scene_path)
+        asset_id = str(asset.get("id") or "")
+        matches = [
+            item for item in assets
+            if isinstance(item, dict) and str(item.get("id") or "") == asset_id
+        ]
+        if len(matches) != 1:
+            raise RuntimeError("В scene.json объект не найден или его ID не уникален. Обнови список моделей.")
+        target = matches[0]
+        if _asset_delete_block_reason(target):
+            raise RuntimeError(_asset_delete_block_reason(target))
+        relative_file = str(target.get("file") or "").replace("\\", "/")
+        if relative_file != str(asset.get("_relative_file") or ""):
+            raise RuntimeError("Путь модели изменился после загрузки списка. Обнови список и повтори удаление.")
+        model_path = _safe_existing_client_model_path(client_dir, relative_file, require_exists=True)
+        models_root = os.path.realpath(os.path.join(client_dir, "models"))
+        real_model_path = os.path.realpath(model_path)
+        if os.path.commonpath([models_root, real_model_path]) != models_root:
+            raise RuntimeError("Файл модели через ссылку выходит за пределы папки models.")
+        temporary_manifest_path = scene_path + ".deleting.tmp"
+        backup_manifest_path = scene_path + ".go-delete-backup"
+        backup_model_path = model_path + ".go-delete-backup"
+        if any(os.path.exists(path) for path in (temporary_manifest_path, backup_manifest_path, backup_model_path)):
+            raise RuntimeError("Найдены временные файлы предыдущего удаления. Сначала проверь их вручную:\n%s" % relative_file)
+
+        display_name = str(target.get("name") or asset_id)
+        confirm = cmds.confirmDialog(
+            title="Grade Optimizer · Удалить модель",
+            message=(
+                "Будут удалены модель и её запись из клиентской сцены.\n\n"
+                "Проект: %s\nОбъект: %s\nID: %s\nФайл: %s\n\n"
+                "Это локальное изменение Git. Сразу после операции GitHub Desktop покажет "
+                "удалённый FBX / GLB и изменённый scene.json. Продолжить?"
+            ) % (client_slug, display_name, asset_id, relative_file),
+            button=["УДАЛИТЬ МОДЕЛЬ", "ОТМЕНА"],
+            defaultButton="ОТМЕНА", cancelButton="ОТМЕНА", dismissString="ОТМЕНА"
+        )
+        if confirm != "УДАЛИТЬ МОДЕЛЬ":
+            return
+
+        next_assets = [item for item in assets if not (isinstance(item, dict) and str(item.get("id") or "") == asset_id)]
+        if len(next_assets) != len(assets) - 1:
+            raise RuntimeError("Не удалось однозначно исключить модель из scene.json.")
+        manifest["assets"] = next_assets
+        manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+
+        with open(temporary_manifest_path, "w", encoding="utf-8") as stream:
+            json.dump(manifest, stream, ensure_ascii=False, indent=2)
+            stream.write("\\n")
+
+        model_moved = False
+        manifest_replaced = False
+        try:
+            shutil.copy2(scene_path, backup_manifest_path)
+            os.replace(model_path, backup_model_path)
+            model_moved = True
+            os.replace(temporary_manifest_path, scene_path)
+            manifest_replaced = True
+        except Exception:
+            if manifest_replaced and os.path.isfile(backup_manifest_path):
+                os.replace(backup_manifest_path, scene_path)
+            elif os.path.isfile(backup_manifest_path):
+                os.remove(backup_manifest_path)
+            if model_moved and os.path.isfile(backup_model_path):
+                os.replace(backup_model_path, model_path)
+            raise
+
+        cleanup_warning = ""
+        for backup_path in (backup_model_path, backup_manifest_path):
+            try:
+                if os.path.isfile(backup_path):
+                    os.remove(backup_path)
+            except Exception as cleanup_error:
+                cleanup_warning += "\\nНе удалось убрать резервный файл %s: %s" % (backup_path, cleanup_error)
+
+        refresh_git_asset_list()
+        status_message = "Удалена модель: %s [%s]. Обновлены scene.json и %s." % (
+            display_name, asset_id, relative_file
+        )
+        if cleanup_warning:
+            status_message += cleanup_warning
+        try:
+            git_result = _git_changes_for_paths(repo, [model_path, scene_path])
+            status_message += "\\n\\nПроверка Git:\\n" + _format_git_export_report(git_info, git_result)
+        except Exception as git_error:
+            status_message += "\\n\\nGit не смог проверить изменения: " + str(git_error)
+        if cmds.control(WINDOW + "_git_asset_status", exists=True):
+            cmds.text(WINDOW + "_git_asset_status", edit=True, label=status_message)
+        cmds.confirmDialog(
+            title="Grade Optimizer · Модель удалена",
+            message=status_message,
+            button=["OK"]
+        )
+    except Exception as exc:
+        try:
+            temporary_path = locals().get("temporary_manifest_path", "")
+            if temporary_path and os.path.isfile(temporary_path):
+                os.remove(temporary_path)
+        except Exception:
+            pass
+        cmds.confirmDialog(
+            title="Grade Optimizer · Ошибка удаления",
+            message=str(exc),
+            button=["OK"]
+        )
+
+
 def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None):
     repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
     remember_export_settings()
@@ -5049,6 +5210,11 @@ def show():
         wordWrap=True,
         font="smallPlainLabelFont"
     )
+    cmds.rowLayout(
+        numberOfColumns=2,
+        adjustableColumn=1,
+        columnWidth2=(420, 215)
+    )
     cmds.button(
         WINDOW + "_replace_asset",
         label="ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA",
@@ -5057,13 +5223,23 @@ def show():
         enable=False,
         command=replace_selected_scene_asset
     )
+    cmds.button(
+        WINDOW + "_delete_asset",
+        label="УДАЛИТЬ ВЫБРАННУЮ МОДЕЛЬ",
+        height=42,
+        backgroundColor=(0.52, 0.20, 0.18),
+        enable=False,
+        command=delete_selected_scene_asset
+    )
+    cmds.setParent("..")
     cmds.text(
         label=(
-            "«Основной рельеф» — отдельная запись. Для его замены выбирай только "
-            "terrainShape. При замене GLB создаётся FBX, исходный GLB сохраняется."
+            "Выбери модель в списке, затем нажми «ЗАМЕНИТЬ» или «УДАЛИТЬ». "
+            "Удаление спрашивает подтверждение и убирает FBX / GLB вместе с записью scene.json. "
+            "Основной рельеф, Stage 1 и шаблоны подъёмников защищены."
         ),
         align="left",
-        height=42,
+        height=46,
         wordWrap=True
     )
     cmds.setParent("..")
