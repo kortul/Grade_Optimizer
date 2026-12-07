@@ -10075,9 +10075,7 @@ const skierRouteAssistToggleButton=document.getElementById('skierRouteAssistTogg
 const skierRouteAssistDisableButton=document.getElementById('skierRouteAssistDisable');
 const skierEasyLiftActionButton=document.getElementById('skierEasyLiftAction');
 const skierRouteAssistHintEl=document.getElementById('skierRouteAssistHint');
-let skierRouteAssistSelectedSummit='1';
 let skierRouteAssistSelectedPiste='';
-let skierRouteAssistPickerLaunchMode=false;
 const droneLockHintEl=document.getElementById('droneLockHint'),droneSpeedValueEl=document.getElementById('droneSpeedValue');
 let overviewSnapshot = null;
 let skierPhysicsSurfaceCache={key:'',root:null};
@@ -11313,7 +11311,6 @@ function openSkierRouteAssistPicker(){
     showModeSwitchFeedback('Геометрия трасс ещё загружается. Открой выбор склона после загрузки линий трасс.');
     return false;
   }
-  skierRouteAssistPickerLaunchMode=!activeSkier;
   if(skierRouteAssistPanelEl)skierRouteAssistPanelEl.hidden=false;
   if(activeSkier&&skierController.setMouseSteeringPaused)skierController.setMouseSteeringPaused(true);
   if(!activeSkier&&skierController?.setMouseSteeringPaused)skierController.setMouseSteeringPaused(false);
@@ -11448,7 +11445,6 @@ async function startSkierMouseRoute(slot,option){
     skierLockHintEl.textContent=message;
     return false;
   }
-  skierRouteAssistSelectedSummit=summit;
   skierRouteAssistSelectedPiste=option.label;
   trackedPisteName=option.label;pendingPisteName=null;pendingPisteNameSamples=0;
   closeSkierRouteAssistPicker();
