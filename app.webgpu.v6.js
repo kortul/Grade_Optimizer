@@ -7,7 +7,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
-import { SkierController } from './skier-controller.v119.js?v=124';
+import { SkierController } from './skier-controller.v120.js?v=125';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
@@ -478,7 +478,7 @@ const startupSceneLoading=document.getElementById('sceneLoading');
 if(startupSceneLoading){
   const title=startupSceneLoading.querySelector('.load-title');
   const sub=startupSceneLoading.querySelector('.load-sub');
-  if(title)title.textContent='Запускаем 3D-движок';
+  if(title)title.textContent='Подготавливаем склоны';
   if(sub)sub.textContent='Инициализация WebGPU и проверка GPU';
 }
 try{
@@ -6305,7 +6305,7 @@ function resetSceneLoading(){
   sceneLoadingEl.style.display='flex';
   sceneLoadingEl.classList.remove('is-complete');
   sceneLoadingEl.setAttribute('aria-busy','true');
-  if(sceneLoadingDom.title)sceneLoadingDom.title.textContent='Создаём горный мир';
+  if(sceneLoadingDom.title)sceneLoadingDom.title.textContent='Подготавливаем склоны';
   setSceneLoadingProgress(0,'Загружаем рельеф и собираем сцену','INITIALIZING',1);
 }
 function updateSceneLoadingAssetProgress(event,start,end,description,stage='TERRAIN',phase=1){
@@ -6815,7 +6815,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
   resetSceneLoading();
   const loadTitle=sceneLoadingDom.title;
   const loadSub=sceneLoadingDom.message;
-  if(loadTitle)loadTitle.textContent='Создаём горный мир';
+  if(loadTitle)loadTitle.textContent='Подготавливаем склоны';
   if(loadSub)loadSub.textContent='Подключаемся к данным рельефа и собираем зимнюю сцену';
   setSceneLoadingProgress(5,'Готовим рельеф','INITIALIZING',1);
   try{
