@@ -41,7 +41,7 @@ test('WebGPU preview requires a native WebGPU backend and uses the r187 renderer
   assert.ok(app.includes("from './weather-system.webgpu.v3.js?v=4'"));
   assert.ok(app.includes("from './camera-optics.webgpu.v2.js'"));
   assert.ok(app.includes("from './ski-snow-trails.v5.js?v=1'"));
-  assert.ok(app.includes("from './skier-controller.v119.js?v=123'"));
+  assert.ok(app.includes("from './skier-controller.v119.js?v=124'"));
   assert.ok(app.includes("from './stage-one-snow-materials.v1.js?v=3'"));
   assert.ok(app.includes("from './ski-lifts.webgpu.v4.js?v=4'"));
   assert.ok(app.includes('renderer.toneMappingExposure=BASE_TONE_MAPPING_EXPOSURE*Math.pow(2,opticsSettings.exposure);'));
@@ -146,7 +146,7 @@ test('isometric route steering releases pointer lock and normal camera modes res
 });
 
 test('mouse route skiing offers one grouped piste picker with square piste choices and a ±20m corridor',()=>{
-  assert.ok(app.includes("from './skier-controller.v119.js?v=123'"));
+  assert.ok(app.includes("from './skier-controller.v119.js?v=124'"));
   assert.ok(skierController.includes("from './skier-route-assist.v1.js'"));
   assert.ok(skierController.includes('isMouseRoutePresentationActive()'));
   assert.ok(skierController.includes("const order=['isometric','first','third']"));
@@ -157,7 +157,10 @@ test('mouse route skiing offers one grouped piste picker with square piste choic
   assert.ok(skierRouteAssist.includes('export function computeRouteAssistSteering'));
   assert.ok(skierRouteAssist.includes('export function constrainRouteAssistPosition'));
   assert.ok(app.includes("const SKIER_ZONE_ANNOUNCEMENTS={"));
-  assert.ok(app.includes("const maximumStartDistanceMeters=48"));
+  assert.ok(app.includes("const routeGroup=String(group||'').trim().toUpperCase();"));
+  assert.ok(app.includes("const groupOrder=['A','B','C','G','H','U'];"));
+  assert.ok(app.includes("startDistance:nearestSpawn.startDistance,slot:nearestSpawn.slot"));
+  assert.ok(app.includes("const standaloneC=source.match(/(?:^|[^A-Z0-9])C(?=$|[^A-Z0-9])/);"));
   assert.ok(app.includes("corridorHalfWidthMeters:20,sampleSpacingMeters:3"));
   assert.ok(app.includes("skierController.setRouteAssist(routeStart.routePoints"));
   assert.ok(productionHtml.includes('aria-label="Выбор склона для лыжника"'));
@@ -171,6 +174,12 @@ test('mouse route skiing offers one grouped piste picker with square piste choic
   ])assert.ok(productionHtml.includes('id="'+id+'"'),'missing mouse route UI: '+id);
   assert.ok(productionHtml.includes('title="F — первое лицо"'));
   assert.ok(productionHtml.includes('<kbd>F</kbd><span>1-Е ЛИЦО</span>'));
+  assert.ok(productionHtml.includes('title="C — третье лицо"'));
+  assert.ok(productionHtml.includes('<kbd>C</kbd><span>3-Е ЛИЦО</span>'));
+  assert.ok(productionHtml.includes('title="Z — вид сверху"'));
+  assert.ok(productionHtml.includes('<kbd>Z</kbd><span>ВИД СВЕРХУ</span>'));
+  assert.ok(skierController.includes("this.setCameraPresentation('third')"));
+  assert.ok(skierController.includes("this.setCameraPresentation('isometric')"));
 });
 
 console.log('WebGPU test-copy wiring checks passed.');
@@ -376,6 +385,11 @@ test('WebGPU runtime badge is hidden outside Scene Editor and shown inside setti
     'the independent startup error overlay must keep its own visibility rules');
 });
 
+
+test('V toggles skier and drone directly without opening the piste picker',()=>{
+  assert.ok(app.includes("async toggle(){\n    return await this.set(state.mode==='skier'?'drone':'skier');"));
+  assert.ok(!app.includes("return openSkierRouteAssistPicker()?'pending':state.mode;"));
+});
 
 test('clicking the skier toolbar button opens the piste picker, including from active skier mode',()=>{
   const bridgeStart=productionHtml.indexOf('<script id="grade-optimizer-mode-bridge">');
