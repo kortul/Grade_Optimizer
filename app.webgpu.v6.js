@@ -7,6 +7,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
 import { SkierController } from './skier-controller.v120.js?v=125';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
@@ -1180,7 +1181,7 @@ function renderSlopeAnalysisOverlays(data){
     const sections=curve.sections.filter(section=>
       section&&Array.isArray(section.points)&&section.points.length>=2
     );
-    const curvePositions=[],curveColors=[];
+    const curvePositions=[];
     const routeDifficulty=String(curve.routeDifficulty||curve.dominantDifficulty||'black').toLowerCase();
     const routeColor=new THREE.Color(SLOPE_ANALYSIS_PALETTE[routeDifficulty]??SLOPE_ANALYSIS_PALETTE.black);
     for(const section of sections){
@@ -1189,7 +1190,7 @@ function renderSlopeAnalysisOverlays(data){
       for(const point of points){
         if(!Array.isArray(point)||point.length<3)continue;
         curvePositions.push(Number(point[0]),Number(point[1])+0.08,Number(point[2]));
-        curveColors.push(routeColor.r,routeColor.g,routeColor.b);
+        
       }
 
       // Angle labels are placed only at the midpoint of complete 20 m sections.
@@ -1208,12 +1209,25 @@ function renderSlopeAnalysisOverlays(data){
       }
     }
 
+    // The exported NURBS samples are centimetres apart. A 0.5 m world-space
+    // resample keeps the route silhouette while avoiding hundreds of thousands
+    // of unnecessary screen-space Line2 segments in every ride frame.
+    const linePositions=resampleSlopeAnalysisLinePositions(
+      curvePositions,SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS
+    );
+
     // WebGPU counterpart of the original Line2 overlay. Line2NodeMaterial
     // restores screen-space width and supports opacity through viewport compositing.
-    if(curvePositions.length>=6){
+    if(linePositions.length>=6){
+      const lineColors=new Float32Array(linePositions.length);
+      for(let index=0;index<lineColors.length;index+=3){
+        lineColors[index]=routeColor.r;
+        lineColors[index+1]=routeColor.g;
+        lineColors[index+2]=routeColor.b;
+      }
       const geometry=new LineGeometry();
-      geometry.setPositions(curvePositions);
-      geometry.setColors(curveColors);
+      geometry.setPositions(linePositions);
+      geometry.setColors(lineColors);
       const material=new THREE.Line2NodeMaterial({
         color:0xffffff,
         vertexColors:true,
@@ -1229,6 +1243,9 @@ function renderSlopeAnalysisOverlays(data){
       const lines=new Line2(geometry,material);
       lines.computeLineDistances();
       lines.name='SlopeAnalysis_ColoredCenterline_'+String(curve.id||curve.name||'slope');
+      lines.userData.slopeAnalysisOriginalPointCount=curvePositions.length/3;
+      lines.userData.slopeAnalysisRenderedPointCount=linePositions.length/3;
+      lines.userData.slopeAnalysisSampleSpacingMeters=SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS;
       lines.frustumCulled=false;
       lines.renderOrder=1000;
       difficultyGroup.add(lines);
