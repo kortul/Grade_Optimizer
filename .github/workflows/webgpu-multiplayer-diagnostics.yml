@@ -40,6 +40,8 @@ jobs:
           assert.ok(app.includes("if(multiplayerDiagnosticsMode!=='C')"), 'mode C must skip the render-loop client update');
           assert.ok(multiplayer.includes('setDiagnosticsMode(mode)'), 'multiplayer class must expose reversible diagnostic modes');
           assert.ok(multiplayer.includes('if(!this.diagnosticVisualsEnabled)return;'), 'mode B/C must skip per-frame peer updates');
+          assert.ok(multiplayer.includes('marker.group.visible=showSharedVisuals'), 'mode C must hide shared flags');
+          assert.ok(multiplayer.includes('measurement.group.visible=showSharedVisuals'), 'mode C must hide shared measurements');
           assert.ok(multiplayer.includes('!this.diagnosticNetworkEnabled'), 'mode C must pause network activity');
           assert.ok(page.includes('./app.webgpu.v7.js?v=26'), 'preview page must load the diagnostic app');
           assert.ok(page.includes("const moduleUrl='./app.webgpu.v7.js?v=26'"), 'preview mode bridge must reference the same app URL');
