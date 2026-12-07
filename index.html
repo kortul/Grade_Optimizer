@@ -64,11 +64,6 @@ details summary{cursor:pointer;font-size:13px;color:#9ab;text-transform:uppercas
  border:2px solid rgba(117,220,164,.84);
  box-shadow:0 0 0 3px rgba(82,195,131,.15),0 5px 16px rgba(0,0,0,.32);
 }
-#sceneLayerSwitcher #sceneLayerLifts.active{
- color:#fff3d8;background:rgba(105,77,37,.98);
- border:2px solid rgba(241,194,111,.88);
- box-shadow:0 0 0 3px rgba(225,169,83,.15),0 5px 16px rgba(0,0,0,.32);
-}
 #sceneLayerSwitcher .scene-layer-button:disabled{
  opacity:.34;filter:saturate(.45);cursor:not-allowed;box-shadow:none;
 }
@@ -1431,6 +1426,29 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 #app.skier-mode #clearMyFlags,#app.drone-mode #clearMyFlags,
 #app.mobile-mode #clearMyFlags,html.queue1-demo #clearMyFlags{display:none!important}
 </style>
+
+<style id="ski-lifts-toolbar-placement">
+#sceneBar .sceneMode{align-items:flex-start}
+#sceneBar .scene-layer-tools-stack{
+  display:flex;flex:0 0 38px;flex-direction:column;align-items:center;gap:5px;
+  width:38px;min-width:38px;pointer-events:auto;
+}
+#sceneBar .scene-layer-tools-stack #sceneLayerLifts{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;
+  width:38px!important;min-width:38px!important;max-width:38px;height:38px;min-height:38px;
+  margin:0;padding:8px!important;border:1px solid rgba(202,220,236,.2);border-radius:10px;
+  background:rgba(35,45,57,.94);color:#c9d6e2;box-shadow:0 5px 16px rgba(0,0,0,.32);
+  cursor:pointer;
+}
+#sceneBar .scene-layer-tools-stack #sceneLayerLifts svg{display:block;width:20px;height:20px}
+#sceneBar .scene-layer-tools-stack #sceneLayerLifts.active{
+  color:#fff3d8;background:rgba(105,77,37,.98);border:2px solid rgba(241,194,111,.88);
+  box-shadow:0 0 0 3px rgba(225,169,83,.15),0 5px 16px rgba(0,0,0,.32);
+}
+#sceneBar .scene-layer-tools-stack #sceneLayerLifts:focus-visible{
+  outline:2px solid #a9d8f6;outline-offset:3px;
+}
+</style>
 </head>
 <body>
 <div id="app"><div id="panel">
@@ -1481,11 +1499,20 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
       <button id="skierMode" type="button" aria-label="Режим лыжника" title="Режим лыжника"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
     </div>
     <button id="droneModeButton" type="button" aria-label="Режим дрона" title="Режим дрона"><span class="drone-mode-icon" aria-hidden="true">✥</span> ДРОН</button>
-    <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
-      </svg>
-    </button>
+    <div class="scene-layer-tools-stack" role="group" aria-label="Слои">
+      <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
+        </svg>
+      </button>
+      <button id="sceneLayerLifts" type="button" aria-label="Подъёмники" aria-pressed="true" title="Скрыть подъёмники">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.5 5.2h19M6 5.2v13.6m12-13.6v13.6M3.8 19h4.4m7.6 0h4.4"/>
+          <path d="M9.3 7.5v3.2l2.7 2 2.7-2V7.5M9.3 10.7h5.4"/>
+          <path d="M11 12.7v1.4m5.7-6.6v2.8l1.8 1.4 1.8-1.4V7.5"/>
+        </svg>
+      </button>
+    </div>
     <button id="toolbarMoreToggle" class="toolbar-more-toggle" type="button" aria-label="Показать дополнительные инструменты" title="Показать дополнительные инструменты" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
     </button>
@@ -2450,13 +2477,6 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   </button>
   <button id="sceneLayerQueue2" class="scene-layer-button" type="button" aria-label="Очередь 2" aria-pressed="false" title="Очередь 2 · пока не настроена" disabled>
     <span class="scene-layer-number" aria-hidden="true">2</span>
-  </button>
-  <button id="sceneLayerLifts" class="scene-layer-button active" type="button" aria-label="Подъёмники" aria-pressed="true" title="Скрыть подъёмники">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M2.5 5.2h19M6 5.2v13.6m12-13.6v13.6M3.8 19h4.4m7.6 0h4.4"/>
-      <path d="M9.3 7.5v3.2l2.7 2 2.7-2V7.5M9.3 10.7h5.4"/>
-      <path d="M11 12.7v1.4m5.7-6.6v2.8l1.8 1.4 1.8-1.4V7.5"/>
-    </svg>
   </button>
 </div>
 
