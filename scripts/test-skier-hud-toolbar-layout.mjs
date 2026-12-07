@@ -66,7 +66,7 @@ test('fresh Overview sessions keep safety fences disabled while preserving a sav
   assert.doesNotMatch(html,/id="layerSafetyFencesVisible" type="checkbox" checked/);
 });
 
-test('toolbar places Layers immediately after Skier and puts refresh, weather, settings and network behind a left chevron',()=>{
+test('toolbar places Skier, Drone and Layers in order and keeps service icons behind a left chevron',()=>{
   const toolbarStart=html.indexOf('<div id="sceneBar">');
   const skier=html.indexOf('id="skierMode"',toolbarStart);
   const layers=html.indexOf('id="slopeLayersToggle"',toolbarStart);
