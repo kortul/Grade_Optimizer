@@ -1202,35 +1202,75 @@ function renderParkingCurveOverlays(data){
     return;
   }
 
-  // One LineSegments draw call for every CAD contour. Separate curves are
-  // emitted as independent segment pairs so their endpoints never connect.
+  // GPU line primitives are effectively one pixel wide. Build a single
+  // world-space ribbon mesh so CAD contours remain visible in wide Overview shots.
   const positions=[];
-  const verticalOffset=0.16;
-  let renderedCurves=0,renderedPoints=0;
+  const indices=[];
+  const parkingHalfWidthMeters=0.32;
+  const verticalOffsetMeters=0.20;
+  let renderedCurves=0,renderedPoints=0,renderedSegments=0;
+
   for(const curve of curves){
     const points=curve.points.filter(point=>
       Array.isArray(point)&&point.length>=3&&
       [Number(point[0]),Number(point[1]),Number(point[2])].every(Number.isFinite)
     );
     if(points.length<2)continue;
-    const addSegment=(a,b)=>{
+
+    let curveSegments=0;
+    for(let index=1;index<points.length;index++){
+      const a=points[index-1],b=points[index];
+      const ax=Number(a[0]),ay=Number(a[1]),az=Number(a[2]);
+      const bx=Number(b[0]),by=Number(b[1]),bz=Number(b[2]);
+      const dx=bx-ax,dz=bz-az;
+      const horizontalLength=Math.hypot(dx,dz);
+      if(!Number.isFinite(horizontalLength)||horizontalLength<1e-5)continue;
+
+      const sideX=(-dz/horizontalLength)*parkingHalfWidthMeters;
+      const sideZ=(dx/horizontalLength)*parkingHalfWidthMeters;
+      const base=positions.length/3;
       positions.push(
-        Number(a[0]),Number(a[1])+verticalOffset,Number(a[2]),
-        Number(b[0]),Number(b[1])+verticalOffset,Number(b[2])
+        ax+sideX,ay+verticalOffsetMeters,az+sideZ,
+        ax-sideX,ay+verticalOffsetMeters,az-sideZ,
+        bx+sideX,by+verticalOffsetMeters,bz+sideZ,
+        bx-sideX,by+verticalOffsetMeters,bz-sideZ
       );
-    };
-    for(let index=1;index<points.length;index++)addSegment(points[index-1],points[index]);
-    if(curve.closed===true){
+      indices.push(
+        base,base+1,base+2,
+        base+2,base+1,base+3
+      );
+      curveSegments++;
+      renderedSegments++;
+    }
+
+    if(curve.closed===true&&points.length>=3){
       const first=points[0],last=points[points.length-1];
       const dx=Number(first[0])-Number(last[0]);
-      const dy=Number(first[1])-Number(last[1]);
       const dz=Number(first[2])-Number(last[2]);
-      if(dx*dx+dy*dy+dz*dz>0.0004)addSegment(last,first);
+      const horizontalLength=Math.hypot(dx,dz);
+      if(horizontalLength>1e-5){
+        const sideX=(-dz/horizontalLength)*parkingHalfWidthMeters;
+        const sideZ=(dx/horizontalLength)*parkingHalfWidthMeters;
+        const base=positions.length/3;
+        positions.push(
+          Number(last[0])+sideX,Number(last[1])+verticalOffsetMeters,Number(last[2])+sideZ,
+          Number(last[0])-sideX,Number(last[1])+verticalOffsetMeters,Number(last[2])-sideZ,
+          Number(first[0])+sideX,Number(first[1])+verticalOffsetMeters,Number(first[2])+sideZ,
+          Number(first[0])-sideX,Number(first[1])+verticalOffsetMeters,Number(first[2])-sideZ
+        );
+        indices.push(base,base+1,base+2,base+2,base+1,base+3);
+        curveSegments++;
+        renderedSegments++;
+      }
     }
-    renderedCurves++;
-    renderedPoints+=points.length;
+
+    if(curveSegments>0){
+      renderedCurves++;
+      renderedPoints+=points.length;
+    }
   }
-  if(positions.length<6){
+
+  if(positions.length<12||indices.length<6){
     syncParkingCurvesLayerVisibility();
     return;
   }
@@ -1240,28 +1280,38 @@ function renderParkingCurveOverlays(data){
   root.userData.isParkingCurveOverlay=true;
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices);
   geometry.computeBoundingSphere();
-  const material=new THREE.LineBasicMaterial({
+
+  const material=new THREE.MeshBasicMaterial({
     color:0xf2a63b,
     transparent:true,
     opacity:0.98,
+    side:THREE.DoubleSide,
     depthTest:true,
     depthWrite:false,
     toneMapped:false
   });
-  const lines=new THREE.LineSegments(geometry,material);
-  lines.name='ParkingContours_CAD';
-  lines.frustumCulled=false;
-  lines.renderOrder=1001;
-  lines.userData.curveCount=renderedCurves;
-  lines.userData.pointCount=renderedPoints;
-  root.add(lines);
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.name='ParkingContours_CAD_Ribbons';
+  mesh.frustumCulled=false;
+  mesh.renderOrder=1001;
+  mesh.userData.curveCount=renderedCurves;
+  mesh.userData.pointCount=renderedPoints;
+  mesh.userData.segmentCount=renderedSegments;
+  mesh.userData.widthMeters=parkingHalfWidthMeters*2;
+  root.add(mesh);
+
   state.parkingCurvesGroup=root;
   scene.add(root);
   syncParkingCurvesLayerVisibility();
   console.info('[Grade Optimizer] CAD parking contours loaded:',{
-    curveCount:renderedCurves,pointCount:renderedPoints,
-    visible:root.visible,source:state.parkingCurvesData?.source||'unknown'
+    curveCount:renderedCurves,
+    pointCount:renderedPoints,
+    segmentCount:renderedSegments,
+    widthMeters:parkingHalfWidthMeters*2,
+    visible:root.visible,
+    source:state.parkingCurvesData?.source||'unknown'
   });
 }
 
