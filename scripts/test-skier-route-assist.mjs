@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v119.js';
+import { SkierController } from '../skier-controller.v120.js';
 import {
   buildRouteAssistPath,
   sampleRouteAssistAtDistance,
@@ -154,7 +154,7 @@ test('nearest-piste guidance leaves steering available near the middle and only 
 });
 
 test('mouse idle blends held steering back to neutral from 3 to 10 seconds and increases center pressure',()=>{
-  const controllerSource=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
+  const controllerSource=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
   assert.ok(controllerSource.includes('const idleRamp=THREE.MathUtils.clamp((mouseIdleSeconds-3)/7,0,1);'));
   assert.ok(controllerSource.includes('const idleReturnBlend=idleRamp*idleRamp*(3-2*idleRamp);'));
   assert.ok(controllerSource.includes('const effectiveMouseSteer=this.mouseSteerTarget*(1-idleReturnBlend);'));
@@ -184,7 +184,7 @@ test('mouse idle blends held steering back to neutral from 3 to 10 seconds and i
 });
 
 test('F, C and Z select first-person, third-person and overhead camera views directly',()=>{
-  const controllerSource=readFileSync(new URL('../skier-controller.v119.js',import.meta.url),'utf8');
+  const controllerSource=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
   assert.ok(controllerSource.includes("this.setCameraPresentation('first');"));
   assert.ok(controllerSource.includes("this.setCameraPresentation('third')"));
   assert.ok(controllerSource.includes("this.setCameraPresentation('isometric')"));
@@ -230,7 +230,7 @@ test('route-assist HUD state is initialized before the controller constructor ca
 });
 
 
-test('isometric start assist uses the selected piste direction, reaches 7 km/h and rearms below 3 km/h',()=>{
+test('isometric start assist uses the selected piste direction, reaches 9 km/h and rearms below 3 km/h',()=>{
   const controller=Object.create(SkierController.prototype);
   Object.assign(controller,{
     cameraPresentation:'first',
@@ -250,7 +250,7 @@ test('isometric start assist uses the selected piste direction, reaches 7 km/h a
     avatarPushPulse:0,lastPushAt:0,lastLongitudinalAccel:0
   });
   const normal=new THREE.Vector3(0,1,0);
-  const targetSpeed=7/3.6;
+  const targetSpeed=9/3.6;
 
   assert.equal(controller._applyIsometricStartPush(normal,1/60),false,
     'first- and third-person starts must keep the original physics');
@@ -265,37 +265,45 @@ test('isometric start assist uses the selected piste direction, reaches 7 km/h a
 
   controller.isometricStartPushCooldown=0;
   assert.equal(controller._applyIsometricStartPush(normal,1/60),true);
+  assert.ok(controller.velocity.length()<targetSpeed,
+    'two regular pole pushes must still leave the skier below 9 km/h');
+  controller.isometricStartPushCooldown=0;
+  assert.equal(controller._applyIsometricStartPush(normal,1/60),true);
   assert.ok(Math.abs(controller.velocity.length()-targetSpeed)<1e-8,
-    'the assisted start must stop at exactly 7 km/h');
+    'the assisted start must stop at exactly 9 km/h');
   assert.equal(controller.isometricStartPushPending,false);
 
   controller.velocity.set(0,0,-2.9/3.6);
   controller.isometricStartPushCooldown=0;
   assert.equal(controller._applyIsometricStartPush(normal,1/60),true,
     'the assist must rearm when the skier slows below 3 km/h');
+  assert.ok(controller.velocity.length()<targetSpeed,
+    'one rearmed push must not overshoot the 9 km/h target');
+  controller.isometricStartPushCooldown=0;
+  assert.equal(controller._applyIsometricStartPush(normal,1/60),true);
   assert.ok(Math.abs(controller.velocity.length()-targetSpeed)<1e-8,
-    'the rearmed push must again bring the skier up to 7 km/h');
+    'the rearmed pushes must again bring the skier up to 9 km/h');
   assert.equal(controller.isometricStartPushPending,false,
     'the assist disarms again once the target speed is reached');
 
-  controller.velocity.set(0,0,8/3.6);
+  controller.velocity.set(0,0,10/3.6);
   controller.isometricStartPushCooldown=0;
   assert.equal(controller._applyIsometricStartPush(normal,1/60),false,
-    'a speed above 7 km/h must not receive another assist push');
+    'a speed above 9 km/h must not receive another assist push');
 });
 
-test('isometric start assist disarms when natural downhill acceleration already reaches 7 km/h',()=>{
+test('isometric start assist disarms when natural downhill acceleration already reaches 9 km/h',()=>{
   const controller=Object.create(SkierController.prototype);
   Object.assign(controller,{
     cameraPresentation:'isometric',isometricStartPushPending:true,
     isometricStartPushCooldown:0,liftRide:null,airborneWorldY:null,
-    velocity:new THREE.Vector3(0,0,-7/3.6),headingYaw:0,
+    velocity:new THREE.Vector3(0,0,-9/3.6),headingYaw:0,
     pushImpulseNs:90,massKg:75,pushInterval:0.42,
     avatarPushPulse:0,lastPushAt:0,lastLongitudinalAccel:0
   });
   assert.equal(controller._applyIsometricStartPush(new THREE.Vector3(0,1,0),1/60),false);
   assert.equal(controller.isometricStartPushPending,false);
-  assert.ok(Math.abs(controller.velocity.length()-7/3.6)<1e-8);
+  assert.ok(Math.abs(controller.velocity.length()-9/3.6)<1e-8);
 });
 
 
