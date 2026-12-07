@@ -325,6 +325,11 @@ test('toolbar hard refresh button performs a cache-busted reload and the online 
   const onlinePosition=productionHtml.indexOf('id="multiplayerStatus"',toolbarStart);
   assert.ok(productionHtml.indexOf('id="hardRefreshAppButton"',toolbarStart)<onlinePosition);
   assert.ok(onlinePosition>layerPosition,'online status must be the final top-toolbar item');
+  const skierPosition=productionHtml.indexOf('id="skierMode"',toolbarStart);
+  const dronePosition=productionHtml.indexOf('id="droneModeButton"',toolbarStart);
+  assert.ok(skierPosition<dronePosition&&dronePosition<layerPosition,
+    'toolbar order must be Skier, Drone, Layers');
+
   const measurePosition=productionHtml.indexOf('id="measureBtn"');
   const screenshotPosition=productionHtml.indexOf('id="screenshotBtn"');
   const basketPosition=productionHtml.indexOf('id="clearMyFlags"',measurePosition);
