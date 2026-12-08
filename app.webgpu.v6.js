@@ -3881,7 +3881,7 @@ function setTerrainSnowMaterial(mesh, metersPerLocalUnit = 1) {
   const tex=makeSnowTextures();
   const material=new THREE.MeshStandardMaterial({
     // Give only the Queue 1 demo's Original Terrain a soft sage-green cast.
-    color:QUEUE1_DEMO_MODE?0xdcebd2:0xffffff,
+    color:QUEUE1_DEMO_MODE?0xb9dda8:0xffffff,
     map:tex.map,
     roughness:1,
     metalness:0,
