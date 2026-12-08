@@ -1035,7 +1035,7 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
             "Имя корневой группы содержит одновременно Stage 1 и Stage 2. "
             "Переименуй root или явно выбери очередь в Maya Exporter."
         )
-    inferred_category = "slope" if is_slope else "prop"
+    inferred_category = "slope" if (is_slope or is_stage_one or is_stage_two) else "prop"
     inferred_phase = "stage_2" if is_stage_two else ("stage_1" if is_stage_one else "always")
     category = str(asset_category_override or inferred_category).strip().lower()
     phase = str(asset_phase_override or inferred_phase).strip().lower()

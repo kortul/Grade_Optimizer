@@ -719,45 +719,51 @@ function applySlopeAnalysisLayerVisibility(){
   const root=state.slopeAnalysisGroup;
   const queue1Visible=state.slopeAnalysisQueues.queue1!==false;
   const queue2Visible=state.slopeAnalysisQueues.queue2===true;
-  const layerConfig={
-    angles:{group:'SlopeAnalysis_Angles',visible:state.slopeAnalysisLayers.angles!==false},
-    difficulty:{group:'SlopeAnalysis_Difficulty',visible:state.slopeAnalysisLayers.difficulty!==false},
-    names:{group:'SlopeAnalysis_Names',visible:state.slopeAnalysisLayers.names!==false}
-  };
+  const queueView=state.sceneLayer==='queue1'||state.sceneLayer==='queue2';
+  const queue1Active=queueView&&queue1Visible;
+  const queue2Active=state.sceneLayer==='queue2'&&queue2Visible;
+  const queueConfigs=[
+    {id:'queue1',name:'SlopeAnalysis_Queue_1',active:queue1Active},
+    {id:'queue2',name:'SlopeAnalysis_Queue_2',active:queue2Active}
+  ];
   if(root){
-    // Keep the analysis root alive in ride modes, but show only the thin
-    // colored centerline there; labels and queue previews remain Overview-only.
-    root.visible=state.sceneLayer==='queue1'&&(overview||rideMode)&&!state.optimizeMode;
-    const queue1=root.getObjectByName('SlopeAnalysis_Queue_1');
-    const queue2=root.getObjectByName('SlopeAnalysis_Queue_2');
-    if(queue1)queue1.visible=state.sceneLayer==='queue1'&&(overview||rideMode)&&queue1Visible;
-    if(queue2)queue2.visible=state.sceneLayer==='queue1'&&overview&&queue2Visible;
-    Object.entries(layerConfig).forEach(([key,config])=>{
-      const group=root.getObjectByName(config.group);
-      if(!group)return;
-      const layerVisible=state.sceneLayer==='queue1'&&(overview||rideMode)&&queue1Visible&&config.visible&&
-        (key==='difficulty'||overview);
-      group.visible=layerVisible;
-      if(key==='angles'||key==='names'){
-        group.traverse(object=>{
-          if(object.isCSS2DObject&&object.element){
-            // CSS2D labels remain Overview-only; centerline geometry is visible
-            // in both first-person ride modes.
-            object.visible=layerVisible;
-            object.element.style.opacity=String(state.slopeAnalysisOpacity[key]);
-            object.element.style.display=layerVisible?'':'none';
-            object.element.style.visibility=layerVisible?'visible':'hidden';
-          }
-        });
-      }
-    });
+    root.visible=queueView&&(overview||rideMode)&&!state.optimizeMode;
+    for(const queue of queueConfigs){
+      const queueGroup=root.getObjectByName(queue.name);
+      if(!queueGroup)continue;
+      queueGroup.visible=queue.active&&(overview||rideMode)&&!state.optimizeMode;
+      const layerGroups={
+        angles:queueGroup.getObjectByName('SlopeAnalysis_'+queue.id+'_Angles'),
+        difficulty:queueGroup.getObjectByName('SlopeAnalysis_'+queue.id+'_Difficulty'),
+        names:queueGroup.getObjectByName('SlopeAnalysis_'+queue.id+'_Names')
+      };
+      Object.entries(layerGroups).forEach(([key,group])=>{
+        if(!group)return;
+        const enabled=key==='angles'?state.slopeAnalysisLayers.angles!==false:
+          key==='difficulty'?state.slopeAnalysisLayers.difficulty!==false:
+          state.slopeAnalysisLayers.names!==false;
+        const layerVisible=queue.active&&(overview||rideMode)&&enabled&&
+          (key==='difficulty'||overview)&&!state.optimizeMode;
+        group.visible=layerVisible;
+        if(key==='angles'||key==='names'){
+          group.traverse(object=>{
+            if(object.isCSS2DObject&&object.element){
+              object.visible=layerVisible;
+              object.element.style.opacity=String(state.slopeAnalysisOpacity[key]);
+              object.element.style.display=layerVisible?'':'none';
+              object.element.style.visibility=layerVisible?'visible':'hidden';
+            }
+          });
+        }
+      });
+    }
   }
   state.slopeAnalysisLineMaterials.forEach(material=>{
     material.opacity=state.slopeAnalysisOpacity.difficulty;
   });
 
-  // The layers button and its panel are available in Overview, Skier and Drone.
-  // Only the colored difficulty centerline is shown in Skier and Drone; labels and queue previews stay Overview-only.
+  // Overview, Skier and Drone share the current-queue centreline visibility;
+  // CSS2D angle/name labels remain Overview-only.
   const toggle=document.getElementById('slopeLayersToggle');
   if(toggle)toggle.hidden=false;
   ['angles','difficulty','names'].forEach(key=>{
@@ -771,8 +777,10 @@ function applySlopeAnalysisLayerVisibility(){
     const queueCheckbox=document.getElementById('layerQueue1_'+key);
     if(queueCheckbox)queueCheckbox.checked=state.slopeAnalysisLayers[key]!==false;
   });
-  const queueVisibilityCheckbox=document.getElementById('layerQueue1Visible');
-  if(queueVisibilityCheckbox)queueVisibilityCheckbox.checked=queue1Visible;
+  const queue1VisibilityCheckbox=document.getElementById('layerQueue1Visible');
+  if(queue1VisibilityCheckbox)queue1VisibilityCheckbox.checked=queue1Visible;
+  const queue2VisibilityCheckbox=document.getElementById('layerQueue2Visible');
+  if(queue2VisibilityCheckbox)queue2VisibilityCheckbox.checked=queue2Visible;
   const distanceSlider=document.getElementById('slopeLayerAngleDistance');
   const distanceValue=document.getElementById('slopeLayerAngleDistanceValue');
   const distance=Math.round(state.slopeAnalysisAngleMaxDistanceMeters);
@@ -1351,15 +1359,22 @@ function renderSlopeAnalysisOverlays(data){
   const root=new THREE.Group();
   root.name='GradeOptimizer_SlopeAnalysis';
   root.userData.isSlopeAnalysisOverlay=true;
-  const anglesGroup=new THREE.Group();anglesGroup.name='SlopeAnalysis_Angles';
-  const difficultyGroup=new THREE.Group();difficultyGroup.name='SlopeAnalysis_Difficulty';
-  const namesGroup=new THREE.Group();namesGroup.name='SlopeAnalysis_Names';
-  const queue1Group=new THREE.Group();queue1Group.name='SlopeAnalysis_Queue_1';
-  const queue2Group=new THREE.Group();queue2Group.name='SlopeAnalysis_Queue_2';
-  queue1Group.add(anglesGroup,difficultyGroup,namesGroup);
-  root.add(queue1Group,queue2Group);
+  const createQueueLayerGroups=queue=>{
+    const group=new THREE.Group();
+    group.name='SlopeAnalysis_Queue_'+(queue==='queue2'?'2':'1');
+    const angles=new THREE.Group();angles.name='SlopeAnalysis_'+queue+'_Angles';
+    const difficulty=new THREE.Group();difficulty.name='SlopeAnalysis_'+queue+'_Difficulty';
+    const names=new THREE.Group();names.name='SlopeAnalysis_'+queue+'_Names';
+    group.add(angles,difficulty,names);
+    return {group,angles,difficulty,names};
+  };
+  const queue1Groups=createQueueLayerGroups('queue1');
+  const queue2Groups=createQueueLayerGroups('queue2');
+  root.add(queue1Groups.group,queue2Groups.group);
 
   for(const curve of validCurves){
+    const queue=String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1';
+    const targetGroups=queue==='queue2'?queue2Groups:queue1Groups;
     const sections=curve.sections.filter(section=>
       section&&Array.isArray(section.points)&&section.points.length>=2
     );
@@ -1386,7 +1401,7 @@ function renderSlopeAnalysisOverlays(data){
         const y=Number(labelPosition[1])+1.15;
         const z=Number(labelPosition[2]);
         if([x,y,z].every(Number.isFinite)){
-          slopeAnalysisAngleLabelRecords.push({x,y,z,text:Number(section.angleDegrees).toFixed(1)+'°',difficulty,marker:null});
+          slopeAnalysisAngleLabelRecords.push({x,y,z,text:Number(section.angleDegrees).toFixed(1)+'°',difficulty,queue,marker:null});
         }
       }
     }
@@ -1430,7 +1445,7 @@ function renderSlopeAnalysisOverlays(data){
       lines.userData.slopeAnalysisSampleSpacingMeters=SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS;
       lines.frustumCulled=false;
       lines.renderOrder=1000;
-      difficultyGroup.add(lines);
+      targetGroups.difficulty.add(lines);
     }
 
     const namePosition=curve.namePosition;
@@ -1447,7 +1462,7 @@ function renderSlopeAnalysisOverlays(data){
         Number(namePosition[1])+3.0,
         Number(namePosition[2])
       );
-      namesGroup.add(label);
+      targetGroups.names.add(label);
     }
   }
 
@@ -1514,14 +1529,20 @@ function getSlopeAnalysisAngleOcclusionSampler(){
   };
 }
 function updateSlopeAnalysisAngleLabelVisibility(force=false){
-  const group=state.slopeAnalysisGroup?.getObjectByName('SlopeAnalysis_Angles');
-  const namesGroup=state.slopeAnalysisGroup?.getObjectByName('SlopeAnalysis_Names');
-  if(!group&&!namesGroup)return;
+  const root=state.slopeAnalysisGroup;
+  if(!root)return;
+  const activeQueues=new Set();
+  if(state.sceneLayer==='queue1'||state.sceneLayer==='queue2'){
+    if(state.slopeAnalysisQueues.queue1!==false)activeQueues.add('queue1');
+    if(state.sceneLayer==='queue2'&&state.slopeAnalysisQueues.queue2===true)activeQueues.add('queue2');
+  }
+  const angleGroups=[...activeQueues].map(queue=>root.getObjectByName('SlopeAnalysis_'+queue+'_Angles')).filter(Boolean);
+  const namesGroups=[...activeQueues].map(queue=>root.getObjectByName('SlopeAnalysis_'+queue+'_Names')).filter(Boolean);
   const maxDistance=Math.max(0,Math.min(1500,Number(state.slopeAnalysisAngleMaxDistanceMeters)||0));
-  const anglesEnabled=!!group&&state.sceneLayer==='queue1'&&state.mode==='overview'&&
-    state.slopeAnalysisQueues.queue1!==false&&state.slopeAnalysisLayers.angles!==false&&maxDistance>0;
-  const namesEnabled=!!namesGroup?.visible&&state.sceneLayer==='queue1'&&state.mode==='overview'&&
-    state.slopeAnalysisQueues.queue1!==false&&state.slopeAnalysisLayers.names!==false&&!state.optimizeMode;
+  const anglesEnabled=angleGroups.length>0&&state.mode==='overview'&&
+    state.slopeAnalysisLayers.angles!==false&&maxDistance>0&&!state.optimizeMode;
+  const namesEnabled=namesGroups.some(group=>group.visible)&&state.mode==='overview'&&
+    state.slopeAnalysisLayers.names!==false&&!state.optimizeMode;
   const configKey=[anglesEnabled?1:0,namesEnabled?1:0,maxDistance].join('|');
 
   camera.updateWorldMatrix(true,false);
@@ -1559,7 +1580,7 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
     if(occluded)occlusionCount++;
   };
   const removeRecord=record=>{
-    if(record.marker){group?.remove(record.marker);record.marker.element?.remove();record.marker=null;}
+    if(record.marker){record.marker.parent?.remove(record.marker);record.marker.element?.remove();record.marker=null;}
     slopeAnalysisActiveAngleLabels.delete(record);
   };
   if(!anglesEnabled){
@@ -1586,7 +1607,7 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
       updateTerrainOcclusion(record.marker?.element,record);
     }
     forEachSlopeAngleSpatialCandidate(slopeAnalysisAngleLabelIndex,cameraX,cameraZ,maxDistance,record=>{
-      if(record.marker)return;
+      if(record.marker||!activeQueues.has(record.queue||'queue1'))return;
       const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
       const distanceSquared=x*x+y*y+z*z;
       if(distanceSquared>maxDistanceSquared||
@@ -1598,7 +1619,9 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
         '--slope-analysis-angle-scale',
         angleLabelScaleForDistanceSquared(distanceSquared)
       );
-      group.add(marker);
+      const parentGroup=root.getObjectByName('SlopeAnalysis_'+(record.queue||'queue1')+'_Angles');
+      if(!parentGroup)return;
+      parentGroup.add(marker);
       record.marker=marker;
       slopeAnalysisActiveAngleLabels.add(record);
       updateTerrainOcclusion(marker.element,record);
@@ -1608,15 +1631,17 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
   // Name labels are persistent CSS2DObjects rather than distance-indexed angle
   // markers. Test only name anchors intersecting the camera frustum and reuse
   // the exact same cached height-field sampler and 160 ms occlusion cadence.
-  if(namesEnabled&&namesGroup&&occlusionDue){
-    namesGroup.updateWorldMatrix(true,true);
-    for(const label of namesGroup.children){
-      if(!label.isCSS2DObject||!label.element||!label.visible||label.element.style.display==='none')continue;
-      slopeAnalysisNameLabelWorldPosition.setFromMatrixPosition(label.matrixWorld);
-      if(!slopeAnalysisLabelIntersectsCamera(
-        slopeAnalysisNameLabelWorldPosition,SLOPE_NAME_LABEL_KEEP_FRUSTUM_RADIUS_METERS
-      ))continue;
-      updateTerrainOcclusion(label.element,slopeAnalysisNameLabelWorldPosition);
+  if(namesEnabled&&occlusionDue){
+    for(const namesGroup of namesGroups){
+      namesGroup.updateWorldMatrix(true,true);
+      for(const label of namesGroup.children){
+        if(!label.isCSS2DObject||!label.element||!label.visible||label.element.style.display==='none')continue;
+        slopeAnalysisNameLabelWorldPosition.setFromMatrixPosition(label.matrixWorld);
+        if(!slopeAnalysisLabelIntersectsCamera(
+          slopeAnalysisNameLabelWorldPosition,SLOPE_NAME_LABEL_KEEP_FRUSTUM_RADIUS_METERS
+        ))continue;
+        updateTerrainOcclusion(label.element,slopeAnalysisNameLabelWorldPosition);
+      }
     }
   }
 
@@ -1736,6 +1761,8 @@ function bindSlopeAnalysisLayerControls(){
       const target=event.target;
       if(target?.id==='layerQueue1Visible'){
         state.slopeAnalysisQueues.queue1=!!target.checked;
+      }else if(target?.id==='layerQueue2Visible'){
+        state.slopeAnalysisQueues.queue2=!!target.checked;
       }else{
         const match=/^layerQueue1_(angles|difficulty|names)$/.exec(target?.id||'');
         if(!match||target.type!=='checkbox')return;
@@ -7972,10 +7999,56 @@ function syncActiveTerrainTransform(asset,rebuildForest=false){
   droneController.setTerrain(asset.root);
   if(rebuildForest){clearTestForest();buildTestForest();}
 }
+function normalizeMayaExportNodeName(value){
+  return String(value||'').toLowerCase()
+    .replace(/^go_export_/,'')
+    .replace(/_\d+$/,'')
+    .replace(/[^a-z0-9]/g,'');
+}
+function resolveMayaExportComponentQueue(component,fallback='queue1'){
+  const segments=String(component?.dagPath||'').split('|')
+    .map(value=>value.toLowerCase().replace(/[^a-z0-9]/g,''));
+  if(segments.some(value=>value==='queue2'||value==='q2'||value.startsWith('stage2')||value==='slopesstage2'))return 'queue2';
+  if(segments.some(value=>value==='queue1'||value==='q1'||value.startsWith('stage1')||value==='slopesstage1'))return 'queue1';
+  return fallback==='stage_2'?'queue2':'queue1';
+}
+function initializeImportedAssetQueueComponents(root,meta){
+  const components=Array.isArray(meta?.mayaExport?.components)?meta.mayaExport.components:[];
+  if(!root||!components.length)return {matched:0,queue1:0,queue2:0,unmatched:0};
+  const byName=new Map();
+  for(const component of components){
+    const key=normalizeMayaExportNodeName(component?.name);
+    if(!key)continue;
+    byName.set(key,{component,queue:resolveMayaExportComponentQueue(component,meta.phase)});
+  }
+  const counts={matched:0,queue1:0,queue2:0,unmatched:0};
+  root.traverse(object=>{
+    if(!object.isMesh)return;
+    const key=normalizeMayaExportNodeName(object.name);
+    const match=byName.get(key);
+    if(!match){counts.unmatched++;return;}
+    object.userData.gradeOptimizerComponentQueue=match.queue;
+    object.userData.gradeOptimizerComponentOriginalVisible=object.visible!==false;
+    counts.matched++;
+    counts[match.queue]++;
+  });
+  root.userData.gradeOptimizerQueueComponentCounts=counts;
+  return counts;
+}
+function syncImportedAssetQueueComponentVisibility(root,layer=state.sceneLayer){
+  if(!root||typeof root.traverse!=='function')return;
+  root.traverse(object=>{
+    const queue=object.userData?.gradeOptimizerComponentQueue;
+    if(!queue)return;
+    const visibleInLayer=layer==='queue2'||queue==='queue1';
+    object.visible=object.userData.gradeOptimizerComponentOriginalVisible!==false&&visibleInLayer;
+  });
+}
 function isImportedAssetInScenePhase(meta,layer=state.sceneLayer){
   const phase=String(meta?.phase||'always').trim().toLowerCase();
   if(phase==='always'||!phase)return true;
-  return phase===(layer==='queue2'?'stage_2':'stage_1');
+  if(layer==='queue2')return phase==='stage_1'||phase==='stage_2';
+  return phase==='stage_1';
 }
 function hasQueue2SceneAssets(){
   return (state.importedAssets||[]).some(asset=>
@@ -9595,8 +9668,10 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
         activeTerrain:!!item.activeTerrain,templateOnly:!!item.templateOnly,modelDirty:false,sourceFile:sourcePath,
         mayaExport:item.mayaExport||null
       };
+      initializeImportedAssetQueueComponents(root,meta);
       root.visible=meta.visible&&!meta.templateOnly&&state.sceneLayer!=='original'&&
         isImportedAssetInScenePhase(meta,state.sceneLayer);
+      syncImportedAssetQueueComponentVisibility(root,state.sceneLayer);
 
       // Validate the parsed FBX itself, not merely the manifest entry / HTTP response.
       // This catches empty files and meshes whose Maya visibility flags hide every surface.
@@ -11535,6 +11610,7 @@ function syncGlobalSceneLayerVisibility(){
       isImportedAssetInScenePhase(meta,state.sceneLayer)&&
       (meta.category!=='terrain'||isActiveTerrain);
     asset.root.visible=visible;
+    syncImportedAssetQueueComponentVisibility(asset.root,state.sceneLayer);
   });
   syncSkiLiftLayerVisibility();
   if(original){

@@ -175,6 +175,21 @@ assert.ok(maya.includes('"inverseApplied": bool(bridge_summaries)') &&
           'export sidecar must record whether its CAD Bridge wrapper was removed');
 
 assert.ok(maya.includes('def replace_canonical_terrain(*_):'), 'canonical terrain replacement handler is missing');
+assert.ok(maya.includes('inferred_category = "slope" if (is_slope or is_stage_one or is_stage_two) else "prop"'),
+          'Stage1 / Stage2 Maya root groups must default to slope geometry category');
+assert.ok(app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='stage_2'") &&
+          app.includes("const queueView=state.sceneLayer==='queue1'||state.sceneLayer==='queue2'") &&
+          app.includes('function initializeImportedAssetQueueComponents(root,meta)') &&
+          app.includes('function syncImportedAssetQueueComponentVisibility(root,layer=state.sceneLayer)') &&
+          app.includes("value.startsWith('stage2')"),
+          'Queue 2 must show Stage 1 + Stage 2 while the legacy mixed Stage1 FBX is filtered by Maya DAG component queue');
+assert.ok(app.includes("const queue=String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'") &&
+          app.includes("angles.name='SlopeAnalysis_'+queue+'_Angles'") &&
+          app.includes("target?.id==='layerQueue2Visible'"),
+          'Slope analysis must route Queue 2 centerlines and labels to an independently visible group');
+const stageTwo = clientScene.assets.find(asset=>asset.id==='stage_2');
+assert.ok(stageTwo && stageTwo.phase==='stage_2' && stageTwo.category==='slope' && stageTwo.forestBlocker===true,
+          'Published Stage 2 FBX must be registered as a slope surface and block tree placement');
 assert.ok(maya.includes('is_stage_two = has_named_phase(2)') &&
           maya.includes('inferred_phase = "stage_2" if is_stage_two') &&
           maya.includes('"Очередь 2": "stage_2"') &&

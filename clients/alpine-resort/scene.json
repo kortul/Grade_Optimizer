@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-08T20:24:03Z",
+  "updatedAt": "2026-12-08T20:30:00Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -597,10 +597,10 @@
               "workingGroup": "|MAYA_WORKING_SCENE_001",
               "originalOffset": [
                 218704.14299926758,
-                0.0,
+                0,
                 -50152.88024902344
               ],
-              "originalScale": 1000.0
+              "originalScale": 1000
             }
           ]
         },
@@ -636,11 +636,11 @@
       "sourceFile": "Slope_ToGaea_Land_344_CADScale.ma"
     },
     {
-      "category": "prop",
+      "category": "slope",
       "phase": "stage_2",
       "visible": true,
       "collision": false,
-      "forestBlocker": false,
+      "forestBlocker": true,
       "activeTerrain": false,
       "transform": {
         "position": [
@@ -696,10 +696,10 @@
               "workingGroup": "|MAYA_WORKING_SCENE_001",
               "originalOffset": [
                 218704.14299926758,
-                0.0,
+                0,
                 -50152.88024902344
               ],
-              "originalScale": 1000.0
+              "originalScale": 1000
             }
           ]
         },

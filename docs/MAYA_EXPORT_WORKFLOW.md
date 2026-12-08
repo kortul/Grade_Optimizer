@@ -55,7 +55,7 @@ Open GitHub Desktop, review the changed FBX and `scene.json`, then Commit and Pu
 4. Проверь GitHub Desktop: новый FBX и `scene.json` должны быть изменены вместе. Commit → Push.
 5. После публикации открой клиентскую сцену и нажми кнопку **2**. Сайт автоматически разблокирует Queue 2 по наличию asset с `phase: "stage_2"`.
 
-В первой версии Queue 2 показывает её FBX-геометрию поверх общего Original Terrain и общие модели `phase: "always"` (например, Ski Center). Геометрия Queue 1, её центральные линии и подъёмники в Queue 2 скрыты. Для этого первого прохода Queue 2 — режим просмотра: Skier и Slope Optimization остаются недоступны, пока не будут подготовлены её центральные линии / физика и границы. Экспорт геометрии не создаёт искусственные или пустые кривые и не требует `slopeCurves`, `slopeAnalysis` или `skiLifts` sidecar.
+Queue 2 — накопительный вид: показывает геометрию Queue 1 и поверх неё геометрию Queue 2, а также общие модели `phase: "always"` (например, Ski Center). Так насыпь Queue 1 остаётся под перекрывающим её склоном Queue 2, а будущая центральная линия Queue 2 может идти по полному спуску через обе очереди. Подъёмники Queue 1 в этом виде скрыты. Пока это режим просмотра: Skier и Slope Optimization включатся после экспорта центральных линий / физики и границ. Для первого экспорта не требуются sidecar `slopeCurves`, `slopeAnalysis` или `skiLifts`.
 
 ## Ski Lifts · Lift Station Builder → Grade Optimizer
 
