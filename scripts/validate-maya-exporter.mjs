@@ -206,8 +206,11 @@ assert.ok(app.includes('function hasQueue2SceneAssets()') &&
           app.includes("document.getElementById('sceneLayerQueue2').addEventListener"),
           'Web client must reveal Queue 2 when phase=stage_2 assets exist and filter imported geometry by active phase');
 assert.ok(app.includes('const remoteQueue2Assets=(remoteManifest.assets||[]).filter') &&
-          app.includes('localBackup.assetBuffers.set(remoteAsset.id,{buffer,sourcePath:remoteAsset.file})'),
-          'A newer unsynced browser draft must merge newly published Queue 2 FBX assets instead of hiding the Queue 2 button');
+          app.includes('backupAssets[index]={...remoteAsset}') &&
+          app.includes('localBackup.assetBuffers.set(remoteAsset.id,{buffer,sourcePath:remoteAsset.file})') &&
+          app.includes("['skiLifts','подъёмники']") &&
+          app.includes('localBackup.manifest[key]=payload'),
+          'A newer unsynced browser draft must refresh Queue 2 FBX and published lift / curve sidecars');
 assert.ok(app.includes("state.sceneLayer==='queue1'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false") &&
           app.includes("state.sceneLayer==='queue2'&&mode==='skier'") &&
           app.includes("state.sceneLayer==='original'||state.sceneLayer==='queue2'") &&
