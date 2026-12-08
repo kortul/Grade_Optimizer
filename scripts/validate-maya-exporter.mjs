@@ -185,9 +185,9 @@ assert.ok(app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='s
           app.includes("const queueView=state.sceneLayer==='queue1'||state.sceneLayer==='queue2'") &&
           app.includes('function initializeImportedAssetQueueComponents(root,meta)') &&
           app.includes('function syncImportedAssetQueueComponentVisibility(root,layer=state.sceneLayer)') &&
-          app.includes("value.startsWith('queue2')") &&
+          app.includes("String(fallback||'').trim().toLowerCase()==='stage_2'?'queue2':'queue1'") &&
           !app.includes("value.startsWith('stage2')"),
-          'Queue 1 / Queue 2 ownership must come from the asset phase or explicit Queue DAG groups, never Stage2 parent names');
+          'Every Maya mesh must inherit Queue 1 / Queue 2 ownership only from its exported asset phase, never its DAG path or mesh name');
 assert.ok(app.includes("const queue=String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'") &&
           app.includes("angles.name='SlopeAnalysis_'+queue+'_Angles'") &&
           app.includes("target?.id==='layerQueue2Visible'"),
