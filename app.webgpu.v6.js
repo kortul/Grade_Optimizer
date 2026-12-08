@@ -7368,8 +7368,8 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
           dbg(message);skierLockHintEl.textContent=message;showModeSwitchFeedback(message);
         }
       }
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-      await new Promise(resolve=>requestAnimationFrame(resolve));
+      await waitForAnimationFrameOrHidden();
+      await waitForAnimationFrameOrHidden();
       if(isCurrentLoad()){
         if(state.mode==='overview'){controls.enabled=true;controls.update();}
         if(!deferSceneLoadingHide&&!window.__GRADE_OPTIMIZER_STARTUP_FAILED){
@@ -12636,14 +12636,49 @@ updateSkierSpawnPanel();
 renderSkierSpawnOverlays();
 
 let renderedFrameSerial=0;
+function waitForAnimationFrameOrHidden(){
+  return new Promise(resolve=>{
+    let frameId=0;
+    let settled=false;
+    const finish=()=>{
+      if(settled)return;
+      settled=true;
+      if(frameId)cancelAnimationFrame(frameId);
+      document.removeEventListener('visibilitychange',onVisibilityChange);
+      resolve();
+    };
+    const onVisibilityChange=()=>{
+      if(document.hidden)finish();
+    };
+    if(document.hidden){finish();return;}
+    document.addEventListener('visibilitychange',onVisibilityChange);
+    frameId=requestAnimationFrame(finish);
+  });
+}
 function waitForRenderedFrames(count=2){
+  if(document.hidden)return Promise.resolve(false);
   const target=renderedFrameSerial+Math.max(1,Math.floor(Number(count)||1));
   return new Promise(resolve=>{
-    const check=()=>{
-      if(renderedFrameSerial>=target){resolve();return;}
-      requestAnimationFrame(check);
+    let frameId=0;
+    let settled=false;
+    const finish=rendered=>{
+      if(settled)return;
+      settled=true;
+      if(frameId)cancelAnimationFrame(frameId);
+      document.removeEventListener('visibilitychange',onVisibilityChange);
+      resolve(rendered);
     };
-    requestAnimationFrame(check);
+    const check=()=>{
+      if(document.hidden){finish(false);return;}
+      if(renderedFrameSerial>=target){finish(true);return;}
+      frameId=requestAnimationFrame(check);
+    };
+    const onVisibilityChange=()=>{
+      if(document.hidden)finish(false);
+      else check();
+    };
+    document.addEventListener('visibilitychange',onVisibilityChange);
+    frameId=requestAnimationFrame(check);
   });
 }
 withStartupTimeout(loadSlopeList(),20000,'Список склонов не загрузился').then(async first=>{
