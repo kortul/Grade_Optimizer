@@ -40,10 +40,48 @@ function pointAtDistance(points,cumulative,distance){
  return {x:points[lo].x+(points[hi].x-points[lo].x)*t,z:points[lo].z+(points[hi].z-points[lo].z)*t};
 }
 function deterministicUnit(x,z,salt){const value=Math.sin(x*12.9898+z*78.233+salt*37.719)*43758.5453;return value-Math.floor(value);}
-const yieldOneFrame=()=>new Promise(resolve=>{
- if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>resolve());
- else setTimeout(resolve,0);
-});
+function yieldToTaskQueue(){
+ if(typeof scheduler!=='undefined'&&typeof scheduler.yield==='function')return scheduler.yield();
+ return new Promise(resolve=>{
+  if(typeof MessageChannel==='function'){
+   const channel=new MessageChannel();
+   channel.port1.onmessage=()=>{
+    channel.port1.close();
+    channel.port2.close();
+    resolve();
+   };
+   channel.port2.postMessage(0);
+  }else setTimeout(resolve,0);
+ });
+}
+const yieldOneFrame=()=>{
+ if(typeof document==='undefined'||document.hidden||typeof requestAnimationFrame!=='function'){
+  return yieldToTaskQueue();
+ }
+ return new Promise(resolve=>{
+  let frameId=0,settled=false;
+  const finish=()=>{
+   if(settled)return;
+   settled=true;
+   if(frameId)cancelAnimationFrame(frameId);
+   document.removeEventListener('visibilitychange',onVisibilityChange);
+   resolve();
+  };
+  const onVisibilityChange=()=>{
+   if(!document.hidden||settled)return;
+   if(frameId)cancelAnimationFrame(frameId);
+   frameId=0;
+   document.removeEventListener('visibilitychange',onVisibilityChange);
+   yieldToTaskQueue().then(()=>{
+    if(settled)return;
+    settled=true;
+    resolve();
+   },finish);
+  };
+  document.addEventListener('visibilitychange',onVisibilityChange);
+  frameId=requestAnimationFrame(finish);
+ });
+};
 export async function collectSafetyFenceBoundaryEdges(THREE,assets,{yieldEveryTriangles=12000,yieldControl=yieldOneFrame}={}){
  const output=[],stats=[];
  const keyFor=(x,z)=>pointKey(x,z);
