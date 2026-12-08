@@ -86,6 +86,9 @@ try{const storedFences=localStorage.getItem(SAFETY_FENCE_VISIBILITY_STORAGE_KEY)
 try{const storedSkiLifts=localStorage.getItem(SKI_LIFTS_VISIBILITY_STORAGE_KEY);if(storedSkiLifts!==null)initialSkiLiftsVisible=storedSkiLifts!=='false';}catch{}
 try{const storedParkingCurves=localStorage.getItem(PARKING_CURVES_VISIBILITY_STORAGE_KEY);if(storedParkingCurves!==null)initialParkingCurvesVisible=storedParkingCurves!=='false';}catch{}
 if(DEMO_TREES_DISABLED)initialTreesVisible=false;
+// This showcase is geometry-only: never restore or build safety fences here,
+// even when the user's normal workspace has the fence layer enabled in localStorage.
+if(STRAIGHT_SLOPES_DEMO_MODE)initialSafetyFencesVisible=false;
 function normalizeForestEdgeDensity(value){
   const number=Number(value);
   return Number.isFinite(number)?Math.round(Math.max(0,Math.min(400,number))):DEFAULT_FOREST_EDGE_DENSITY;
@@ -4059,6 +4062,10 @@ async function loadSafetyFenceTexture(){
   return safetyFenceTexturePromise;
 }
 function resumeSafetyFenceBuildAfterAssetsReady(source='scene-assets-ready'){
+  if(STRAIGHT_SLOPES_DEMO_MODE){
+    state.safetyFenceBuildDiagnostics={reason:'disabled-for-straight-slopes-demo',source};
+    return;
+  }
   safetyFenceAutoStartAllowed=true;
   state.safetyFenceBuildDiagnostics={
     reason:'queued',source,curveCount:getSafetyFenceCenterlineRecords().length,
@@ -4073,6 +4080,10 @@ function resumeSafetyFenceBuildAfterAssetsReady(source='scene-assets-ready'){
 }
 
 function schedulePisteSafetyFenceBuild(){
+  if(STRAIGHT_SLOPES_DEMO_MODE){
+    state.safetyFenceBuildDiagnostics={reason:'disabled-for-straight-slopes-demo'};
+    return;
+  }
   const curves=getSafetyFenceCenterlineRecords();
   const stageOneAsset=getSafetyFenceStageOneAsset();
   const terrainRoot=state.terrain||state.baseTerrain;
