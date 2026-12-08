@@ -2597,8 +2597,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=84">
-  const appUrl=new URL('./app.webgpu.v6.js?v=84',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=85">
+  const appUrl=new URL('./app.webgpu.v6.js?v=85',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2615,7 +2615,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=84',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=85',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3785,6 +3785,9 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 #app.straight-slopes-demo #sceneLayerSwitcher,
 #app.straight-slopes-demo #fpsHud{display:none!important}
 #app.straight-slopes-demo #view{width:100%;min-width:0;flex:1 1 100%}
+
+/* #legend is a sibling of #app in the document, not its descendant. */
+#app.straight-slopes-demo ~ #legend{display:none!important}
 
 </style>
 <script id="toolbar-more-menu-controller">
