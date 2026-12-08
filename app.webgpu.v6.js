@@ -1078,12 +1078,14 @@ function reclassifyPrecomputedSlopeCurve(curve){
 async function loadClientManifestDataFiles(manifest,slug){
   const files=manifest?.dataFiles;
   if(!files||typeof files!=='object')return manifest;
-  const specs=[
-    ['slopeCurves','центральные линии склонов'],
-    ['slopeAnalysis','предрассчитанный анализ склонов'],
-    ['skiLifts','подъёмники'],
-    ['parkingCurves','контуры парковок']
-  ];
+  const specs=STRAIGHT_SLOPES_DEMO_MODE
+    ?[['slopeCurves','центральные линии склонов']]
+    :[
+      ['slopeCurves','центральные линии склонов'],
+      ['slopeAnalysis','предрассчитанный анализ склонов'],
+      ['skiLifts','подъёмники'],
+      ['parkingCurves','контуры парковок']
+    ];
   for(const [key,label] of specs){
     const relative=files[key];
     if(manifest[key]!=null||!relative)continue;
@@ -1129,6 +1131,12 @@ async function buildSlopeAnalysisFromManifest(manifest){
   }
   state.slopeOptimizationData=optimizationData;
   const rawCurves=Array.isArray(payload?.curves)?payload.curves:[];
+  if(STRAIGHT_SLOPES_DEMO_MODE){
+    // This showcase only needs centerlines to match pre-exported boundaries.
+    // Skip full piste analysis, label generation and spatial indexing.
+    state.slopeCurvesData=payload||null;
+    return;
+  }
   rebuildPisteCenterlineSpatialIndex(rawCurves);
   if(!rawCurves.length){
     state.slopeCurvesData=null;
@@ -7268,7 +7276,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     buildTestForest();
     setSceneLoadingProgress(80,'Формируем зимний лес','LANDSCAPE',2);
     const loadedRoot=state.root;
-    loadAiPineTextures().then(textures=>{
+    if(!DEMO_TREES_DISABLED)loadAiPineTextures().then(textures=>{
       if(!textures||state.root!==loadedRoot)return;
       const upgradeForest=()=>{
         if(state.root===loadedRoot){
@@ -9325,11 +9333,13 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
   if(input)input.value=slug;
   setClientWorkspaceStatus('Проверяю опубликованный проект и локальную браузерную копию '+slug+' …');
   try{
-    await restoreProjectFolderHandle();
     let localBackup=null;
-    if(!FORCE_REMOTE_PROJECT){
-      try{localBackup=await readProjectBrowserBackup(slug);}
-      catch(storageError){console.warn('Local browser backup could not be read:',storageError);}
+    if(!STRAIGHT_SLOPES_DEMO_MODE){
+      await restoreProjectFolderHandle();
+      if(!FORCE_REMOTE_PROJECT){
+        try{localBackup=await readProjectBrowserBackup(slug);}
+        catch(storageError){console.warn('Local browser backup could not be read:',storageError);}
+      }
     }
     const response=await fetch('./clients/'+slug+'/scene.json?t='+Date.now(),{cache:'no-store'});
     let remoteManifest=null;
@@ -9396,6 +9406,8 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     clearImportedClientAssets();
     let activeTerrain=null,loaded=0,totalMeshCount=0,totalVisibleMeshCount=0,totalVertexCount=0;
     for(const item of manifest.assets){
+      if(STRAIGHT_SLOPES_DEMO_MODE&&item.id!=='slopes_stage1'&&
+        !(item.category==='terrain'&&item.activeTerrain))continue;
       if(typeof item.file!=='string'||!/^models\/[A-Za-z0-9_.-]+\.(glb|fbx)$/i.test(item.file)){
         console.warn('Пропущен файл модели с некорректным путём:',item.file);continue;
       }
@@ -12602,7 +12614,7 @@ function waitForRenderedFrames(count=2){
 withStartupTimeout(loadSlopeList(),20000,'Список склонов не загрузился').then(async first=>{
   const clientInput=document.getElementById('clientWorkspaceId');
   if(clientInput)clientInput.value=currentClientSlug;
-  if(RESTORE_LOCAL_PROJECT_DRAFT){
+  if(RESTORE_LOCAL_PROJECT_DRAFT&&!STRAIGHT_SLOPES_DEMO_MODE){
     try{await restoreSceneAssetsLocally();}
     catch(error){console.warn('Не удалось проверить локальные черновики моделей для переноса в GitHub:',error);}
   }
