@@ -6404,7 +6404,7 @@ async function rebuild(){
   }
 
   const rows=eng.labelRows(best);
-  if(!STRAIGHT_SLOPES_DEMO_MODE){
+  {
   const labelDiv=document.getElementById('labels');
   labelDiv.innerHTML=rows.map(r=>{
     const s=r.slope===null?'—':r.slope.toFixed(1);
@@ -6450,9 +6450,6 @@ async function rebuild(){
   applyLabelOpacity();
 
   dbg('3D-подписей создано: проект '+lg.children.length+', рельеф '+tg.children.length+'.');
-  }else{
-    const labelDiv=document.getElementById('labels');
-    if(labelDiv)labelDiv.textContent='Подписи отключены в демо всех прямых склонов.';
   }
   if(idx.length<3)throw new Error('Проектная геометрия не содержит ни одного треугольника. Проверь координаты Left / Right и сэмплинг Original Terrain.');
 
@@ -7719,6 +7716,10 @@ async function buildStraightSlopesDemo(){
   const timings={heightLookupMs:0,stageOneLookupMs:0,rebuilds:[]};
   const combined=new THREE.Group();
   combined.name='GO_StraightSlopes_Demo_All';
+  const combinedLabels=new THREE.Group();
+  combinedLabels.name='GO_StraightSlopes_Demo_All_Labels';
+  const combinedTerrainLabels=new THREE.Group();
+  combinedTerrainLabels.name='GO_StraightSlopes_Demo_All_Terrain_Labels';
   const completed=[],failed=[];
   loadingEl.style.display='flex';
   // This is a geometry showcase, not 18 independent soil-balance jobs.
@@ -7762,8 +7763,18 @@ async function buildStraightSlopesDemo(){
           combined.add(boundary);
           state.slopeBoundaryPreviewGroup=null;
         }
-        state.labelsGroup=clearGroup(state.labelsGroup);
-        state.terrainLabelsGroup=clearGroup(state.terrainLabelsGroup);
+        const slopeLabels=state.labelsGroup;
+        if(slopeLabels){
+          scene.remove(slopeLabels);
+          combinedLabels.add(slopeLabels);
+        }
+        state.labelsGroup=null;
+        const slopeTerrainLabels=state.terrainLabelsGroup;
+        if(slopeTerrainLabels){
+          scene.remove(slopeTerrainLabels);
+          combinedTerrainLabels.add(slopeTerrainLabels);
+        }
+        state.terrainLabelsGroup=null;
         completed.push(name);
         timings.rebuilds.push({name,ms:Math.round(performance.now()-slopeStarted)});
       }catch(error){
@@ -7780,10 +7791,13 @@ async function buildStraightSlopesDemo(){
     if(!completed.length)throw new Error('Не удалось построить ни одного прямого склона. Проверьте sidecar и диагностические сообщения.');
     scene.add(combined);
     state.designGroup=combined;
-    state.labelsGroup=null;
-    state.terrainLabelsGroup=null;
+    scene.add(combinedLabels);
+    state.labelsGroup=combinedLabels;
+    scene.add(combinedTerrainLabels);
+    state.terrainLabelsGroup=combinedTerrainLabels;
     state.slope=previousSlope;
     state.curves=null;
+    applyTerrainLook();
     applyDesignLook();
     clearSlopeBoundaryPreview();
 
