@@ -838,15 +838,22 @@ assert.ok(productionWebGpuSource.includes("get('demo')==='straight-slopes'")&&
   productionWebGpuSource.includes("design.name='GO_StraightSlope_'+name")&&
   productionWebGpuSource.includes('combined.add(design)'),
   'the straight-slope demo must build and preserve every regular Slopes surface in one scene');
-assert.ok(productionWebGpuSource.includes("if(!STRAIGHT_SLOPES_DEMO_MODE){")&&
+assert.ok(productionWebGpuSource.includes("const rows=eng.labelRows(best);")&&
+  productionWebGpuSource.includes('const combinedLabels=new THREE.Group();')&&
+  productionWebGpuSource.includes('const combinedTerrainLabels=new THREE.Group();')&&
+  productionWebGpuSource.includes('combinedLabels.add(slopeLabels)')&&
+  productionWebGpuSource.includes('combinedTerrainLabels.add(slopeTerrainLabels)')&&
+  productionWebGpuSource.includes('state.labelsGroup=combinedLabels;')&&
+  productionWebGpuSource.includes('state.terrainLabelsGroup=combinedTerrainLabels;')&&
+  productionWebGpuSource.includes('lg.add(makeSprite(')&&
   productionWebGpuSource.includes("reason:QUEUE1_DEMO_MODE?'disabled-for-queue1-demo':'disabled-for-straight-slopes-demo'")&&
   productionWebGpuSource.includes('if(!DEMO_TREES_DISABLED){'),
-  'the all-straight-slopes demo must skip billboard labels and forest without changing main preferences');
+  'the all-straight-slopes demo must retain optimizer station labels and original-terrain labels while still skipping forest geometry');
 assert.ok(html.includes('#app.straight-slopes-demo #panel')&&
   html.includes('#app.straight-slopes-demo #sceneBar')&&
   html.includes('data-module-url="'+entryMatch[1]+'"'),
   'the straight-slope demo must hide settings chrome and load the cache-busted app module');
-pass('Straight-slope demo: all regular pistes in one scene, no left settings, no forest or billboard labels');
+pass('Straight-slope demo: all regular pistes in one scene, optimizer and terrain labels retained, no left settings or forest');
 
 
 
