@@ -12,9 +12,12 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
   const updater = app.slice(updateStart, updateEnd);
   assert.match(
     updater,
-    /const anglesEnabled=!!group&&state\.sceneLayer==='queue1'&&state\.mode==='overview'/,
-    'angle labels must only be eligible while Queue 1 is active'
+    /const anglesEnabled=angleGroups\.length>0&&state\.mode==='overview'/,
+    'angle labels must only be eligible in an active queue view and Overview'
   );
+  assert.ok(updater.includes("state.sceneLayer==='queue1'||state.sceneLayer==='queue2'") &&
+            updater.includes("state.sceneLayer==='queue2'&&state.slopeAnalysisQueues.queue2===true"),
+            'Queue 2 must be able to display its own labels alongside Queue 1 labels');
   assert.ok(
     updater.includes('if(!anglesEnabled){') && updater.includes('removeRecord(record)'),
     'disabling angle labels must remove already-created DOM markers'
@@ -25,7 +28,7 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
   assert.ok(updater.includes('SLOPE_ANALYSIS_LABEL_OCCLUSION_INTERVAL_MS'), 'terrain occlusion work must be throttled');
   assert.ok(updater.includes("element.style.visibility=occluded?'hidden':'visible'"), 'occluded DOM labels must be hidden without removing their records');
 
-  assert.ok(updater.includes("getObjectByName('SlopeAnalysis_Names')"), 'piste name labels must be included in the terrain visibility updater');
+  assert.ok(updater.includes("root.getObjectByName('SlopeAnalysis_'+queue+'_Names')"), 'queue-specific piste name labels must be included in the terrain visibility updater');
   assert.ok(updater.includes('state.slopeAnalysisLayers.names!==false'), 'name label occlusion must follow the independent names-layer toggle');
   assert.ok(updater.includes('namesGroup.updateWorldMatrix(true,true)'), 'name label world positions must include their parent transforms');
   assert.ok(updater.includes('updateTerrainOcclusion(label.element,slopeAnalysisNameLabelWorldPosition)'), 'visible names in the camera frustum must reuse terrain occlusion checks');
