@@ -8011,15 +8011,11 @@ function normalizeMayaExportNodeName(value){
     .replace(/_\d+$/,'')
     .replace(/[^a-z0-9]/g,'');
 }
-function resolveMayaExportComponentQueue(component,fallback='queue1'){
-  const segments=String(component?.dagPath||'').split('|')
-    .map(value=>value.toLowerCase().replace(/[^a-z0-9]/g,''));
-  // Only an explicit Queue 1 / Queue 2 DAG segment may override the owning
-  // asset phase. Names such as Stage2_40M or Slopes_Stage2 are Maya grouping
-  // labels and may contain Queue 1 geometry (G1, H4 and shared piste meshes).
-  if(segments.some(value=>value==='queue2'||value==='q2'||value.startsWith('queue2')))return 'queue2';
-  if(segments.some(value=>value==='queue1'||value==='q1'||value.startsWith('queue1')))return 'queue1';
-  return fallback==='stage_2'?'queue2':'queue1';
+function resolveMayaExportComponentQueue(_component,fallback='queue1'){
+  // Queue ownership belongs to the exported asset phase only. Maya mesh names
+  // and parent DAG groups are not queue metadata: Queue 1 legitimately
+  // contains objects named Stage2_40mNew_Slopes3 under Slopes_Stage2.
+  return String(fallback||'').trim().toLowerCase()==='stage_2'?'queue2':'queue1';
 }
 function initializeImportedAssetQueueComponents(root,meta){
   const components=Array.isArray(meta?.mayaExport?.components)?meta.mayaExport.components:[];
