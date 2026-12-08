@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="theme-color" content="#141418"/>
+  <meta name="description" content="Быстрая демонстрация геометрии всех прямых склонов Grade Optimizer."/>
+  <title>Grade Optimizer — Демо · Все прямые склоны · Fast</title>
+  <style>
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;min-width:0;min-height:0;margin:0;overflow:hidden;background:#141418}
+    #demoFrame{display:block;width:100%;height:100%;border:0;background:#141418}
+  </style>
+</head>
+<body>
+  <iframe id="demoFrame" title="Grade Optimizer — демонстрация оптимизации всех прямых склонов" allow="fullscreen; gamepad" referrerpolicy="same-origin" src="./index.html?demo=straight-slopes"></iframe>
+  <script>
+    const params=new URLSearchParams(window.location.search);
+    const forwarded=new URLSearchParams();
+    for(const key of ['project','client','remote','shadows']){
+      const value=params.get(key);
+      if(value)forwarded.set(key,value);
+    }
+    forwarded.set('demo','straight-slopes');
+    // Bypass a previously cached iframe navigation document after startup fixes.
+    forwarded.set('build','20261208-2');
+    const frame=document.getElementById('demoFrame');
+    const target='./index.html?'+forwarded.toString();
+    if(frame.getAttribute('src')!==target)frame.src=target;
+  </script>
+</body>
+</html>
