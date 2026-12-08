@@ -1425,7 +1425,12 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 #clearMyFlags svg{display:block;width:24px;height:24px}
 #app.skier-mode #clearMyFlags,#app.drone-mode #clearMyFlags,
 #app.mobile-mode #clearMyFlags,html.queue1-demo #clearMyFlags{display:none!important}
+html.grade-optimizer-no-multiplayer #multiplayerStatus,
+html.grade-optimizer-no-multiplayer #clearMyFlags{display:none!important}
 </style>
+<script>
+(()=>{const demoMode=new URLSearchParams(window.location.search).get('demo');if(demoMode==='queue1'||demoMode==='straight-slopes')document.documentElement.classList.add('grade-optimizer-no-multiplayer');})();
+</script>
 </head>
 <body>
 <div id="app"><div id="panel">
@@ -2631,8 +2636,8 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=89">
-  const appUrl=new URL('./app.webgpu.v6.js?v=89',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=90">
+  const appUrl=new URL('./app.webgpu.v6.js?v=90',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2649,7 +2654,7 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=89',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=90',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
