@@ -84,7 +84,7 @@ let initialSafetyFencesVisible=false;
 let safetyFenceAutoStartAllowed=false;
 try{const storedTreesVisible=localStorage.getItem(TREE_VISIBILITY_STORAGE_KEY);if(storedTreesVisible!==null)initialTreesVisible=storedTreesVisible!=='false';}catch{}
 try{const storedFences=localStorage.getItem(SAFETY_FENCE_VISIBILITY_STORAGE_KEY);if(storedFences!==null)initialSafetyFencesVisible=storedFences!=='false';}catch{}
-try{const storedSkiLifts=localStorage.getItem(SKI_LIFTS_VISIBILITY_STORAGE_KEY);if(storedSkiLifts!==null)initialSkiLiftsVisible=storedSkiLifts!=='false';}catch{}
+// Always start with the published ski-lift layer enabled. The in-app toggle can still hide it for the current session.
 try{const storedParkingCurves=localStorage.getItem(PARKING_CURVES_VISIBILITY_STORAGE_KEY);if(storedParkingCurves!==null)initialParkingCurvesVisible=storedParkingCurves!=='false';}catch{}
 if(DEMO_TREES_DISABLED)initialTreesVisible=false;
 // This showcase is geometry-only: never restore or build safety fences here,
