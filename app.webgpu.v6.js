@@ -1178,8 +1178,14 @@ async function buildSlopeAnalysisFromManifest(manifest){
       if(analysis)await cacheSlopeCurveAnalysis(key,analysis);
     }
     if(!analysis)return null;
-    // Names and IDs are metadata, not part of the geometry cache key.
-    return {...analysis,id:String(curve.id||analysis.id),name:String(curve.name||analysis.name)};
+    // Names, IDs and queue assignment are source metadata, not part of the
+    // geometry cache key. Restore them after both fresh analysis and cache hits.
+    return {
+      ...analysis,
+      id:String(curve.id||analysis.id),
+      name:String(curve.name||analysis.name),
+      queue:String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'
+    };
   }));
   const curves=analyses.filter(Boolean);
   renderSlopeAnalysisOverlays({

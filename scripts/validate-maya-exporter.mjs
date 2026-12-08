@@ -207,8 +207,10 @@ assert.ok(app.includes('function hasQueue2SceneAssets()') &&
 assert.ok(app.includes("state.sceneLayer==='queue1'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false") &&
           app.includes("state.sceneLayer==='queue2'&&mode==='skier'") &&
           app.includes("state.sceneLayer==='original'||state.sceneLayer==='queue2'") &&
-          app.includes("state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'"),
-          'Queue 2 geometry-only preview must hide Queue 1 lifts, parking contours and defer Stage1-only skier / optimizer modes');
+          app.includes("state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'") &&
+          app.includes("queue:String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'") &&
+          app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='stage_2';"),
+          'Queue 2 must compose Stage 1 + Stage 2 geometry and preserve Queue 2 centerline assignment after analysis/cache hits');
 assert.ok(html.includes('id="sceneLayerQueue2"') &&
           html.includes('#sceneLayerSwitcher #sceneLayerQueue2.active'),
           'HTML must present an independently highlighted Queue 2 layer control');
