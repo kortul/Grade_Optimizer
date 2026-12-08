@@ -185,8 +185,9 @@ assert.ok(app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='s
           app.includes("const queueView=state.sceneLayer==='queue1'||state.sceneLayer==='queue2'") &&
           app.includes('function initializeImportedAssetQueueComponents(root,meta)') &&
           app.includes('function syncImportedAssetQueueComponentVisibility(root,layer=state.sceneLayer)') &&
-          app.includes("value.startsWith('stage2')"),
-          'Queue 2 must show Stage 1 + Stage 2 while the legacy mixed Stage1 FBX is filtered by Maya DAG component queue');
+          app.includes("value.startsWith('queue2')") &&
+          !app.includes("value.startsWith('stage2')"),
+          'Queue 1 / Queue 2 ownership must come from the asset phase or explicit Queue DAG groups, never Stage2 parent names');
 assert.ok(app.includes("const queue=String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'") &&
           app.includes("angles.name='SlopeAnalysis_'+queue+'_Angles'") &&
           app.includes("target?.id==='layerQueue2Visible'"),
@@ -204,6 +205,9 @@ assert.ok(app.includes('function hasQueue2SceneAssets()') &&
           app.includes('isImportedAssetInScenePhase(meta,state.sceneLayer)') &&
           app.includes("document.getElementById('sceneLayerQueue2').addEventListener"),
           'Web client must reveal Queue 2 when phase=stage_2 assets exist and filter imported geometry by active phase');
+assert.ok(app.includes('const remoteQueue2Assets=(remoteManifest.assets||[]).filter') &&
+          app.includes('localBackup.assetBuffers.set(remoteAsset.id,{buffer,sourcePath:remoteAsset.file})'),
+          'A newer unsynced browser draft must merge newly published Queue 2 FBX assets instead of hiding the Queue 2 button');
 assert.ok(app.includes("state.sceneLayer==='queue1'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false") &&
           app.includes("state.sceneLayer==='queue2'&&mode==='skier'") &&
           app.includes("state.sceneLayer==='original'||state.sceneLayer==='queue2'") &&
