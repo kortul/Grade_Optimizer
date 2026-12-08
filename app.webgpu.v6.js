@@ -1228,7 +1228,7 @@ function renderParkingCurveOverlays(data){
   // world-space ribbon mesh so CAD contours remain visible in wide Overview shots.
   const positions=[];
   const indices=[];
-  const parkingHalfWidthMeters=0.4;
+  const parkingHalfWidthMeters=0.25;
   const verticalOffsetMeters=0.20;
   let renderedCurves=0,renderedPoints=0,renderedSegments=0;
 
@@ -4263,6 +4263,27 @@ function clearTestForest() {
   lastBillboardCameraX=NaN;lastBillboardCameraZ=NaN;
 }
 
+const SKI_CENTER_TREE_CLEARANCE_METERS=20;
+function getSkiCenterTreeExclusionBounds(){
+  const asset=state.importedAssets.find(item=>{
+    const identity=[item?.id,item?.meta?.id,item?.name,item?.meta?.name,item?.root?.name]
+      .some(value=>String(value||'').toLowerCase().replace(/[^a-z]/g,'')==='skicenter');
+    return identity&&item?.meta?.forestBlocker!==false&&item?.root?.isObject3D;
+  });
+  if(!asset?.root)return null;
+  asset.root.updateWorldMatrix(true,true);
+  const bounds=new THREE.Box3().setFromObject(asset.root);
+  if(bounds.isEmpty())return null;
+  const padding=SKI_CENTER_TREE_CLEARANCE_METERS;
+  return {
+    minX:bounds.min.x-padding,maxX:bounds.max.x+padding,
+    minZ:bounds.min.z-padding,maxZ:bounds.max.z+padding
+  };
+}
+function isWithinSkiCenterTreeExclusion(x,z,bounds){
+  return !!bounds&&x>=bounds.minX&&x<=bounds.maxX&&z>=bounds.minZ&&z<=bounds.maxZ;
+}
+
 function buildTestForest({reusePlacements=false}={}) {
   if(DEMO_TREES_DISABLED){
     // Demo pages do not build forest geometry; later callbacks cannot bring trees back.
@@ -4308,6 +4329,7 @@ function buildTestForest({reusePlacements=false}={}) {
   if(!state.baseTerrain)state.baseTerrain=forestTerrain;
   forestTerrain.updateWorldMatrix(true,true);
   const bounds=new THREE.Box3().setFromObject(forestTerrain);
+  const skiCenterTreeExclusionBounds=getSkiCenterTreeExclusionBounds();
   const spanX=bounds.max.x-bounds.min.x;
   const spanZ=bounds.max.z-bounds.min.z;
   const laneZ=bounds.min.z+spanZ*0.187;
@@ -4378,6 +4400,14 @@ function buildTestForest({reusePlacements=false}={}) {
     forestPlacementCache={terrain:forestTerrain,boundsKey,areasKey,slopeKey,slopeFootprint,
       edgeCandidates:edgeCandidates.map(candidate=>({...candidate})),trees:trees.map(tree=>({...tree}))};
   }
+  const baseTreesBeforeSkiCenterExclusion=trees.length;
+  const edgeCandidatesBeforeSkiCenterExclusion=edgeCandidates.length;
+  if(skiCenterTreeExclusionBounds){
+    trees=trees.filter(tree=>!isWithinSkiCenterTreeExclusion(tree.x,tree.z,skiCenterTreeExclusionBounds));
+    edgeCandidates=edgeCandidates.filter(candidate=>!isWithinSkiCenterTreeExclusion(candidate.x,candidate.z,skiCenterTreeExclusionBounds));
+  }
+  const skiCenterExcludedBaseTreeCount=baseTreesBeforeSkiCenterExclusion-trees.length;
+  const skiCenterExcludedEdgeCandidateCount=edgeCandidatesBeforeSkiCenterExclusion-edgeCandidates.length;
   const baseTreeCount=trees.length;
   const edgeTrees=buildSlopeEdgeTreePlacements(edgeCandidates,state.forestEdgeDensity,trees,bounds.max.y);
   state.forestBuildDiagnostics={
@@ -4385,6 +4415,8 @@ function buildTestForest({reusePlacements=false}={}) {
     terrain:forestTerrain.name||'terrain',
     bounds:{minY:bounds.min.y,maxY:bounds.max.y,spanX,spanZ},
     sampledCandidates:sampledCandidateCount,
+    skiCenterTreeClearanceMeters:skiCenterTreeExclusionBounds?SKI_CENTER_TREE_CLEARANCE_METERS:0,
+    skiCenterExcludedBaseTreeCount,skiCenterExcludedEdgeCandidateCount,
     baseTreeCount,edgeTreeCount:edgeTrees.length,
     hasTreeAreas,treesVisible:state.treesVisible,optimizeMode:state.optimizeMode
   };
