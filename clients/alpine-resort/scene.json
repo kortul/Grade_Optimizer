@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-07T20:36:37Z",
+  "updatedAt": "2026-12-08T20:24:03Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -634,6 +634,85 @@
       "nodeVisibility": [],
       "nodeMetadata": [],
       "sourceFile": "Slope_ToGaea_Land_344_CADScale.ma"
+    },
+    {
+      "category": "prop",
+      "phase": "stage_2",
+      "visible": true,
+      "collision": false,
+      "forestBlocker": false,
+      "activeTerrain": false,
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.01,
+          0.01,
+          0.01
+        ]
+      },
+      "nodeVisibility": [],
+      "nodeMetadata": [],
+      "id": "stage_2",
+      "name": "STAGE_2",
+      "file": "models/stage_2.fbx",
+      "sourceFile": "Slope_ToGaea_Land_344_CADScale.ma",
+      "mayaExport": {
+        "pluginVersion": "0.11.6",
+        "sourceScene": "Slope_ToGaea_Land_344_CADScale.ma",
+        "mayaVersion": "2026",
+        "linearUnit": "cm",
+        "metersPerUnit": 0.01,
+        "meshComponentCount": 1,
+        "exportedRootName": "STAGE_2",
+        "replacement": false,
+        "components": [
+          {
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage3|STAGE_2",
+            "name": "STAGE_2",
+            "shape": "STAGE_2Shape",
+            "materials": [
+              "zzMainlandscape_Slopes",
+              "zzShapka_Angled",
+              "openPBR_shader1"
+            ]
+          }
+        ],
+        "geometryBakedToMayaWorld": true,
+        "stageOneHierarchyNormalizedAtExport": false,
+        "cadBridge": {
+          "inverseApplied": true,
+          "workingTransformPreserved": false,
+          "workingGroups": [
+            {
+              "workingGroup": "|MAYA_WORKING_SCENE_001",
+              "originalOffset": [
+                218704.14299926758,
+                0.0,
+                -50152.88024902344
+              ],
+              "originalScale": 1000.0
+            }
+          ]
+        },
+        "modelSizeBytes": 1702544,
+        "fbxMaterialConversions": [
+          {
+            "sourceMaterial": "openPBR_shader1",
+            "sourceType": "openPBRSurface",
+            "exportMaterial": "GO_FBX_openPBR_shader1_MAT",
+            "colorAttribute": "baseColor"
+          }
+        ]
+      }
     }
   ],
   "editorSettings": {
