@@ -6620,22 +6620,30 @@ function stopSceneLoadingProgressAnimation(){
     sceneLoadingEl.classList.remove('is-waiting-frame');
     sceneLoadingEl.style.removeProperty('--scene-loading-progress-start');
     sceneLoadingEl.style.removeProperty('--scene-loading-fill-start');
+    sceneLoadingDom.trackFill?.style.removeProperty('transform');
   }
 }
 function startSceneLoadingProgressAnimation(){
   if(sceneLoadingProgressAnimationStarted||!sceneLoadingEl)return;
   sceneLoadingProgressAnimationStarted=true;
   const startedAt=performance.now();
-  const durationMs=14000;
   const startValue=THREE.MathUtils.clamp(sceneLoadingProgress,96,98.9);
+  const progressCap=99.45;
+  const progressTimeConstantMs=15500;
   sceneLoadingEl.classList.add('is-waiting-frame');
-  sceneLoadingEl.style.setProperty('--scene-loading-progress-start',String(Math.round(startValue)));
-  sceneLoadingEl.style.setProperty('--scene-loading-fill-start',String(startValue/100));
   const statusSteps=[
     {at:0,message:'Проверяем первый кадр'},
-    {at:4200,message:'Подготавливаем графику для отображения'},
-    {at:8500,message:'Проверяем отображение склонов'},
-    {at:12000,message:'Завершаем запуск 3D-сцены'}
+    {at:3800,message:'Подготавливаем графику для отображения'},
+    {at:7800,message:'Проверяем отображение склонов'},
+    {at:12000,message:'Синхронизируем освещение и материалы'},
+    {at:17500,message:'Завершаем запуск 3D-сцены'},
+    {at:24500,message:'Готовим сцену к показу'},
+    {at:33000,message:'Ожидаем завершения первого кадра'}
+  ];
+  const waitingMessages=[
+    'Завершаем проверку отображения',
+    'Ждём подтверждения первого кадра',
+    'Сцена почти готова — заканчиваем вывод изображения'
   ];
   const update=()=>{
     if(!sceneLoadingEl||!sceneLoadingEl.isConnected){
@@ -6643,29 +6651,36 @@ function startSceneLoadingProgressAnimation(){
       return;
     }
     const elapsed=Math.max(0,performance.now()-startedAt);
-    const ratio=THREE.MathUtils.clamp(elapsed/durationMs,0,1);
-    sceneLoadingProgress=Math.max(
-      sceneLoadingProgress,
-      startValue+(99-startValue)*ratio
-    );
-    const rounded=Math.round(sceneLoadingProgress);
+    // This is an estimated "working" animation, not a measured percentage.
+    // It advances visibly at first, then eases toward 99% without faking readiness.
+    const ratio=1-Math.exp(-elapsed/progressTimeConstantMs);
+    const estimated=startValue+(progressCap-startValue)*ratio;
+    sceneLoadingProgress=Math.max(sceneLoadingProgress,Math.min(progressCap,estimated));
+    const rounded=Math.min(99,Math.round(sceneLoadingProgress));
     const padded=String(rounded).padStart(2,'0');
-    const status=[...statusSteps].reverse().find(step=>elapsed>=step.at)||statusSteps[0];
+    let message;
+    if(elapsed<statusSteps[statusSteps.length-1].at){
+      message=([...statusSteps].reverse().find(step=>elapsed>=step.at)||statusSteps[0]).message;
+    }else{
+      const cycle=Math.floor((elapsed-statusSteps[statusSteps.length-1].at)/7200);
+      message=waitingMessages[cycle%waitingMessages.length];
+    }
     if(sceneLoadingDom.percent)sceneLoadingDom.percent.textContent=padded;
     if(sceneLoadingDom.readout)sceneLoadingDom.readout.textContent=padded+' / 100';
     if(sceneLoadingDom.mountainFill)sceneLoadingDom.mountainFill.style.transform='scaleY('+(sceneLoadingProgress/100)+')';
-    if(sceneLoadingDom.trackFill)sceneLoadingDom.trackFill.style.width=rounded+'%';
+    if(sceneLoadingDom.trackFill){
+      sceneLoadingDom.trackFill.style.width='100%';
+      sceneLoadingDom.trackFill.style.transform='scaleX('+(sceneLoadingProgress/100)+')';
+    }
     if(sceneLoadingDom.track){
       sceneLoadingDom.track.setAttribute('aria-valuenow',String(rounded));
-      sceneLoadingDom.track.setAttribute('aria-valuetext',rounded+'% · '+status.message);
+      sceneLoadingDom.track.setAttribute('aria-valuetext',rounded+'% · '+message);
     }
-    if(sceneLoadingDom.message)sceneLoadingDom.message.textContent=status.message;
-    if(ratio>=1&&sceneLoadingProgressTimer!==null){
-      window.clearInterval(sceneLoadingProgressTimer);
-      sceneLoadingProgressTimer=null;
+    if(sceneLoadingDom.message&&sceneLoadingDom.message.textContent!==message){
+      sceneLoadingDom.message.textContent=message;
     }
   };
-  sceneLoadingProgressTimer=window.setInterval(update,250);
+  sceneLoadingProgressTimer=window.setInterval(update,160);
   update();
 }
 function setSceneLoadingProgress(value,message='',stage='TERRAIN',phase=1){
