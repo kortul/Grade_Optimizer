@@ -6580,6 +6580,66 @@ const sceneLoadingDom={
   live:sceneLoadingEl?.querySelector('#sceneLoadingLive')
 };
 let sceneLoadingProgress=0;
+let sceneLoadingProgressTimer=null;
+let sceneLoadingProgressAnimationStarted=false;
+function stopSceneLoadingProgressAnimation(){
+  if(sceneLoadingProgressTimer!==null){
+    window.clearInterval(sceneLoadingProgressTimer);
+    sceneLoadingProgressTimer=null;
+  }
+  sceneLoadingProgressAnimationStarted=false;
+  if(sceneLoadingEl){
+    sceneLoadingEl.classList.remove('is-waiting-frame');
+    sceneLoadingEl.style.removeProperty('--scene-loading-progress-start');
+    sceneLoadingEl.style.removeProperty('--scene-loading-fill-start');
+  }
+}
+function startSceneLoadingProgressAnimation(){
+  if(sceneLoadingProgressAnimationStarted||!sceneLoadingEl)return;
+  sceneLoadingProgressAnimationStarted=true;
+  const startedAt=performance.now();
+  const durationMs=14000;
+  const startValue=THREE.MathUtils.clamp(sceneLoadingProgress,96,98.9);
+  sceneLoadingEl.classList.add('is-waiting-frame');
+  sceneLoadingEl.style.setProperty('--scene-loading-progress-start',String(Math.round(startValue)));
+  sceneLoadingEl.style.setProperty('--scene-loading-fill-start',String(startValue/100));
+  const statusSteps=[
+    {at:0,message:'Проверяем первый кадр'},
+    {at:4200,message:'Подготавливаем графику для отображения'},
+    {at:8500,message:'Проверяем отображение склонов'},
+    {at:12000,message:'Завершаем запуск 3D-сцены'}
+  ];
+  const update=()=>{
+    if(!sceneLoadingEl||!sceneLoadingEl.isConnected){
+      stopSceneLoadingProgressAnimation();
+      return;
+    }
+    const elapsed=Math.max(0,performance.now()-startedAt);
+    const ratio=THREE.MathUtils.clamp(elapsed/durationMs,0,1);
+    sceneLoadingProgress=Math.max(
+      sceneLoadingProgress,
+      startValue+(99-startValue)*ratio
+    );
+    const rounded=Math.round(sceneLoadingProgress);
+    const padded=String(rounded).padStart(2,'0');
+    const status=[...statusSteps].reverse().find(step=>elapsed>=step.at)||statusSteps[0];
+    if(sceneLoadingDom.percent)sceneLoadingDom.percent.textContent=padded;
+    if(sceneLoadingDom.readout)sceneLoadingDom.readout.textContent=padded+' / 100';
+    if(sceneLoadingDom.mountainFill)sceneLoadingDom.mountainFill.style.transform='scaleY('+(sceneLoadingProgress/100)+')';
+    if(sceneLoadingDom.trackFill)sceneLoadingDom.trackFill.style.width=rounded+'%';
+    if(sceneLoadingDom.track){
+      sceneLoadingDom.track.setAttribute('aria-valuenow',String(rounded));
+      sceneLoadingDom.track.setAttribute('aria-valuetext',rounded+'% · '+status.message);
+    }
+    if(sceneLoadingDom.message)sceneLoadingDom.message.textContent=status.message;
+    if(ratio>=1&&sceneLoadingProgressTimer!==null){
+      window.clearInterval(sceneLoadingProgressTimer);
+      sceneLoadingProgressTimer=null;
+    }
+  };
+  sceneLoadingProgressTimer=window.setInterval(update,250);
+  update();
+}
 function setSceneLoadingProgress(value,message='',stage='TERRAIN',phase=1){
   if(!sceneLoadingEl)return;
   const requested=Number(value);
@@ -6601,8 +6661,10 @@ function setSceneLoadingProgress(value,message='',stage='TERRAIN',phase=1){
     if(sceneLoadingDom.live)sceneLoadingDom.live.textContent=stage==='READY'?'READY':'LIVE · '+stage;
   }
   if(sceneLoadingDom.phase)sceneLoadingDom.phase.textContent=String(phase).padStart(2,'0')+' / 04';
+  if(stage==='RENDERING'&&/первый кадр/i.test(message))startSceneLoadingProgressAnimation();
 }
 function resetSceneLoading(){
+  stopSceneLoadingProgressAnimation();
   sceneLoadingProgress=0;
   sceneLoadingEl.style.display='flex';
   sceneLoadingEl.classList.remove('is-complete');
@@ -6623,6 +6685,7 @@ function updateSceneLoadingAssetProgress(event,start,end,description,stage='TERR
 }
 async function finishSceneLoading(isCurrent=()=>true){
   if(!sceneLoadingEl)return;
+  stopSceneLoadingProgressAnimation();
   setSceneLoadingProgress(100,'Готово','READY',4);
   sceneLoadingEl.setAttribute('aria-busy','false');
   sceneLoadingEl.classList.add('is-complete');
@@ -7255,7 +7318,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     }else{
       document.getElementById('stats').textContent='Рельеф загружен. Режим презентации готов.';
     }
-    setSceneLoadingProgress(98,'Проверяем готовность сцены','RENDERING',4);
+    setSceneLoadingProgress(96,'Проверяем первый кадр','RENDERING',4);
   }catch(err){
     if(!isCurrentLoad())return;
     const msg=err&&(err.message||err.description)?(err.message||err.description):String(err);
@@ -7285,7 +7348,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
           await waitForRenderedFrames(1);
           if(isCurrentLoad())await finishSceneLoading(isCurrentLoad);
         }else{
-          setSceneLoadingProgress(98,'Проверяем первый кадр','RENDERING',4);
+          setSceneLoadingProgress(96,'Проверяем первый кадр','RENDERING',4);
         }
         if(resumePendingSkier)requestAnimationFrame(()=>setSceneMode('skier'));
 
