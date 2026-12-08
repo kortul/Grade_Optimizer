@@ -45,6 +45,18 @@ The FBX contains hierarchy, transforms, geometry and supported material assignme
 Open GitHub Desktop, review the changed FBX and `scene.json`, then Commit and Push. This local exporter workflow does not need a browser GitHub token.
 
 
+## Очередь 2 · первый экспорт только геометрии
+
+Для первого прохода второй очереди не нужны центральные линии, границы оптимизации, sidecar-файлы или данные подъёмников.
+
+1. Выдели в Maya общий root **только геометрии склонов Queue 2**. Не включай Original Terrain, Queue 1, здание ски-центра или лифтовые шаблоки.
+2. В Maya Exporter → **03 · МОДЕЛИ СЦЕНЫ** выбери **Очередь 2** в поле «Очередь новой модели» и нажми **ДОБАВИТЬ НОВУЮ МОДЕЛЬ**. В `scene.json` новая запись должна получить `category: "slope"`, `phase: "stage_2"`, `visible: true`, `activeTerrain: false` и отдельный `models/<asset-id>.fbx`.
+3. Если оставить «Авто по имени Maya», root должен содержать `Stage2`, `Queue2` или `Q2` отдельным токеном (например `Slopes_Stage2`). Неоднозначное имя с двумя номерами стадий Exporter отклонит.
+4. Проверь GitHub Desktop: новый FBX и `scene.json` должны быть изменены вместе. Commit → Push.
+5. После публикации открой клиентскую сцену и нажми кнопку **2**. Сайт автоматически разблокирует Queue 2 по наличию asset с `phase: "stage_2"`.
+
+В первой версии Queue 2 показывает её FBX-геометрию поверх общего Original Terrain и общие модели `phase: "always"` (например, Ski Center). Геометрия Queue 1, её центральные линии и подъёмники в Queue 2 скрыты. Для этого первого прохода Queue 2 — режим просмотра: Skier и Slope Optimization остаются недоступны, пока не будут подготовлены её центральные линии / физика и границы. Экспорт геометрии не создаёт искусственные или пустые кривые и не требует `slopeCurves`, `slopeAnalysis` или `skiLifts` sidecar.
+
 ## Ski Lifts · Lift Station Builder → Grade Optimizer
 
 The dedicated **05 · SKI LIFTS** section is available in Maya Exporter **0.10.0**. It consumes a JSON report saved by Lift Station Builder **1.5.38+**; it does not attempt to inspect or reconstruct the generated duplicate hierarchy directly.

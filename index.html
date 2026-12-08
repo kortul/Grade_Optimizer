@@ -64,6 +64,11 @@ details summary{cursor:pointer;font-size:13px;color:#9ab;text-transform:uppercas
  border:2px solid rgba(117,220,164,.84);
  box-shadow:0 0 0 3px rgba(82,195,131,.15),0 5px 16px rgba(0,0,0,.32);
 }
+#sceneLayerSwitcher #sceneLayerQueue2.active{
+ color:#f4efff;background:rgba(82,67,126,.98);
+ border:2px solid rgba(181,157,239,.88);
+ box-shadow:0 0 0 3px rgba(149,121,220,.16),0 5px 16px rgba(0,0,0,.32);
+}
 #sceneLayerSwitcher .scene-layer-button:disabled{
  opacity:.34;filter:saturate(.45);cursor:not-allowed;box-shadow:none;
 }
@@ -2465,7 +2470,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   <button id="sceneLayerQueue1" class="scene-layer-button active" type="button" aria-label="Очередь 1" aria-pressed="true" title="Очередь 1">
     <span class="scene-layer-number" aria-hidden="true">1</span>
   </button>
-  <button id="sceneLayerQueue2" class="scene-layer-button" type="button" aria-label="Очередь 2" aria-pressed="false" title="Очередь 2 · пока не настроена" disabled>
+  <button id="sceneLayerQueue2" class="scene-layer-button" type="button" aria-label="Очередь 2" aria-pressed="false" title="Очередь 2 · ожидает FBX-геометрию" disabled>
     <span class="scene-layer-number" aria-hidden="true">2</span>
   </button>
 </div>
@@ -2639,8 +2644,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=95">
-  const appUrl=new URL('./app.webgpu.v6.js?v=95',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=96">
+  const appUrl=new URL('./app.webgpu.v6.js?v=96',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2657,7 +2662,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=95',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=96',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;

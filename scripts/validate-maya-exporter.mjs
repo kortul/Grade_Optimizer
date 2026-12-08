@@ -20,7 +20,7 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.11.5"'), 'Maya exporter must be 0.11.4');
+assert.ok(maya.includes('VERSION = "0.11.6"'), 'Maya exporter must be 0.11.6');
 assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
           maya.includes('def _selected_parking_curve_shapes():') &&
           maya.includes('def _decode_fbxasc_name(value):') &&
@@ -175,6 +175,24 @@ assert.ok(maya.includes('"inverseApplied": bool(bridge_summaries)') &&
           'export sidecar must record whether its CAD Bridge wrapper was removed');
 
 assert.ok(maya.includes('def replace_canonical_terrain(*_):'), 'canonical terrain replacement handler is missing');
+assert.ok(maya.includes('is_stage_two = has_named_phase(2)') &&
+          maya.includes('inferred_phase = "stage_2" if is_stage_two') &&
+          maya.includes('"Очередь 2": "stage_2"') &&
+          maya.includes('WINDOW + "_asset_phase"'),
+          'Maya exporter must infer Stage2 / Queue2 and expose explicit asset-phase selection');
+assert.ok(app.includes('function hasQueue2SceneAssets()') &&
+          app.includes("String(asset?.meta?.phase||'').toLowerCase()==='stage_2'") &&
+          app.includes('isImportedAssetInScenePhase(meta,state.sceneLayer)') &&
+          app.includes("document.getElementById('sceneLayerQueue2').addEventListener"),
+          'Web client must reveal Queue 2 when phase=stage_2 assets exist and filter imported geometry by active phase');
+assert.ok(app.includes("state.sceneLayer==='queue1'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false") &&
+          app.includes("state.sceneLayer==='queue2'&&mode==='skier'") &&
+          app.includes("state.sceneLayer==='original'||state.sceneLayer==='queue2'") &&
+          app.includes("state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'"),
+          'Queue 2 geometry-only preview must hide Queue 1 lifts, parking contours and defer Stage1-only skier / optimizer modes');
+assert.ok(html.includes('id="sceneLayerQueue2"') &&
+          html.includes('#sceneLayerSwitcher #sceneLayerQueue2.active'),
+          'HTML must present an independently highlighted Queue 2 layer control');
 assert.ok(maya.includes('"_canonical_terrain": True') &&
           maya.includes('"_relative_file": "assets/real-terrain.fbx"'),
           'canonical terrain must remain a separate global asset');

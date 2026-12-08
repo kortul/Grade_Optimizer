@@ -1198,7 +1198,7 @@ function disposeParkingCurveOverlays(){
 function syncParkingCurvesLayerVisibility(){
   const root=state.parkingCurvesGroup;
   if(root){
-    root.visible=state.parkingCurvesVisible&&state.mode==='overview'&&!state.optimizeMode;
+    root.visible=state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'&&!state.optimizeMode;
   }
   const input=document.getElementById('layerParkingCurvesVisible');
   if(input){
@@ -7671,8 +7671,10 @@ async function setOptimizerOpen(open) {
   if(QUEUE1_DEMO_MODE&&open)return false;
   if(STRAIGHT_SLOPES_DEMO_MODE&&!open)return false;
   if(open)closeSkierRouteAssistPicker();
-  if(open&&state.sceneLayer==='original'){
-    showModeSwitchFeedback('Оптимизация склонов доступна только в Очереди 1.');
+  if(open&&(state.sceneLayer==='original'||state.sceneLayer==='queue2')){
+    showModeSwitchFeedback(state.sceneLayer==='original'
+      ?'Оптимизация склонов доступна только в Очереди 1.'
+      :'Оптимизация Queue 2 будет включена после экспорта её кривых и границ.');
     return false;
   }
   if(open){
@@ -7970,6 +7972,18 @@ function syncActiveTerrainTransform(asset,rebuildForest=false){
   droneController.setTerrain(asset.root);
   if(rebuildForest){clearTestForest();buildTestForest();}
 }
+function isImportedAssetInScenePhase(meta,layer=state.sceneLayer){
+  const phase=String(meta?.phase||'always').trim().toLowerCase();
+  if(phase==='always'||!phase)return true;
+  return phase===(layer==='queue2'?'stage_2':'stage_1');
+}
+function hasQueue2SceneAssets(){
+  return (state.importedAssets||[]).some(asset=>
+    String(asset?.meta?.phase||'').toLowerCase()==='stage_2'&&
+    asset?.meta?.templateOnly!==true&&asset?.root?.isObject3D
+  );
+}
+
 function activateImportedTerrain(asset,{rebuildForest=true,refreshList=true,persist=true}={}){
   if(!asset?.root||asset.sourceType==='scene')return false;
   state.importedAssets.forEach(other=>{
@@ -7980,12 +7994,12 @@ function activateImportedTerrain(asset,{rebuildForest=true,refreshList=true,pers
       persistImportedEditorAsset(other).catch(error=>console.warn('Не удалось сохранить переключение рельефа:',error));
     }
   });
-  if(state.baseTerrain)state.baseTerrain.visible=state.sceneLayer==='original';
   asset.meta.category='terrain';
   asset.meta.activeTerrain=true;
   asset.meta.visible=true;
   asset.meta.collision=true;
-  asset.root.visible=state.sceneLayer!=='original';
+  asset.root.visible=state.sceneLayer!=='original'&&isImportedAssetInScenePhase(asset.meta);
+  if(state.baseTerrain)state.baseTerrain.visible=state.sceneLayer==='original'||!asset.root.visible;
   state.activeTerrainAssetId=asset.id;
   state.terrain=asset.root;
   state.terrainVisible=true;
@@ -9581,7 +9595,8 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
         activeTerrain:!!item.activeTerrain,templateOnly:!!item.templateOnly,modelDirty:false,sourceFile:sourcePath,
         mayaExport:item.mayaExport||null
       };
-      root.visible=meta.visible&&!meta.templateOnly&&state.sceneLayer!=='original';
+      root.visible=meta.visible&&!meta.templateOnly&&state.sceneLayer!=='original'&&
+        isImportedAssetInScenePhase(meta,state.sceneLayer);
 
       // Validate the parsed FBX itself, not merely the manifest entry / HTTP response.
       // This catches empty files and meshes whose Maya visibility flags hide every surface.
@@ -11434,9 +11449,13 @@ function updateModeSwitcher(){
   droneModeButton.classList.toggle('active',state.mode==='drone');
   overviewModeButton.classList.toggle('active',state.mode==='overview');
   const originalTerrainLayer=state.sceneLayer==='original';
-  skierModeButton.disabled=originalTerrainLayer;
+  const queue2Layer=state.sceneLayer==='queue2';
+  skierModeButton.disabled=originalTerrainLayer||queue2Layer;
+  skierModeButton.title=queue2Layer
+    ?'Лыжник для Queue 2 станет доступен после экспорта центральных линий и physics setup'
+    :'Открыть режим лыжника';
   droneModeButton.disabled=originalTerrainLayer;
-  optimizerToggleButton.disabled=originalTerrainLayer;
+  optimizerToggleButton.disabled=originalTerrainLayer||queue2Layer;
   const sceneEditorButton=document.getElementById('editorToggle');
   if(sceneEditorButton)sceneEditorButton.disabled=originalTerrainLayer;
   const cameraSaveButton=document.getElementById('saveOverviewCamera');
@@ -11458,7 +11477,9 @@ function syncSkiLiftLayerControl(){
   if(input)input.checked=state.skiLiftsLayerVisible!==false;
 }
 function syncSkiLiftLayerVisibility(){
-  const shouldShow=state.sceneLayer!=='original'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false;
+  // The currently published lift sidecar belongs to Queue 1. Keep it out of
+  // the Queue 2 geometry-only preview until Queue 2 lift data is exported.
+  const shouldShow=state.sceneLayer==='queue1'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false;
   skiLiftSystem.setDisplayEnabled(shouldShow);
   syncSkiLiftLayerControl();
 }
@@ -11468,6 +11489,9 @@ function updateSceneLayerSwitcher(){
   const queue1Button=document.getElementById('sceneLayerQueue1');
   const queue2Button=document.getElementById('sceneLayerQueue2');
   const original=state.sceneLayer==='original';
+  const queue1=state.sceneLayer==='queue1';
+  const queue2=state.sceneLayer==='queue2';
+  const queue2Available=hasQueue2SceneAssets();
   if(originalButton){
     originalButton.classList.toggle('active',original);
     originalButton.setAttribute('aria-pressed',String(original));
@@ -11477,32 +11501,38 @@ function updateSceneLayerSwitcher(){
       :'Показать исходный рельеф и деревья';
   }
   if(queue1Button){
-    queue1Button.classList.toggle('active',!original);
-    queue1Button.setAttribute('aria-pressed',String(!original));
+    queue1Button.classList.toggle('active',queue1);
+    queue1Button.setAttribute('aria-pressed',String(queue1));
     queue1Button.disabled=false;
     queue1Button.title=QUEUE1_DEMO_MODE
       ?'Очередь 1 · режим демонстрации'
       :'Очередь 1 · Ctrl+клик — открыть отдельное демо';
   }
   if(queue2Button){
-    queue2Button.classList.remove('active');
-    queue2Button.setAttribute('aria-pressed','false');
-    queue2Button.disabled=true;
-    queue2Button.title='Очередь 2 · пока не настроена';
+    queue2Button.classList.toggle('active',queue2);
+    queue2Button.setAttribute('aria-pressed',String(queue2));
+    queue2Button.disabled=!queue2Available||QUEUE1_DEMO_MODE;
+    queue2Button.title=queue2Available
+      ?(queue2?'Очередь 2 · активна':'Показать геометрию второй очереди')
+      :'Очередь 2 · ожидает FBX-геометрию с phase=stage_2';
   }
   syncSkiLiftLayerControl();
 }
 function syncGlobalSceneLayerVisibility(){
   const original=state.sceneLayer==='original';
   const activeImportedTerrain=state.importedAssets.find(asset=>
-    asset.id===state.activeTerrainAssetId&&asset.meta?.category==='terrain'
+    asset.id===state.activeTerrainAssetId&&asset.meta?.category==='terrain'&&
+    isImportedAssetInScenePhase(asset.meta,state.sceneLayer)&&asset.meta.visible!==false
   );
   if(state.root)state.root.visible=true;
+  // Original Terrain remains the common base wherever the selected phase has
+  // no active imported Terrain of its own.
   if(state.baseTerrain)state.baseTerrain.visible=original||!activeImportedTerrain;
   state.importedAssets.forEach(asset=>{
     const meta=asset.meta||{};
     const isActiveTerrain=meta.category==='terrain'&&meta.activeTerrain===true;
     const visible=!original&&meta.visible!==false&&!meta.templateOnly&&
+      isImportedAssetInScenePhase(meta,state.sceneLayer)&&
       (meta.category!=='terrain'||isActiveTerrain);
     asset.root.visible=visible;
   });
@@ -11527,8 +11557,12 @@ function syncGlobalSceneLayerVisibility(){
 }
 async function setGlobalSceneLayer(layer){
   if(QUEUE1_DEMO_MODE&&layer!=='queue1')return false;
-  if(layer==='queue2')return false;
-  if(layer!=='original'&&layer!=='queue1')return false;
+  if(!['original','queue1','queue2'].includes(layer))return false;
+  if(layer==='queue2'&&!hasQueue2SceneAssets()){
+    showModeSwitchFeedback('Очередь 2 пока пуста. Сначала экспортируй FBX-геометрию с phase=stage_2 из Maya.');
+    updateSceneLayerSwitcher();
+    return false;
+  }
   if(layer==='original'&&(!state.canonicalTerrainLoaded||!state.baseTerrain)){
     showModeSwitchFeedback('Канонический Original Terrain ещё не загружен.');
     return false;
@@ -11789,6 +11823,10 @@ async function setSceneMode(mode,{skierSpawnHint=null}={}){
   if(state.sceneLayer==='original'&&mode!=='overview'){
     const message='Режимы лыжника и дрона доступны только в Очереди 1.';
     showModeSwitchFeedback(message);
+    return;
+  }
+  if(state.sceneLayer==='queue2'&&mode==='skier'){
+    showModeSwitchFeedback('Режим лыжника для Queue 2 будет включён после экспорта центральных линий и настройки физики.');
     return;
   }
   if(!['overview','skier','drone'].includes(mode)||state.mode==='loading'||skierModePreparing)return;
@@ -12591,6 +12629,7 @@ queue1SwitcherButton.addEventListener('click',event=>{
   }
   setGlobalSceneLayer('queue1');
 });
+document.getElementById('sceneLayerQueue2').addEventListener('click',()=>setGlobalSceneLayer('queue2'));
 updateSceneLayerSwitcher();
 
 overviewModeButton.addEventListener('click',()=>{

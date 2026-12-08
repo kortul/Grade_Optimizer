@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.11.5"
+VERSION = "0.11.6"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -1017,9 +1017,26 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
 
     lower_name = source_root_name.lower()
     is_slope = "slope" in lower_name or "piste" in lower_name
-    is_stage_one = "stage1" in lower_name or "stage_1" in lower_name
+    # Detect both stages and explicit Queue/Q aliases. In particular, names such
+    # as Slopes_Stage2 and Stage2_40mNew_Slopes3 must not fall through to "always".
+    def has_named_phase(number):
+        patterns = (
+            r"(?:^|[^a-z0-9])stage[ _-]*" + str(number) + r"(?:$|[^a-z0-9])",
+            r"(?:^|[^a-z0-9])queue[ _-]*" + str(number) + r"(?:$|[^a-z0-9])",
+            r"(?:^|[^a-z0-9])q[ _-]*" + str(number) + r"(?:$|[^a-z0-9])",
+            r"(?:^|[^a-z0-9])очередь[ _-]*" + str(number) + r"(?:$|[^a-z0-9])"
+        )
+        return any(re.search(pattern, lower_name) for pattern in patterns)
+
+    is_stage_one = has_named_phase(1)
+    is_stage_two = has_named_phase(2)
+    if is_stage_one and is_stage_two:
+        raise RuntimeError(
+            "Имя корневой группы содержит одновременно Stage 1 и Stage 2. "
+            "Переименуй root или явно выбери очередь в Maya Exporter."
+        )
     inferred_category = "slope" if is_slope else "prop"
-    inferred_phase = "stage_1" if is_stage_one else "always"
+    inferred_phase = "stage_2" if is_stage_two else ("stage_1" if is_stage_one else "always")
     category = str(asset_category_override or inferred_category).strip().lower()
     phase = str(asset_phase_override or inferred_phase).strip().lower()
     if category not in ("terrain", "slope", "forest", "building", "lift", "infrastructure", "vegetation", "prop", "lighting"):
@@ -3199,8 +3216,26 @@ def browse_repo(*_):
         remember_export_settings()
 
 
+def _selected_scene_asset_phase_override():
+    """Return an explicit new-asset phase, or None for safe name-based detection."""
+    control = WINDOW + "_asset_phase"
+    if not cmds.control(control, exists=True):
+        return None
+    value = cmds.optionMenuGrp(control, query=True, value=True)
+    return {
+        "Авто по имени Maya": None,
+        "Очередь 1": "stage_1",
+        "Очередь 2": "stage_2",
+        "Во всех очередях": "always"
+    }.get(str(value or "").strip())
+
+
 def export_scene(*_):
-    _export_scene()
+    try:
+        phase_override = _selected_scene_asset_phase_override()
+        _export_scene(asset_phase=phase_override)
+    except Exception as exc:
+        cmds.confirmDialog(title="Grade Optimizer · Export", message=str(exc), button=["OK"])
 
 
 def export_ski_center_building(*_):
@@ -5466,6 +5501,33 @@ def show():
         ),
         align="left",
         height=32,
+        wordWrap=True
+    )
+    asset_phase_menu = cmds.optionMenuGrp(
+        WINDOW + "_asset_phase",
+        label="Очередь новой модели",
+        columnWidth2=(145, 475)
+    )
+    for phase_label in (
+        "Авто по имени Maya",
+        "Очередь 1",
+        "Очередь 2",
+        "Во всех очередях"
+    ):
+        cmds.menuItem(parent=asset_phase_menu + "|OptionMenu", label=phase_label)
+    cmds.optionMenuGrp(
+        WINDOW + "_asset_phase",
+        edit=True,
+        value="Авто по имени Maya"
+    )
+    cmds.text(
+        label=(
+            "Авто распознаёт Stage1 / Stage2 и Queue1 / Queue2 в имени root. "
+            "Для отдельной геометрии второй очереди выбери «Очередь 2» вручную, "
+            "если имя группы не содержит номер стадии."
+        ),
+        align="left",
+        height=42,
         wordWrap=True
     )
     cmds.rowLayout(
