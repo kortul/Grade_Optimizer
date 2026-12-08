@@ -145,6 +145,12 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   }
 };
 
+if(STRAIGHT_SLOPES_DEMO_MODE){
+  state.labelsVisible=true;
+  state.terrainLabelsVisible=true;
+  state.labelOpacity=0.95;
+}
+
 function showModeSwitchFeedback(message){
   let notice=document.getElementById('modeSwitchFeedback');
   if(!notice){
