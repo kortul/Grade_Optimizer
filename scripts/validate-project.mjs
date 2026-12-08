@@ -1092,6 +1092,14 @@ assert.ok(entrySource.includes('function normalizeTreeAreas(')&&entrySource.incl
 assert.ok(entrySource.includes('state.treeAreas=normalizeTreeAreas(manifest.treeAreas)'), 'tree areas must restore from project manifest');
 assert.ok(entrySource.includes('pointInPoly(candidate.x,candidate.z,area.points)'), 'forest placement must be restricted to saved polygons when areas exist');
 assert.ok(entrySource.includes('function buildSlopeEdgeCandidates(')&&entrySource.includes('edges:boundaryEdges')&&entrySource.includes('buildSlopeEdgeTreePlacements(edgeCandidates,state.forestEdgeDensity,trees,bounds.max.y)'), 'forest must distribute additional atlas trees along the outer edges of imported pistes');
+assert.ok(entrySource.includes('const SKI_CENTER_TREE_CLEARANCE_METERS=20;')&&
+  entrySource.includes('function getSkiCenterTreeExclusionBounds()')&&
+  entrySource.includes(".replace(/[^a-z]/g,'')==='skicenter'")&&
+  entrySource.includes('new THREE.Box3().setFromObject(asset.root)')&&
+  entrySource.includes('function isWithinSkiCenterTreeExclusion(x,z,bounds)')&&
+  entrySource.includes('trees=trees.filter(tree=>!isWithinSkiCenterTreeExclusion(tree.x,tree.z,skiCenterTreeExclusionBounds))')&&
+  entrySource.includes('edgeCandidates=edgeCandidates.filter(candidate=>!isWithinSkiCenterTreeExclusion(candidate.x,candidate.z,skiCenterTreeExclusionBounds))'),
+  'the ski-center building forest blocker must clear its model footprint plus a 20 m buffer for both background and piste-edge trees');
 assert.ok(entrySource.includes('findNearestSlopeBoundary')&&entrySource.includes('edgeCandidates:edgeCandidates.map')&&!entrySource.includes('const y=terrainY(x,z)'), 'edge-sprite placement must reuse spatial terrain vertex samples and avoid per-tree terrain raycasts');
 assert.ok(entrySource.includes('FOREST_MIN_ELEVATION_METERS=15')&&entrySource.includes('vertex.y>=FOREST_MIN_ELEVATION_METERS')&&entrySource.includes('candidate.y<FOREST_MIN_ELEVATION_METERS'), 'all forest placement must exclude terrain below 15 metres');
 assert.ok(entrySource.includes('FOREST_BACKGROUND_TREE_TARGET=100')&&entrySource.includes('FOREST_BACKGROUND_TREE_MIN_SPACING=19'), 'background forest must remain sparse outside piste edges');
