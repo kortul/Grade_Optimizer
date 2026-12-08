@@ -47,7 +47,7 @@ const parkingRenderStart = app.indexOf('function renderParkingCurveOverlays(data
 const parkingRenderEnd = app.indexOf('function renderSlopeAnalysisOverlays(data)', parkingRenderStart + 10);
 const parkingRenderSource = parkingRenderStart >= 0 && parkingRenderEnd > parkingRenderStart
   ? app.slice(parkingRenderStart, parkingRenderEnd) : '';
-assert.ok(parkingRenderSource.includes('parkingHalfWidthMeters=0.4') &&
+assert.ok(parkingRenderSource.includes('parkingHalfWidthMeters=0.25') &&
           parkingRenderSource.includes('new THREE.Mesh(geometry,material)') &&
           parkingRenderSource.includes('segmentCount:renderedSegments') &&
           !parkingRenderSource.includes('new THREE.LineSegments'),
