@@ -7698,16 +7698,28 @@ async function buildStraightSlopesDemo(){
   if(!names.length)throw new Error('В sidecar-файле не найдены прямые склоны с полной парой границ Left / Right.');
 
   const previousSlope=state.slope;
+  const previousOptimize=state.optimize;
   const startedAt=performance.now();
+  const timings={heightLookupMs:0,stageOneLookupMs:0,rebuilds:[]};
   const combined=new THREE.Group();
   combined.name='GO_StraightSlopes_Demo_All';
   const completed=[],failed=[];
   loadingEl.style.display='flex';
+  // This is a geometry showcase, not 18 independent soil-balance jobs.
+  // Keep the normal terrain + Stage 1 samplers and generate every piste using
+  // the current Offset/Crossfall once; skip the expensive 117+ candidate search
+  // and iterative refinement that the interactive optimizer performs per piste.
+  state.optimize=false;
   try{
+    let phaseStarted=performance.now();
     await ensureSlopeOptimizerHeightLookup();
+    timings.heightLookupMs=Math.round(performance.now()-phaseStarted);
+    phaseStarted=performance.now();
     await ensureSlopeOptimizerStageOneSurfaceLookup();
+    timings.stageOneLookupMs=Math.round(performance.now()-phaseStarted);
     for(let index=0;index<names.length;index++){
       const name=names[index];
+      const slopeStarted=performance.now();
       try{
         setOptimizerLoadingText('Строим прямые склоны '+(index+1)+' / '+names.length+' · '+name+'…');
         const canReuseCurrent=state.slope===name&&state.curves&&optimizerHasRenderedGeometry();
@@ -7737,7 +7749,9 @@ async function buildStraightSlopesDemo(){
         state.labelsGroup=clearGroup(state.labelsGroup);
         state.terrainLabelsGroup=clearGroup(state.terrainLabelsGroup);
         completed.push(name);
+        timings.rebuilds.push({name,ms:Math.round(performance.now()-slopeStarted)});
       }catch(error){
+        timings.rebuilds.push({name,ms:Math.round(performance.now()-slopeStarted),failed:true});
         failed.push({name,error:error?.message||String(error)});
         state.designGroup=clearGroup(state.designGroup);
         state.labelsGroup=clearGroup(state.labelsGroup);
@@ -7781,14 +7795,20 @@ async function buildStraightSlopesDemo(){
       state.homeTarget=controls.target.clone();
     }
     const resultText='Показано прямых склонов: '+completed.length+' из '+names.length+
+      ' · быстрый просмотр без автоподбора параметров'+
       (failed.length?' · пропущено: '+failed.map(item=>item.name).join(', '):'');
     const stats=document.getElementById('stats');
     if(stats)stats.textContent=resultText;
     console.info('[Grade Optimizer] Straight-slope demo complete:',{
       completed,failed,meshCount:combined.children.length,
+      autoOptimization:false,
+      fixedOffsetMeters:state.off,
+      fixedCrossfallPercent:state.cross,
+      timings,
       elapsedMs:Math.round(performance.now()-startedAt)
     });
   }finally{
+    state.optimize=previousOptimize;
     loadingEl.style.display='none';
   }
 }
