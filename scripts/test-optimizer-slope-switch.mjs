@@ -29,7 +29,7 @@ assert.match(app, /restoreSavedOverviewCameraForCurrentSlope\(\);\s*focusCameraO
 assert.match(html, /app\.webgpu\.v6\.js\?v=\d+/, 'index must activate the production WebGPU module');
 assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/, 'production must not load a WebGL renderer');
 assert.match(app, /if\(state\.curves&&optimizerHasRenderedGeometry\(\)\)\{\s*focusCameraOnSelectedSlope\(\);\s*return;/, 'opening an already-built optimizer must still frame the selected slope');
-assert.match(app, /await ensureSlopeOptimizerHeightLookup\(\);\s*await ensureSlopeOptimizerStageOneSurfaceLookup\(\);\s*setOptimizerLoadingText\('Оптимизация склона — идёт расчёт…'\);\s*await new Promise\(resolve=>requestAnimationFrame\(resolve\)\);\s*await rebuild\(\);\s*focusCameraOnSelectedSlope\(\);/, 'first WebGPU optimizer build must prepare terrain lookup, rebuild and center the selected slope');
+assert.match(app, /await ensureSlopeOptimizerHeightLookup\(\);\s*await ensureSlopeOptimizerStageOneSurfaceLookup\(\);\s*setOptimizerLoadingText\('Оптимизация склона — идёт расчёт…'\);\s*await waitForAnimationFrameOrHidden\(\);\s*await rebuild\(\);\s*focusCameraOnSelectedSlope\(\);/, 'first WebGPU optimizer build must prepare terrain lookup, rebuild and center the selected slope');
 assert.match(workflow, /node scripts\/test-optimizer-slope-switch\.mjs/, 'slope switching regression test must run in CI');
 
 console.log('In-place slope switching and selected-slope camera framing passed.');
