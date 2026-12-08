@@ -201,10 +201,13 @@ assert.ok(maya.includes('is_stage_two = has_named_phase(2)') &&
           maya.includes('WINDOW + "_asset_phase"'),
           'Maya exporter must infer Stage2 / Queue2 and expose explicit asset-phase selection');
 assert.ok(app.includes('function hasQueue2SceneAssets()') &&
-          app.includes("String(asset?.meta?.phase||'').toLowerCase()==='stage_2'") &&
+          app.includes("String(asset?.meta?.phase||'').trim().toLowerCase()==='stage_2'") &&
+          app.includes("String(asset?.id||asset?.meta?.id||'').trim().toLowerCase()==='stage_2'") &&
+          app.includes('const manifestAssetById=new Map((manifest.assets||[]).map') &&
+          app.includes('asset.meta.phase=String(source.phase).trim().toLowerCase()') &&
           app.includes('isImportedAssetInScenePhase(meta,state.sceneLayer)') &&
           app.includes("document.getElementById('sceneLayerQueue2').addEventListener"),
-          'Web client must reveal Queue 2 when phase=stage_2 assets exist and filter imported geometry by active phase');
+          'Queue 2 availability and visibility must follow canonical scene.json phase even when saved editor settings are stale');
 assert.ok(app.includes('const remoteQueue2Assets=(remoteManifest.assets||[]).filter') &&
           app.includes('backupAssets[index]={...remoteAsset}') &&
           app.includes('localBackup.assetBuffers.set(remoteAsset.id,{buffer,sourcePath:remoteAsset.file})') &&
