@@ -28,9 +28,9 @@ import {
   SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT,
   SLOPE_DIFFICULTY_THRESHOLDS_DEGREES
 } from './slope-difficulty.v1.js';
-import { buildTerrainHeightLookup, sampleTerrainHeight } from './safety-fences.v1.js?v=6';
+import { buildTerrainHeightLookup, sampleTerrainHeight } from './safety-fences.v1.js?v=7';
 import { sampleTerrainHeightsGpu } from './terrain-height-compute.webgpu.v1.js';
-import { buildStageOneSlopeSurfaceLookup, sampleStageOneSurfaceHeight, findCenterlineSafetyFencePlacements, selectPisteSafetyFenceCurves, buildSafetyFenceGroup, dedupeSafetyFencePlacements } from './safety-fences.v9.js?v=10';
+import { buildStageOneSlopeSurfaceLookup, sampleStageOneSurfaceHeight, findCenterlineSafetyFencePlacements, selectPisteSafetyFenceCurves, buildSafetyFenceGroup, dedupeSafetyFencePlacements } from './safety-fences.v9.js?v=11';
 import { activeEarthworkFraction, findFirstExistingFillStation, resolveExistingFillScanDirection, normalizeStageOneHeightForEarthwork, resolveOptimizerGroundHeight, sampleStageOneLookupHeight, STAGE_ONE_WEB_RENDER_LIFT_METERS } from './optimizer-existing-fill-mask.v1.js';
 import { evaluateSoilBalanceCandidate, getMinimumRetainedEarthwork, isEarthworkCandidateEligible } from './optimizer-soil-balance.v1.js';
 import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
