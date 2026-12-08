@@ -640,7 +640,7 @@ const skiLiftSystem = new SkiLiftSystem({
   onChange: manifest => {
     state.skiLiftsData = manifest;
     if (typeof skierController !== 'undefined') {
-      skierController.setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes());
+      skierController.setStaticObstacleBoxes(getSkierStaticObstacleBoxes());
     }
     if (currentClientSlug && clientWorkspaceReady) markClientProjectDirty('настройки подъёмников');
   }
@@ -4282,6 +4282,26 @@ function getSkiCenterTreeExclusionBounds(){
 }
 function isWithinSkiCenterTreeExclusion(x,z,bounds){
   return !!bounds&&x>=bounds.minX&&x<=bounds.maxX&&z>=bounds.minZ&&z<=bounds.maxZ;
+}
+
+function getSkierSceneCollisionBoxes(){
+  const boxes=[];
+  for(const asset of state.importedAssets||[]){
+    const root=asset?.root;
+    if(asset?.meta?.collision!==true||asset.meta.templateOnly||!root?.isObject3D||root.visible===false)continue;
+    root.updateWorldMatrix(true,true);
+    const bounds=new THREE.Box3().setFromObject(root);
+    if(bounds.isEmpty())continue;
+    boxes.push({
+      minX:bounds.min.x,maxX:bounds.max.x,
+      minY:bounds.min.y,maxY:bounds.max.y,
+      minZ:bounds.min.z,maxZ:bounds.max.z
+    });
+  }
+  return boxes;
+}
+function getSkierStaticObstacleBoxes(){
+  return [...skiLiftSystem.getSupportCollisionBoxes(),...getSkierSceneCollisionBoxes()];
 }
 
 function buildTestForest({reusePlacements=false}={}) {
@@ -9637,7 +9657,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     if(liftGroundTerrain?.userData?.isSkierPhysicsComposite){
       dbg('Подъёмники: grounding использует объединённую поверхность Stage 1 + активный Original Terrain.');
     }
-    skierController.setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes());
+    skierController.setStaticObstacleBoxes(getSkierStaticObstacleBoxes());
     if(manifest.editorSettings&&(
       (Array.isArray(manifest.editorSettings.assets)&&manifest.editorSettings.assets.length)||
       manifest.editorSettings.visualSettings||manifest.editorSettings.weatherSettings
@@ -12882,7 +12902,7 @@ const framePerformanceSamples=[];
   }
   if(state.mode==='skier'){
     const skierUpdateStarted=performance.now();
-    skierController.setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes());
+    skierController.setStaticObstacleBoxes(getSkierStaticObstacleBoxes());
     skierController.update(dt);
     updatePisteTitleTracker();
     runtimePerformance.skierUpdateMs=performance.now()-skierUpdateStarted;

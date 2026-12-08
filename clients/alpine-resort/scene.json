@@ -563,7 +563,7 @@
       "category": "building",
       "phase": "always",
       "visible": true,
-      "collision": false,
+      "collision": true,
       "forestBlocker": true,
       "activeTerrain": false,
       "templateOnly": false,
