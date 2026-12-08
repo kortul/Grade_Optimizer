@@ -214,7 +214,7 @@ assert.ok(app.includes('const remoteQueue2Assets=(remoteManifest.assets||[]).fil
           app.includes("['skiLifts','подъёмники']") &&
           app.includes('localBackup.manifest[key]=payload'),
           'A newer unsynced browser draft must refresh Queue 2 FBX and published lift / curve sidecars');
-assert.ok(app.includes("state.sceneLayer==='queue1'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false") &&
+assert.ok(app.includes("(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false") &&
           app.includes("state.sceneLayer==='queue2'&&mode==='skier'") &&
           app.includes("state.sceneLayer==='original'||state.sceneLayer==='queue2'") &&
           app.includes("state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'") &&
