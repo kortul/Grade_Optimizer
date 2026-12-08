@@ -131,7 +131,11 @@ assert.ok(!maya.includes('def _slope_correct_bridge_points(') && !maya.includes(
 assert.ok(maya.includes('record["workingGroup"] = bridge_context["group"]'), 'Each exported centerline must retain its enclosing MAYA_WORKING_SCENE provenance');
 assert.ok(!maya.includes('def _slope_route_class_from_shares(') && !maya.includes('def _build_slope_analysis_record('), 'Maya exporter must not calculate slope grades or difficulty');
 assert.ok(app.includes('function renderSlopeAnalysisOverlays(') && app.includes('new THREE.LineSegments'), 'browser must render slope difficulty as lightweight line segments');
-assert.ok(app.includes('new CSS2DObject') && app.includes('SlopeAnalysis_Angles') && app.includes('SlopeAnalysis_Names'), 'browser must use independent CSS2D angle and name label layers');
+assert.ok(app.includes('new CSS2DObject') &&
+          app.includes("angles.name='SlopeAnalysis_'+queue+'_Angles'") &&
+          app.includes("names.name='SlopeAnalysis_'+queue+'_Names'") &&
+          app.includes('SlopeAnalysis_Queue_1') && app.includes('SlopeAnalysis_Queue_2'),
+          'browser must use independent CSS2D angle and name label layers inside each queue');
 assert.ok(app.includes('await buildSlopeAnalysisFromManifest(manifest)') && app.includes('manifest?.slopeCurves'), 'browser must calculate slope analysis from raw Maya centerline geometry on project load');
 assert.ok(app.includes('function analyzeSlopeCenterline(') && app.includes('SLOPE_ANALYSIS_INTERVAL_METERS = 20.0'), 'browser must calculate average grade every 20 m');
 assert.ok(app.includes('Math.atan2(vertical,horizontal)') && app.includes('function classifySlopeAnalysisRoute('), 'browser analysis must mirror Maya section angles and route difficulty classification');
