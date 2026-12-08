@@ -2235,10 +2235,11 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
           <details class="layer-queue-folder layer-queue-folder--reserved" data-layer-queue="queue2">
             <summary>
               <span class="layer-queue-folder-icon">▰</span>
-              <span class="layer-queue-folder-title"><strong>Очередь 2</strong><small>Зарезервировано для будущих кривых</small></span>
-              <span class="layer-queue-folder-state">ПУСТАЯ</span>
+              <span class="layer-queue-folder-title"><strong>Очередь 2</strong><small>Кривые второго этапа · полный спуск</small></span>
+              <span class="layer-queue-folder-state">QUEUE 2</span>
             </summary>
-            <div class="layer-queue-empty">Здесь появятся кривые и слои второй очереди. Переключатель очередей в режиме «Обзор» добавим вместе с ними.</div>
+            <label class="layer-queue-master"><input id="layerQueue2Visible" type="checkbox"/><span>Видимость кривых Queue 2</span></label>
+            <div class="layer-queue-empty">Кривые Queue 2 будут отображаться по всей длине спуска — в том числе над геометрией Queue 1.</div>
           </details>
         </div>
       </section>
@@ -2644,8 +2645,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=97">
-  const appUrl=new URL('./app.webgpu.v6.js?v=97',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=98">
+  const appUrl=new URL('./app.webgpu.v6.js?v=98',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2662,7 +2663,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=97',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=98',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
