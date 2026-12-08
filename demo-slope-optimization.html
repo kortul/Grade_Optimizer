@@ -13,7 +13,7 @@
   </style>
 </head>
 <body>
-  <iframe id="demoFrame" title="Grade Optimizer — демонстрация оптимизации всех прямых склонов" allow="fullscreen; gamepad" allowfullscreen referrerpolicy="same-origin" src="./index.html?demo=straight-slopes"></iframe>
+  <iframe id="demoFrame" title="Grade Optimizer — демонстрация оптимизации всех прямых склонов" allow="fullscreen; gamepad" referrerpolicy="same-origin" src="./index.html?demo=straight-slopes"></iframe>
   <script>
     const params=new URLSearchParams(window.location.search);
     const forwarded=new URLSearchParams();
@@ -22,6 +22,8 @@
       if(value)forwarded.set(key,value);
     }
     forwarded.set('demo','straight-slopes');
+    // Bypass a previously cached iframe navigation document after startup fixes.
+    forwarded.set('build','20261208-1');
     const frame=document.getElementById('demoFrame');
     const target='./index.html?'+forwarded.toString();
     if(frame.getAttribute('src')!==target)frame.src=target;
