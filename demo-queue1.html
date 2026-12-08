@@ -21,6 +21,7 @@
       const value=params.get(key);
       if(value)forwarded.set(key,value);
     }
+    forwarded.set('build',params.get('build')||'20261208-4');
     forwarded.set('demo','queue1');
     const frame=document.getElementById('demoFrame');
     const target='./index.html?'+forwarded.toString();
