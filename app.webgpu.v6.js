@@ -4600,6 +4600,15 @@ function clearGroup(g){
 }
 
 function applyTerrainLook(){
+  // Queue 1 is a presentation demo: tint every active Original Terrain material,
+  // including imported/replaced terrain assets. The initial loader-only tint was
+  // lost whenever a client manifest activated its own terrain material set.
+  if(QUEUE1_DEMO_MODE){
+    state.terrainMats.forEach(material=>{
+      if(!material)return;
+      if(material.color?.setHex)material.color.setHex(0x68d982);
+    });
+  }
   // Outside optimizer mode Original Terrain is an opaque, depth-writing surface.
   // Reset render-state flags that the Scene Editor or opacity slider may have changed.
   const effectiveOpacity=state.optimizeMode
