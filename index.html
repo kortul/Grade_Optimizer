@@ -1427,9 +1427,12 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 #app.mobile-mode #clearMyFlags,html.queue1-demo #clearMyFlags{display:none!important}
 html.grade-optimizer-no-multiplayer #multiplayerStatus,
 html.grade-optimizer-no-multiplayer #clearMyFlags{display:none!important}
+/* Keep the straight-slopes showcase clean; the physical solar settings remain active. */
+html.grade-optimizer-straight-slopes-demo #legend .sun-rotation-control,
+html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength{display:none!important}
 </style>
 <script>
-(()=>{const demoMode=new URLSearchParams(window.location.search).get('demo');if(demoMode==='queue1'||demoMode==='straight-slopes')document.documentElement.classList.add('grade-optimizer-no-multiplayer');})();
+(()=>{const demoMode=new URLSearchParams(window.location.search).get('demo');if(demoMode==='queue1'||demoMode==='straight-slopes')document.documentElement.classList.add('grade-optimizer-no-multiplayer');if(demoMode==='straight-slopes')document.documentElement.classList.add('grade-optimizer-straight-slopes-demo');})();
 </script>
 </head>
 <body>
