@@ -2527,19 +2527,53 @@ body:has(#app.editor-open) #webgpuPreviewStatus{display:block}
 <div id="webgpuPreviewStatus" data-state="starting">WEBGPU · INITIALIZING</div>
 <div id="webgpuPreviewError" role="alert"></div>
 <style id="scene-loading-live-progress">
+/* The mountain keeps a subtle independent motion throughout startup. */
+#sceneLoading .load-mountain-stage{
+  animation:sceneLoadingMountainFloat 5.6s ease-in-out infinite;
+  transform-origin:center center;
+  will-change:transform;
+}
+#sceneLoading .load-mountain-glow{
+  animation:sceneLoadingMountainGlow 5.6s ease-in-out infinite;
+}
+@keyframes sceneLoadingMountainFloat{
+  0%,100%{transform:translate3d(0,0,0)}
+  50%{transform:translate3d(0,-6px,0)}
+}
+@keyframes sceneLoadingMountainGlow{
+  0%,100%{opacity:.62;transform:scaleX(.96)}
+  50%{opacity:1;transform:scaleX(1.04)}
+}
+/* A separate sweep stays active even while the main thread is busy. */
 #sceneLoading.is-waiting-frame .load-track-fill{
   width:100%!important;
   transform-origin:left center;
-  animation:sceneLoadingFinalProgress 14s linear forwards;
+  transition:none!important;
 }
-@keyframes sceneLoadingFinalProgress{
-  from{transform:scaleX(var(--scene-loading-fill-start,.96))}
-  to{transform:scaleX(.99)}
+#sceneLoading.is-waiting-frame .load-track:after{
+  content:"";
+  display:block;
+  position:absolute;
+  z-index:2;
+  top:0;
+  bottom:0;
+  left:0;
+  width:24%;
+  border-radius:inherit;
+  background:linear-gradient(90deg,transparent,rgba(239,250,255,.92),transparent);
+  box-shadow:0 0 12px rgba(153,215,245,.5);
+  animation:sceneLoadingTrackSweep 1.55s ease-in-out infinite;
+  pointer-events:none;
+}
+@keyframes sceneLoadingTrackSweep{
+  0%{transform:translateX(-110%)}
+  100%{transform:translateX(520%)}
 }
 @media(prefers-reduced-motion:reduce){
-  #sceneLoading.is-waiting-frame .load-track-fill{
+  #sceneLoading .load-mountain-stage,
+  #sceneLoading .load-mountain-glow,
+  #sceneLoading.is-waiting-frame .load-track:after{
     animation:none!important;
-    transform:scaleX(1)!important;
   }
 }
 </style>
