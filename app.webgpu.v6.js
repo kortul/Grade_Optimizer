@@ -1104,7 +1104,7 @@ async function buildSlopeAnalysisFromManifest(manifest){
   const payload=manifest?.slopeCurves;
   const manifestOptimization=manifest?.slopeOptimization||null;
   let optimizationData=manifestOptimization;
-  if(currentClientSlug){
+  if(currentClientSlug&&!STRAIGHT_SLOPES_DEMO_MODE){
     try{
       const sidecar=await loadJSON('./clients/'+currentClientSlug+'/slope-optimization.json'+bust());
       const validRecords=Array.isArray(sidecar?.slopes)&&sidecar.slopes.every(item=>
