@@ -9545,6 +9545,10 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     )){
       await applySceneEditorConfig(manifest.editorSettings,{quiet:true});
     }
+    // The saved Scene Editor material settings restore the authored baseColor.
+    // Re-apply the Queue 1 presentation tint afterwards so scene.json cannot
+    // silently turn the demo terrain back to white/grey.
+    if(QUEUE1_DEMO_MODE)applyTerrainLook();
     syncStageOneShadowCasterOverrides();
     if(state.optimizeMode)applyStageOneGeometryOpacity();
     clearTestForest();
