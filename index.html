@@ -3739,6 +3739,23 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 #droneHud .drone-skier-header-action:hover{filter:brightness(1.12)}
 #droneHud .mode-actions{grid-template-columns:minmax(0,1fr)!important}
 
+/* Mobile: allow the main toolbar to be collapsed without losing the reopen control. */
+#mobileMenuToggle{
+ display:none;position:fixed;z-index:60;top:calc(env(safe-area-inset-top,0px) + 9px);left:9px;
+ width:40px;height:40px;min-width:40px;margin:0;padding:0;
+ align-items:center;justify-content:center;border:1px solid rgba(190,218,240,.25);
+ border-radius:11px;background:rgba(12,22,32,.94);color:#eaf4fb;
+ box-shadow:0 8px 24px rgba(0,0,0,.32);font-size:21px;line-height:1;
+ backdrop-filter:blur(14px);cursor:pointer;pointer-events:auto;
+}
+#app.mobile-mode #mobileMenuToggle{display:flex}
+#app.mobile-mode:not(.mobile-menu-collapsed) #sceneBar{left:56px!important}
+#app.mobile-mode.mobile-menu-collapsed #sceneBar{display:none!important}
+#app.mobile-mode.mobile-menu-collapsed #mobileMenuToggle{background:rgba(28,91,67,.96);border-color:rgba(115,235,178,.45)}
+@media(orientation:landscape) and (max-height:520px){
+ #mobileMenuToggle{top:calc(env(safe-area-inset-top,0px) + 6px)}
+}
+
 /* Straight-slope presentation demo: keep the full canvas and remove all editing/settings chrome. */
 #app.straight-slopes-demo #panel,
 #app.straight-slopes-demo #sceneEditorPanel,
@@ -3765,6 +3782,30 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
     toggle.title=expanded?'Скрыть дополнительные инструменты':'Показать дополнительные инструменты';
     menu.classList.toggle('is-expanded',expanded);
   });
+})();
+</script>
+<script id="mobile-menu-collapse-controller">
+(()=>{
+ const app=document.getElementById('app');
+ const toolbar=document.getElementById('sceneBar');
+ if(!app||!toolbar)return;
+ const button=document.createElement('button');
+ button.id='mobileMenuToggle';
+ button.type='button';
+ button.setAttribute('aria-controls','sceneBar');
+ button.setAttribute('aria-expanded','true');
+ button.setAttribute('aria-label','Скрыть меню');
+ button.title='Скрыть меню';
+ button.textContent='×';
+ button.addEventListener('click',()=>{
+   const collapsed=!app.classList.contains('mobile-menu-collapsed');
+   app.classList.toggle('mobile-menu-collapsed',collapsed);
+   button.textContent=collapsed?'☰':'×';
+   button.setAttribute('aria-expanded',String(!collapsed));
+   button.setAttribute('aria-label',collapsed?'Показать меню':'Скрыть меню');
+   button.title=collapsed?'Показать меню':'Скрыть меню';
+ });
+ document.body.appendChild(button);
 })();
 </script>
 </body></html>
