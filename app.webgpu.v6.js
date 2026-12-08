@@ -8061,7 +8061,8 @@ function isImportedAssetInScenePhase(meta,layer=state.sceneLayer){
 }
 function hasQueue2SceneAssets(){
   return (state.importedAssets||[]).some(asset=>
-    String(asset?.meta?.phase||'').toLowerCase()==='stage_2'&&
+    (String(asset?.meta?.phase||'').trim().toLowerCase()==='stage_2'||
+     String(asset?.id||asset?.meta?.id||'').trim().toLowerCase()==='stage_2')&&
     asset?.meta?.templateOnly!==true&&asset?.root?.isObject3D
   );
 }
@@ -9816,6 +9817,25 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     )){
       await applySceneEditorConfig(manifest.editorSettings,{quiet:true});
     }
+    // The manifest asset phase is the source of truth for queue membership.
+    // Older editorSettings snapshots may contain stale copies of phase and
+    // must not silently turn the dedicated STAGE_2 asset back into Queue 1.
+    const manifestAssetById=new Map((manifest.assets||[]).map(item=>[String(item.id||''),item]));
+    for(const asset of state.importedAssets){
+      const source=manifestAssetById.get(String(asset.id||''));
+      if(!source?.phase)continue;
+      asset.meta.phase=String(source.phase).trim().toLowerCase();
+      if(asset.root?.userData?.resortAsset){
+        asset.root.userData.resortAsset={
+          ...asset.root.userData.resortAsset,
+          phase:asset.meta.phase
+        };
+      }
+    }
+    console.info('[Grade Optimizer] Canonical queue phases restored from scene.json:',{
+      queue1:state.importedAssets.filter(asset=>asset.meta.phase==='stage_1').map(asset=>asset.id),
+      queue2:state.importedAssets.filter(asset=>asset.meta.phase==='stage_2').map(asset=>asset.id)
+    });
     // The saved Scene Editor material settings restore the authored baseColor.
     // Re-apply the Queue 1 presentation tint afterwards so scene.json cannot
     // silently turn the demo terrain back to white/grey.
