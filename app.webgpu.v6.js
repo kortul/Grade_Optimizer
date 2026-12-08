@@ -8014,8 +8014,11 @@ function normalizeMayaExportNodeName(value){
 function resolveMayaExportComponentQueue(component,fallback='queue1'){
   const segments=String(component?.dagPath||'').split('|')
     .map(value=>value.toLowerCase().replace(/[^a-z0-9]/g,''));
-  if(segments.some(value=>value==='queue2'||value==='q2'||value.startsWith('stage2')||value==='slopesstage2'))return 'queue2';
-  if(segments.some(value=>value==='queue1'||value==='q1'||value.startsWith('stage1')||value==='slopesstage1'))return 'queue1';
+  // Only an explicit Queue 1 / Queue 2 DAG segment may override the owning
+  // asset phase. Names such as Stage2_40M or Slopes_Stage2 are Maya grouping
+  // labels and may contain Queue 1 geometry (G1, H4 and shared piste meshes).
+  if(segments.some(value=>value==='queue2'||value==='q2'||value.startsWith('queue2')))return 'queue2';
+  if(segments.some(value=>value==='queue1'||value==='q1'||value.startsWith('queue1')))return 'queue1';
   return fallback==='stage_2'?'queue2':'queue1';
 }
 function initializeImportedAssetQueueComponents(root,meta){
@@ -9572,6 +9575,37 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     }else if(remoteManifest&&backupUsable&&localBackup.unsynced&&
       Date.parse(localBackup.manifest.updatedAt||'')>Date.parse(remoteManifest.updatedAt||'')){
       useBrowserBackup=true;
+    }
+
+    // Preserve an unsynced browser draft, but do not let it hide newly
+    // published Queue 2 geometry. Merge remote Stage 2 assets missing from
+    // the draft and cache their FBX buffers in-memory for this load.
+    if(useBrowserBackup&&remoteManifest&&backupUsable){
+      const backupAssets=Array.isArray(localBackup.manifest.assets)?localBackup.manifest.assets:[];
+      const remoteQueue2Assets=(remoteManifest.assets||[]).filter(asset=>
+        String(asset?.phase||'').trim().toLowerCase()==='stage_2'&&asset?.templateOnly!==true
+      );
+      for(const remoteAsset of remoteQueue2Assets){
+        let backupAsset=backupAssets.find(asset=>asset.id===remoteAsset.id);
+        if(backupAsset){
+          backupAsset.phase='stage_2';
+          backupAsset.category=remoteAsset.category||backupAsset.category||'slope';
+          backupAsset.visible=remoteAsset.visible!==false;
+          backupAsset.forestBlocker=remoteAsset.forestBlocker??backupAsset.forestBlocker;
+        }else{
+          backupAsset={...remoteAsset};
+          backupAssets.push(backupAsset);
+          localBackup.manifest.assets=backupAssets;
+        }
+        if(!localBackup.assetBuffers.has(remoteAsset.id)){
+          const modelResponse=await fetch('./clients/'+slug+'/'+remoteAsset.file+'?t='+Date.now(),{cache:'no-store'});
+          if(!modelResponse.ok){
+            throw new Error('Не удалось подмешать опубликованную геометрию Queue 2 '+remoteAsset.name+' ('+modelResponse.status+').');
+          }
+          const buffer=await modelResponse.arrayBuffer();
+          localBackup.assetBuffers.set(remoteAsset.id,{buffer,sourcePath:remoteAsset.file});
+        }
+      }
     }
 
     if(!remoteManifest&&!useBrowserBackup){
