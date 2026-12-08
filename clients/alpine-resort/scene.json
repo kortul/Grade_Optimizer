@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-08T20:30:00Z",
+  "updatedAt": "2026-12-08T20:54:46Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -15,17 +15,17 @@
       "activeTerrain": false,
       "templateOnly": false,
       "mayaExport": {
-        "pluginVersion": "0.9.5",
-        "sourceScene": "Slope_ToGaea_Land_341_CADScale.ma",
+        "pluginVersion": "0.11.6",
+        "sourceScene": "Slope_ToGaea_Land_344_CADScale.ma",
         "mayaVersion": "2026",
         "linearUnit": "cm",
         "metersPerUnit": 0.01,
         "meshComponentCount": 20,
-        "exportedRootName": "G1Slope_Mesh_30m, Stage2_40mNew_Slopes3, polySurface849, sweep53_Topo_Intersection, sweep43_Topo_Intersection, H4Slope_Mesh_30m, sweep56_Topo_Intersection, sweep57_Topo_Intersection, pasted__sweep54_Topo_Intersection, sweep49_Topo_Intersection, sweep45_Topo_Intersection, sweep47_Topo_Intersection, polySurface848, pasted__sweep46_Topo_Intersection, Stage1_40M7, sweep48_Topo_Intersection, sweep55_Topo_Intersection, sweep51_Topo_Intersection, sweep52_Topo_Intersection, pasted__sweep44_Topo_Intersection",
+        "exportedRootName": "Stage1Geo",
         "replacement": true,
         "components": [
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage2_40M|Slopes_Stage2|G1Slope_Mesh_30m",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|G1Slope_Mesh_30m",
             "name": "G1Slope_Mesh_30m",
             "shape": "G1Slope_Mesh_30mShape",
             "materials": [
@@ -34,7 +34,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage2_40M|Slopes_Stage2|H4Slope_Mesh_30m",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|H4Slope_Mesh_30m",
             "name": "H4Slope_Mesh_30m",
             "shape": "H4Slope_Mesh_30mShape",
             "materials": [
@@ -42,25 +42,26 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|Stage1_40M7",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|Stage1_40M7",
             "name": "Stage1_40M7",
             "shape": "Stage1_40M7Shape",
             "materials": [
               "zzMainlandscape_Slopes",
-              "zzShapka_Angled"
+              "zzShapka_Angled",
+              "openPBR_shader1"
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage2_40M|Slopes_Stage2|Stage2_40mNew_Slopes3",
-            "name": "Stage2_40mNew_Slopes3",
-            "shape": "Stage2_40mNew_Slopes3Shape",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|Stage1_40mNew_Slopes3",
+            "name": "Stage1_40mNew_Slopes3",
+            "shape": "Stage1_40mNew_Slopes3Shape",
             "materials": [
               "zzMainlandscape_Slopes",
               "zzShapka_Angled"
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|pasted__sweep44_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|pasted__sweep44_Topo_Intersection",
             "name": "pasted__sweep44_Topo_Intersection",
             "shape": "pasted__sweep44_Topo_IntersectionShape",
             "materials": [
@@ -69,7 +70,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|pasted__sweep46_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|pasted__sweep46_Topo_Intersection",
             "name": "pasted__sweep46_Topo_Intersection",
             "shape": "pasted__sweep46_Topo_IntersectionShape",
             "materials": [
@@ -77,7 +78,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|pasted__sweep54_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|pasted__sweep54_Topo_Intersection",
             "name": "pasted__sweep54_Topo_Intersection",
             "shape": "pasted__sweep54_Topo_IntersectionShape",
             "materials": [
@@ -85,7 +86,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage2_40M|Slopes_Stage2|SlopesCut|polySurface848",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|polySurface848",
             "name": "polySurface848",
             "shape": "polySurfaceShape3088",
             "materials": [
@@ -94,7 +95,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage2_40M|Slopes_Stage2|SlopesCut|polySurface849",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|polySurface849",
             "name": "polySurface849",
             "shape": "polySurfaceShape3089",
             "materials": [
@@ -103,7 +104,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|sweep43_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep43_Topo_Intersection",
             "name": "sweep43_Topo_Intersection",
             "shape": "sweep43_Topo_IntersectionShape",
             "materials": [
@@ -112,7 +113,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|sweep45_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep45_Topo_Intersection",
             "name": "sweep45_Topo_Intersection",
             "shape": "sweep45_Topo_IntersectionShape",
             "materials": [
@@ -122,7 +123,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|sweep47_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep47_Topo_Intersection",
             "name": "sweep47_Topo_Intersection",
             "shape": "sweep47_Topo_IntersectionShape",
             "materials": [
@@ -131,17 +132,15 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|sweep48_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep48_Topo_Intersection",
             "name": "sweep48_Topo_Intersection",
             "shape": "sweep48_Topo_IntersectionShape",
             "materials": [
-              "zzMainlandscape_Slopes",
-              "openPBR_shader1",
-              "pasted__pasted__zzMainlandscape_Slopes"
+              "zzMainlandscape_Slopes"
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|sweep49_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep49_Topo_Intersection",
             "name": "sweep49_Topo_Intersection",
             "shape": "sweep49_Topo_IntersectionShape",
             "materials": [
@@ -150,7 +149,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage2_40M|Slopes_Stage2|SlopesCut|sweep51_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep51_Topo_Intersection",
             "name": "sweep51_Topo_Intersection",
             "shape": "sweep51_Topo_IntersectionShape",
             "materials": [
@@ -160,7 +159,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage2_40M|Slopes_Stage2|SlopesCut|sweep52_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep52_Topo_Intersection",
             "name": "sweep52_Topo_Intersection",
             "shape": "sweep52_Topo_IntersectionShape",
             "materials": [
@@ -169,7 +168,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage2_40M|Slopes_Stage2|SlopesCut|sweep53_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep53_Topo_Intersection",
             "name": "sweep53_Topo_Intersection",
             "shape": "sweep53_Topo_IntersectionShape",
             "materials": [
@@ -179,7 +178,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|sweep55_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep55_Topo_Intersection",
             "name": "sweep55_Topo_Intersection",
             "shape": "sweep55_Topo_IntersectionShape",
             "materials": [
@@ -188,7 +187,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1_40m1|Slopes_Stage1|sweep56_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep56_Topo_Intersection",
             "name": "sweep56_Topo_Intersection",
             "shape": "sweep56_Topo_IntersectionShape",
             "materials": [
@@ -198,7 +197,7 @@
             ]
           },
           {
-            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage2_40M|Slopes_Stage2|SlopesCut|sweep57_Topo_Intersection",
+            "dagPath": "|MAYA_WORKING_SCENE_001|ToSketchfab|Stage1Geo|sweep57_Topo_Intersection",
             "name": "sweep57_Topo_Intersection",
             "shape": "sweep57_Topo_IntersectionShape",
             "materials": [
@@ -219,185 +218,14 @@
               "workingGroup": "|MAYA_WORKING_SCENE_001",
               "originalOffset": [
                 218704.14299926758,
-                0,
+                0.0,
                 -50152.88024902344
               ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
-            },
-            {
-              "workingGroup": "|MAYA_WORKING_SCENE_001",
-              "originalOffset": [
-                218704.14299926758,
-                0,
-                -50152.88024902344
-              ],
-              "originalScale": 1000
+              "originalScale": 1000.0
             }
           ]
         },
-        "modelSizeBytes": 1869600,
+        "modelSizeBytes": 2423824,
         "fbxMaterialConversions": [
           {
             "sourceMaterial": "openPBR_shader1",
@@ -425,7 +253,233 @@
         ]
       },
       "nodeVisibility": [],
-      "nodeMetadata": []
+      "nodeMetadata": [
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "G1Slope_Mesh_30m"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "H4Slope_Mesh_30m"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "Stage1_40mNew_Slopes3"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "polySurface848"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "polySurface849"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep43_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep45_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep47_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep48_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep49_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep51_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep52_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep53_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep55_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep56_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        },
+        {
+          "namePath": [
+            "MAYA_WORKING_SCENE_001",
+            "ToSketchfab",
+            "Stage1Geo",
+            "sweep57_Topo_Intersection"
+          ],
+          "role": "object",
+          "tags": [
+            "object"
+          ],
+          "collision": false,
+          "forestBlocker": false
+        }
+      ],
+      "sourceFile": "Slope_ToGaea_Land_344_CADScale.ma"
     },
     {
       "id": "lift_station",
