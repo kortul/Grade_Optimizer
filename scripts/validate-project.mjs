@@ -845,6 +845,9 @@ assert.ok(productionWebGpuSource.includes("const rows=eng.labelRows(best);")&&
   productionWebGpuSource.includes('combinedTerrainLabels.add(slopeTerrainLabels)')&&
   productionWebGpuSource.includes('state.labelsGroup=combinedLabels;')&&
   productionWebGpuSource.includes('state.terrainLabelsGroup=combinedTerrainLabels;')&&
+  productionWebGpuSource.includes('state.labelsVisible=true;')&&
+  productionWebGpuSource.includes('state.terrainLabelsVisible=true;')&&
+  productionWebGpuSource.includes('state.labelOpacity=0.95;')&&
   productionWebGpuSource.includes('lg.add(makeSprite(')&&
   productionWebGpuSource.includes("reason:QUEUE1_DEMO_MODE?'disabled-for-queue1-demo':'disabled-for-straight-slopes-demo'")&&
   productionWebGpuSource.includes('if(!DEMO_TREES_DISABLED){'),
