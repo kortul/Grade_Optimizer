@@ -817,7 +817,7 @@ const queue1DemoForestStart=productionWebGpuSource.indexOf('function buildTestFo
 const queue1DemoForestEnd=productionWebGpuSource.indexOf('const forestUp',queue1DemoForestStart);
 const queue1DemoForestSource=queue1DemoForestStart>=0&&queue1DemoForestEnd>queue1DemoForestStart
   ?productionWebGpuSource.slice(queue1DemoForestStart,queue1DemoForestEnd):'';
-assert.ok(queue1DemoTerrainSource.includes('color:QUEUE1_DEMO_MODE?0xdcebd2:0xffffff'),
+assert.ok(queue1DemoTerrainSource.includes('color:QUEUE1_DEMO_MODE?0xb9dda8:0xffffff'),
   'Queue 1 demo must apply a soft green tint to Original Terrain only');
 assert.ok(queue1DemoForestSource.includes("reason:QUEUE1_DEMO_MODE?'disabled-for-queue1-demo':'disabled-for-straight-slopes-demo'")&&
   queue1DemoForestSource.includes('return;')&&
