@@ -5,6 +5,7 @@ on:
     paths:
       - 'clients/alpine-resort/models/slopes_stage1.fbx'
       - 'clients/alpine-resort/models/slopes_stage1.glb'
+      - 'clients/alpine-resort/models/stage_2.fbx'
       - 'clients/alpine-resort/scene.json'
       - 'clients/alpine-resort/data/slope-curves.json'
       - 'app.v197.js'
@@ -20,6 +21,7 @@ on:
     paths:
       - 'clients/alpine-resort/models/slopes_stage1.fbx'
       - 'clients/alpine-resort/models/slopes_stage1.glb'
+      - 'clients/alpine-resort/models/stage_2.fbx'
       - 'clients/alpine-resort/scene.json'
       - 'clients/alpine-resort/data/slope-curves.json'
       - 'assets/real-terrain.fbx'

@@ -582,9 +582,133 @@ for (let node = meshes.length ? root.getObjectByName(meshes.find(item => item.na
   });
 }
 
+
+const stageTwoAsset = manifest.assets?.find(item => item.id === 'stage_2');
+if (!stageTwoAsset) throw new Error('Queue 2 FBX asset stage_2 is missing from scene.json');
+const stageTwoFile = 'clients/alpine-resort/' + stageTwoAsset.file;
+const stageTwoBytes = readFileSync(stageTwoFile);
+const stageTwoBuffer = stageTwoBytes.buffer.slice(
+  stageTwoBytes.byteOffset,
+  stageTwoBytes.byteOffset + stageTwoBytes.byteLength
+);
+const stageTwoRoot = new FBXLoader().parse(stageTwoBuffer, '');
+if (!stageTwoRoot) throw new Error('FBXLoader returned no Stage 2 root');
+restoreCadBridgeWorkingCoordinates(stageTwoRoot, stageTwoAsset.mayaExport);
+stageTwoRoot.position.fromArray(stageTwoAsset.transform?.position || [0, 0, 0]);
+stageTwoRoot.rotation.fromArray(stageTwoAsset.transform?.rotation || [0, 0, 0]);
+stageTwoRoot.scale.fromArray(stageTwoAsset.transform?.scale || [1, 1, 1]);
+stageTwoRoot.updateMatrixWorld(true);
+const stageTwoBounds = new Box3().setFromObject(stageTwoRoot);
+const stageTwoSize = stageTwoBounds.getSize(new Vector3());
+const stageOneBounds = new Box3().setFromObject(root);
+const stageOneLookup = buildTerrainHeightLookup(root, stageOneBounds, 15);
+const stageTwoMeshAudit = [];
+const stageTwoHeightAboveOriginal = [];
+const stageTwoHeightAboveStageOne = [];
+let stageTwoVertexCount = 0;
+let stageTwoVisibleMeshCount = 0;
+function sampleHighestSurfaceHeight(x, z, lookup) {
+  const ix = Math.floor((x - lookup.originX) / lookup.cellSize);
+  const iz = Math.floor((z - lookup.originZ) / lookup.cellSize);
+  if (ix < 0 || iz < 0 || ix >= lookup.cols || iz >= lookup.rows) return null;
+  const candidates = [
+    ...(lookup.cells.get(iz * lookup.cols + ix) || []),
+    ...lookup.large
+  ];
+  let highest = null;
+  for (const triangle of candidates) {
+    const wa = ((triangle.bz - triangle.cz) * (x - triangle.cx) +
+      (triangle.cx - triangle.bx) * (z - triangle.cz)) / triangle.denominator;
+    const wb = ((triangle.cz - triangle.az) * (x - triangle.cx) +
+      (triangle.ax - triangle.cx) * (z - triangle.cz)) / triangle.denominator;
+    const wc = 1 - wa - wb;
+    if (wa >= -1e-5 && wb >= -1e-5 && wc >= -1e-5) {
+      const y = wa * triangle.ay + wb * triangle.by + wc * triangle.cy;
+      if (highest === null || y > highest) highest = y;
+    }
+  }
+  return highest;
+}
+stageTwoRoot.traverseVisible(mesh => {
+  if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
+  mesh.updateWorldMatrix(true, false);
+  const position = mesh.geometry.attributes.position;
+  const meshBounds = new Box3().setFromObject(mesh);
+  stageTwoVertexCount += position.count;
+  stageTwoVisibleMeshCount++;
+  const meshAboveOriginal = [];
+  const meshAboveStageOne = [];
+  const stride = Math.max(1, Math.floor(position.count / 4000));
+  const point = new Vector3();
+  for (let index = 0; index < position.count; index += stride) {
+    point.fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld);
+    const originalY = sampleHighestSurfaceHeight(point.x, point.z, terrainHeightLookup);
+    const stageOneY = sampleHighestSurfaceHeight(point.x, point.z, stageOneLookup);
+    if (originalY !== null) {
+      meshAboveOriginal.push(point.y - originalY);
+      stageTwoHeightAboveOriginal.push(point.y - originalY);
+    }
+    if (stageOneY !== null) {
+      meshAboveStageOne.push(point.y - stageOneY);
+      stageTwoHeightAboveStageOne.push(point.y - stageOneY);
+    }
+  }
+  stageTwoMeshAudit.push({
+    name: mesh.name || '(unnamed)',
+    vertices: position.count,
+    triangles: mesh.geometry.index
+      ? Math.floor(mesh.geometry.index.count / 3)
+      : Math.floor(position.count / 3),
+    bounds: meshBounds.isEmpty() ? null : {
+      min: meshBounds.min.toArray(), max: meshBounds.max.toArray(),
+      size: meshBounds.getSize(new Vector3()).toArray()
+    },
+    aboveOriginalTerrainMeters: summarizeValues(meshAboveOriginal),
+    aboveStageOneMeters: summarizeValues(meshAboveStageOne)
+  });
+});
+const stageTwoHorizontalOverlapWithStageOne = stageTwoBounds.isEmpty() || stageOneBounds.isEmpty()
+  ? [0, 0]
+  : [
+      Math.max(0, Math.min(stageTwoBounds.max.x, stageOneBounds.max.x) -
+        Math.max(stageTwoBounds.min.x, stageOneBounds.min.x)),
+      Math.max(0, Math.min(stageTwoBounds.max.z, stageOneBounds.max.z) -
+        Math.max(stageTwoBounds.min.z, stageOneBounds.min.z))
+    ];
+const stageTwoHorizontalOverlapWithOriginal = stageTwoBounds.isEmpty() || terrainBounds.isEmpty()
+  ? [0, 0]
+  : [
+      Math.max(0, Math.min(stageTwoBounds.max.x, terrainBounds.max.x) -
+        Math.max(stageTwoBounds.min.x, terrainBounds.min.x)),
+      Math.max(0, Math.min(stageTwoBounds.max.z, terrainBounds.max.z) -
+        Math.max(stageTwoBounds.min.z, terrainBounds.min.z))
+    ];
+const stageTwoComparison = {
+  manifest: {
+    id: stageTwoAsset.id, name: stageTwoAsset.name, category: stageTwoAsset.category,
+    phase: stageTwoAsset.phase, visible: stageTwoAsset.visible,
+    transform: stageTwoAsset.transform, pluginVersion: stageTwoAsset.mayaExport?.pluginVersion,
+    exportedRootName: stageTwoAsset.mayaExport?.exportedRootName,
+    bytes: stageTwoBytes.byteLength, linearUnit: stageTwoAsset.mayaExport?.linearUnit,
+    metersPerUnit: stageTwoAsset.mayaExport?.metersPerUnit
+  },
+  meshCount: stageTwoVisibleMeshCount,
+  vertexCount: stageTwoVertexCount,
+  bounds: stageTwoBounds.isEmpty() ? null : {
+    min: stageTwoBounds.min.toArray(), max: stageTwoBounds.max.toArray(),
+    size: stageTwoSize.toArray()
+  },
+  horizontalOverlapWithStageOneMeters: stageTwoHorizontalOverlapWithStageOne,
+  horizontalOverlapWithOriginalTerrainMeters: stageTwoHorizontalOverlapWithOriginal,
+  verticalSamplesAboveOriginalTerrainMeters: summarizeValues(stageTwoHeightAboveOriginal),
+  verticalSamplesAboveStageOneMeters: summarizeValues(stageTwoHeightAboveStageOne),
+  meshes: stageTwoMeshAudit
+};
+
 console.log(JSON.stringify({
   file,
   bytes: bytes.byteLength,
+  stageTwoComparison,
   previousKnownGood: {
     commit: '6851eb9ba3566b9f283dd961d7519ed3623bf9d9',
     bytes: previousBytes.byteLength,
