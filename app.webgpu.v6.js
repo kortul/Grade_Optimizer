@@ -11630,9 +11630,9 @@ function syncSkiLiftLayerControl(){
   if(input)input.checked=state.skiLiftsLayerVisible!==false;
 }
 function syncSkiLiftLayerVisibility(){
-  // The currently published lift sidecar belongs to Queue 1. Keep it out of
-  // the Queue 2 geometry-only preview until Queue 2 lift data is exported.
-  const shouldShow=state.sceneLayer==='queue1'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false;
+  // Existing lift routes are shared infrastructure and remain visible in both
+  // queue previews until separate Queue 2 lift routes are published.
+  const shouldShow=(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false;
   skiLiftSystem.setDisplayEnabled(shouldShow);
   syncSkiLiftLayerControl();
 }
