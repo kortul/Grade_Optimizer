@@ -32,7 +32,11 @@ assert.ok(app.includes("stationRadiusMeters:10,maxChairDistanceMeters:70"));
 assert.ok(app.includes('skierController.disembarkFromLiftChair(pose)'));
 assert.ok(app.includes('skierController.updateLiftRide(passengerPose)'));
 assert.ok(app.includes('НА ПОДЪЁМНИКЕ'));
-assert.ok(app.includes('setStaticObstacleBoxes(skiLiftSystem.getSupportCollisionBoxes())'));
+assert.ok(app.includes('function getSkierStaticObstacleBoxes()') &&
+          app.includes('skiLiftSystem.getSupportCollisionBoxes()') &&
+          app.includes('getSkierSceneCollisionBoxes()') &&
+          app.includes('setStaticObstacleBoxes(getSkierStaticObstacleBoxes())'),
+          'Skier collision refresh must combine lift-support and scene-asset collision boxes');
 assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v6\.js\?v=\d+/.test(html));
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'production must load WebGPU directly while retaining E-key lift interactions');
 assert.ok(workflow.includes('scripts/test-ski-lift-passenger.mjs'));
