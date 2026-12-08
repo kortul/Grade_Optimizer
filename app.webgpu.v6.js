@@ -7157,7 +7157,7 @@ async function switchSlopeWithoutReload(id){
     await ensureSlopeOptimizerHeightLookup();
     await ensureSlopeOptimizerStageOneSurfaceLookup();
     if(!isCurrentLoad())return;
-    await new Promise(resolve=>requestAnimationFrame(resolve));
+    await waitForAnimationFrameOrHidden();
     await rebuild();
     if(!optimizerHasRenderedGeometry()){
       throw new Error('Расчёт завершился без треугольников проектной геометрии.');
@@ -7413,7 +7413,7 @@ function scheduleRebuild(delay=150){
         await ensureSlopeOptimizerHeightLookup();
         await ensureSlopeOptimizerStageOneSurfaceLookup();
         setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
-        await new Promise(resolve=>requestAnimationFrame(resolve));
+        await waitForAnimationFrameOrHidden();
         await rebuild();
       }catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
       finally{loadingEl.style.display='none';}
@@ -7441,7 +7441,7 @@ document.getElementById('apply').addEventListener('click',()=>{
       await ensureSlopeOptimizerHeightLookup();
       await ensureSlopeOptimizerStageOneSurfaceLookup();
       setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
-      await new Promise(resolve=>requestAnimationFrame(resolve));
+      await waitForAnimationFrameOrHidden();
       await rebuild();
     }catch(e){dbg('ОШИБКА РАСЧЁТА: '+(e&&e.message?e.message:String(e)));console.error(e);}
     finally{loadingEl.style.display='none';}
@@ -7662,7 +7662,7 @@ async function setOptimizerOpen(open) {
     await ensureSlopeOptimizerHeightLookup();
     await ensureSlopeOptimizerStageOneSurfaceLookup();
     setOptimizerLoadingText('Оптимизация склона — идёт расчёт…');
-    await new Promise(resolve=>requestAnimationFrame(resolve));
+    await waitForAnimationFrameOrHidden();
     await rebuild();
     focusCameraOnSelectedSlope();
     if(!optimizerHasRenderedGeometry()){
@@ -7727,7 +7727,7 @@ async function buildStraightSlopesDemo(){
           state.slope=name;
           await loadOptimizerData(name);
           if(!state.curves)throw new Error('Не удалось загрузить центральную линию и границы Left / Right.');
-          await new Promise(resolve=>requestAnimationFrame(resolve));
+          await waitForAnimationFrameOrHidden();
           await rebuild();
         }
         if(!optimizerHasRenderedGeometry())throw new Error('Результат не содержит треугольников.');
@@ -7759,7 +7759,7 @@ async function buildStraightSlopesDemo(){
         clearSlopeBoundaryPreview();
         console.warn('[Grade Optimizer] Straight-slope demo skipped '+name+':',error);
       }
-      await new Promise(resolve=>requestAnimationFrame(resolve));
+      await waitForAnimationFrameOrHidden();
     }
     if(!completed.length)throw new Error('Не удалось построить ни одного прямого склона. Проверьте sidecar и диагностические сообщения.');
     scene.add(combined);
