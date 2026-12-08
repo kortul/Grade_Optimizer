@@ -74,6 +74,7 @@ const SKI_LIFTS_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_ski_lifts_visible
 const PARKING_CURVES_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_parking_curves_visible_v1';
 const QUEUE1_DEMO_TREES_OFF=new URLSearchParams(window.location.search).get('demo')==='queue1';
 const STRAIGHT_SLOPES_DEMO_MODE=new URLSearchParams(window.location.search).get('demo')==='straight-slopes';
+const MULTIPLAYER_DISABLED_DEMO_MODE=QUEUE1_DEMO_TREES_OFF||STRAIGHT_SLOPES_DEMO_MODE;
 const DEMO_TREES_DISABLED=QUEUE1_DEMO_TREES_OFF||STRAIGHT_SLOPES_DEMO_MODE;
 let initialTreesVisible=true;
 let initialSkiLiftsVisible=true;
@@ -10869,18 +10870,37 @@ function buildMultiplayerState(){
   }
   return {mode,p:position.toArray(),q:quaternion.toArray(),v:velocity.toArray(),pose};
 }
-const multiplayerClient=new ResortMultiplayer({
-  scene,endpoint:MULTIPLAYER_SERVER_URL,name:getMultiplayerName(),
-  statusElement:multiplayerStatusElement,statusTextElement:multiplayerStatusTextElement,
-  templateProvider:()=>({skierAvatar:skierController.skierAvatar,skiRig:skierController.skiRig}),
-  poseNodeNames:REMOTE_SKIER_POSE_NODES
+const createDisabledMultiplayerClient=()=>({
+  markers:new Map(),
+  ownedMarkers:new Set(),
+  connect(){},
+  publishMeasurement(){},
+  clearMeasurement(){},
+  addMarker(){},
+  removeOwnedMarker(){},
+  clearOwnedMarkers(){},
+  publish(){},
+  update(){},
+  dispose(){},
+  diagnostics(){return {enabled:false,connected:false,disabledForDemo:true};}
 });
-multiplayerClient.connect();
-multiplayerStatusElement.title='В обзоре: двойной клик по земле ставит пронумерованный флажок; двойной клик по своему флажку удаляет его. Номер отображается над флажком. Линейка синхронизируется со всеми участниками.';
+const multiplayerClient=MULTIPLAYER_DISABLED_DEMO_MODE
+  ?createDisabledMultiplayerClient()
+  :new ResortMultiplayer({
+    scene,endpoint:MULTIPLAYER_SERVER_URL,name:getMultiplayerName(),
+    statusElement:multiplayerStatusElement,statusTextElement:multiplayerStatusTextElement,
+    templateProvider:()=>({skierAvatar:skierController.skierAvatar,skiRig:skierController.skiRig}),
+    poseNodeNames:REMOTE_SKIER_POSE_NODES
+  });
+if(!MULTIPLAYER_DISABLED_DEMO_MODE){
+  multiplayerClient.connect();
+  multiplayerStatusElement.title='В обзоре: двойной клик по земле ставит пронумерованный флажок; двойной клик по своему флажку удаляет его. Номер отображается над флажком. Линейка синхронизируется со всеми участниками.';
+}
 const sharedFlagRaycaster=new THREE.Raycaster();
 const sharedFlagPointer=new THREE.Vector2();
 const sharedFlagNormalMatrix=new THREE.Matrix3();
 function placeSharedFlagFromOverviewClick(event){
+  if(MULTIPLAYER_DISABLED_DEMO_MODE)return;
   if(state.mode!=='overview'||event.button!==0||event.target!==renderer.domElement)return;
   if(appRoot.classList.contains('editor-open')||appRoot.classList.contains('optimizer-open'))return;
   if(document.getElementById('measureBtn')?.classList.contains('active'))return;
@@ -10903,7 +10923,7 @@ function placeSharedFlagFromOverviewClick(event){
     if(markerId&&multiplayerClient.ownedMarkers.has(markerId))multiplayerClient.removeOwnedMarker(markerId);
     return;
   }
-  // Use the same complete visible geometry set as Overview focus and the measuring tool.
+  // Use the same complete visible geometry inventory as Overview focus and the measuring tool.
   const pickTargets=getOverviewGeometryTargets();
   if(!pickTargets.length)return;
   const hits=sharedFlagRaycaster.intersectObjects(pickTargets,false);
@@ -10915,21 +10935,21 @@ function placeSharedFlagFromOverviewClick(event){
   const point=hit.point.clone().addScaledVector(normal,0.12);
   multiplayerClient.addMarker(point);
 }
-// Flag placement is handled by the existing overview double-click / double-tap focus handlers.
-// Keep network state publication independent from the render loop: heavy scene
-// rendering must not throttle the other players' position updates.
-const clearMyFlagsButton=document.getElementById('clearMyFlags');
-if(clearMyFlagsButton){
-  const updateClearMyFlagsButton=()=>{clearMyFlagsButton.disabled=multiplayerClient.ownedMarkers.size===0;};
-  clearMyFlagsButton.addEventListener('click',()=>multiplayerClient.clearOwnedMarkers());
-  multiplayerClient.onMarkersChanged=updateClearMyFlagsButton;
-  updateClearMyFlagsButton();
+// Shared flags and their network publication are omitted from the two standalone demo pages.
+if(!MULTIPLAYER_DISABLED_DEMO_MODE){
+  const clearMyFlagsButton=document.getElementById('clearMyFlags');
+  if(clearMyFlagsButton){
+    const updateClearMyFlagsButton=()=>{clearMyFlagsButton.disabled=multiplayerClient.ownedMarkers.size===0;};
+    clearMyFlagsButton.addEventListener('click',()=>multiplayerClient.clearOwnedMarkers());
+    multiplayerClient.onMarkersChanged=updateClearMyFlagsButton;
+    updateClearMyFlagsButton();
+  }
+  const multiplayerPublishTimer=window.setInterval(()=>multiplayerClient.publish(buildMultiplayerState()),40);
+  window.addEventListener('pagehide',()=>{
+    window.clearInterval(multiplayerPublishTimer);
+    multiplayerClient.dispose();
+  },{once:true});
 }
-const multiplayerPublishTimer=window.setInterval(()=>multiplayerClient.publish(buildMultiplayerState()),40);
-window.addEventListener('pagehide',()=>{
-  window.clearInterval(multiplayerPublishTimer);
-  multiplayerClient.dispose();
-},{once:true});
 
 const mobileControlsLayer=document.getElementById('mobileControls');
 const mobileModeHint=document.getElementById('mobileModeHint');
@@ -12832,7 +12852,7 @@ const framePerformanceSamples=[];
   syncSunShadowCoverage(now);
   if(editorSelectionHelper&&editorSelectionHelper.visible)editorSelectionHelper.update();
   updateEditorSelectionPulses(now);
-  multiplayerClient.update(dt,state.mode);
+  if(!MULTIPLAYER_DISABLED_DEMO_MODE)multiplayerClient.update(dt,state.mode);
   skiLiftSystem.update(dt);
   if(state.mode==='skier'&&skierController.liftRide){
     const passengerPose=skiLiftSystem.getPassengerPose(skierController.liftRide);
