@@ -9577,35 +9577,57 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       useBrowserBackup=true;
     }
 
-    // Preserve an unsynced browser draft, but do not let it hide newly
-    // published Queue 2 geometry. Merge remote Stage 2 assets missing from
-    // the draft and cache their FBX buffers in-memory for this load.
+    // Preserve an unsynced browser draft without allowing stale scene assets or
+    // stale sidecars to remove recently published Queue 2 geometry / ski lifts.
     if(useBrowserBackup&&remoteManifest&&backupUsable){
       const backupAssets=Array.isArray(localBackup.manifest.assets)?localBackup.manifest.assets:[];
+      localBackup.manifest.assets=backupAssets;
+      localBackup.manifest.dataFiles={
+        ...(localBackup.manifest.dataFiles||{}),
+        ...(remoteManifest.dataFiles||{})
+      };
+
+      // Queue 2 is a separately exported FBX. Replace the whole saved asset
+      // record and its cached bytes, not only phase/visibility fields: an older
+      // browser draft can contain a previous asset with the same stable ID.
       const remoteQueue2Assets=(remoteManifest.assets||[]).filter(asset=>
         String(asset?.phase||'').trim().toLowerCase()==='stage_2'&&asset?.templateOnly!==true
       );
       for(const remoteAsset of remoteQueue2Assets){
-        let backupAsset=backupAssets.find(asset=>asset.id===remoteAsset.id);
-        if(backupAsset){
-          backupAsset.phase='stage_2';
-          backupAsset.category=remoteAsset.category||backupAsset.category||'slope';
-          backupAsset.visible=remoteAsset.visible!==false;
-          backupAsset.forestBlocker=remoteAsset.forestBlocker??backupAsset.forestBlocker;
-        }else{
-          backupAsset={...remoteAsset};
-          backupAssets.push(backupAsset);
-          localBackup.manifest.assets=backupAssets;
+        const index=backupAssets.findIndex(asset=>asset.id===remoteAsset.id);
+        if(index>=0)backupAssets[index]={...remoteAsset};
+        else backupAssets.push({...remoteAsset});
+        const modelResponse=await fetch('./clients/'+slug+'/'+remoteAsset.file+'?t='+Date.now(),{cache:'no-store'});
+        if(!modelResponse.ok){
+          throw new Error('Не удалось подмешать опубликованную геометрию Queue 2 '+remoteAsset.name+' ('+modelResponse.status+').');
         }
-        if(!localBackup.assetBuffers.has(remoteAsset.id)){
-          const modelResponse=await fetch('./clients/'+slug+'/'+remoteAsset.file+'?t='+Date.now(),{cache:'no-store'});
-          if(!modelResponse.ok){
-            throw new Error('Не удалось подмешать опубликованную геометрию Queue 2 '+remoteAsset.name+' ('+modelResponse.status+').');
-          }
-          const buffer=await modelResponse.arrayBuffer();
-          localBackup.assetBuffers.set(remoteAsset.id,{buffer,sourcePath:remoteAsset.file});
-        }
+        const buffer=await modelResponse.arrayBuffer();
+        localBackup.assetBuffers.set(remoteAsset.id,{buffer,sourcePath:remoteAsset.file});
       }
+
+      // Exporter sidecars are published project data, not user editor state.
+      // Refresh them from the same remote manifest so an old local backup
+      // cannot load an empty lift route set or stale curve/boundary metadata.
+      const remoteSidecars=[
+        ['slopeCurves','центральные линии склонов'],
+        ['slopeAnalysis','анализ склонов'],
+        ['skiLifts','подъёмники'],
+        ['parkingCurves','контуры парковок']
+      ];
+      for(const [key,label] of remoteSidecars){
+        let payload=remoteManifest[key]??null;
+        const relative=remoteManifest.dataFiles?.[key];
+        if(payload==null&&typeof relative==='string'&&/^data\/[A-Za-z0-9_.-]+\.json$/i.test(relative)){
+          payload=await loadJSON('./clients/'+slug+'/'+relative+bust());
+        }
+        if(payload!=null)localBackup.manifest[key]=payload;
+      }
+      console.info('[Grade Optimizer] Refreshed published Queue 2 assets and project sidecars in the local browser draft.',{
+        queue2Assets:remoteQueue2Assets.map(asset=>asset.id),
+        liftRoutes:localBackup.manifest.skiLifts?.routes?.length||0,
+        curveCount:localBackup.manifest.slopeCurves?.curves?.length||0,
+        analysisCurves:localBackup.manifest.slopeAnalysis?.curves?.length||0
+      });
     }
 
     if(!remoteManifest&&!useBrowserBackup){
