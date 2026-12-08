@@ -23,7 +23,7 @@
     }
     forwarded.set('demo','straight-slopes');
     // Bypass a previously cached iframe navigation document after startup fixes.
-    forwarded.set('build',params.get('build')||'20261208-6');
+    forwarded.set('build',params.get('build')||'20261208-7');
     const frame=document.getElementById('demoFrame');
     const target='./index.html?'+forwarded.toString();
     if(frame.getAttribute('src')!==target)frame.src=target;
