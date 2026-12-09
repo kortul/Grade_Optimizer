@@ -420,8 +420,8 @@ test('all published supports preserve Maya Base anchors and authored transforms'
   const templateHeight = supportBounds.max.y - anchorTarget.y;
   assert.ok(templateHeight > 0.1, 'published support template must have a measurable height above its Base anchor');
 
-  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
-  system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }], terrain: terrainRoot });
+  const system = new WebGpuSkiLiftSystem({ scene: new THREE.Scene() });
+  system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }], terrain: supportGroundReference });
   let checked = 0;
   for (const record of system.routeRecords) {
     const regular = record.data.supports.regular || [];
