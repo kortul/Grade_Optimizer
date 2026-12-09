@@ -10,7 +10,7 @@ assert.ok(entryMatch, 'index.html must declare its active cache-busted WebGPU mo
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const entryPath = htmlEntry.split('?')[0];
 assert.equal(entryPath,'app.webgpu.v7.js','index.html must load the native WebGPU entrypoint directly');
-assert.match(htmlEntry,/^app\.webgpu\.v6\.js\?v=\d+$/,'index.html must use the active cache-busted WebGPU module');
+assert.match(htmlEntry,/^app\.webgpu\.v7\.js\?v=\d+$/,'index.html must use the active cache-busted WebGPU module');
 assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('three@0.187.0/build/three.tsl.js'),'production HTML must import the r187 WebGPU and TSL entrypoints');
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'),'production HTML must not include WebGL bootstrap/app references');
 const app = read(entryPath);
