@@ -67,16 +67,17 @@ test('desktop isometric camera is 4x farther behind the skier and centers the sk
   assert.ok(actualDirection.dot(expectedDirection)>0.999,'camera must aim at the skier center');
 });
 
-test('mobile isometric camera keeps its compact front three-quarter framing',()=>{
+test('mobile isometric camera is 3x farther while preserving its front three-quarter framing',()=>{
   const controller=makeIsometricController();
   controller.touchMode=true;
   controller._syncCamera(0,5);
   const target=controller.position.clone().add(new THREE.Vector3(0,1.35,0));
   const offset=controller.camera.position.clone().sub(target);
-  assert.ok(offset.z<-6,'mobile camera keeps its previous compact front angle');
-  assert.ok(offset.x>3,'mobile camera keeps its lateral three-quarter angle');
-  assert.ok(Math.abs(offset.length()-Math.hypot(8.5,4.8,5.6))<0.02,
-    'mobile camera retains its previous compact distance');
+  assert.ok(offset.z<-18,'mobile camera keeps the same front angle at the wider distance');
+  assert.ok(offset.x>9,'mobile camera keeps its lateral three-quarter angle at the wider distance');
+  const expectedDistance=3*Math.hypot(8.5,4.8,5.6);
+  assert.ok(Math.abs(offset.length()-expectedDistance)<0.02,
+    'mobile camera offset must be exactly 3x the previous distance');
 });
 
 test('isometric camera smoothly follows changes in the nearest piste direction',()=>{
