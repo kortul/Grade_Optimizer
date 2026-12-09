@@ -20,7 +20,11 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.12.2"'), 'Maya exporter must be 0.12.2');
+assert.ok(maya.includes('VERSION = "0.12.3"'), 'Maya exporter must be 0.12.3');
+assert.ok(maya.includes('def _lift_branch_ranges_from_builder(') &&
+          maya.includes('"chairTravelDirection"') &&
+          maya.includes('"invert_front": bool(distribution.get("invert_front", False))'),
+          'Maya exporter must consume exact Builder cable branch metadata and preserve each pair chair inversion / travel direction');
 assert.ok(maya.includes('"обеочередиобщая"') && maya.includes('r"[^a-zа-яё0-9]+"'), 'Maya exporter must normalize the localized shared-queue label including parentheses');
 assert.ok(maya.includes('def _slope_curve_dag_path_key(value):') && maya.includes('records_by_uuid = {}') && maya.includes('uuid_candidates'), 'Maya Exporter batch replacement must distinguish same-named slopes by full DAG path and stable Maya UUID');
 assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
