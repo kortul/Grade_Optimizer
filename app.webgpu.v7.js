@@ -2267,7 +2267,7 @@ function syncStageOneShadowCasterOverrides(){
   if(changed&&renderer?.shadowMap)renderer.shadowMap.needsUpdate=true;
 }
 function applyStageGeometryOpacity(){
-  if(!state.optimizeMode||state.stageOneGeometryOpacity>=0.999999){
+  if(!state.optimizeMode||(state.stageOneGeometryOpacity>=0.999999&&state.stageTwoGeometryOpacity>=0.999999)){
     restoreStageGeometryOpacityOverrides();
     return;
   }
@@ -7689,6 +7689,18 @@ if(stageOneGeometryOpacityInput&&stageOneGeometryOpacityValue){
   stageOneGeometryOpacityInput.addEventListener('input',event=>{
     state.stageOneGeometryOpacity=THREE.MathUtils.clamp(Number(event.target.value)/100,0,1);
     stageOneGeometryOpacityValue.textContent=Math.round(state.stageOneGeometryOpacity*100)+'%';
+    applyStageGeometryOpacity();
+  });
+}
+
+const stageTwoGeometryOpacityInput=document.getElementById('stageTwoGeometryOpacity');
+const stageTwoGeometryOpacityValue=document.getElementById('vStageTwoGeometryOpacity');
+if(stageTwoGeometryOpacityInput&&stageTwoGeometryOpacityValue){
+  stageTwoGeometryOpacityInput.value=String(Math.round(state.stageTwoGeometryOpacity*100));
+  stageTwoGeometryOpacityValue.textContent=Math.round(state.stageTwoGeometryOpacity*100)+'%';
+  stageTwoGeometryOpacityInput.addEventListener('input',event=>{
+    state.stageTwoGeometryOpacity=THREE.MathUtils.clamp(Number(event.target.value)/100,0,1);
+    stageTwoGeometryOpacityValue.textContent=Math.round(state.stageTwoGeometryOpacity*100)+'%';
     applyStageGeometryOpacity();
   });
 }
