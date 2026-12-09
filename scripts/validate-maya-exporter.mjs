@@ -20,8 +20,9 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.12.1"'), 'Maya exporter must be 0.12.1');
+assert.ok(maya.includes('VERSION = "0.12.2"'), 'Maya exporter must be 0.12.2');
 assert.ok(maya.includes('"обеочередиобщая"') && maya.includes('r"[^a-zа-яё0-9]+"'), 'Maya exporter must normalize the localized shared-queue label including parentheses');
+assert.ok(maya.includes('def _slope_curve_dag_path_key(value):') && maya.includes('records_by_uuid = {}') && maya.includes('uuid_candidates'), 'Maya Exporter batch replacement must distinguish same-named slopes by full DAG path and stable Maya UUID');
 assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
           maya.includes('def _selected_parking_curve_shapes():') &&
           maya.includes('def _decode_fbxasc_name(value):') &&
