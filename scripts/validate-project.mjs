@@ -19,6 +19,11 @@ assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('t
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js')&&!html.includes('three@0.160.0'),'production must not load the legacy WebGL renderer');
 assert.ok(html.includes('id="webgpuPreviewStatus"')&&html.includes('id="webgpuPreviewError"'),'production must expose WebGPU startup and runtime error reporting');
 const productionWebGpuSource=read(htmlEntryPath).toString('utf8');
+const activeLiftRuntimeSource=read('ski-lifts.webgpu.v5.js').toString('utf8');
+const productionSyntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:productionWebGpuSource,encoding:'utf8'});
+assert.equal(productionSyntax.status,0,'active WebGPU v7 app must pass JavaScript module syntax check: '+(productionSyntax.stderr||''));
+const liftRuntimeSyntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:activeLiftRuntimeSource,encoding:'utf8'});
+assert.equal(liftRuntimeSyntax.status,0,'active WebGPU lift runtime v5 must pass JavaScript module syntax check: '+(liftRuntimeSyntax.stderr||''));
 assert.ok(productionWebGpuSource.includes('new THREE.WebGPURenderer')&&productionWebGpuSource.includes('withStartupTimeout(renderer.init(),30000')&&productionWebGpuSource.includes('renderer.backend?.isWebGPUBackend!==true'),'production must require a native WebGPU backend with a bounded initialization wait');
 assert.doesNotMatch(productionWebGpuSource,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL/,'production WebGPU app must never fall back to WebGL');
 const queueTwoVisibilityStart=productionWebGpuSource.indexOf('function syncGlobalSceneLayerVisibility(){');
