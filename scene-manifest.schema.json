@@ -438,6 +438,53 @@
               "type": "number",
               "minimum": 0,
               "maximum": 250
+            },
+            "supportLayout": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "spacing_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "clearance_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "regular_support_lift_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "station_lead_distance_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "station_lead_height_trim_m": {
+                  "type": "number"
+                }
+              }
+            },
+            "terrainCorridorDefaults": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "width_5_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "width_20_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "along_step_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "across_step_m": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
             }
           }
         },
@@ -847,6 +894,12 @@
         },
         "stationRoot": {
           "type": "string"
+        },
+        "controllerWorldMatrixMeters": {
+          "$ref": "#/$defs/liftMatrix16"
+        },
+        "houseWorldMatrixMeters": {
+          "$ref": "#/$defs/liftMatrix16"
         }
       }
     },
