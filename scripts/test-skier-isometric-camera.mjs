@@ -111,7 +111,7 @@ test('mobile toolbar hides service buttons but keeps layer shortcuts for Overvie
 
 test('mobile skier actions provide a working isometric camera toggle',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
   assert.match(html,/<button id="mobileSkierIsometricToggle"[^>]*data-mobile-action="isometric"/);
   assert.ok(html.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
   assert.ok(app.includes("if(action==='isometric')skierController.toggleIsometricCamera()"));
@@ -175,7 +175,7 @@ test('mobile camera actions reliably cycle all three views and restore the previ
 });
 
 test('mobile action buttons finish from window-level pointerup and never depend on pointer capture for taps',()=>{
-  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
   assert.ok(app.includes("window.addEventListener('pointerup',finishMobileActionPointer,true)"));
   assert.ok(app.includes("window.addEventListener('pointercancel',finishMobileActionPointer,true)"));
   assert.ok(app.includes("if(action==='camera')skierController.cycleCameraPresentation()"));
@@ -221,7 +221,7 @@ test('isometric orbit changes the camera angle while keeping the skier as the lo
 
 test('isometric mouse control is more sensitive and orbit uses pointer capture without enabling pointer lock',()=>{
   const controller=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
-  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
   assert.ok(controller.includes('ISOMETRIC_MOUSE_STEERING_SENSITIVITY=2.0'));
   assert.ok(controller.includes('this.isometricMouseSteerAnchorX'));
   assert.ok(controller.includes("this.domElement.addEventListener('pointerdown',this._onPointerDown)"));
@@ -235,7 +235,7 @@ test('isometric mouse control is more sensitive and orbit uses pointer capture w
 });
 
 test('motion blur is forced off while the skier camera is isometric',()=>{
-  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
   assert.ok(app.includes("skierController.cameraPresentation!=='isometric'"));
   assert.ok(app.includes('cameraOptics.setMotionBlurSpeed('));
 });
