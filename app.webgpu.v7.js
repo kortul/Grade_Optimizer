@@ -116,7 +116,7 @@ const state = {
   prof:saved?.profile_level!==undefined&&saved?.profile_level!==null&&Number.isFinite(Number(saved.profile_level))?Number(saved.profile_level):1,
   cut:saved?.max_cut_depth!==undefined&&saved?.max_cut_depth!==null&&Number.isFinite(Number(saved.max_cut_depth))?Number(saved.max_cut_depth):8,
   off:-0.75, cross:0.264, optimize:true,
-usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:0.2, stageOneGeometryOpacity:0,
+usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:0.2, stageOneGeometryOpacity:0, stageTwoGeometryOpacity:0,
   terrainVisible:true, terrainOpacity:0.1, designVisible:true, gridVisible:true,
   labelsVisible:true, terrainLabelsVisible:true, terrainSlopesVisible:false,
   root:null, terrain:null, terrainMats:[], curves:null, canonicalTerrainLoaded:false, canonicalTerrainError:'',
@@ -2118,53 +2118,87 @@ function applySafetyFencesVisibility(enabled){
   try{localStorage.setItem(SAFETY_FENCE_VISIBILITY_STORAGE_KEY,String(state.safetyFencesVisible));}
   catch(error){console.warn('Не удалось сохранить включение сеток безопасности:',error);}
 }
-const stageOneGeometryOpacityOverrides=new Map();
-function syncStageOneGeometryOpacityOverrides(){
-  const opacity=THREE.MathUtils.clamp(Number(state.stageOneGeometryOpacity)||0,0,1);
-  if(!state.optimizeMode||opacity>=0.999999){
-    restoreStageOneGeometryOpacityOverrides();
+const stageGeometryOpacityOverrides=new Map();
+function getStageGeometryOpacity(phase){
+  const value=phase==='stage_1'?state.stageOneGeometryOpacity:
+    phase==='stage_2'?state.stageTwoGeometryOpacity:1;
+  return THREE.MathUtils.clamp(Number(value)||0,0,1);
+}
+function syncStageGeometryOpacityOverrides(){
+  if(!state.optimizeMode){
+    restoreStageGeometryOpacityOverrides();
     return;
   }
-  const clonedMaterials=new Map();
-  for(const record of stageOneGeometryOpacityOverrides.values()){
+  // Shared authored materials need per-phase clones so one queue's opacity
+  // cannot overwrite the other queue's display setting.
+  const clonedMaterialsByPhase=new Map();
+  const getPhaseMaterialMap=phase=>{
+    let materials=clonedMaterialsByPhase.get(phase);
+    if(!materials){materials=new Map();clonedMaterialsByPhase.set(phase,materials);}
+    return materials;
+  };
+  for(const record of stageGeometryOpacityOverrides.values()){
+    const materials=getPhaseMaterialMap(record.phase);
     const originals=Array.isArray(record.originalMaterial)?record.originalMaterial:[record.originalMaterial];
     const clones=Array.isArray(record.opacityMaterial)?record.opacityMaterial:[record.opacityMaterial];
-    originals.forEach((material,index)=>{if(material&&clones[index])clonedMaterials.set(material,clones[index]);});
+    originals.forEach((material,index)=>{if(material&&clones[index])materials.set(material,clones[index]);});
   }
   const activeMeshes=new Set();
-  const cloneMaterial=material=>{
-    if(!clonedMaterials.has(material))clonedMaterials.set(material,material.clone());
-    return clonedMaterials.get(material);
+  const detachedMaterials=new Set();
+  const cloneMaterial=(material,phase)=>{
+    const materials=getPhaseMaterialMap(phase);
+    if(!materials.has(material))materials.set(material,material.clone());
+    return materials.get(material);
   };
   (state.importedAssets||[]).forEach(asset=>{
     const phase=String(asset?.meta?.phase||asset?.root?.userData?.resortAsset?.phase||'')
       .toLowerCase().replace(/[\s-]+/g,'_');
-    if(phase!=='stage_1'||!asset?.root?.traverse)return;
+    const opacity=getStageGeometryOpacity(phase);
+    if((phase!=='stage_1'&&phase!=='stage_2')||opacity>=0.999999||!asset?.root?.traverse)return;
     asset.root.traverse(object=>{
       if(!(object.isMesh||object.isLine||object.isPoints)||!object.geometry||!object.material)return;
       activeMeshes.add(object);
-      let record=stageOneGeometryOpacityOverrides.get(object);
-      if(record&&object.material!==record.opacityMaterial&&object.material!==record.originalMaterial){
-        stageOneGeometryOpacityOverrides.delete(object);
+      let record=stageGeometryOpacityOverrides.get(object);
+      if(record&&(record.phase!==phase||
+        (object.material!==record.opacityMaterial&&object.material!==record.originalMaterial))){
+        if(object.material===record.opacityMaterial)object.material=record.originalMaterial;
+        const oldMaterials=Array.isArray(record.opacityMaterial)?record.opacityMaterial:[record.opacityMaterial];
+        oldMaterials.forEach(material=>{if(material)detachedMaterials.add(material);});
+        stageGeometryOpacityOverrides.delete(object);
         record=null;
       }
       if(!record){
         const originalMaterial=object.material;
         const opacityMaterial=Array.isArray(originalMaterial)
-          ?originalMaterial.map(cloneMaterial)
-          :cloneMaterial(originalMaterial);
-        record={originalMaterial,opacityMaterial};
-        stageOneGeometryOpacityOverrides.set(object,record);
+          ?originalMaterial.map(material=>cloneMaterial(material,phase))
+          :cloneMaterial(originalMaterial,phase);
+        record={phase,originalMaterial,opacityMaterial};
+        stageGeometryOpacityOverrides.set(object,record);
       }
       object.material=record.opacityMaterial;
     });
   });
-  for(const [object,record] of stageOneGeometryOpacityOverrides){
+  for(const [object,record] of stageGeometryOpacityOverrides){
     if(activeMeshes.has(object))continue;
     if(object.material===record.opacityMaterial)object.material=record.originalMaterial;
-    stageOneGeometryOpacityOverrides.delete(object);
+    const oldMaterials=Array.isArray(record.opacityMaterial)?record.opacityMaterial:[record.opacityMaterial];
+    oldMaterials.forEach(material=>{if(material)detachedMaterials.add(material);});
+    stageGeometryOpacityOverrides.delete(object);
   }
-  for(const record of stageOneGeometryOpacityOverrides.values()){
+  const retainedMaterials=new Set();
+  for(const record of stageGeometryOpacityOverrides.values()){
+    const materials=Array.isArray(record.opacityMaterial)?record.opacityMaterial:[record.opacityMaterial];
+    materials.forEach(material=>{if(material)retainedMaterials.add(material);});
+  }
+  const disposed=new Set();
+  detachedMaterials.forEach(material=>{
+    if(!retainedMaterials.has(material)&&!disposed.has(material)){
+      disposed.add(material);
+      material.dispose?.();
+    }
+  });
+  for(const record of stageGeometryOpacityOverrides.values()){
+    const opacity=getStageGeometryOpacity(record.phase);
     const originals=Array.isArray(record.originalMaterial)?record.originalMaterial:[record.originalMaterial];
     const overrides=Array.isArray(record.opacityMaterial)?record.opacityMaterial:[record.opacityMaterial];
     overrides.forEach((material,index)=>{
@@ -2177,14 +2211,14 @@ function syncStageOneGeometryOpacityOverrides(){
     });
   }
 }
-function restoreStageOneGeometryOpacityOverrides(){
+function restoreStageGeometryOpacityOverrides(){
   const disposed=new Set();
-  for(const [object,record] of stageOneGeometryOpacityOverrides){
+  for(const [object,record] of stageGeometryOpacityOverrides){
     if(object.material===record.opacityMaterial)object.material=record.originalMaterial;
     const materials=Array.isArray(record.opacityMaterial)?record.opacityMaterial:[record.opacityMaterial];
     materials.forEach(material=>{if(material&&!disposed.has(material)){disposed.add(material);material.dispose?.();}});
   }
-  stageOneGeometryOpacityOverrides.clear();
+  stageGeometryOpacityOverrides.clear();
 }
 const stageOneShadowCasterOverrides=new Map();
 function isStageOneShadowAsset(asset){
@@ -2232,12 +2266,12 @@ function syncStageOneShadowCasterOverrides(){
   }
   if(changed&&renderer?.shadowMap)renderer.shadowMap.needsUpdate=true;
 }
-function applyStageOneGeometryOpacity(){
+function applyStageGeometryOpacity(){
   if(!state.optimizeMode||state.stageOneGeometryOpacity>=0.999999){
-    restoreStageOneGeometryOpacityOverrides();
+    restoreStageGeometryOpacityOverrides();
     return;
   }
-  syncStageOneGeometryOpacityOverrides();
+  syncStageGeometryOpacityOverrides();
 }
 
 function syncWeatherSunIntensityControl(){
@@ -6411,7 +6445,7 @@ async function rebuild(){
   const pos=[],cols=[],idx=[];
   const zoneColors={
     cut:[0.82,0.48,0.36],
-    neutral:[0.76,0.74,0.70],
+    neutral:[1.0,0.86,0.0],
     fill:[0.35,0.55,0.85]
   };
   function addTri(a,b,c,col){
@@ -7655,7 +7689,7 @@ if(stageOneGeometryOpacityInput&&stageOneGeometryOpacityValue){
   stageOneGeometryOpacityInput.addEventListener('input',event=>{
     state.stageOneGeometryOpacity=THREE.MathUtils.clamp(Number(event.target.value)/100,0,1);
     stageOneGeometryOpacityValue.textContent=Math.round(state.stageOneGeometryOpacity*100)+'%';
-    applyStageOneGeometryOpacity();
+    applyStageGeometryOpacity();
   });
 }
 
@@ -7740,6 +7774,7 @@ async function setOptimizerOpen(open) {
     }
   }
   state.optimizeMode = open;
+  syncGlobalSceneLayerVisibility();
   skiLiftSystem.setDisplayEnabled(!open);
   syncEffectiveSunIntensityControls();
   syncStageOneShadowCasterOverrides();
@@ -7747,7 +7782,7 @@ async function setOptimizerOpen(open) {
   weatherSystem.setCloudsVisible(!open);
   weatherSystem.setVolumetricsVisible(!open);
   updateDaylight(state.dayTime);
-  applyStageOneGeometryOpacity();
+  applyStageGeometryOpacity();
   syncSkiLiftLayerVisibility();
   // Re-apply the mode gate in both directions. Leaving optimization restores
   // opaque terrain and hides every optimizer-only layer.
@@ -9854,7 +9889,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     // silently turn the demo terrain back to white/grey.
     if(QUEUE1_DEMO_MODE)applyTerrainLook();
     syncStageOneShadowCasterOverrides();
-    if(state.optimizeMode)applyStageOneGeometryOpacity();
+    if(state.optimizeMode)applyStageGeometryOpacity();
     clearTestForest();
     renderTreeAreaOverlays();
     if(state.baseTerrain)buildTestForest();
@@ -11701,16 +11736,15 @@ function syncGlobalSceneLayerVisibility(){
   state.importedAssets.forEach(asset=>{
     const meta=asset.meta||{};
     const phase=String(meta.phase||'always').trim().toLowerCase();
-    const isStageTwoQueueAsset=state.sceneLayer==='queue2'&&phase==='stage_2';
+    const isStageTwoQueueAsset=(state.sceneLayer==='queue2'||state.optimizeMode)&&phase==='stage_2';
     const isActiveTerrain=meta.category==='terrain'&&meta.activeTerrain===true;
-    // Stage 2 assets are intentionally stored hidden in scene.json so they do
-    // not overlap Queue 1. Selecting Queue 2 must activate that phase even when
-    // the asset's Queue-1 default visibility is false.
+    // Optimizer is a combined comparison view and temporarily includes Queue 2
+    // even while the global scene layer remains on Queue 1.
     const visible=!original&&(isStageTwoQueueAsset||meta.visible!==false)&&!meta.templateOnly&&
-      isImportedAssetInScenePhase(meta,state.sceneLayer)&&
+      (isStageTwoQueueAsset||isImportedAssetInScenePhase(meta,state.sceneLayer))&&
       (meta.category!=='terrain'||isActiveTerrain);
     asset.root.visible=visible;
-    syncImportedAssetQueueComponentVisibility(asset.root,state.sceneLayer);
+    syncImportedAssetQueueComponentVisibility(asset.root,state.optimizeMode?'queue2':state.sceneLayer);
   });
   syncSkiLiftLayerVisibility();
   if(original){
@@ -12053,7 +12087,7 @@ async function setSceneMode(mode,{skierSpawnHint=null}={}){
     updateDaylight(state.dayTime);
     syncStageOneShadowCasterOverrides();
     syncSlopeBoundaryPreviewVisibility();
-    restoreStageOneGeometryOpacityOverrides();
+    restoreStageGeometryOpacityOverrides();
     applyTerrainLook();
     applyDesignLook();
     syncTreesVisibility();
