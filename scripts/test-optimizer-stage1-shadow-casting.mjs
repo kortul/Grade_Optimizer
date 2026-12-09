@@ -2,10 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const lifts = readFileSync(new URL('../ski-lifts.webgpu.v4.js', import.meta.url), 'utf8');
-const skier = readFileSync(new URL('../skier-controller.v119.js', import.meta.url), 'utf8');
+const moduleMatch=html.match(/<script\\s+type=["']module["']\\s+id=["']gradeOptimizerAppModuleBootstrap["']\\s+data-module-url=["']([^"']+)["']/i);
+assert.ok(moduleMatch,'index must declare the active WebGPU app module');
+const modulePath=moduleMatch[1].replace(/^\\.\\//,'').split('?')[0];
+const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
+const liftMatch=app.match(/from\\s+['"]\\.\\/(ski-lifts\\.webgpu\\.v\\d+\\.js)\\?v=\\d+['"]/);
+assert.ok(liftMatch,'active WebGPU app must import a versioned ski-lift runtime');
+const lifts = readFileSync(new URL('../'+liftMatch[1], import.meta.url), 'utf8');
+const skierMatch=app.match(/from\\s+['"]\\.\\/(skier-controller\\.v\\d+\\.js)\\?v=\\d+['"]/);
+assert.ok(skierMatch,'active WebGPU app must import a versioned skier controller');
+const skier = readFileSync(new URL('../'+skierMatch[1], import.meta.url), 'utf8');
 
 test('Stage 1 mesh casters are temporarily disabled only while optimization is open', () => {
   assert.match(app, /const stageOneShadowCasterOverrides=new Map\(\)/);
