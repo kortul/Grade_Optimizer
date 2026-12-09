@@ -1855,11 +1855,12 @@ export class SkierController {
         this.position.y+this.airborneHeight+1.35-0.12*this.stanceCameraBlend,
         this.position.z
       );
-      // Isometric framing: desktop keeps its established 4x overview; mobile is now
-      // twice as far as the previous 3x framing (6x total) for a wider piste view.
-      // The same scale applies to all offsets, preserving the established angle.
+      // Isometric framing: desktop keeps its established 4x overview; mobile stays at
+      // the preferred 6x distance. Both views sit behind and to the skier's right,
+      // looking down the piste over the right shoulder. Flipping the forward offset
+      // changes only the viewing direction, not the camera-to-skier distance.
       const isometricDistanceScale=desktopIsometric?4:6;
-      const forwardOffset=(desktopIsometric?-8.5:8.5)*isometricDistanceScale;
+      const forwardOffset=-8.5*isometricDistanceScale;
       const lateralOffset=4.8*isometricDistanceScale;
       const heightOffset=5.6*isometricDistanceScale;
       const baseHorizontalDistance=Math.hypot(forwardOffset,lateralOffset);
