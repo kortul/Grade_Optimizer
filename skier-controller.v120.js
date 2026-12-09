@@ -1819,10 +1819,10 @@ export class SkierController {
         this.position.y+this.airborneHeight+1.35-0.12*this.stanceCameraBlend,
         this.position.z
       );
-      // Desktop isometric mode is a wide rear three-quarter overview:
-      // put the camera behind the skier so the downhill terrain remains visible.
-      // Keep mobile framing compact, but move desktop 4x farther from the skier.
-      const isometricDistanceScale=desktopIsometric?4:1;
+      // Isometric framing: desktop keeps its wide 4x overview, while mobile
+      // uses a 3x camera distance so the skier is no longer tightly cropped.
+      // The same scale applies to all offsets, preserving the established angle.
+      const isometricDistanceScale=desktopIsometric?4:3;
       const forwardOffset=(desktopIsometric?-8.5:8.5)*isometricDistanceScale;
       const lateralOffset=4.8*isometricDistanceScale;
       const heightOffset=5.6*isometricDistanceScale;
