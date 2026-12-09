@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.12.0"
+VERSION = "0.12.1"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -1251,15 +1251,23 @@ def _sample_slope_curve_points(curve):
 
 
 def _normalize_slope_queue(value, fallback="queue1"):
-    shared_values = ("shared", "common", "both", "bothqueues", "allqueues", "общие", "обеочереди", "обе")
-    key = re.sub(r"[\s_-]+", "", str(value or "").strip().lower())
+    """Normalize queue labels from Maya metadata and the localized Exporter menu."""
+    shared_values = (
+        "shared", "common", "both", "bothqueues", "allqueues",
+        "sharedbothqueues", "commonqueues", "общие", "общая", "обе",
+        "обеочереди", "обеочередиобщая"
+    )
+    normalize = lambda item: re.sub(
+        r"[^a-zа-яё0-9]+", "", str(item or "").strip().lower()
+    )
+    key = normalize(value)
     if key in shared_values:
         return "shared"
     if key in ("queue2", "2", "очередь2", "q2"):
         return "queue2"
     if key in ("queue1", "1", "очередь1", "q1"):
         return "queue1"
-    fallback_key = re.sub(r"[\s_-]+", "", str(fallback or "").strip().lower())
+    fallback_key = normalize(fallback)
     if fallback_key in shared_values:
         return "shared"
     return "queue2" if fallback_key in ("queue2", "2", "очередь2", "q2") else "queue1"
@@ -1325,7 +1333,11 @@ def _slope_curve_group_metadata(curve, fallback_queue="queue1", fallback_group=N
                 hierarchy_group = _maya_string_attribute(current, "pcmGroup")
         leaf = str(current).rsplit("|", 1)[-1]
         normalized_leaf = re.sub(r"[^a-zа-яё0-9]", "", leaf.lower())
-        if normalized_leaf in ("shared", "common", "both", "bothqueues", "allqueues", "общие", "обеочереди", "обе") and not hierarchy_queue:
+        if normalized_leaf in (
+            "shared", "common", "both", "bothqueues", "allqueues",
+            "sharedbothqueues", "commonqueues", "общие", "общая",
+            "обеочереди", "обеочередиобщая", "обе"
+        ) and not hierarchy_queue:
             hierarchy_queue = "shared"
         elif normalized_leaf in ("queue1", "очередь1") and not hierarchy_queue:
             hierarchy_queue = "queue1"
