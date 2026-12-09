@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
 import { SkiLiftSystem } from '../ski-lifts.v1.js';
-import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v5.js';
+import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v6.js';
 
 const identity = new THREE.Matrix4().identity().toArray();
 
@@ -386,7 +386,7 @@ test('published WebGPU app cache-busts the ski-lift runtime module', () => {
   assert.ok(moduleMatch,'index must declare the production WebGPU module bootstrap');
   const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
   const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
-  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v5\.js\?v=1'/,
+  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v6\.js\?v=1'/,
     'active WebGPU app must load the versioned WebGPU ski-lift runtime');
   assert.ok(/^app\.webgpu\.v\d+\.js$/.test(modulePath)&&/app\.webgpu\.v\d+\.js\?v=\d+/.test(moduleMatch[1]),
     'index must cache-bust and activate the production WebGPU app through its module bootstrap');
@@ -978,4 +978,161 @@ test('active WebGPU lift runtime excludes stations, supports and chairs from sha
   assert.ok(counts.stations > 0 && counts.supportBatches > 0 && counts.chairBatches > 0,
     'station placements, support batches and moving-chair batches must all be checked');
   assert.ok(counts.allMeshes > 0, 'active WebGPU lift runtime must create mesh geometry');
+});
+
+
+test('WebGPU lift models use only their named template subtrees and preserve station geometry transforms', () => {
+  const scene = new THREE.Scene();
+  const stationAsset = new THREE.Group();
+  stationAsset.name = 'Lift_Station_ASSET_ROOT';
+  stationAsset.position.set(1200, -350, 640);
+  stationAsset.rotation.y = 0.27;
+  stationAsset.scale.set(0.01, 0.01, 0.01);
+  const stationTemplate = new THREE.Group();
+  stationTemplate.name = 'Lift_Station_TEMPLATE_GRP';
+  stationTemplate.position.set(12345, 600, -9876);
+  stationTemplate.rotation.y = -0.42;
+  stationTemplate.scale.setScalar(100);
+  stationAsset.add(stationTemplate);
+  const stationBody = new THREE.Mesh(
+    new THREE.BoxGeometry(1800, 900, 1200),
+    new THREE.MeshStandardMaterial({ color: 0x888888 })
+  );
+  stationBody.position.set(15, 20, -35);
+  stationTemplate.add(stationBody);
+  const house = new THREE.Group();
+  house.name = 'House';
+  house.position.set(15, 20, -35);
+  house.add(new THREE.Mesh(
+    new THREE.BoxGeometry(600, 500, 500),
+    new THREE.MeshStandardMaterial({ color: 0xaaaaaa })
+  ));
+  stationTemplate.add(house);
+  const unrelatedStationMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(10, 10, 10),
+    new THREE.MeshStandardMaterial({ color: 0xff0000 })
+  );
+  unrelatedStationMesh.name = 'Unrelated_Asset_Geometry';
+  stationAsset.add(unrelatedStationMesh);
+  stationAsset.updateWorldMatrix(true, true);
+
+  const supportAsset = new THREE.Group();
+  const supportTemplate = makeSupportAsset();
+  supportAsset.add(supportTemplate);
+  const unrelatedSupportMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 2, 2),
+    new THREE.MeshStandardMaterial({ color: 0xff0000 })
+  );
+  unrelatedSupportMesh.name = 'Unrelated_Support_Geometry';
+  supportAsset.add(unrelatedSupportMesh);
+
+  const chairAsset = new THREE.Group();
+  const chairTemplate = new THREE.Group();
+  chairTemplate.name = 'Lift_Chair_TEMPLATE_GRP';
+  const chairMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x777777 })
+  );
+  chairTemplate.add(chairMesh);
+  chairAsset.add(chairTemplate);
+  const unrelatedChairMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 2, 2),
+    new THREE.MeshStandardMaterial({ color: 0xff0000 })
+  );
+  unrelatedChairMesh.name = 'Unrelated_Chair_Geometry';
+  chairAsset.add(unrelatedChairMesh);
+
+  const stationWorld = new THREE.Matrix4().compose(
+    new THREE.Vector3(235, 34, 415),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.61),
+    new THREE.Vector3(1, 1, 1)
+  );
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true },
+    templates: {
+      station: {
+        assetId: 'lift_station',
+        rootNodeName: 'Lift_Station_TEMPLATE_GRP',
+        assetUnitScaleToMeters: 0.01,
+        houseScaleX: 1
+      },
+      support: {
+        assetId: 'lift_support',
+        rootNodeName: 'Lift_Support_TEMPLATE_GRP',
+        assetUnitScaleToMeters: 0.01,
+        transform: { worldMatrixMeters: identity },
+        anchors: { base: { localPositionMeters: [400, 20, -1000] } }
+      },
+      chair: {
+        assetId: 'lift_chair',
+        rootNodeName: 'Lift_Chair_TEMPLATE_GRP',
+        assetUnitScaleToMeters: 0.01,
+        transform: { worldMatrixMeters: identity },
+        anchors: {
+          attach: { localPositionMeters: [0, 0, 0] },
+          front: { localPositionMeters: [0, 0, 1] },
+          rear: { localPositionMeters: [0, 0, -1] }
+        }
+      }
+    },
+    routes: [{
+      id: 'template-scope-test',
+      name: 'Template Scope Test',
+      cable: {
+        closed: true,
+        pointsMeters: [[0, 10, 0], [0, 10, 10], [10, 10, 10], [10, 10, 0]],
+        branchRanges: []
+      },
+      stations: {
+        lower: { worldMatrixMeters: stationWorld.toArray() },
+        upper: { worldMatrixMeters: placementMatrix(800, 120, -900, -0.5) }
+      },
+      supports: { regular: [{ worldMatrixMeters: identity }], stationLead: [] }
+    }]
+  };
+  const system = new WebGpuSkiLiftSystem({ scene });
+  system.load(manifest, {
+    assets: [
+      { id: 'lift_station', root: stationAsset },
+      { id: 'lift_support', root: supportAsset },
+      { id: 'lift_chair', root: chairAsset }
+    ]
+  });
+  system.root.updateWorldMatrix(true, true);
+
+  const unitScale = new THREE.Matrix4().makeScale(0.01, 0.01, 0.01);
+  for (const side of ['lower', 'upper']) {
+    const wrapper = system.routeRecords[0].group.children.find(
+      node => node.name === 'Lift_' + side.toUpperCase() + '_Placement'
+    );
+    assert.ok(wrapper, side + ' station placement wrapper should exist');
+    assert.equal(wrapper.children.length, 1, side + ' wrapper should contain only the template subtree');
+    assert.equal(wrapper.children[0].name, 'Lift_' + side.toUpperCase() + '_Station');
+    let clonedUnrelated = false;
+    wrapper.traverse(node => { if (node.name === 'Unrelated_Asset_Geometry') clonedUnrelated = true; });
+    assert.equal(clonedUnrelated, false, side + ' must not clone unrelated FBX root geometry');
+
+    let bodyClone = null;
+    wrapper.traverse(node => { if (node.isMesh && node.geometry === stationBody.geometry) bodyClone = node; });
+    assert.ok(bodyClone, side + ' station must retain its source template mesh');
+    const expected = new THREE.Matrix4().fromArray(
+      manifest.routes[0].stations[side].worldMatrixMeters
+    ).multiply(unitScale).multiply(stationBody.matrix);
+    const maxError = Math.max(...bodyClone.matrixWorld.elements.map(
+      (value, index) => Math.abs(value - expected.elements[index])
+    ));
+    assert.ok(maxError < 1e-5,
+      side + ' station template geometry world transform must remain unchanged; max error=' + maxError);
+  }
+
+  const record = system.routeRecords[0];
+  assert.equal(record.supportBatches.length, 1, 'one support template mesh should make one instanced batch');
+  assert.equal(record.supportBatches[0].geometry, supportTemplate.children.find(node => node.isMesh).geometry);
+  assert.equal(record.chairBatches.length, 1, 'one chair template mesh should make one moving-chair batch');
+  assert.equal(record.chairBatches[0].mesh.geometry, chairMesh.geometry);
+  assert.notEqual(record.supportBatches[0].geometry, unrelatedSupportMesh.geometry,
+    'support batching must exclude unrelated FBX root geometry');
+  assert.notEqual(record.chairBatches[0].mesh.geometry, unrelatedChairMesh.geometry,
+    'chair batching must exclude unrelated FBX root geometry');
 });
