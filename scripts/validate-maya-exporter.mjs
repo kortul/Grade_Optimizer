@@ -20,7 +20,8 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.12.0"'), 'Maya exporter must be 0.12.0');
+assert.ok(maya.includes('VERSION = "0.12.1"'), 'Maya exporter must be 0.12.1');
+assert.ok(maya.includes('"обеочередиобщая"') && maya.includes('r"[^a-zа-яё0-9]+"'), 'Maya exporter must normalize the localized shared-queue label including parentheses');
 assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
           maya.includes('def _selected_parking_curve_shapes():') &&
           maya.includes('def _decode_fbxasc_name(value):') &&
@@ -122,7 +123,7 @@ assert.ok(maya.includes('manifest["slopeOptimization"]') && maya.includes('"cent
 assert.ok(maya.includes('def _project_slope_boundary_point_to_centerline(') && maya.includes('"startDistanceMeters"') && maya.includes('"endDistanceMeters"'), 'Boundary endpoint stations must be projected onto the full centerline');
 assert.ok(app.includes('manifest?.slopeOptimization||null')&&app.includes('state.slopeOptimizationData=optimizationData;')&&app.includes('slopeOptimization:state.slopeOptimizationData||undefined'),'Browser project loading and autosave must preserve manifest or static-sidecar optimizer boundaries');
 assert.ok(maya.includes('def _slope_curve_digest(') && maya.includes('sourceDigest'), 'Maya curve export must cache raw geometry by curve fingerprint');
-assert.ok(maya.includes('def _slope_curve_export_id(') && maya.includes('base_id + "_" + suffix') && maya.includes('allowMultiSelection=True') && maya.includes('"shared": {}') && maya.includes('"Обе очереди (общая)"'), 'Maya Exporter must support shared centerlines, multi-selection ownership changes, and collision-safe IDs for same-named Queue 1 / Queue 2 versions');
+assert.ok(maya.includes('def _slope_curve_export_id(') && maya.includes('base_id + "_" + suffix') && maya.includes('allowMultiSelection=True') && maya.includes('"shared": {}') && maya.includes('"Обе очереди (общая)"'), 'Maya Exporter must support shared slope curves, multi-selection ownership changes, and collision-safe IDs for same-named Queue 1 / Queue 2 versions');
 assert.ok(app.includes("SLOPE_ANALYSIS_LAYER_SETTINGS_KEY='go_slope_analysis_layer_settings_v3'") && app.includes("queue2:true}};"), 'existing empty Queue 2 defaults must migrate so newly exported Queue 2 curves are visible');
 assert.ok(html.includes('Новые версии склонов + общие G/H/U/T') && html.includes('Старые версии заменённых склонов Queue 1'), 'Queue 2 layer description must explain exclusive replacement curves and shared tracks');
 
