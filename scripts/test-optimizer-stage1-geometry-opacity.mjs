@@ -15,7 +15,9 @@ assert.match(app, /material\.transparent=opacity<0\.999999\|\|!!original\.transp
 assert.match(app, /material\.depthWrite=opacity<0\.999999\?false:original\.depthWrite/, 'transparent geometry must not write opaque depth');
 assert.match(app, /function restoreStageGeometryOpacityOverrides\(\)/, 'original geometry materials must be restorable');
 assert.match(app, /state\.optimizeMode = open;\s*syncGlobalSceneLayerVisibility\(\);\s*skiLiftSystem\.setDisplayEnabled\(!open\);\s*syncEffectiveSunIntensityControls\(\);\s*syncStageOneShadowCasterOverrides\(\);\s*syncSlopeBoundaryPreviewVisibility\(\);\s*weatherSystem\.setCloudsVisible\(!open\);\s*weatherSystem\.setVolumetricsVisible\(!open\);\s*updateDaylight\(state\.dayTime\);\s*applyStageGeometryOpacity\(\);/, 'optimizer entry/exit must include Queue 2 in the combined phase view and apply queue-specific opacity');
-assert.match(app, /stageOneGeometryOpacityInput\.addEventListener\('input'/, 'the legend slider must update opacity live');
+assert.match(app, /stageOneGeometryOpacityInput\.addEventListener\('input'/, 'Queue 1 opacity slider must update live');
+assert.match(app, /stageTwoGeometryOpacityInput\.addEventListener\('input'/, 'Queue 2 opacity slider must update live');
+assert.match(app, /state\.stageOneGeometryOpacity>=0\.999999&&state\.stageTwoGeometryOpacity>=0\.999999/, 'restoration must wait until both queue opacity controls are fully opaque');
 assert.match(app, /restoreStageGeometryOpacityOverrides\(\);\s*applyTerrainLook\(\);\s*applyDesignLook\(\);\s*syncTreesVisibility\(\);/, 'switching away from optimizer mode must restore materials and the overview presentation');
 
 assert.match(html, /id="stageOneGeometryOpacity"[^>]*value="0"/, 'Queue 1 legend slider must start at 0%');
