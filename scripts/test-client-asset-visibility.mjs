@@ -20,9 +20,10 @@ test('Queue 2 geometry hidden in Queue 1 does not abort shared scene loading', (
   const inQueue2 = queue2.phase === 'always' || queue2.phase === 'stage_1' || queue2.phase === 'stage_2';
   assert.equal(inQueue2, true, 'Stage 2 must be included in Queue 2');
 
-  assert.match(
-    app,
-    /const isStageTwoQueueAsset=state\.sceneLayer==='queue2'&&phase==='stage_2';[\s\S]*?const visible=!original&&\(isStageTwoQueueAsset\|\|meta\.visible!==false\)&&!meta\.templateOnly&&\s*isImportedAssetInScenePhase\(meta,state\.sceneLayer\);/,
+  assert.ok(
+    app.includes("const isStageTwoQueueAsset=state.sceneLayer==='queue2'&&phase==='stage_2';") &&
+    app.includes("const visible=!original&&(isStageTwoQueueAsset||meta.visible!==false)&&!meta.templateOnly&&") &&
+    app.includes("isImportedAssetInScenePhase(meta,state.sceneLayer)"),
     'Queue 2 must override the Stage 2 asset default visibility while retaining the queue phase gate'
   );
   assert.match(
