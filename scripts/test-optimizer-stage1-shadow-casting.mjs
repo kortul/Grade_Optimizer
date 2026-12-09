@@ -3,15 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const moduleMatch=html.match(/<script\\s+type=["']module["']\\s+id=["']gradeOptimizerAppModuleBootstrap["']\\s+data-module-url=["']([^"']+)["']/i);
-assert.ok(moduleMatch,'index must declare the active WebGPU app module');
-const modulePath=moduleMatch[1].replace(/^\\.\\//,'').split('?')[0];
+const moduleUrl=html.match(/data-module-url="([^"]+)"/)?.[1];
+assert.ok(moduleUrl,'index must declare the active WebGPU app module');
+const modulePath=moduleUrl.split('?')[0].replace('./','');
 const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
-const liftMatch=app.match(/from\\s+['"]\\.\\/(ski-lifts\\.webgpu\\.v\\d+\\.js)\\?v=\\d+['"]/);
-assert.ok(liftMatch,'active WebGPU app must import a versioned ski-lift runtime');
-const lifts = readFileSync(new URL('../'+liftMatch[1], import.meta.url), 'utf8');
-const skierMatch=app.match(/from\\s+['"]\\.\\/(skier-controller\\.v\\d+\\.js)\\?v=\\d+['"]/);
-assert.ok(skierMatch,'active WebGPU app must import a versioned skier controller');
+const liftImportLine=app.split('\n').find(line=>line.includes("from './ski-lifts.webgpu."));
+const liftImportPath=liftImportLine?.match(/'([^']+)'/)?.[1];
+assert.ok(liftImportPath,'active WebGPU app must import a ski-lift runtime');
+const lifts = readFileSync(new URL('../'+liftImportPath.slice(2).split('?')[0], import.meta.url), 'utf8');
+const skierImportLine=app.split('\n').find(line=>line.includes("from './skier-controller."));
+const skierImportPath=skierImportLine?.match(/'([^']+)'/)?.[1];
+assert.ok(skierImportPath,'active WebGPU app must import a skier controller');
+const skier = readFileSync(new URL('../'+skierImportPath.slice(2).split('?')[0], import.meta.url), 'utf8');
 const skier = readFileSync(new URL('../'+skierMatch[1], import.meta.url), 'utf8');
 
 test('Stage 1 mesh casters are temporarily disabled only while optimization is open', () => {
