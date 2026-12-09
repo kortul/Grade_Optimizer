@@ -67,7 +67,7 @@ test('desktop isometric camera is 4x farther behind the skier and centers the sk
   assert.ok(actualDirection.dot(expectedDirection)>0.999,'camera must aim at the skier center');
 });
 
-test('mobile isometric camera stays 6x farther behind and to the right over the skier's shoulder',()=>{
+test("mobile isometric camera stays 6x farther behind and to the right over the skier's shoulder",()=>{
   const controller=makeIsometricController();
   controller.touchMode=true;
   controller._syncCamera(0,5);
