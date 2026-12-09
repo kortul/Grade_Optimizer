@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const [html,app,skierController]=await Promise.all([
   readFile(new URL('../index.html',import.meta.url),'utf8'),
-  readFile(new URL('../app.webgpu.v6.js',import.meta.url),'utf8'),
+  readFile(new URL('../app.webgpu.v7.js',import.meta.url),'utf8'),
   readFile(new URL('../skier-controller.v120.js',import.meta.url),'utf8')
 ]);
 
