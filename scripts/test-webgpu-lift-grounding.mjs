@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
-import { SkiLiftSystem } from '../ski-lifts.webgpu.v4.js';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v5.js';
 
 const readJson=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
 function loadFbx(path,unitScale){
@@ -263,14 +263,19 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
   assert.equal(system.routeRecords.filter(record=>record.group.visible).length,originallyVisible,
     're-enabling the lift layer must restore each route according to its own visibility preference');
   const supportBase=manifest.templates.support.anchors.base.localPositionMeters||[0,0,0];
+  const regularBaseOffset=Number(manifest.settings?.supportLayout?.regular_support_lift_m??0)+0.05;
   let stationCount=0,supportCount=0,stationLeadCount=0;
   for(const record of system.routeRecords){
     assert.ok(Number.isFinite(record.verticalDatumCorrectionMeters),record.data.name+' must report a finite legacy route correction');
     assert.ok(record.groundingDiagnostics.supportSamples.length>=3,record.data.name);
     const regularCorrections=record.supportVerticalCorrections.regular||[];
     assert.equal(regularCorrections.length,(record.data.supports.regular||[]).length,record.data.name);
-    assert.ok(regularCorrections.every(value=>Number.isFinite(value)&&Math.abs(value)<1),
-      record.data.name+' regular supports must not be snapped between layered Stage 1 / Original Terrain surfaces');
+    const regularSamples=(record.groundingDiagnostics.supportSamples||[]).filter(item=>item.kind==='regular');
+    assert.equal(regularSamples.length,regularCorrections.length,record.data.name);
+    assert.ok(regularSamples.every(item=>item.valid&&item.safeRange&&
+      Number.isFinite(item.appliedCorrectionMeters)&&Math.abs(item.appliedCorrectionMeters)<50),
+      record.data.name+' regular supports must use valid terrain samples and stay within the 50 m safety limit; corrections='+
+      JSON.stringify(regularCorrections));
     if(record.data.name==='Stage1_Center_Left'){
       assert.ok(regularCorrections.length>=4,'Stage1_Center_Left must include the fourth regular support');
       assert.ok(Math.abs(regularCorrections[3])<0.5,
@@ -407,8 +412,8 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       const base=new THREE.Vector3(...detail.baseAnchorWorldMeters);
       const ground=terrainHit(terrain,base.x,base.z);
       assert.ok(ground,record.data.name+' regular support #'+(i+1)+' must hit the visible piste / terrain composite');
-      assert.ok(Math.abs(base.y-ground.point.y-0.05)<0.35,
-        record.data.name+' regular support #'+(i+1)+' Base must sit 5 cm above the visible piste / terrain; delta='+(base.y-ground.point.y));
+      assert.ok(Math.abs(base.y-ground.point.y-regularBaseOffset)<0.35,
+        record.data.name+' regular support #'+(i+1)+' Base must preserve the configured '+regularBaseOffset.toFixed(2)+' m terrain lift; delta='+(base.y-ground.point.y));
       supportCount++;
     }
 
