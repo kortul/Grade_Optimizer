@@ -85,7 +85,7 @@ def main():
     matches, errors = exporter._match_selected_slope_curves_by_name(
         ["|Projected_A|C", "|Projected_B|C"], slope_records
     )
-    assert not matches and len(errors) == 1 and "одну и ту же запись" in errors[0]
+    assert not matches and len(errors) == 1 and "одну и ту же кривую назначения" in errors[0]
 
     # Identically named Queue 1 / Queue 2 curves are matched by their exact
     # full DAG paths, not collapsed into one short-name bucket.
