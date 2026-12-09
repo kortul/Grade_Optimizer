@@ -8,8 +8,10 @@ on:
       - "scene-manifest.schema.json"
       - "ski-lifts.webgpu.v4.js"
       - "ski-lifts.webgpu.v5.js"
+      - "ski-lifts.webgpu.v6.js"
       - "app.webgpu.v6.js"
       - "app.webgpu.v7.js"
+      - "app.webgpu.v9.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
@@ -25,8 +27,10 @@ on:
       - "maya/grade_optimizer_exporter.py"
       - "ski-lifts.webgpu.v4.js"
       - "ski-lifts.webgpu.v5.js"
+      - "ski-lifts.webgpu.v6.js"
       - "app.webgpu.v6.js"
       - "app.webgpu.v7.js"
+      - "app.webgpu.v9.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
@@ -68,8 +72,10 @@ jobs:
           python -m py_compile maya/grade_optimizer_exporter.py
           node --input-type=module --check < ski-lifts.webgpu.v4.js
           node --input-type=module --check < ski-lifts.webgpu.v5.js
+          node --input-type=module --check < ski-lifts.webgpu.v6.js
           node --input-type=module --check < app.webgpu.v6.js
           node --input-type=module --check < app.webgpu.v7.js
+          node --input-type=module --check < app.webgpu.v9.js
       - name: Validate Maya exporter integration
         run: node scripts/validate-maya-exporter.mjs
       - name: Test moving lift chairs, cable branches and grounding
