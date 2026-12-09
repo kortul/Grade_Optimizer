@@ -31,7 +31,7 @@ const queueTwoVisibilityEnd=productionWebGpuSource.indexOf('\\nfunction ',queueT
 const queueTwoVisibilitySource=queueTwoVisibilityEnd>=0
   ?productionWebGpuSource.slice(queueTwoVisibilityStart,queueTwoVisibilityEnd)
   :productionWebGpuSource.slice(queueTwoVisibilityStart);
-assert.ok(queueTwoVisibilitySource.includes("state.sceneLayer==='queue2'&&phase==='stage_2'")&&queueTwoVisibilitySource.includes('(isStageTwoQueueAsset||meta.visible!==false)'),'Queue 2 must activate Stage 2 assets even when their Queue 1 default visibility is false');
+assert.ok(queueTwoVisibilitySource.includes("(state.sceneLayer==='queue2'||state.optimizeMode)&&phase==='stage_2'")&&queueTwoVisibilitySource.includes('(isStageTwoQueueAsset||meta.visible!==false)'),'Queue 2 must activate Stage 2 assets even when their Queue 1 default visibility is false');
 // Keep broad cross-feature regression checks against the archived WebGL parity source.
 // WebGPU-only backend wiring is separately asserted by scripts/test-webgpu-preview.mjs.
 const entryPath='app.v295.js';
