@@ -25,6 +25,10 @@ test('all visibility opacity sliders are grouped in the optimizer legend', () =>
   assert.match(legend, /id="stageOneGeometryOpacity"/);
   assert.match(legend, /Геометрия Очередь 1/);
   assert.doesNotMatch(legend, /Геометрия Stage 1/);
+  assert.match(legend,/id="stageTwoGeometryOpacity"[^>]*value="0"/);
+  assert.match(legend,/id="vStageTwoGeometryOpacity">0%/);
+  assert.doesNotMatch(legend,/Снежный рельеф/);
+  assert.match(legend,/background:#ffe000/);
   const display = html.slice(html.indexOf('<h2>Отображение</h2>'), html.indexOf('<details><summary>Advanced</summary>'));
   assert.doesNotMatch(display, /type="range"/);
   assert.doesNotMatch(display, /id="pTerrOp"/);
@@ -53,9 +57,9 @@ test('optimizer display switches and sun rotation are mirrored in the legend', (
     assert.ok(legend.includes(label), label + ' must be shown in the legend');
   }
   assert.match(legend, /id="optimizerSunRotation"[^>]*min="0"[^>]*max="360"/);
-  assert.ok(legend.includes('Освещённость солнца</span><strong>100 000 lux</strong>'));
-  assert.ok(legend.includes('Коррекция North offset'));
-  assert.ok(legend.includes('aria-label="Коррекция North offset"'));
+  assert.doesNotMatch(legend,/Освещённость солнца|100 000 lux/);
+  assert.ok(legend.includes('Поворот света'));
+  assert.ok(legend.includes('aria-label="Поворот света"'));
   assert.ok(html.includes('#app.optimizer-open #legend .optimizer-legend-display{display:block}'));
   for (const [panel,mirror] of [
     ['pTerrain','legendPTerrain'],['pDesign','legendPDesign'],['pLabels','legendPLabels'],
