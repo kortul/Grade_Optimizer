@@ -2218,14 +2218,14 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <section class="scene-look-panel scene-look-panel--layers" id="sceneLookPanel-layers" data-look-panel="layers" role="tabpanel" aria-labelledby="sceneLookTab-layers" hidden>
         <div class="editor-section layer-queue-editor">
           <h3>РЕДАКТОР СЛОЁВ <span class="editor-chip">SLOPE QUEUES</span></h3>
-          <p class="layer-queue-intro">Слои анализа склонов распределены по очередям. Текущие углы, линии сложности и названия находятся в Очереди 1.</p>
+          <p class="layer-queue-intro">В каждой очереди показываются её собственные трассы и общие неизменившиеся кривые. Заменённые трассы Queue 1 в Queue 2 скрыты вместе с их углами и названиями.</p>
           <details class="layer-queue-folder" open data-layer-queue="queue1">
             <summary>
               <span class="layer-queue-folder-icon">▰</span>
-              <span class="layer-queue-folder-title"><strong>Очередь 1</strong><small>Текущие слои · 3 элемента</small></span>
+              <span class="layer-queue-folder-title"><strong>Очередь 1</strong><small>Трассы Queue 1 + общие G/H/U/T</small></span>
               <span class="layer-queue-folder-state">АКТИВНАЯ</span>
             </summary>
-            <label class="layer-queue-master"><input id="layerQueue1Visible" type="checkbox" checked/><span>Видимость всей папки</span></label>
+            <label class="layer-queue-master"><input id="layerQueue1Visible" type="checkbox" checked/><span>Кривые Queue 1 + общие</span></label>
             <div class="layer-queue-items">
               <label><input id="layerQueue1_angles" type="checkbox" checked/><span>Углы склонов</span></label>
               <label><input id="layerQueue1_difficulty" type="checkbox" checked/><span>Сложность склонов</span></label>
@@ -2235,11 +2235,11 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
           <details class="layer-queue-folder layer-queue-folder--reserved" data-layer-queue="queue2">
             <summary>
               <span class="layer-queue-folder-icon">▰</span>
-              <span class="layer-queue-folder-title"><strong>Очередь 2</strong><small>Кривые второго этапа · полный спуск</small></span>
+              <span class="layer-queue-folder-title"><strong>Очередь 2</strong><small>Новые версии склонов + общие G/H/U/T</small></span>
               <span class="layer-queue-folder-state">QUEUE 2</span>
             </summary>
-            <label class="layer-queue-master"><input id="layerQueue2Visible" type="checkbox"/><span>Видимость кривых Queue 2</span></label>
-            <div class="layer-queue-empty">Кривые Queue 2 будут отображаться по всей длине спуска — в том числе над геометрией Queue 1.</div>
+            <label class="layer-queue-master"><input id="layerQueue2Visible" type="checkbox" checked/><span>Кривые Queue 2 + общие</span></label>
+            <div class="layer-queue-empty">Показываются только новые кривые Queue 2 и общие неизменившиеся трассы. Старые версии заменённых склонов Queue 1, их углы и названия здесь скрыты.</div>
           </details>
         </div>
       </section>
@@ -2645,8 +2645,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=106">
-  const appUrl=new URL('./app.webgpu.v6.js?v=106',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v6.js?v=107">
+  const appUrl=new URL('./app.webgpu.v6.js?v=107',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2663,7 +2663,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v6.js?v=106',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v6.js?v=107',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
