@@ -42,14 +42,21 @@ import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
-const SLOPE_ANALYSIS_LAYER_SETTINGS_KEY='go_slope_analysis_layer_settings_v2';
+const SLOPE_ANALYSIS_LAYER_SETTINGS_KEY='go_slope_analysis_layer_settings_v3';
 let savedSlopeLayerSettings=null;
 try{
   savedSlopeLayerSettings=JSON.parse(localStorage.getItem(SLOPE_ANALYSIS_LAYER_SETTINGS_KEY)||'null');
   if(!savedSlopeLayerSettings){
-    const legacySettings=JSON.parse(localStorage.getItem('go_slope_analysis_layer_settings_v1')||'null');
-    if(legacySettings&&typeof legacySettings==='object'){
-      savedSlopeLayerSettings={...legacySettings,opacity:{...(legacySettings.opacity||{}),names:0.65}};
+    const previousSettings=JSON.parse(localStorage.getItem('go_slope_analysis_layer_settings_v2')||'null');
+    if(previousSettings&&typeof previousSettings==='object'){
+      // Queue 2 was an empty placeholder in v2, so its saved false value was
+      // the old default rather than a meaningful visibility preference.
+      savedSlopeLayerSettings={...previousSettings,queues:{...(previousSettings.queues||{}),queue2:true}};
+    }else{
+      const legacySettings=JSON.parse(localStorage.getItem('go_slope_analysis_layer_settings_v1')||'null');
+      if(legacySettings&&typeof legacySettings==='object'){
+        savedSlopeLayerSettings={...legacySettings,opacity:{...(legacySettings.opacity||{}),names:0.65},queues:{...(legacySettings.queues||{}),queue2:true}};
+      }
     }
   }
 }catch(e){}
