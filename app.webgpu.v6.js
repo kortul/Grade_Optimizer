@@ -1615,7 +1615,7 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
     for(const record of [...slopeAnalysisActiveAngleLabels]){
       const x=record.x-cameraX,y=record.y-cameraY,z=record.z-cameraZ;
       const distanceSquared=x*x+y*y+z*z;
-      if(distanceSquared>keepDistanceSquared||
+      if(!activeQueues.has(record.queue||'queue1')||distanceSquared>keepDistanceSquared||
         !slopeAnalysisLabelIntersectsCamera(record,SLOPE_ANGLE_LABEL_KEEP_FRUSTUM_RADIUS_METERS)){
         removeRecord(record);
         continue;
