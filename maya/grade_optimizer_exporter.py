@@ -1504,7 +1504,7 @@ def _update_slope_curve_details(*_):
         message = "Выбрано кривых: %d. Назначение очереди применится ко всем выбранным записям." % len(selected_records)
     else:
         group_label = str(record.get("outlinerGroup") or "Без группы")
-        message = "%s  ·  %s / %s  ·  %.1f м  ·  %d точек\\n%s" % (
+        message = "%s  ·  %s / %s  ·  %.1f м  ·  %d точек\n%s" % (
             record.get("name") or record.get("id") or "Без имени",
             _slope_queue_label(record.get("queue")),
             group_label,
@@ -1668,7 +1668,7 @@ def assign_selected_slope_curve_queue(*_):
             git_report = "Не удалось проверить Git: " + str(git_error)
         cmds.confirmDialog(
             title="Grade Optimizer · Очередь кривых",
-            message="%d кривых назначено: %s.\\nОбщие кривые отображаются в обеих очередях; версии Queue 1 и Queue 2 остаются раздельными.\\n\\n%s" % (len(updated), _slope_queue_label(queue), git_report),
+            message="%d кривых назначено: %s.\nОбщие кривые отображаются в обеих очередях; версии Queue 1 и Queue 2 остаются раздельными.\n\n%s" % (len(updated), _slope_queue_label(queue), git_report),
             button=["OK"]
         )
     except Exception as exc:
@@ -5117,7 +5117,7 @@ def export_ski_lifts(*_):
             git_report = _format_git_export_report(git_info, git_result)
         except Exception as git_error:
             git_report = (
-                "Файлы уже записаны, но Git не смог проверить изменения: %s\\n"
+                "Файлы уже записаны, но Git не смог проверить изменения: %s\n"
                 "Открой GitHub Desktop для папки: %s"
                 % (git_error, git_info["root"])
             )
@@ -5129,7 +5129,7 @@ def export_ski_lifts(*_):
             "%s · %.1f MiB" % (record["key"], record["size"] / float(1024 * 1024))
             for record in sidecar_records
         )
-        size_summary = "\\n".join(size_lines)
+        size_summary = "\n".join(size_lines)
         message = (
             "Подъёмники экспортированы в clients/%s.\n\n"
             "Маршрутов: %d · кресел по диагностике: %d · обычных опор: %d · станционных опор: %d\n\n"
