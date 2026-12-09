@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "maya/grade_optimizer_exporter.py"
+      - "scene-manifest.schema.json"
       - "ski-lifts.webgpu.v4.js"
       - "ski-lifts.webgpu.v5.js"
       - "app.webgpu.v6.js"
