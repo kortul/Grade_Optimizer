@@ -270,6 +270,21 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
     assert.ok(record.groundingDiagnostics.supportSamples.length>=3,record.data.name);
     const regularCorrections=record.supportVerticalCorrections.regular||[];
     assert.equal(regularCorrections.length,(record.data.supports.regular||[]).length,record.data.name);
+    const suspiciousSupportSamples=(record.groundingDiagnostics.supportSamples||[])
+      .filter(item=>item.kind==='regular'&&Math.abs(Number(item.appliedCorrectionMeters)||0)>1)
+      .map(item=>{
+        const base=item.base||[];
+        const exact=base.length===3?terrainHit(terrain,base[0],base[2]):null;
+        return {
+          label:item.label,base:item.base,gridTerrainY:item.terrainY,
+          exactTerrainY:exact?.point?.y??null,
+          requestedCorrectionMeters:item.requestedCorrectionMeters,
+          appliedCorrectionMeters:item.appliedCorrectionMeters
+        };
+      });
+    if(suspiciousSupportSamples.length)console.info('[Grade Optimizer WebGPU] Large regular support correction comparison:',{
+      route:record.data.name,samples:suspiciousSupportSamples
+    });
     assert.ok(regularCorrections.every(value=>Number.isFinite(value)&&Math.abs(value)<1),
       record.data.name+' regular supports must not be snapped between layered Stage 1 / Original Terrain surfaces');
     if(record.data.name==='Stage1_Center_Left'){
