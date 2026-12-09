@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
 import { SkiLiftSystem } from '../ski-lifts.v1.js';
-import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v4.js';
+import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v5.js';
 
 const identity = new THREE.Matrix4().identity().toArray();
 
@@ -364,7 +364,7 @@ function terrainRayHit(terrainRoot, x, z) {
 test('published WebGPU app cache-busts the ski-lift runtime module', () => {
   const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v4\.js\?v=6'/,
+  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v5\.js\?v=1'/,
     'active WebGPU app must load the versioned WebGPU ski-lift runtime');
   assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v7\.js\?v=\d+/.test(html),
     'index must cache-bust and activate the production WebGPU app through its module bootstrap');
@@ -441,6 +441,12 @@ test('all published supports preserve Maya Base anchors and authored transforms'
     const forwardBranch=(record.data.cable?.branchRanges||[]).find(item=>
       String(item.id||'').toLowerCase()==='lower_to_upper'
     )||(record.data.cable?.branchRanges||[])[0];
+    const reverseBranch=(record.data.cable?.branchRanges||[]).find(item=>
+      String(item.id||'').toLowerCase()==='upper_to_lower'
+    )||(record.data.cable?.branchRanges||[])[1];
+    const forwardLength=Number(forwardBranch?.endDistanceMeters)-Number(forwardBranch?.startDistanceMeters);
+    const reverseLength=Number(reverseBranch?.endDistanceMeters)-Number(reverseBranch?.startDistanceMeters);
+    record.group.updateWorldMatrix(true,true);
     for (let index = 0; index < items.length; index++) {
       batch.getMatrixAt(index, instance);
       const base = anchorLocal.clone().applyMatrix4(instance);
@@ -476,6 +482,15 @@ test('all published supports preserve Maya Base anchors and authored transforms'
 
       if(!isLead&&Number.isFinite(Number(item.distanceMeters))&&forwardBranch){
         const cableDistance=Number(forwardBranch.startDistanceMeters||0)+Number(item.distanceMeters);
+        const returnDistance=Number(reverseBranch?.startDistanceMeters)+
+          (1-(cableDistance-Number(forwardBranch.startDistanceMeters||0))/forwardLength)*reverseLength;
+        const returnProfile=record.cableVerticalCorrectionProfile.find(entry=>
+          entry.sources?.includes('regular-support-return-'+(index+1))
+        );
+        assert.ok(returnProfile,record.data.name+' support #'+index+' must mirror its grounding correction onto the return cable branch');
+        assert.ok(Math.abs(returnProfile.distanceMeters-returnDistance)<0.05,
+          record.data.name+' support #'+index+' return cable correction must map to the same physical tower; expected='+
+          returnDistance+' actual='+returnProfile.distanceMeters);
         const cablePoint=samplePolylinePointAtDistance(record.cableData,cableDistance);
         assert.ok(cablePoint,record.data.name+' support #'+index+' must map to a cable sample');
         const worldInstance=record.group.matrixWorld.clone().multiply(instance);
