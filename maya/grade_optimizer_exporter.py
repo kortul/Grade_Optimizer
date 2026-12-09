@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.12.1"
+VERSION = "0.12.2"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -1688,22 +1688,43 @@ def assign_selected_slope_curve_queue(*_):
         cmds.confirmDialog(title="Grade Optimizer · Ошибка очереди", message=str(exc), button=["OK"])
 
 def _slope_curve_name_key(value):
-    """Normalize a Maya DAG path or manifest name for safe name-based matching."""
+    """Normalize a Maya DAG path or manifest name for short-name fallback."""
     name = str(value or "").rsplit("|", 1)[-1]
-    # Namespaces do not identify a different slope in this workflow; duplicate
-    # short names are detected as ambiguous instead of silently choosing one.
     name = name.rsplit(":", 1)[-1]
     return name.strip().casefold()
 
 
-def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
-    """Match selected Maya curves to manifest records by unique short name.
+def _slope_curve_dag_path_key(value):
+    """Normalize a full DAG path while retaining its parent hierarchy."""
+    raw = str(value or "").strip()
+    if "|" not in raw:
+        return ""
+    parts = [
+        part.rsplit(":", 1)[-1].strip()
+        for part in raw.split("|")
+        if part.strip()
+    ]
+    return "|" + "|".join(parts).casefold() if parts else ""
 
-    Returns (matches, errors). Each match is (maya_transform, manifest_index).
-    No fuzzy matching is used: missing or duplicate names abort the whole batch.
+
+def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
+    """Match by persistent source UUID, then exact DAG path, then unique short name.
+
+    This permits separate Queue 1 / Queue 2 curves with the same leaf name.
+    Missing or ambiguous fallback matches abort the whole batch.
     """
+    records_by_uuid = {}
+    records_by_path = {}
     records_by_name = {}
     for index, record in enumerate(existing_curves):
+        source_uuid = str(record.get("sourceUuid") or "").strip()
+        if source_uuid:
+            records_by_uuid.setdefault(source_uuid, set()).add(index)
+
+        path_key = _slope_curve_dag_path_key(record.get("sourcePath"))
+        if path_key:
+            records_by_path.setdefault(path_key, set()).add(index)
+
         candidate_names = (
             record.get("name"),
             str(record.get("sourcePath") or "").rsplit("|", 1)[-1]
@@ -1715,21 +1736,42 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
 
     matches = []
     errors = []
-    selected_names = set()
+    selected_identities = set()
+    claimed_indices = set()
     for curve in selected_curves:
         curve_name = str(curve).rsplit("|", 1)[-1]
-        key = _slope_curve_name_key(curve_name)
-        if not key:
+        name_key = _slope_curve_name_key(curve_name)
+        if not name_key:
             errors.append("У выделенной кривой не удалось определить имя: %s" % curve)
             continue
-        if key in selected_names:
+
+        try:
+            selected_uuids = cmds.ls(curve, uuid=True) or []
+        except Exception:
+            selected_uuids = []
+        source_uuid = str(selected_uuids[0]).strip() if selected_uuids else ""
+        path_key = _slope_curve_dag_path_key(curve)
+
+        uuid_candidates = sorted(records_by_uuid.get(source_uuid, set())) if source_uuid else []
+        path_candidates = sorted(records_by_path.get(path_key, set())) if path_key else []
+        if uuid_candidates:
+            candidates = uuid_candidates
+            identity = "uuid:" + source_uuid
+        elif path_candidates:
+            candidates = path_candidates
+            identity = "path:" + path_key
+        else:
+            candidates = sorted(records_by_name.get(name_key, set()))
+            identity = "name:" + name_key
+
+        if identity in selected_identities:
             errors.append(
-                "В Maya выделено несколько кривых с одинаковым именем: %s." % curve_name
+                "В Maya несколько выделенных объектов разрешаются в одну и ту же "
+                "кривую назначения: %s." % curve_name
             )
             continue
-        selected_names.add(key)
+        selected_identities.add(identity)
 
-        candidates = sorted(records_by_name.get(key, set()))
         if not candidates:
             errors.append(
                 "Для Maya-кривой '%s' не найдена запись в scene.json." % curve_name
@@ -1743,7 +1785,13 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
                 "Имя '%s' неоднозначно: найдено несколько записей (%s)." %
                 (curve_name, ids)
             )
+        elif candidates[0] in claimed_indices:
+            errors.append(
+                "Несколько Maya-кривых пытаются заменить одну запись scene.json: %s."
+                % curve_name
+            )
         else:
+            claimed_indices.add(candidates[0])
             matches.append((curve, candidates[0]))
 
     # Never expose a partial match set: callers must treat any ambiguity or
