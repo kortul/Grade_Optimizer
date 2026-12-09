@@ -3,7 +3,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 
 const read = path => readFileSync(path, 'utf8');
 const maya = read('maya/grade_optimizer_exporter.py');
-const skiLifts = read('ski-lifts.webgpu.v4.js');
+const skiLifts = read('ski-lifts.webgpu.v5.js');
 const html = read('index.html');
 const entryMatch = html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimizerAppModuleBootstrap["']\s+data-module-url=["']([^"']+)["']/i);
 assert.ok(entryMatch, 'index.html must declare its active cache-busted WebGPU module bootstrap');
