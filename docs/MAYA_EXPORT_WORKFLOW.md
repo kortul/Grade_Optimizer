@@ -59,7 +59,7 @@ Queue 2 — накопительный вид: показывает геомет
 
 ## Ski Lifts · Lift Station Builder → Grade Optimizer
 
-The dedicated **05 · SKI LIFTS** section is available in Maya Exporter **0.10.0**. It consumes a JSON report saved by Lift Station Builder **1.5.38+**; it does not attempt to inspect or reconstruct the generated duplicate hierarchy directly.
+The dedicated **05 · SKI LIFTS** section is available in Maya Exporter **0.12.3**. It consumes a JSON report saved by Lift Station Builder **1.5.49+***; it does not attempt to inspect or reconstruct the generated duplicate hierarchy directly.
 
 1. In Maya, finish the station pairs, final cable curves and chair generation. Open **GO DIAGNOSTICS** and save a report. Export is blocked unless the report is **READY**, includes all complete pairs, three template roots and authoritative `lsbChairInstanceCount` values.
 2. In Maya Exporter, select the same JSON file. The status line previews route, chair and support counts before export.
