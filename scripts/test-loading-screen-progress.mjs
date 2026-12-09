@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [html, app] = await Promise.all([
-  readFile(new URL('../index.html', import.meta.url), 'utf8'),
-  readFile(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8')
-]);
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const moduleMatch=html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimizerAppModuleBootstrap["']\s+data-module-url=["']([^"']+)["']/i);
+assert.ok(moduleMatch,'index must declare the active WebGPU app module');
+const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
+const app = await readFile(new URL('../'+modulePath, import.meta.url), 'utf8');
 
 assert.ok(html.includes('id="sceneLoading"'), 'the branded scene-loading overlay must exist');
 assert.ok(html.includes('Подготавливаем склоны'), 'the loading title must say that the pistes are being prepared');
@@ -18,7 +19,7 @@ assert.ok(html.includes('text-align:center;'), 'the loading content must be cent
 assert.ok(!html.includes('load-footer')&&!html.includes('load-phase-name')&&!html.includes('load-live'), 'the loading screen must stay free of extra status and footer labels');
 assert.ok(html.includes('aria-valuenow="0"'), 'the progress bar must expose its initial value');
 assert.ok(html.includes('GRADE OPTIMIZER'), 'the loader must use the product brand');
-assert.match(html,/app\.webgpu\.v7\.js\?v=\d+/, 'the loading-screen update must be shipped with the current app bundle');
+assert.ok(/^app\.webgpu\.v\d+\.js$/.test(modulePath)&&/app\.webgpu\.v\d+\.js\?v=\d+/.test(moduleMatch[1]), 'the loading-screen update must be shipped with the active versioned app bundle');
 
 assert.ok(app.includes('function setSceneLoadingProgress('), 'the loader must expose one progress renderer');
 assert.ok(app.includes('Math.max(sceneLoadingProgress,bounded)'), 'displayed progress must never move backwards');
