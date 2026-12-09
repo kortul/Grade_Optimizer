@@ -286,6 +286,12 @@ function chairPlacementMatrix(point, tangent, anchors, invertFront = false) {
   rotation.setPosition(point.clone().sub(attach.applyMatrix4(rotation)));
   return rotation;
 }
+function effectiveChairInvertFront(distribution) {
+  const settings = distribution || {};
+  const legacyFrontFlip = !!settings.invert_front;
+  const counterClockwise = settings.direction === 'counterclockwise';
+  return legacyFrontFlip !== counterClockwise;
+}
 function normalizedSettings(input) {
   const value = { ...DEFAULT_SETTINGS, ...(input || {}) };
   value.visible = value.visible !== false;
@@ -1275,7 +1281,7 @@ export class SkiLiftSystem {
         const sample = samplePolyline(record.cableData, distance);
         matrix.copy(chairPlacementMatrix(
           sample.position, sample.tangent, record.chairAnchors,
-          !!record.data.chairDistributionAtExport?.invert_front
+          effectiveChairInvertFront(record.data.chairDistributionAtExport)
         ))
           .multiply(batchRecord.inverseTemplate).multiply(batchRecord.sourceMeshWorld);
         batch.setMatrixAt(i, matrix);
@@ -1315,7 +1321,7 @@ export class SkiLiftSystem {
     const sample = samplePolyline(record.cableData, distance);
     const chairMatrix = chairPlacementMatrix(
       sample.position, sample.tangent, record.chairAnchors,
-      !!record.data.chairDistributionAtExport?.invert_front
+      effectiveChairInvertFront(record.data.chairDistributionAtExport)
     );
     const attach = new THREE.Vector3(...record.chairAnchors.attach);
     const seatLocal = attach.clone();
