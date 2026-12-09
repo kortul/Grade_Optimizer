@@ -22,9 +22,16 @@ assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties
 
 assert.ok(maya.includes('VERSION = "0.12.3"'), 'Maya exporter must be 0.12.3');
 assert.ok(maya.includes('def _lift_branch_ranges_from_builder(') &&
-          maya.includes('"chairTravelDirection"') &&
+          maya.includes('def _lift_normalize_chair_direction(') &&
+          maya.includes('def _lift_effective_chair_invert_front(') &&
+          maya.includes('def _lift_chair_travel_direction(') &&
+          maya.includes('"direction": _lift_normalize_chair_direction(distribution.get("direction"))') &&
+          maya.includes('"chairTravelDirection": _lift_chair_travel_direction(') &&
           maya.includes('"invert_front": bool(distribution.get("invert_front", False))'),
-          'Maya exporter must consume exact Builder cable branch metadata and preserve each pair chair inversion / travel direction');
+          'Maya exporter must preserve per-pair clockwise / counter-clockwise settings and map them to the signed runtime travel direction');
+assert.ok(skiLifts.includes('function effectiveChairInvertFront(distribution)') &&
+          skiLifts.includes('effectiveChairInvertFront(record.data.chairDistributionAtExport)'),
+          'WebGPU runtime must apply the saved per-pair direction to chair orientation and passenger movement');
 assert.ok(maya.includes('"обеочередиобщая"') && maya.includes('r"[^a-zа-яё0-9]+"'), 'Maya exporter must normalize the localized shared-queue label including parentheses');
 assert.ok(maya.includes('def _slope_curve_dag_path_key(value):') && maya.includes('records_by_uuid = {}') && maya.includes('uuid_candidates'), 'Maya Exporter batch replacement must distinguish same-named slopes by full DAG path and stable Maya UUID');
 assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
