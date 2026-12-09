@@ -2175,15 +2175,24 @@ if(showFpsToggleButton&&fpsHudElement){
     const label=state.fpsVisible?'Скрыть FPS':'Показать FPS';
     showFpsToggleButton.classList.toggle('active',state.fpsVisible);
     showFpsToggleButton.setAttribute('aria-pressed',String(state.fpsVisible));
-    showFpsToggleButton.setAttribute('aria-label',label);
-    showFpsToggleButton.title=label;
+    showFpsToggleButton.setAttribute('aria-label',label+' — клавиша P');
+    showFpsToggleButton.title=label+' (P)';
     fpsHudElement.hidden=!state.fpsVisible;
   };
-  showFpsToggleButton.addEventListener('click',()=>{
+  const toggleFpsVisibility=()=>{
     state.fpsVisible=!state.fpsVisible;
     if(state.fpsVisible)fpsHudElement.textContent='FPS: …';
     syncFpsToggle();
-  });
+  };
+  showFpsToggleButton.addEventListener('click',toggleFpsVisibility);
+  document.addEventListener('keydown',event=>{
+    if(event.code!=='KeyP'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.isComposing)return;
+    const target=event.target;
+    const isEditingText=!!(target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName||''));
+    if(isEditingText)return;
+    event.preventDefault();
+    toggleFpsVisibility();
+  },true);
   syncFpsToggle();
 }
 
