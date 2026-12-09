@@ -19,6 +19,13 @@ const clientScene = JSON.parse(read('clients/alpine-resort/scene.json'));
 const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
+const liftRouteProperties = sceneSchema.$defs?.liftRoute?.properties || {};
+const liftDistributionProperties = sceneSchema.$defs?.liftDistribution?.properties || {};
+const liftBranchProperties = sceneSchema.$defs?.liftBranchRange?.properties || {};
+assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport'].every(key => key in liftRouteProperties) &&
+          ['direction','invert_front'].every(key => key in liftDistributionProperties) &&
+          'direction' in liftBranchProperties,
+          'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
 assert.ok(maya.includes('VERSION = "0.12.3"'), 'Maya exporter must be 0.12.3');
 assert.ok(maya.includes('def _lift_branch_ranges_from_builder(') &&
