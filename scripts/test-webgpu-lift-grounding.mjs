@@ -263,6 +263,7 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
   assert.equal(system.routeRecords.filter(record=>record.group.visible).length,originallyVisible,
     're-enabling the lift layer must restore each route according to its own visibility preference');
   const supportBase=manifest.templates.support.anchors.base.localPositionMeters||[0,0,0];
+  const regularBaseOffset=Number(manifest.settings?.supportLayout?.regular_support_lift_m??0)+0.05;
   let stationCount=0,supportCount=0,stationLeadCount=0;
   for(const record of system.routeRecords){
     assert.ok(Number.isFinite(record.verticalDatumCorrectionMeters),record.data.name+' must report a finite legacy route correction');
@@ -407,8 +408,8 @@ test('published WebGPU lifts ground against Stage 1 piste plus Original Terrain 
       const base=new THREE.Vector3(...detail.baseAnchorWorldMeters);
       const ground=terrainHit(terrain,base.x,base.z);
       assert.ok(ground,record.data.name+' regular support #'+(i+1)+' must hit the visible piste / terrain composite');
-      assert.ok(Math.abs(base.y-ground.point.y-0.05)<0.35,
-        record.data.name+' regular support #'+(i+1)+' Base must sit 5 cm above the visible piste / terrain; delta='+(base.y-ground.point.y));
+      assert.ok(Math.abs(base.y-ground.point.y-regularBaseOffset)<0.35,
+        record.data.name+' regular support #'+(i+1)+' Base must preserve the configured '+regularBaseOffset.toFixed(2)+' m terrain lift; delta='+(base.y-ground.point.y));
       supportCount++;
     }
 
