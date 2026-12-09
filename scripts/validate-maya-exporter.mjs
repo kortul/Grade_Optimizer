@@ -125,7 +125,7 @@ assert.ok(app.includes('manifest?.slopeOptimization||null')&&app.includes('state
 assert.ok(maya.includes('def _slope_curve_digest(') && maya.includes('sourceDigest'), 'Maya curve export must cache raw geometry by curve fingerprint');
 assert.ok(maya.includes('def _slope_curve_export_id(') && maya.includes('base_id + "_" + suffix') && maya.includes('allowMultiSelection=True') && maya.includes('"shared": {}') && maya.includes('"Обе очереди (общая)"'), 'Maya Exporter must support shared slope curves, multi-selection ownership changes, and collision-safe IDs for same-named Queue 1 / Queue 2 versions');
 assert.ok(app.includes("SLOPE_ANALYSIS_LAYER_SETTINGS_KEY='go_slope_analysis_layer_settings_v3'") && app.includes("queue2:true}};"), 'existing empty Queue 2 defaults must migrate so newly exported Queue 2 curves are visible');
-assert.ok(html.includes('Новые версии склонов + общие G/H/U/T') && html.includes('Старые версии заменённых склонов Queue 1'), 'Queue 2 layer description must explain exclusive replacement curves and shared tracks');
+assert.ok(html.includes('Новые версии склонов + общие G/H/T/U, A3–A6 и B3') && html.includes('Старые версии заменённых склонов Queue 1'), 'Queue 2 layer description must explain exclusive replacement curves and the expanded shared piste set');
 
 assert.ok(maya.includes('01  ·  ЦЕНТРАЛЬНЫЕ ЛИНИИ СКЛОНОВ') && maya.includes('ЭКСПОРТИРОВАТЬ / СИНХРОНИЗИРОВАТЬ КРИВЫЕ'), 'Maya exporter UI must expose raw centerline geometry export');
 assert.ok(maya.includes('manifest["slopeCurves"]') && maya.includes('"coordinateSystem": "project-world"') && maya.includes('"worldFrame": "maya-working-world"') && maya.includes('"units": "meters"'), 'Maya must store raw curve geometry in Maya working-world metres');
