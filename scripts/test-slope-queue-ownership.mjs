@@ -43,6 +43,7 @@ test('Queue 1 and Queue 2 show only their own curves plus shared curves', () => 
     /if\(state\.sceneLayer==='queue1'&&state\.slopeAnalysisQueues\.queue1!==false\)\{\s*activeQueues\.add\('queue1'\);\s*activeQueues\.add\('shared'\);\s*\}else if\(state\.sceneLayer==='queue2'&&state\.slopeAnalysisQueues\.queue2===true\)\{\s*activeQueues\.add\('queue2'\);\s*activeQueues\.add\('shared'\);/
   );
   assert.ok(app.includes("SlopeAnalysis_Shared"));
+  assert.ok(app.includes("if(!activeQueues.has(record.queue||'queue1')||distanceSquared>keepDistanceSquared||"), 'inactive Queue 1 angle DOM markers must be removed immediately when Queue 2 is selected');
 });
 
 test('Queue 2 visibility migrates from the old empty placeholder and UI explains exclusive replacement', () => {
