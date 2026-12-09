@@ -2652,8 +2652,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v8.js?v=1">
-  const appUrl=new URL('./app.webgpu.v8.js?v=1',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v8.js?v=2">
+  const appUrl=new URL('./app.webgpu.v8.js?v=2',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2670,7 +2670,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v8.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v8.js?v=2',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3324,6 +3324,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   position:absolute;top:calc(env(safe-area-inset-top,0px) + 63px);left:12px;right:12px;
   display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:none;
 }
+#mobileControls .mobile-mode-hint[hidden]{display:none!important}
 #mobileControls .mobile-mode-hint{
   max-width:min(75vw,440px);padding:7px 10px;border:1px solid rgba(179,209,231,.14);
   border-radius:999px;background:rgba(11,20,29,.72);color:#c3d5e3;
