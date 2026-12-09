@@ -4577,7 +4577,7 @@ LIFT_TEMPLATE_ASSETS = (
 def browse_lift_diagnostics(*_):
     result = cmds.fileDialog2(
         fileMode=1,
-        caption="Выбери JSON из GO DIAGNOSTICS · Lift Station Builder",
+        caption="Выбери JSON из EXPORT · Lift Station Builder",
         fileFilter="JSON files (*.json)"
     ) or []
     if not result:
@@ -4758,9 +4758,9 @@ def _lift_branch_ranges_from_builder(pair_name, cable):
     routes = metadata.get("routes") or {}
     if int(metadata.get("schemaVersion", 0)) != 1 or metadata.get("units") != "meters":
         raise RuntimeError(
-            "%s: GO DIAGNOSTICS не содержит точные Cable Branch Ranges из Lift Station Builder 1.5.49. "
+            "%s: EXPORT не содержит точные Cable Branch Ranges из Lift Station Builder 1.5.49. "
             "Обнови Toolkit, повторно нажми CREATE CABLE CURVE для этой пары, "
-            "затем заново сохрани GO DIAGNOSTICS JSON." % pair_name
+            "затем заново сохрани EXPORT JSON." % pair_name
         )
     result = []
     for key in ("lower_to_upper", "upper_to_lower"):
@@ -4793,6 +4793,29 @@ def _lift_branch_ranges_from_builder(pair_name, cable):
     return result
 
 
+def _lift_normalize_chair_direction(value):
+    direction = str(value or "clockwise").strip().lower()
+    return direction if direction in ("clockwise", "counterclockwise") else "clockwise"
+
+
+def _lift_effective_chair_invert_front(distribution):
+    """Combine the legacy front flip with the pair's clockwise / counter-clockwise choice."""
+    settings = distribution if isinstance(distribution, dict) else {}
+    return bool(settings.get("invert_front", False)) ^ (
+        _lift_normalize_chair_direction(settings.get("direction")) == "counterclockwise"
+    )
+
+
+def _lift_chair_travel_direction(branch_direction, distribution):
+    """Return the signed cable direction consumed by the WebGPU chair / passenger runtime."""
+    base_direction = int(branch_direction or 1)
+    if base_direction not in (-1, 1):
+        raise ValueError("Cable branch direction must be -1 or +1.")
+    return base_direction * (
+        1 if _lift_effective_chair_invert_front(distribution) else -1
+    )
+
+
 def _build_ski_lifts_manifest(report):
     pairs = report.get("pairs") or []
     source_templates = report.get("templates") or {}
@@ -4815,6 +4838,7 @@ def _build_ski_lifts_manifest(report):
             "spacing_m": max(1.0, float(distribution.get("spacing_m", 12.0))),
             "end_offset_m": max(0.0, float(distribution.get("end_offset_m", 15.0))),
             "phase_m": max(0.0, float(distribution.get("phase_m", 0.0))),
+            "direction": _lift_normalize_chair_direction(distribution.get("direction")),
             "invert_front": bool(distribution.get("invert_front", False)),
         }
         if first_distribution is None:
@@ -4887,8 +4911,8 @@ def _build_ski_lifts_manifest(report):
                 or not all(math.isfinite(value) for value in house_matrix)
             ):
                 raise RuntimeError(
-                    "%s: GO DIAGNOSTICS не содержит корректную мировую матрицу House для станции %s. "
-                    "Обнови Lift Station Builder, заново выполни GO DIAGNOSTICS и сохрани JSON."
+                    "%s: EXPORT не содержит корректную мировую матрицу House для станции %s. "
+                    "Обнови Lift Station Builder, заново выполни EXPORT и сохрани JSON."
                     % (pair_name, side)
                 )
             controller_matrix = (
@@ -4900,8 +4924,8 @@ def _build_ski_lifts_manifest(report):
                 or not all(math.isfinite(float(value)) for value in controller_matrix)
             ):
                 raise RuntimeError(
-                    "%s: GO DIAGNOSTICS не содержит мировую матрицу controller для станции %s. "
-                    "Обнови Lift Station Builder, заново выполни GO DIAGNOSTICS и сохрани JSON."
+                    "%s: EXPORT не содержит мировую матрицу controller для станции %s. "
+                    "Обнови Lift Station Builder, заново выполни EXPORT и сохрани JSON."
                     % (pair_name, side)
                 )
             station_record = {
@@ -4928,7 +4952,7 @@ def _build_ski_lifts_manifest(report):
                 raise RuntimeError(
                     "%s: диагностический JSON не содержит сохранённые настройки "
                     "Terrain Stage (%s). Установи Maya Toolkit Lift Station Builder 1.5.40, "
-                    "повторно выполни GO DIAGNOSTICS и сохрани новый JSON."
+                    "повторно выполни EXPORT и сохрани новый JSON."
                     % (pair_name, ", ".join(missing))
                 )
             corridor_source = "terrainProfile"
@@ -4942,7 +4966,7 @@ def _build_ski_lifts_manifest(report):
                 raise RuntimeError(
                     "%s: диагностический JSON не содержит активные настройки "
                     "Terrain Corridor (%s). Установи Maya Toolkit Lift Station Builder 1.5.40, "
-                    "повторно выполни GO DIAGNOSTICS и сохрани новый JSON."
+                    "повторно выполни EXPORT и сохрани новый JSON."
                     % (pair_name, ", ".join(missing))
                 )
             corridor_source = "builderUI"
@@ -4999,9 +5023,9 @@ def _build_ski_lifts_manifest(report):
             },
             "chairCountAtExport": reported_chairs,
             "chairDistributionAtExport": normalized_distribution,
-            "chairTravelDirection": (
-                int(branch_ranges[0].get("direction", 1))
-                * (1 if normalized_distribution["invert_front"] else -1)
+            "chairTravelDirection": _lift_chair_travel_direction(
+                branch_ranges[0].get("direction", 1),
+                normalized_distribution
             ),
             "chairBranchCountsAtExport": {
                 branch_ranges[index]["id"]: int(expected_branch_counts[index])
@@ -5293,7 +5317,7 @@ def refresh_lift_diagnostics_status(*_):
     try:
         path = cmds.textFieldButtonGrp(WINDOW + "_lift_diagnostics", query=True, text=True).strip()
         if not path:
-            cmds.text(control, edit=True, label="Сначала выбери JSON из GO DIAGNOSTICS.")
+            cmds.text(control, edit=True, label="Сначала выбери JSON из EXPORT.")
             return
         report = _read_lift_diagnostics(path)
         payload = _build_ski_lifts_manifest(report)
@@ -5845,7 +5869,7 @@ def show():
     cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
     cmds.text(
         label=(
-            "Выбери JSON из GO DIAGNOSTICS (Lift Station Builder 1.5.38+). "
+            "Выбери JSON из EXPORT (Lift Station Builder 1.5.38+). "
             "Exporter автоматически найдёт три template roots, выгрузит общие FBX "
             "и запишет маршруты, матрицы, опоры, House flags и ветви троса в skiLifts."
         ),
@@ -5864,7 +5888,7 @@ def show():
     )
     cmds.text(
         WINDOW + "_lift_status",
-        label="Сначала выбери JSON из GO DIAGNOSTICS.",
+        label="Сначала выбери JSON из EXPORT.",
         align="left",
         height=30,
         wordWrap=True
