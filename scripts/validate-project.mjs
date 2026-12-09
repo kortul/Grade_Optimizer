@@ -906,7 +906,7 @@ assert.ok(entrySource.includes('new THREE.LineSegments') && entrySource.includes
 assert.ok(html.includes('.slope-analysis-angle{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--slope-analysis-color);') && html.includes('text-shadow:none'), 'slope angle labels must be bare difficulty-coloured degree text without background, border or shadow');
 assert.ok(entrySource.includes("text:Number(section.angleDegrees).toFixed(1)+'°'")&&entrySource.includes('difficulty,marker:null'), 'each 20 m angle label must retain its own section angle and difficulty colour in the lazy record');
 assert.ok(entrySource.includes("black: '#000000'") && html.includes('.slope-difficulty-black{--slope-analysis-color:#000000}'), 'black difficulty angle text must render black');
-assert.ok(htmlEntryPath==='app.webgpu.v6.js' && productionWebGpuSource.includes("if(kind==='angle')element.style.setProperty('color',labelColor,'important')"), 'production WebGPU angle labels must force each difficulty colour inline');
+assert.ok(htmlEntryPath==='app.webgpu.v7.js' && productionWebGpuSource.includes("if(kind==='angle')element.style.setProperty('color',labelColor,'important')"), 'production WebGPU angle labels must force each difficulty colour inline');
 assert.ok(entrySource.includes('buildSlopeAngleSpatialIndex(')&&entrySource.includes('forEachSlopeAngleSpatialCandidate(')&&entrySource.includes('slopeAnalysisActiveAngleLabels'), 'slope angle labels must use a spatial index and keep only nearby DOM labels active');
 assert.ok(entrySource.includes('movedSquared<2.25')&&entrySource.includes('now-slopeAnalysisAngleLabelViewCache.updatedAt<150'), 'slope angle label culling must be movement-aware and throttled');
 assert.ok(!entrySource.includes('for(const marker of group.children){\n    marker.getWorldPosition'), 'slope angle visibility must not traverse every DOM marker each frame');
@@ -991,7 +991,7 @@ assert.ok(mayaFixture.includes('5 верхнеуровневых веток, 7 m
 assert.ok(mayaFixture.includes('cmds.select(terrain_group, replace=True)'), 'test scene must preselect only its terrain group for the exporter');
 assert.ok(read('maya/GradeOptimizer.mod').toString('utf8').includes('MAYA_PLUG_IN_PATH +:= plug-ins'), 'Maya module descriptor missing plug-in path');
 assert.ok(read('maya/install_maya_module.bat').toString('utf8').includes('install_maya_module.ps1'), 'Windows Maya module installer missing');
-assert.equal(htmlEntryPath,'app.webgpu.v6.js','active app must be the direct WebGPU runtime module');
+assert.equal(htmlEntryPath,'app.webgpu.v7.js','active app must be the direct WebGPU runtime module');
 assert.ok(html.includes('id="clientWorkspaceHint"') && html.includes('ABOUT PROJECTS') && html.includes('placeholder="alpine-resort"'), 'compact Project Workspace must retain its help text and default project ID');
 assert.ok(entrySource.includes("WORKSPACE_QUERY.get('project')||WORKSPACE_QUERY.get('client')||''"), 'project query must be supported with legacy client URL compatibility');
 assert.ok(entrySource.includes("REQUESTED_PROJECT_ID||'alpine-resort'"), 'primary alpine-resort workspace must open automatically');
