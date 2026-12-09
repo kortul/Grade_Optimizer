@@ -15,6 +15,9 @@ WANTED = {
     "_lift_chair_counts_for_branches",
     "_lift_branch_ranges_from_builder",
     "_lift_expected_chair_count",
+    "_lift_normalize_chair_direction",
+    "_lift_effective_chair_invert_front",
+    "_lift_chair_travel_direction",
 }
 NODES = [
     node for node in TREE.body
@@ -27,6 +30,9 @@ exec(compile(ast.Module(body=NODES, type_ignores=[]), str(SOURCE), "exec"), NAME
 split_count = NAMESPACE["_lift_chair_counts_for_branches"]
 read_ranges = NAMESPACE["_lift_branch_ranges_from_builder"]
 spacing_count = NAMESPACE["_lift_expected_chair_count"]
+normalize_direction = NAMESPACE["_lift_normalize_chair_direction"]
+effective_invert_front = NAMESPACE["_lift_effective_chair_invert_front"]
+travel_direction = NAMESPACE["_lift_chair_travel_direction"]
 
 
 def test_total_pair_count_is_split_across_branches():
@@ -86,6 +92,31 @@ def test_old_reports_without_builder_branch_ranges_are_rejected_with_upgrade_mes
         raise AssertionError("Exporter must not guess branch order from a legacy report.")
 
 
+def test_pair_chair_direction_is_preserved_and_maps_to_runtime_sign():
+    # Keep the pre-existing default unchanged: CLOCKWISE matches the old
+    # Invert Front behavior. Counter-clockwise reverses it for this pair only.
+    assert normalize_direction(None) == "clockwise"
+    assert normalize_direction("not-a-direction") == "clockwise"
+    assert normalize_direction("counterclockwise") == "counterclockwise"
+
+    clockwise = {"direction": "clockwise", "invert_front": False}
+    counterclockwise = {"direction": "counterclockwise", "invert_front": False}
+    inverted = {"direction": "clockwise", "invert_front": True}
+    both_flipped = {"direction": "counterclockwise", "invert_front": True}
+
+    assert effective_invert_front(clockwise) is False
+    assert effective_invert_front(counterclockwise) is True
+    assert effective_invert_front(inverted) is True
+    assert effective_invert_front(both_flipped) is False
+
+    assert travel_direction(1, clockwise) == -1
+    assert travel_direction(1, counterclockwise) == 1
+    assert travel_direction(1, inverted) == 1
+    assert travel_direction(1, both_flipped) == -1
+    assert travel_direction(-1, clockwise) == 1
+    assert travel_direction(-1, counterclockwise) == -1
+
+
 def test_spacing_count_remains_independent_for_each_branch():
     settings = {
         "mode": "spacing",
@@ -102,4 +133,5 @@ if __name__ == "__main__":
     test_authoritative_builder_ranges_do_not_depend_on_cv_start_order()
     test_old_reports_without_builder_branch_ranges_are_rejected_with_upgrade_message()
     test_spacing_count_remains_independent_for_each_branch()
+    test_pair_chair_direction_is_preserved_and_maps_to_runtime_sign()
     print("Ski-lift export contract tests passed.")
