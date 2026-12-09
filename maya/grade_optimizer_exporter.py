@@ -5327,7 +5327,7 @@ def show():
         WINDOW + "_slope_curve_tree",
         height=245,
         width=650,
-        allowMultiSelection=False,
+        allowMultiSelection=True,
         allowDragAndDrop=False,
         selectionChangedCommand=_update_slope_curve_details
     )
