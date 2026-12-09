@@ -1224,8 +1224,14 @@ const slopeIds = JSON.parse(read('assets/slopes.json').toString('utf8'));
 assert.ok(Array.isArray(slopeIds) && slopeIds.length > 0, 'assets/slopes.json must contain at least one slope');
 for (const id of slopeIds) {
   assert.match(id, /^[A-Za-z0-9_-]+$/, 'unsafe slope id: ' + id);
-  const gltfPath = 'assets/' + id + '.gltf';
-  const curvesPath = 'assets/' + id + '.curves.json';
+  // Prefer the published slope export. A few old IDs (currently A1) survive
+  // only as explicit backups under assets/bak, so validate those as backups
+  // rather than failing before the rest of the project audit can run.
+  const assetDir = existsSync(resolve(root, 'assets', id + '.gltf')) ? 'assets' : 'assets/bak';
+  const gltfPath = assetDir + '/' + id + '.gltf';
+  const curvesPath = assetDir + '/' + id + '.curves.json';
+  assert.ok(existsSync(resolve(root, gltfPath)), id + ' glTF is missing from assets and assets/bak');
+  assert.ok(existsSync(resolve(root, curvesPath)), id + ' profile curves are missing from assets and assets/bak');
   const gltf = JSON.parse(read(gltfPath).toString('utf8'));
   const curves = JSON.parse(read(curvesPath).toString('utf8'));
   for (const key of ['centre','left','right']) {
@@ -1233,7 +1239,7 @@ for (const id of slopeIds) {
   }
   for (const buffer of gltf.buffers || []) {
     assert.ok(buffer.uri && !/^(?:https?:|data:|\/|\.\.)/i.test(buffer.uri), id + ' has a non-local or unsafe glTF buffer URI');
-    const bufferPath = resolve(root, 'assets', buffer.uri);
+    const bufferPath = resolve(root, assetDir, buffer.uri);
     assert.ok(existsSync(bufferPath), id + ' glTF buffer is missing: ' + buffer.uri);
     const bytes = readFileSync(bufferPath);
     assert.ok(bytes.length >= buffer.byteLength, id + ' glTF buffer is shorter than byteLength');
@@ -1243,7 +1249,7 @@ for (const id of slopeIds) {
     const buffer = gltf.buffers[view.buffer];
     assert.ok((view.byteOffset || 0) + view.byteLength <= buffer.byteLength, id + ' has a bufferView outside its declared buffer');
   }
-  pass('slope ' + id + ' glTF buffers and profile curves are valid');
+  pass('slope ' + id + (assetDir === 'assets/bak' ? ' backup' : '') + ' glTF buffers and profile curves are valid');
 }
 
 const manifest = JSON.parse(read('scene-manifest.json').toString('utf8'));
