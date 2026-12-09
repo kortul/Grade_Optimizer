@@ -135,6 +135,89 @@ test('cable is built as a high-contrast, diagnostically reported mesh', () => {
   assert.equal(routeDiagnostics.cableLengthMeters > 0, true);
 });
 
+function makeChairRuntime(invertFront) {
+  const scene = new THREE.Scene();
+  const chairRoot = new THREE.Group();
+  chairRoot.name = 'Lift_Chair_TEMPLATE_GRP';
+  chairRoot.add(new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x777777 })
+  ));
+  scene.add(chairRoot);
+  const system = new WebGpuSkiLiftSystem({ scene });
+  const identityMatrix = new THREE.Matrix4().identity().toArray();
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true, speedKmh: 18 },
+    templates: {
+      chair: {
+        assetId: 'lift_chair',
+        transform: { worldMatrixMeters: identityMatrix },
+        anchors: {
+          attach: { localPositionMeters: [0, 0, 0] },
+          front: { localPositionMeters: [0, 0, 1] },
+          rear: { localPositionMeters: [0, 0, -1] }
+        }
+      }
+    },
+    routes: [{
+      id: 'chair-direction-test',
+      name: 'Chair Direction Test',
+      chairTravelDirection: invertFront ? 1 : -1,
+      chairDistributionAtExport: {
+        mode: 'count', count: 6, spacing_m: 12,
+        end_offset_m: 1, phase_m: 0, invert_front: !!invertFront
+      },
+      cable: {
+        closed: true,
+        pointsMeters: [
+          [0, 0, 0], [0, 0, 10], [0, 0, 20],
+          [10, 0, 20], [10, 0, 10], [10, 0, 0], [0, 0, 0]
+        ],
+        branchRanges: [
+          { id: 'lower_to_upper', startDistanceMeters: 0, endDistanceMeters: 20, direction: 1 },
+          { id: 'upper_to_lower', startDistanceMeters: 30, endDistanceMeters: 50, direction: 1 }
+        ]
+      }
+    }]
+  };
+  system.load(manifest, {
+    assets: [{ id: 'lift_chair', root: chairRoot }]
+  });
+  return system;
+}
+
+test('per-pair Builder chair count is preserved and Invert Front reverses chair travel', () => {
+  const normal = makeChairRuntime(false);
+  const normalRecord = normal.routeRecords[0];
+  assert.equal(normalRecord.branchPlacements.length, 6,
+    'Builder By count must remain a total count split across both branches');
+  assert.equal(normalRecord.travelDirection, -1,
+    'non-inverted chairs must travel in the reverse cable direction');
+  normal.update(0.1);
+  assert.ok(Math.abs(normalRecord.chairPhase - (normalRecord.cableData.length - 0.5)) < 1e-6,
+    'non-inverted chair phase must move backwards around the closed cable');
+  const normalPose = normal.getPassengerPose({
+    routeId: 'chair-direction-test', chairIndex: 0, stationSide: 'lower'
+  });
+  assert.ok(normalPose && normalPose.tangent.z < -0.99,
+    'passenger tangent must follow the actual reverse chair travel direction');
+
+  const inverted = makeChairRuntime(true);
+  const invertedRecord = inverted.routeRecords[0];
+  assert.equal(invertedRecord.branchPlacements.length, 6);
+  assert.equal(invertedRecord.travelDirection, 1,
+    'inverted chairs must travel in the forward cable direction');
+  inverted.update(0.1);
+  assert.ok(Math.abs(invertedRecord.chairPhase - 0.5) < 1e-6,
+    'inverted chair phase must move forwards around the closed cable');
+  const invertedPose = inverted.getPassengerPose({
+    routeId: 'chair-direction-test', chairIndex: 0, stationSide: 'lower'
+  });
+  assert.ok(invertedPose && invertedPose.tangent.z > 0.99,
+    'passenger tangent must follow the actual forward chair travel direction');
+});
+
 function sampleRoutePoint(points, targetDistance) {
   let travelled = 0;
   for (let i = 1; i < points.length; i++) {
@@ -281,7 +364,7 @@ function terrainRayHit(terrainRoot, x, z) {
 test('published WebGPU app cache-busts the ski-lift runtime module', () => {
   const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v4\.js\?v=5'/,
+  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v4\.js\?v=6'/,
     'active WebGPU app must load the versioned WebGPU ski-lift runtime');
   assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v6\.js\?v=\d+/.test(html),
     'index must cache-bust and activate the production WebGPU app through its module bootstrap');
