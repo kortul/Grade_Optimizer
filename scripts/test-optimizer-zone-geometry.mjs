@@ -62,8 +62,9 @@ test('invalid input is rejected without emitting malformed geometry', () => {
 });
 
 test('active optimizer renders core and outer-skirt colors from interpolated triangle regions', () => {
-  const app = readFileSync(new URL('../app.v288.js', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
   assert.match(app, /splitTriangleByScalarBands/);
+  assert.match(app, /neutral:\[1\.0,0\.86,0\.0\]/, 'neutral geometry must render in bright yellow');
   assert.match(app, /function addClassifiedTri\(a,b,c,da,db,dc\)/);
   assert.match(app, /addClassifiedQuad\(a,b,c,e,da,db,dc,de\)/);
   assert.match(app, /a\[1\]-za/);
