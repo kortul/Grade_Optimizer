@@ -13,7 +13,7 @@ assert.ok(entryMatch, 'index.html must declare its cache-busted WebGPU module bo
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const htmlEntryPath = htmlEntry.split('?')[0];
 const webGpuEntryIsCacheBusted = /^app\.webgpu\.v6\.js\?v=\d+$/.test(htmlEntry);
-assert.equal(htmlEntryPath,'app.webgpu.v6.js','index.html must load the production WebGPU app directly, without a renderer bootstrap');
+assert.equal(htmlEntryPath,'app.webgpu.v7.js','index.html must load the production WebGPU app directly, without a renderer bootstrap');
 assert.ok(webGpuEntryIsCacheBusted,'production WebGPU app must use the active cache-busted entry');
 assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('three@0.187.0/build/three.tsl.js'),'production must use the Three.js r187 WebGPU and TSL entrypoints');
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js')&&!html.includes('three@0.160.0'),'production must not load the legacy WebGL renderer');
@@ -21,6 +21,12 @@ assert.ok(html.includes('id="webgpuPreviewStatus"')&&html.includes('id="webgpuPr
 const productionWebGpuSource=read(htmlEntryPath).toString('utf8');
 assert.ok(productionWebGpuSource.includes('new THREE.WebGPURenderer')&&productionWebGpuSource.includes('withStartupTimeout(renderer.init(),30000')&&productionWebGpuSource.includes('renderer.backend?.isWebGPUBackend!==true'),'production must require a native WebGPU backend with a bounded initialization wait');
 assert.doesNotMatch(productionWebGpuSource,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL/,'production WebGPU app must never fall back to WebGL');
+const queueTwoVisibilityStart=productionWebGpuSource.indexOf('function syncGlobalSceneLayerVisibility(){');
+const queueTwoVisibilityEnd=productionWebGpuSource.indexOf('\\nfunction ',queueTwoVisibilityStart+10);
+const queueTwoVisibilitySource=queueTwoVisibilityEnd>=0
+  ?productionWebGpuSource.slice(queueTwoVisibilityStart,queueTwoVisibilityEnd)
+  :productionWebGpuSource.slice(queueTwoVisibilityStart);
+assert.ok(queueTwoVisibilitySource.includes("state.sceneLayer==='queue2'&&phase==='stage_2'")&&queueTwoVisibilitySource.includes('(isStageTwoQueueAsset||meta.visible!==false)'),'Queue 2 must activate Stage 2 assets even when their Queue 1 default visibility is false');
 // Keep broad cross-feature regression checks against the archived WebGL parity source.
 // WebGPU-only backend wiring is separately asserted by scripts/test-webgpu-preview.mjs.
 const entryPath='app.v295.js';
