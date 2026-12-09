@@ -737,7 +737,7 @@ export class SkierController {
   }
 
   isMouseRoutePresentationActive(){
-    return !!(this.mouseSteeringEnabled&&this.cameraPresentation==='isometric');
+    return !!(this.mouseSteeringEnabled&&this.cameraPresentation==='isometric'&&!this.touchMode);
   }
 
   setMouseSteeringPaused(paused){
@@ -1811,7 +1811,7 @@ export class SkierController {
       );
       this.isometricCameraHeadingYaw+=yawDelta*(1-Math.exp(-dt*3.8));
       const desktopIsometric=!this.touchMode;
-      const viewYaw=this.isometricCameraHeadingYaw+(desktopIsometric?this.isometricCameraOrbitYaw:0);
+      const viewYaw=this.isometricCameraHeadingYaw+this.isometricCameraOrbitYaw;
       const forwardX=-Math.sin(viewYaw),forwardZ=-Math.cos(viewYaw);
       const rightX=Math.cos(viewYaw),rightZ=-Math.sin(viewYaw);
       this.thirdPersonLookTarget.set(
@@ -1819,10 +1819,10 @@ export class SkierController {
         this.position.y+this.airborneHeight+1.35-0.12*this.stanceCameraBlend,
         this.position.z
       );
-      // Isometric framing: desktop keeps its wide 4x overview, while mobile
-      // uses a 3x camera distance so the skier is no longer tightly cropped.
+      // Isometric framing: desktop keeps its established 4x overview; mobile is now
+      // twice as far as the previous 3x framing (6x total) for a wider piste view.
       // The same scale applies to all offsets, preserving the established angle.
-      const isometricDistanceScale=desktopIsometric?4:3;
+      const isometricDistanceScale=desktopIsometric?4:6;
       const forwardOffset=(desktopIsometric?-8.5:8.5)*isometricDistanceScale;
       const lateralOffset=4.8*isometricDistanceScale;
       const heightOffset=5.6*isometricDistanceScale;
@@ -1830,7 +1830,7 @@ export class SkierController {
       const totalCameraDistance=Math.hypot(baseHorizontalDistance,heightOffset);
       const baseElevation=Math.atan2(heightOffset,baseHorizontalDistance);
       const cameraElevation=THREE.MathUtils.clamp(
-        baseElevation+(desktopIsometric?this.isometricCameraOrbitPitch:0),
+        baseElevation+this.isometricCameraOrbitPitch,
         0.12,1.15
       );
       const horizontalScale=Math.cos(cameraElevation)/Math.cos(baseElevation);
