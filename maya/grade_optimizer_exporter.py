@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.12.2"
+VERSION = "0.12.3"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -4718,6 +4718,81 @@ def _lift_expected_chair_count(branch_length, settings):
     return max(0, int(math.floor((last - first + 1.0e-6) / spacing)) + 1)
 
 
+def _lift_chair_counts_for_branches(total_count, usable_lengths):
+    """Mirror Builder's total-per-pair proportional allocation exactly."""
+    lengths = [max(0.0, float(value)) for value in (usable_lengths or [])]
+    allocations = [0] * len(lengths)
+    active = [index for index, value in enumerate(lengths) if value > 1.0e-8]
+    count = max(1, min(500, int(total_count)))
+    if not active:
+        return allocations
+    if count < len(active):
+        for index in sorted(active, key=lambda item: (-lengths[item], item))[:count]:
+            allocations[index] = 1
+        return allocations
+    for index in active:
+        allocations[index] = 1
+    remaining = count - len(active)
+    total_length = sum(lengths[index] for index in active)
+    exact = {index: remaining * lengths[index] / total_length for index in active}
+    floors = {index: int(math.floor(exact[index])) for index in active}
+    for index in active:
+        allocations[index] += floors[index]
+    left = remaining - sum(floors.values())
+    order = sorted(
+        active,
+        key=lambda index: (
+            -(exact[index] - floors[index]),
+            -lengths[index],
+            index
+        )
+    )
+    for index in order[:left]:
+        allocations[index] += 1
+    return allocations
+
+
+def _lift_branch_ranges_from_builder(pair_name, cable):
+    """Read exact spans emitted by Builder; never infer Entry/Exit ordering."""
+    metadata = cable.get("branchRanges") or {}
+    routes = metadata.get("routes") or {}
+    if int(metadata.get("schemaVersion", 0)) != 1 or metadata.get("units") != "meters":
+        raise RuntimeError(
+            "%s: GO DIAGNOSTICS не содержит точные Cable Branch Ranges из Lift Station Builder 1.5.49. "
+            "Обнови Toolkit, повторно нажми CREATE CABLE CURVE для этой пары, "
+            "затем заново сохрани GO DIAGNOSTICS JSON." % pair_name
+        )
+    result = []
+    for key in ("lower_to_upper", "upper_to_lower"):
+        source = routes.get(key) or {}
+        try:
+            start = float(source["startDistanceMeters"])
+            end = float(source["endDistanceMeters"])
+            direction = int(source.get("direction", 1))
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise RuntimeError(
+                "%s: в Cable Branch Ranges отсутствует корректная ветвь %s."
+                % (pair_name, key)
+            )
+        if not (math.isfinite(start) and math.isfinite(end)) or abs(end - start) <= 1.0e-6:
+            raise RuntimeError(
+                "%s: некорректная длина Cable Branch %s." % (pair_name, key)
+            )
+        if direction not in (-1, 1):
+            raise RuntimeError(
+                "%s: направление Cable Branch %s должно быть +1 или -1."
+                % (pair_name, key)
+            )
+        result.append({
+            "id": key,
+            "startDistanceMeters": min(start, end),
+            "endDistanceMeters": max(start, end),
+            "lengthMeters": abs(end - start),
+            "direction": direction,
+        })
+    return result
+
+
 def _build_ski_lifts_manifest(report):
     pairs = report.get("pairs") or []
     source_templates = report.get("templates") or {}
@@ -4736,18 +4811,14 @@ def _build_ski_lifts_manifest(report):
             raise RuntimeError("У %s отсутствуют настройки распределения кресел." % pair_name)
         normalized_distribution = {
             "mode": "count" if distribution.get("mode") == "count" else "spacing",
-            "count": int(distribution.get("count", 24)),
-            "spacing_m": float(distribution.get("spacing_m", 45.0)),
-            "end_offset_m": float(distribution.get("end_offset_m", 15.0)),
-            "phase_m": float(distribution.get("phase_m", 0.0))
+            "count": max(1, min(500, int(distribution.get("count", 40)))),
+            "spacing_m": max(1.0, float(distribution.get("spacing_m", 12.0))),
+            "end_offset_m": max(0.0, float(distribution.get("end_offset_m", 15.0))),
+            "phase_m": max(0.0, float(distribution.get("phase_m", 0.0))),
+            "invert_front": bool(distribution.get("invert_front", False)),
         }
         if first_distribution is None:
             first_distribution = normalized_distribution
-        elif normalized_distribution != first_distribution:
-            raise RuntimeError(
-                "У маршрутов сохранены разные настройки кресел. Сначала приведи их к общему режиму "
-                "в Maya; экспортёр пока использует общую настройку для всего набора."
-            )
 
         cable = pair.get("cable") or {}
         curves = cable.get("curves") or []
@@ -4760,69 +4831,42 @@ def _build_ski_lifts_manifest(report):
         if endpoint_gap > 0.01:
             raise RuntimeError("%s: финальный трос не замкнут (разрыв %.3f м)." % (pair_name, endpoint_gap))
 
-        nearest = {}
-        for side in ("lower", "upper"):
-            station = pair.get(side) or {}
-            guides = station.get("stationCableGuides") or {}
-            matrix = (station.get("stationTransform") or {}).get("worldMatrixMeters")
-            if not matrix:
-                raise RuntimeError("%s: нет матрицы %s station." % (pair_name, side))
-            for guide_name in ("entry", "exit"):
-                guide = guides.get(guide_name) or {}
-                position = guide.get("position")
-                if not isinstance(position, list) or len(position) != 3:
-                    raise RuntimeError("%s: нет %s %s cable guide." % (pair_name, side, guide_name))
-                world_point = _lift_transform_local_point(matrix, position, guide.get("localUnits"))
-                index, error = _lift_nearest_sample(points, world_point)
-                # Pair 1 lower terminal retains a 3.18 m pivot offset in the diagnostic;
-                # the nearest cable sample is still the correct endpoint of its guide span.
-                if error > 5.0:
-                    raise RuntimeError(
-                        "%s: %s %s cable guide отстоит от Cable Curve на %.2f м; экспорт остановлен."
-                        % (pair_name, side, guide_name, error)
-                    )
-                nearest[side + "_" + guide_name] = {
-                    "index": index, "distance": cumulative[index], "errorMeters": error
-                }
+        branch_ranges = _lift_branch_ranges_from_builder(pair_name, cable)
+        for branch in branch_ranges:
+            if branch["startDistanceMeters"] < -0.01 or branch["endDistanceMeters"] > cumulative[-1] + 0.1:
+                raise RuntimeError(
+                    "%s: Cable Branch %s выходит за длину финального троса %.2f м."
+                    % (pair_name, branch["id"], cumulative[-1])
+                )
 
-        lower_entry = nearest["lower_entry"]
-        upper_exit = nearest["upper_exit"]
-        upper_entry = nearest["upper_entry"]
-        lower_exit = nearest["lower_exit"]
-        indices = [
-            lower_entry["index"], upper_exit["index"],
-            upper_entry["index"], lower_exit["index"]
-        ]
-        if not (indices[0] < indices[1] < indices[2] < indices[3]):
-            raise RuntimeError(
-                "%s: порядок station cable guides не совпадает с замкнутым Cable Curve: %s."
-                % (pair_name, indices)
-            )
-        branch_ranges = [
-            {
-                "id": "lower_to_upper",
-                "startDistanceMeters": lower_entry["distance"],
-                "endDistanceMeters": upper_exit["distance"],
-                "lengthMeters": upper_exit["distance"] - lower_entry["distance"]
-            },
-            {
-                "id": "upper_to_lower",
-                "startDistanceMeters": upper_entry["distance"],
-                "endDistanceMeters": lower_exit["distance"],
-                "lengthMeters": lower_exit["distance"] - upper_entry["distance"]
-            }
-        ]
-        expected_chairs = sum(
-            _lift_expected_chair_count(item["lengthMeters"], normalized_distribution)
-            for item in branch_ranges
-        )
         outputs = pair.get("chairOutputs") or []
         reported_chairs = sum(int(item.get("chairInstanceCount", 0)) for item in outputs)
         if not outputs or any(item.get("countSource") != "lsbChairInstanceCount" for item in outputs):
             raise RuntimeError("%s: нет подтверждённого chairInstanceCount из Builder 1.5.38+." % pair_name)
+
+        excluded = (
+            2.0 * normalized_distribution["end_offset_m"]
+            + normalized_distribution["phase_m"]
+        )
+        usable_lengths = [
+            max(0.0, branch["lengthMeters"] - excluded)
+            for branch in branch_ranges
+        ]
+        if normalized_distribution["mode"] == "count":
+            expected_branch_counts = _lift_chair_counts_for_branches(
+                normalized_distribution["count"], usable_lengths
+            )
+            expected_chairs = sum(expected_branch_counts)
+        else:
+            expected_branch_counts = [
+                _lift_expected_chair_count(branch["lengthMeters"], normalized_distribution)
+                for branch in branch_ranges
+            ]
+            expected_chairs = sum(expected_branch_counts)
         if expected_chairs != reported_chairs:
             raise RuntimeError(
-                "%s: расчёт по ветвям даёт %d кресел, а Maya сообщает %d. Экспорт остановлен."
+                "%s: расчёт по двум ветвям даёт %d кресел, а Maya сообщает %d. "
+                "Проверь per-pair Chair settings и пересоздай Cable Curve."
                 % (pair_name, expected_chairs, reported_chairs)
             )
         total_chairs += reported_chairs
@@ -4954,7 +4998,15 @@ def _build_ski_lifts_manifest(report):
                 "branchRanges": branch_ranges
             },
             "chairCountAtExport": reported_chairs,
-            "chairDistributionAtExport": normalized_distribution
+            "chairDistributionAtExport": normalized_distribution,
+            "chairTravelDirection": (
+                int(branch_ranges[0].get("direction", 1))
+                * (1 if normalized_distribution["invert_front"] else -1)
+            ),
+            "chairBranchCountsAtExport": {
+                branch_ranges[index]["id"]: int(expected_branch_counts[index])
+                for index in range(len(branch_ranges))
+            }
         })
 
     templates = {}
