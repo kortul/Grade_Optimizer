@@ -12,20 +12,52 @@ const entryMatch = html.match(/<script\s+type=["']module["']\s+id=["']gradeOptim
 assert.ok(entryMatch, 'index.html must declare its cache-busted WebGPU module bootstrap');
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const htmlEntryPath = htmlEntry.split('?')[0];
-const webGpuEntryIsCacheBusted = /^app\.webgpu\.v7\.js\?v=\d+$/.test(htmlEntry);
-assert.equal(htmlEntryPath,'app.webgpu.v7.js','index.html must load the production WebGPU app directly, without a renderer bootstrap');
+const webGpuEntryIsCacheBusted = /^app\.webgpu\.v\d+\.js\?v=\d+$/.test(htmlEntry);
+assert.ok(/^app\.webgpu\.v\d+\.js$/.test(htmlEntryPath),'index.html must load a versioned production WebGPU module directly');
 assert.ok(webGpuEntryIsCacheBusted,'production WebGPU app must use the active cache-busted entry');
 assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('three@0.187.0/build/three.tsl.js'),'production must use the Three.js r187 WebGPU and TSL entrypoints');
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js')&&!html.includes('three@0.160.0'),'production must not load the legacy WebGL renderer');
 assert.ok(html.includes('id="webgpuPreviewStatus"')&&html.includes('id="webgpuPreviewError"'),'production must expose WebGPU startup and runtime error reporting');
 const productionWebGpuSource=read(htmlEntryPath).toString('utf8');
-const activeLiftRuntimeSource=read('ski-lifts.webgpu.v5.js').toString('utf8');
+const activeLiftImport=productionWebGpuSource.match(/from\s+['"]\.\/(ski-lifts\.webgpu\.v\d+\.js)\?v=\d+['"]/);
+assert.ok(activeLiftImport,'active WebGPU app must import a cache-busted ski-lift runtime');
+const activeLiftRuntimePath=activeLiftImport[1];
+const activeLiftRuntimeSource=read(activeLiftRuntimePath).toString('utf8');
 const productionSyntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:productionWebGpuSource,encoding:'utf8'});
 assert.equal(productionSyntax.status,0,'active WebGPU v7 app must pass JavaScript module syntax check: '+(productionSyntax.stderr||''));
 const liftRuntimeSyntax=spawnSync(process.execPath,['--input-type=module','--check'],{input:activeLiftRuntimeSource,encoding:'utf8'});
 assert.equal(liftRuntimeSyntax.status,0,'active WebGPU lift runtime v5 must pass JavaScript module syntax check: '+(liftRuntimeSyntax.stderr||''));
 assert.ok(productionWebGpuSource.includes('new THREE.WebGPURenderer')&&productionWebGpuSource.includes('withStartupTimeout(renderer.init(),30000')&&productionWebGpuSource.includes('renderer.backend?.isWebGPUBackend!==true'),'production must require a native WebGPU backend with a bounded initialization wait');
 assert.doesNotMatch(productionWebGpuSource,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL/,'production WebGPU app must never fall back to WebGL');
+const cadastralSyncStart=productionWebGpuSource.indexOf('function syncCadastralBoundaryLayerVisibility(){');
+const cadastralSyncEnd=productionWebGpuSource.indexOf('\\nfunction ',cadastralSyncStart+10);
+assert.ok(cadastralSyncStart>=0&&cadastralSyncEnd>cadastralSyncStart,'cadastral visibility synchronizer must exist');
+const cadastralSyncSource=productionWebGpuSource.slice(cadastralSyncStart,cadastralSyncEnd);
+assert.doesNotMatch(cadastralSyncSource,/^\\s*syncCadastralBoundaryLayerVisibility\\(\\);\\s*$/m,
+  'cadastral visibility synchronization must not recursively call itself');
+const timeoutStart=productionWebGpuSource.indexOf('function withStartupTimeout(');
+const timeoutEnd=productionWebGpuSource.indexOf('\\n}',timeoutStart)+2;
+const timeoutSource=productionWebGpuSource.slice(timeoutStart,timeoutEnd);
+assert.ok(timeoutSource.includes('remainingMs')&&timeoutSource.includes("addEventListener('visibilitychange'")&&timeoutSource.includes('document.hidden'),
+  'startup timeouts must pause while the browser tab is hidden');
+assert.ok(productionWebGpuSource.includes('function loadDeferredParkingCurves(')&&
+  productionWebGpuSource.includes('scheduleDeferredParkingCurvesLoad(manifest,slug,parkingCurveLoadSequence)'),
+  'large optional parking contours must load after the core workspace is ready');
+const clientSidecarLoaderStart=productionWebGpuSource.indexOf('async function loadClientManifestDataFiles(');
+const clientSidecarLoaderEnd=productionWebGpuSource.indexOf('\\nasync function ',clientSidecarLoaderStart+10);
+const clientSidecarLoader=productionWebGpuSource.slice(clientSidecarLoaderStart,clientSidecarLoaderEnd);
+assert.ok(clientSidecarLoaderStart>=0&&clientSidecarLoaderEnd>clientSidecarLoaderStart);
+assert.doesNotMatch(clientSidecarLoader,/parkingCurves/,
+  'parking contours must not block the critical client sidecar load');
+assert.ok(productionWebGpuSource.includes("const nativeWebGpuWasActive=status?.dataset?.state==='active'")&&
+  productionWebGpuSource.includes('const webGpuHint=nativeWebGpuWasActive?'),
+  'startup error reporting must not blame WebGPU when native WebGPU already started');
+assert.ok(activeLiftRuntimeSource.includes('sourceTemplateRoot.clone(true)')&&
+  activeLiftRuntimeSource.includes('inverseSourceTemplateLocal')&&
+  activeLiftRuntimeSource.includes('meshNodes(templateRoot)')&&
+  activeLiftRuntimeSource.includes('meshNodes(sourceTemplateRoot)'),
+  'lift stations, supports and chairs must use their authored template subtrees');
+
 const queueTwoVisibilityStart=productionWebGpuSource.indexOf('function syncGlobalSceneLayerVisibility(){');
 const queueTwoVisibilityEnd=productionWebGpuSource.indexOf('\\nfunction ',queueTwoVisibilityStart+10);
 const queueTwoVisibilitySource=queueTwoVisibilityEnd>=0
@@ -911,7 +943,7 @@ assert.ok(entrySource.includes('new THREE.LineSegments') && entrySource.includes
 assert.ok(html.includes('.slope-analysis-angle{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--slope-analysis-color);') && html.includes('text-shadow:none'), 'slope angle labels must be bare difficulty-coloured degree text without background, border or shadow');
 assert.ok(entrySource.includes("text:Number(section.angleDegrees).toFixed(1)+'°'")&&entrySource.includes('difficulty,marker:null'), 'each 20 m angle label must retain its own section angle and difficulty colour in the lazy record');
 assert.ok(entrySource.includes("black: '#000000'") && html.includes('.slope-difficulty-black{--slope-analysis-color:#000000}'), 'black difficulty angle text must render black');
-assert.ok(htmlEntryPath==='app.webgpu.v7.js' && productionWebGpuSource.includes("if(kind==='angle')element.style.setProperty('color',labelColor,'important')"), 'production WebGPU angle labels must force each difficulty colour inline');
+assert.ok(webGpuEntryIsCacheBusted && productionWebGpuSource.includes("if(kind==='angle')element.style.setProperty('color',labelColor,'important')"), 'production WebGPU angle labels must force each difficulty colour inline');
 assert.ok(entrySource.includes('buildSlopeAngleSpatialIndex(')&&entrySource.includes('forEachSlopeAngleSpatialCandidate(')&&entrySource.includes('slopeAnalysisActiveAngleLabels'), 'slope angle labels must use a spatial index and keep only nearby DOM labels active');
 assert.ok(entrySource.includes('movedSquared<2.25')&&entrySource.includes('now-slopeAnalysisAngleLabelViewCache.updatedAt<150'), 'slope angle label culling must be movement-aware and throttled');
 assert.ok(!entrySource.includes('for(const marker of group.children){\n    marker.getWorldPosition'), 'slope angle visibility must not traverse every DOM marker each frame');
@@ -996,7 +1028,7 @@ assert.ok(mayaFixture.includes('5 верхнеуровневых веток, 7 m
 assert.ok(mayaFixture.includes('cmds.select(terrain_group, replace=True)'), 'test scene must preselect only its terrain group for the exporter');
 assert.ok(read('maya/GradeOptimizer.mod').toString('utf8').includes('MAYA_PLUG_IN_PATH +:= plug-ins'), 'Maya module descriptor missing plug-in path');
 assert.ok(read('maya/install_maya_module.bat').toString('utf8').includes('install_maya_module.ps1'), 'Windows Maya module installer missing');
-assert.equal(htmlEntryPath,'app.webgpu.v7.js','active app must be the direct WebGPU runtime module');
+assert.ok(/^app\.webgpu\.v\d+\.js$/.test(htmlEntryPath),'active app must be the direct WebGPU runtime module');
 assert.ok(html.includes('id="clientWorkspaceHint"') && html.includes('ABOUT PROJECTS') && html.includes('placeholder="alpine-resort"'), 'compact Project Workspace must retain its help text and default project ID');
 assert.ok(entrySource.includes("WORKSPACE_QUERY.get('project')||WORKSPACE_QUERY.get('client')||''"), 'project query must be supported with legacy client URL compatibility');
 assert.ok(entrySource.includes("REQUESTED_PROJECT_ID||'alpine-resort'"), 'primary alpine-resort workspace must open automatically');
