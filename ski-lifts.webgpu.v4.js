@@ -264,7 +264,7 @@ function buildTerrainHeightSampler(root, requestedCellSize = 0) {
   return { sample, cellSize, cols, rows, meshCount: meshes.length, vertexCount, triangleCount };
 }
 
-function chairPlacementMatrix(point, tangent, anchors) {
+function chairPlacementMatrix(point, tangent, anchors, invertFront = false) {
   const attach = new THREE.Vector3(...anchors.attach);
   const front = new THREE.Vector3(...anchors.front);
   const rear = anchors.rear ? new THREE.Vector3(...anchors.rear) : attach.clone();
@@ -274,6 +274,7 @@ function chairPlacementMatrix(point, tangent, anchors) {
   const worldForward = tangent.clone(); worldForward.y = 0;
   if (worldForward.lengthSq() < 1e-10) worldForward.set(0, 0, 1);
   worldForward.normalize();
+  if (invertFront) worldForward.multiplyScalar(-1);
   const up = new THREE.Vector3(0, 1, 0);
   const localRight = new THREE.Vector3().crossVectors(up, localForward).normalize();
   const localUp = new THREE.Vector3().crossVectors(localForward, localRight).normalize();
@@ -296,23 +297,81 @@ function normalizedSettings(input) {
   value.phaseMeters = clamp(value.phaseMeters, 0, 250, DEFAULT_SETTINGS.phaseMeters);
   return value;
 }
-function placementsForRoute(route, settings) {
+function chairCountsForBranches(totalCount, usableLengths) {
+  const lengths = (usableLengths || []).map(value => Math.max(0, Number(value) || 0));
+  const counts = lengths.map(() => 0);
+  const active = lengths.map((value,index) => value > 1e-8 ? index : -1).filter(index => index >= 0);
+  const count = Math.round(clamp(totalCount, 1, 500, 40));
+  if (!active.length) return counts;
+  if (count < active.length) {
+    active.slice().sort((a,b) => lengths[b]-lengths[a] || a-b)
+      .slice(0,count).forEach(index => { counts[index] = 1; });
+    return counts;
+  }
+  active.forEach(index => { counts[index] = 1; });
+  const remaining = count - active.length;
+  const totalLength = active.reduce((sum,index) => sum + lengths[index], 0);
+  const exact = new Map(active.map(index => [index, remaining * lengths[index] / totalLength]));
+  const floors = new Map(active.map(index => [index, Math.floor(exact.get(index))]));
+  active.forEach(index => { counts[index] += floors.get(index); });
+  const left = remaining - active.reduce((sum,index) => sum + floors.get(index), 0);
+  active.slice().sort((a,b) =>
+    (exact.get(b)-floors.get(b))-(exact.get(a)-floors.get(a)) ||
+    lengths[b]-lengths[a] || a-b
+  ).slice(0,left).forEach(index => { counts[index]++; });
+  return counts;
+}
+function placementsForRoute(route, settings, useRouteDefaults = false) {
   const placements = [];
-  for (const branch of (route.cable?.branchRanges || [])) {
+  const saved = useRouteDefaults && route?.chairDistributionAtExport &&
+    typeof route.chairDistributionAtExport === 'object'
+    ? route.chairDistributionAtExport : null;
+  const routeSettings = saved ? normalizedSettings({
+    ...settings,
+    distributionMode: saved.mode === 'count' ? 'count' : 'spacing',
+    countPerBranch: saved.count,
+    spacingMeters: saved.spacing_m,
+    endOffsetMeters: saved.end_offset_m,
+    phaseMeters: saved.phase_m
+  }) : settings;
+  const branches = route.cable?.branchRanges || [];
+  const totalCountMode = !!saved && routeSettings.distributionMode === 'count';
+  const branchUsableLengths = branches.map(branch => {
     const start = Number(branch.startDistanceMeters), end = Number(branch.endDistanceMeters);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) continue;
-    const first = start + settings.endOffsetMeters + settings.phaseMeters;
-    const last = end - settings.endOffsetMeters;
-    if (last < first - 1e-6) continue;
-    if (settings.distributionMode === 'count') {
-      const count = settings.countPerBranch;
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return 0;
+    return Math.max(0, Math.abs(end-start) -
+      (2 * routeSettings.endOffsetMeters + routeSettings.phaseMeters));
+  });
+  const totalCounts = totalCountMode
+    ? chairCountsForBranches(routeSettings.countPerBranch, branchUsableLengths)
+    : null;
+  for (let branchIndex = 0; branchIndex < branches.length; branchIndex++) {
+    const branch = branches[branchIndex];
+    const startValue = Number(branch.startDistanceMeters), endValue = Number(branch.endDistanceMeters);
+    if (!Number.isFinite(startValue) || !Number.isFinite(endValue)) continue;
+    const low = Math.min(startValue,endValue), high = Math.max(startValue,endValue);
+    const direction = Number(branch.direction) === -1 ? -1 : 1;
+    const physicalStart = direction > 0 ? low : high;
+    const physicalEnd = direction > 0 ? high : low;
+    const first = physicalStart + direction *
+      (routeSettings.endOffsetMeters + routeSettings.phaseMeters);
+    const last = physicalEnd - direction * routeSettings.endOffsetMeters;
+    if (direction > 0 ? last < first - 1e-6 : last > first + 1e-6) continue;
+    if (routeSettings.distributionMode === 'count') {
+      const count = totalCountMode ? totalCounts[branchIndex] : routeSettings.countPerBranch;
+      if (count <= 0) continue;
       if (count === 1) placements.push(0.5 * (first + last));
       else {
         const step = (last - first) / (count - 1);
         for (let i = 0; i < count; i++) placements.push(first + i * step);
       }
     } else {
-      for (let distance = first, guard = 0; distance <= last + 1e-6 && guard < 500; distance += settings.spacingMeters, guard++) placements.push(distance);
+      const spacing = routeSettings.spacingMeters;
+      for (let distance = first, guard = 0;
+           (direction > 0 ? distance <= last + 1e-6 : distance >= last - 1e-6) && guard < 500;
+           distance += direction * spacing, guard++) {
+        placements.push(distance);
+      }
     }
   }
   return placements;
@@ -330,6 +389,7 @@ export class SkiLiftSystem {
     this.root = new THREE.Group(); this.root.name = 'GradeOptimizer_SkiLifts'; this.scene?.add(this.root);
     this.routeRecords = []; this.chairBatches = []; this.panel = null; this.panelStatus = null;
     this.loadWarnings = [];
+    this.routeDistributionOverrides = false;
     this._createPanel();
   }
   clear() {
@@ -342,6 +402,7 @@ export class SkiLiftSystem {
     this.root.clear(); this.routeRecords = []; this.chairBatches = [];
     this.assetRoots.clear(); this.manifest = null; this.loadWarnings = [];
     this.terrain = null; this.terrainHeightSampler = null;
+    this.routeDistributionOverrides = false;
     if (this.panel) {
       const routes = this.panel.querySelector('[data-role="routes"]');
       routes?.replaceChildren();
@@ -371,7 +432,9 @@ export class SkiLiftSystem {
       if (!Array.isArray(route.cable?.pointsMeters) || route.cable.pointsMeters.length < 2) continue;
       const record = {
         data: route, visible: route.visible !== false, cableData: polylineData(route.cable.pointsMeters),
-        branchPlacements: [], chairPhase: 0, group: new THREE.Group(),
+        branchPlacements: [], chairPhase: 0,
+        travelDirection: Number(route.chairTravelDirection) === -1 ? -1 : 1,
+        group: new THREE.Group(),
         cableMesh: null, cableLineWidthPixels: 0, stationPlacements: 0,
         supportPlacements: 0, supportBatches: [], supportCollisionBoxes: [],
         supportOffset: { x: 0, z: 0, sampleCount: 0, maxResidual: 0 },
@@ -1170,7 +1233,7 @@ export class SkiLiftSystem {
     if (!Array.isArray(attach) || !Array.isArray(front)) return;
     record.chairAnchors = { attach, front, rear: Array.isArray(rear) ? rear : null };
     record.chairSeatDropMeters = clamp(template?.passengerSeatDropMeters, 1, 4, 2.1);
-    record.branchPlacements = placementsForRoute(record.data, this.settings);
+    record.branchPlacements = placementsForRoute(record.data, this.settings, true);
     record.chairBatches = [];
     sourceRoot.updateWorldMatrix(true, true);
     const inverseTemplate = matrixFromMeters(template?.transform?.worldMatrixMeters).invert();
@@ -1196,7 +1259,10 @@ export class SkiLiftSystem {
       for (let i = 0; i < count; i++) {
         const distance = ((positions[i] + travelDistance) % length + length) % length;
         const sample = samplePolyline(record.cableData, distance);
-        matrix.copy(chairPlacementMatrix(sample.position, sample.tangent, record.chairAnchors))
+        matrix.copy(chairPlacementMatrix(
+          sample.position, sample.tangent, record.chairAnchors,
+          !!record.data.chairDistributionAtExport?.invert_front
+        ))
           .multiply(batchRecord.inverseTemplate).multiply(batchRecord.sourceMeshWorld);
         batch.setMatrixAt(i, matrix);
       }
@@ -1206,7 +1272,9 @@ export class SkiLiftSystem {
   _rebuildAllChairs() {
     for (const record of this.routeRecords) {
       if (!record.chairBatches?.length) continue;
-      record.branchPlacements = placementsForRoute(record.data, this.settings);
+      record.branchPlacements = placementsForRoute(
+        record.data, this.settings, !this.routeDistributionOverrides
+      );
       if (record.branchPlacements.length > 1000) throw new Error('На одном подъёмнике допустимо не более 500 кресел на каждую ветвь.');
       record.chairBatches.forEach(item => { item.mesh.count = record.branchPlacements.length; });
       this._updateRouteChairs(record, record.chairPhase);
@@ -1231,7 +1299,10 @@ export class SkiLiftSystem {
     const distance = ((record.branchPlacements[chairIndex] + record.chairPhase) % record.cableData.length +
       record.cableData.length) % record.cableData.length;
     const sample = samplePolyline(record.cableData, distance);
-    const chairMatrix = chairPlacementMatrix(sample.position, sample.tangent, record.chairAnchors);
+    const chairMatrix = chairPlacementMatrix(
+      sample.position, sample.tangent, record.chairAnchors,
+      !!record.data.chairDistributionAtExport?.invert_front
+    );
     const attach = new THREE.Vector3(...record.chairAnchors.attach);
     const seatLocal = attach.clone();
     seatLocal.y -= Number(record.chairSeatDropMeters) || 2.1;
@@ -1244,7 +1315,7 @@ export class SkiLiftSystem {
       cableDistanceMeters: distance,
       cablePosition: sample.position.clone(),
       seatPosition,
-      tangent: sample.tangent.clone().normalize(),
+      tangent: sample.tangent.clone().multiplyScalar(record.travelDirection).normalize(),
       quaternion: new THREE.Quaternion().setFromRotationMatrix(chairMatrix),
       speedMps: this.settings.speedKmh / 3.6
     };
@@ -1328,7 +1399,11 @@ export class SkiLiftSystem {
     const speed = this.settings.speedKmh / 3.6;
     if (speed <= 0 || !(dt > 0)) return;
     for (const record of this.chairBatches) {
-      record.chairPhase = (record.chairPhase + speed * Math.min(dt, 0.1)) % Math.max(record.cableData.length, 1e-6);
+      const length = Math.max(record.cableData.length, 1e-6);
+      record.chairPhase = (
+        (record.chairPhase + speed * Math.min(dt, 0.1) * record.travelDirection) % length
+        + length
+      ) % length;
       this._updateRouteChairs(record, record.chairPhase);
     }
   }
@@ -1343,6 +1418,7 @@ export class SkiLiftSystem {
   setSettings(patch, { persist = true } = {}) {
     const rebuildKeys = ['distributionMode', 'spacingMeters', 'countPerBranch', 'endOffsetMeters', 'phaseMeters'];
     const shouldRebuild = rebuildKeys.some(key => Object.prototype.hasOwnProperty.call(patch, key));
+    if (shouldRebuild) this.routeDistributionOverrides = true;
     this.settings = normalizedSettings({ ...this.settings, ...patch });
     const effectiveVisible = this.settings.visible && this.displayEnabled;
     this.root.visible = effectiveVisible;
