@@ -20,7 +20,7 @@ const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
 assert.ok(sceneSchema.properties?.treeMarkers?.properties?.markers?.items?.properties?.markerType, 'Scene schema must allow tree point and circle marker records');
 assert.ok(sceneSchema.properties.treeMarkers.properties.markers.items.properties.radiusMeters, 'Scene schema must allow optional point radius and circle radius metadata');
 
-assert.ok(maya.includes('VERSION = "0.11.6"'), 'Maya exporter must be 0.11.6');
+assert.ok(maya.includes('VERSION = "0.12.0"'), 'Maya exporter must be 0.11.6');
 assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
           maya.includes('def _selected_parking_curve_shapes():') &&
           maya.includes('def _decode_fbxasc_name(value):') &&
@@ -122,6 +122,9 @@ assert.ok(maya.includes('manifest["slopeOptimization"]') && maya.includes('"cent
 assert.ok(maya.includes('def _project_slope_boundary_point_to_centerline(') && maya.includes('"startDistanceMeters"') && maya.includes('"endDistanceMeters"'), 'Boundary endpoint stations must be projected onto the full centerline');
 assert.ok(app.includes('manifest?.slopeOptimization||null')&&app.includes('state.slopeOptimizationData=optimizationData;')&&app.includes('slopeOptimization:state.slopeOptimizationData||undefined'),'Browser project loading and autosave must preserve manifest or static-sidecar optimizer boundaries');
 assert.ok(maya.includes('def _slope_curve_digest(') && maya.includes('sourceDigest'), 'Maya curve export must cache raw geometry by curve fingerprint');
+assert.ok(maya.includes('def _slope_curve_export_id(') && maya.includes('base_id + "_" + suffix') && maya.includes('allowMultiSelection=True') && maya.includes('"shared": {}') && maya.includes('"Обе очереди (общая)"'), 'Maya Exporter must support shared centerlines, multi-selection ownership changes, and collision-safe IDs for same-named Queue 1 / Queue 2 versions');
+assert.ok(app.includes("SLOPE_ANALYSIS_LAYER_SETTINGS_KEY='go_slope_analysis_layer_settings_v3'") && app.includes("queue2:true}};"), 'existing empty Queue 2 defaults must migrate so newly exported Queue 2 curves are visible');
+assert.ok(html.includes('Новые версии склонов + общие G/H/U/T') && html.includes('старые версии заменённых склонов Queue 1'), 'Queue 2 layer description must explain exclusive replacement curves and shared tracks');
 
 assert.ok(maya.includes('01  ·  ЦЕНТРАЛЬНЫЕ ЛИНИИ СКЛОНОВ') && maya.includes('ЭКСПОРТИРОВАТЬ / СИНХРОНИЗИРОВАТЬ КРИВЫЕ'), 'Maya exporter UI must expose raw centerline geometry export');
 assert.ok(maya.includes('manifest["slopeCurves"]') && maya.includes('"coordinateSystem": "project-world"') && maya.includes('"worldFrame": "maya-working-world"') && maya.includes('"units": "meters"'), 'Maya must store raw curve geometry in Maya working-world metres');
@@ -134,8 +137,9 @@ assert.ok(app.includes('function renderSlopeAnalysisOverlays(') && app.includes(
 assert.ok(app.includes('new CSS2DObject') &&
           app.includes("angles.name='SlopeAnalysis_'+queue+'_Angles'") &&
           app.includes("names.name='SlopeAnalysis_'+queue+'_Names'") &&
-          app.includes('SlopeAnalysis_Queue_1') && app.includes('SlopeAnalysis_Queue_2'),
-          'browser must use independent CSS2D angle and name label layers inside each queue');
+          app.includes('SlopeAnalysis_Queue_1') && app.includes('SlopeAnalysis_Queue_2') &&
+          app.includes('SlopeAnalysis_Shared'),
+          'browser must use independent CSS2D angle and name label layers for Queue 1, Queue 2 and shared curves');
 assert.ok(app.includes('await buildSlopeAnalysisFromManifest(manifest)') && app.includes('manifest?.slopeCurves'), 'browser must calculate slope analysis from raw Maya centerline geometry on project load');
 assert.ok(app.includes('function analyzeSlopeCenterline(') && app.includes('SLOPE_ANALYSIS_INTERVAL_METERS = 20.0'), 'browser must calculate average grade every 20 m');
 assert.ok(app.includes('Math.atan2(vertical,horizontal)') && app.includes('function classifySlopeAnalysisRoute('), 'browser analysis must mirror Maya section angles and route difficulty classification');
@@ -188,10 +192,14 @@ assert.ok(app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='s
           app.includes("String(fallback||'').trim().toLowerCase()==='stage_2'?'queue2':'queue1'") &&
           !app.includes("value.startsWith('stage2')"),
           'Every Maya mesh must inherit Queue 1 / Queue 2 ownership only from its exported asset phase, never its DAG path or mesh name');
-assert.ok(app.includes("const queue=String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'") &&
-          app.includes("angles.name='SlopeAnalysis_'+queue+'_Angles'") &&
+assert.ok(app.includes("const rawQueue=String(curve.queue||'queue1').trim().toLowerCase();") &&
+          app.includes("['queue1','queue2','shared'].includes(rawQueue)?rawQueue:'queue1'") &&
+          app.includes("const queue1Active=state.sceneLayer==='queue1'&&queue1Visible;") &&
+          app.includes("const queue2Active=state.sceneLayer==='queue2'&&queue2Visible;") &&
+          app.includes("const sharedGroups=createQueueLayerGroups('shared');") &&
+          app.includes("activeQueues.add('shared');") &&
           app.includes("target?.id==='layerQueue2Visible'"),
-          'Slope analysis must route Queue 2 centerlines and labels to an independently visible group');
+          'Slope analysis must isolate Queue 1 and Queue 2 while showing shared curves, lines, angles and names in both');
 const stageTwo = clientScene.assets.find(asset=>asset.id==='stage_2');
 assert.ok(stageTwo && stageTwo.phase==='stage_2' && stageTwo.category==='slope' && stageTwo.forestBlocker===true,
           'Published Stage 2 FBX must be registered as a slope surface and block tree placement');
@@ -218,7 +226,7 @@ assert.ok(app.includes("(state.sceneLayer==='queue1'||state.sceneLayer==='queue2
           app.includes("state.sceneLayer==='queue2'&&mode==='skier'") &&
           app.includes("state.sceneLayer==='original'||state.sceneLayer==='queue2'") &&
           app.includes("state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'") &&
-          app.includes("queue:String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'") &&
+          app.includes("queue:['queue1','queue2','shared'].includes(String(curve.queue||'queue1').trim().toLowerCase())") &&
           app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='stage_2';"),
           'Queue 2 must compose Stage 1 + Stage 2 geometry and preserve Queue 2 centerline assignment after analysis/cache hits');
 assert.ok(html.includes('id="sceneLayerQueue2"') &&
