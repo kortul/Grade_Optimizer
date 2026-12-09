@@ -67,16 +67,17 @@ test('desktop isometric camera is 4x farther behind the skier and centers the sk
   assert.ok(actualDirection.dot(expectedDirection)>0.999,'camera must aim at the skier center');
 });
 
-test('mobile isometric camera keeps its compact front three-quarter framing',()=>{
+test('mobile isometric camera is 6x farther while preserving its front three-quarter framing',()=>{
   const controller=makeIsometricController();
   controller.touchMode=true;
   controller._syncCamera(0,5);
   const target=controller.position.clone().add(new THREE.Vector3(0,1.35,0));
   const offset=controller.camera.position.clone().sub(target);
-  assert.ok(offset.z<-6,'mobile camera keeps its previous compact front angle');
-  assert.ok(offset.x>3,'mobile camera keeps its lateral three-quarter angle');
-  assert.ok(Math.abs(offset.length()-Math.hypot(8.5,4.8,5.6))<0.02,
-    'mobile camera retains its previous compact distance');
+  assert.ok(offset.z<-18,'mobile camera keeps the same front angle at the wider distance');
+  assert.ok(offset.x>9,'mobile camera keeps its lateral three-quarter angle at the wider distance');
+  const expectedDistance=6*Math.hypot(8.5,4.8,5.6);
+  assert.ok(Math.abs(offset.length()-expectedDistance)<0.02,
+    'mobile camera offset must be exactly 6x the original distance');
 });
 
 test('isometric camera smoothly follows changes in the nearest piste direction',()=>{
@@ -111,7 +112,7 @@ test('mobile toolbar hides service buttons but keeps layer shortcuts for Overvie
 
 test('mobile skier actions provide a working isometric camera toggle',()=>{
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
   assert.match(html,/<button id="mobileSkierIsometricToggle"[^>]*data-mobile-action="isometric"/);
   assert.ok(html.includes('grid-template-columns:repeat(4,minmax(0,1fr))'));
   assert.ok(app.includes("if(action==='isometric')skierController.toggleIsometricCamera()"));
@@ -175,7 +176,7 @@ test('mobile camera actions reliably cycle all three views and restore the previ
 });
 
 test('mobile action buttons finish from window-level pointerup and never depend on pointer capture for taps',()=>{
-  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
   assert.ok(app.includes("window.addEventListener('pointerup',finishMobileActionPointer,true)"));
   assert.ok(app.includes("window.addEventListener('pointercancel',finishMobileActionPointer,true)"));
   assert.ok(app.includes("if(action==='camera')skierController.cycleCameraPresentation()"));
@@ -221,7 +222,7 @@ test('isometric orbit changes the camera angle while keeping the skier as the lo
 
 test('isometric mouse control is more sensitive and orbit uses pointer capture without enabling pointer lock',()=>{
   const controller=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
-  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
   assert.ok(controller.includes('ISOMETRIC_MOUSE_STEERING_SENSITIVITY=2.0'));
   assert.ok(controller.includes('this.isometricMouseSteerAnchorX'));
   assert.ok(controller.includes("this.domElement.addEventListener('pointerdown',this._onPointerDown)"));
@@ -235,7 +236,41 @@ test('isometric mouse control is more sensitive and orbit uses pointer capture w
 });
 
 test('motion blur is forced off while the skier camera is isometric',()=>{
-  const app=readFileSync(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
   assert.ok(app.includes("skierController.cameraPresentation!=='isometric'"));
   assert.ok(app.includes('cameraOptics.setMotionBlurSpeed('));
+});
+
+
+test('mobile isometric camera stick orbit changes camera direction while preserving its distance',()=>{
+  const controller=makeIsometricController();
+  controller.touchMode=true;
+  controller._syncCamera(0,5);
+  const target=controller.position.clone().add(new THREE.Vector3(0,1.35,0));
+  const initialPosition=controller.camera.position.clone();
+  const initialDistance=initialPosition.distanceTo(target);
+  controller.isometricCameraOrbitYaw=0.72;
+  controller.isometricCameraOrbitPitch=0.24;
+  controller._syncCamera(0,5);
+  assert.ok(controller.camera.position.distanceTo(initialPosition)>5,'mobile camera stick orbit must move the camera');
+  assert.ok(Math.abs(controller.camera.position.distanceTo(target)-initialDistance)<0.02,'camera orbit must preserve the 6x follow distance');
+  const expectedDirection=target.clone().sub(controller.camera.position).normalize();
+  assert.ok(controller.camera.getWorldDirection(new THREE.Vector3()).dot(expectedDirection)>0.999);
+});
+
+test('isometric mobile steering uses the movement stick while desktop retains mouse-route steering',()=>{
+  const controller=Object.create(SkierController.prototype);
+  controller.mouseSteeringEnabled=true;
+  controller.cameraPresentation='isometric';
+  controller.touchMode=true;
+  assert.equal(controller.isMouseRoutePresentationActive(),false,'mobile joystick key input must not be blocked by mouse steering');
+  controller.touchMode=false;
+  assert.equal(controller.isMouseRoutePresentationActive(),true,'desktop isometric mode must retain mouse steering');
+});
+
+test('mobile right stick is routed to isometric orbit instead of unused first-person look values',()=>{
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
+  assert.ok(app.includes("if(skierController.cameraPresentation==='isometric'){") );
+  assert.ok(app.includes('skierController.isometricCameraOrbitYaw-=mobileTouch.lookX*0.8*dt;'));
+  assert.ok(app.includes('skierController.isometricCameraOrbitPitch+mobileTouch.lookY*0.6*dt'));
 });

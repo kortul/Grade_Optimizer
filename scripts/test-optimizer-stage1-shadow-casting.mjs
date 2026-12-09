@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const lifts = readFileSync(new URL('../ski-lifts.webgpu.v4.js', import.meta.url), 'utf8');
 const skier = readFileSync(new URL('../skier-controller.v119.js', import.meta.url), 'utf8');
@@ -53,8 +53,8 @@ test('skier rigs, imported benches and vegetation do not cast shadows', () => {
 });
 
 test('index loads the shadow-fix release', () => {
-  assert.match(html, /app\.webgpu\.v6\.js\?v=\d+/, 'index must load the active WebGPU module with a cache-busting version');
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v6\.js\?v=\d+/.test(html));
+  assert.match(html, /app\.webgpu\.v7\.js\?v=\d+/, 'index must load the active WebGPU module with a cache-busting version');
+  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v7\.js\?v=\d+/.test(html));
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 });
 

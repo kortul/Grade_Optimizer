@@ -9,7 +9,7 @@ const html = read('index.html');
 const readme = read('maya/README.md');
 
 test('Maya Exporter supports two exclusive queues plus shared slope curves', () => {
-  assert.match(exporter, /VERSION = "0\.12\.2"/);
+  assert.match(exporter, /VERSION = "0\.12\.3"/);
   assert.ok(exporter.includes('def _slope_curve_dag_path_key(value):'));
   assert.ok(exporter.includes('records_by_uuid = {}'));
   assert.ok(exporter.includes('def _normalize_slope_queue(value, fallback="queue1"):'));

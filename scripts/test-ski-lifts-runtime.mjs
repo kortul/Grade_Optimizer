@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
 import { SkiLiftSystem } from '../ski-lifts.v1.js';
-import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v4.js';
+import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v5.js';
 
 const identity = new THREE.Matrix4().identity().toArray();
 
@@ -362,15 +362,31 @@ function terrainRayHit(terrainRoot, x, z) {
 }
 
 test('published WebGPU app cache-busts the ski-lift runtime module', () => {
-  const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v4\.js\?v=6'/,
+  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v5\.js\?v=1'/,
     'active WebGPU app must load the versioned WebGPU ski-lift runtime');
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v6\.js\?v=\d+/.test(html),
+  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v7\.js\?v=\d+/.test(html),
     'index must cache-bust and activate the production WebGPU app through its module bootstrap');
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/,
     'production must not load the WebGL renderer');
 });
+
+function samplePolylinePointAtDistance(polyline, distance) {
+  const points=polyline.points, cumulative=polyline.cumulative;
+  if(!Array.isArray(points)||points.length<2||!Array.isArray(cumulative))return null;
+  const target=Math.max(0,Math.min(Number(distance),Number(cumulative[cumulative.length-1])));
+  let upper=1;
+  while(upper<cumulative.length-1&&cumulative[upper]<target)upper++;
+  const lower=upper-1;
+  const span=Number(cumulative[upper])-Number(cumulative[lower]);
+  const t=span>1e-9?(target-Number(cumulative[lower]))/span:0;
+  return new THREE.Vector3(
+    points[lower].x+(points[upper].x-points[lower].x)*t,
+    points[lower].y+(points[upper].y-points[lower].y)*t,
+    points[lower].z+(points[upper].z-points[lower].z)*t
+  );
+}
 
 test('all published supports preserve Maya Base anchors and authored transforms', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
@@ -404,8 +420,8 @@ test('all published supports preserve Maya Base anchors and authored transforms'
   const templateHeight = supportBounds.max.y - anchorTarget.y;
   assert.ok(templateHeight > 0.1, 'published support template must have a measurable height above its Base anchor');
 
-  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
-  system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }], terrain: terrainRoot });
+  const system = new WebGpuSkiLiftSystem({ scene: new THREE.Scene() });
+  system.load(manifest, { assets: [{ id: 'lift_support', root: supportRoot }], terrain: supportGroundReference });
   let checked = 0;
   for (const record of system.routeRecords) {
     const regular = record.data.supports.regular || [];
@@ -422,16 +438,25 @@ test('all published supports preserve Maya Base anchors and authored transforms'
     assert.equal(record.stationLeadScalePreservedCount, lead.length, record.data.name);
 
     const instance = new THREE.Matrix4();
+    const forwardBranch=(record.data.cable?.branchRanges||[]).find(item=>
+      String(item.id||'').toLowerCase()==='lower_to_upper'
+    )||(record.data.cable?.branchRanges||[])[0];
+    const reverseBranch=(record.data.cable?.branchRanges||[]).find(item=>
+      String(item.id||'').toLowerCase()==='upper_to_lower'
+    )||(record.data.cable?.branchRanges||[])[1];
+    const forwardLength=Number(forwardBranch?.endDistanceMeters)-Number(forwardBranch?.startDistanceMeters);
+    const reverseLength=Number(reverseBranch?.endDistanceMeters)-Number(reverseBranch?.startDistanceMeters);
+    record.group.updateWorldMatrix(true,true);
     for (let index = 0; index < items.length; index++) {
       batch.getMatrixAt(index, instance);
       const base = anchorLocal.clone().applyMatrix4(instance);
       const item = items[index];
       const isLead = index >= regular.length;
-      const sourceMatrixValues = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
-      const sourceMatrix = new THREE.Matrix4().fromArray(sourceMatrixValues);
+      const detail = record.supportPlacementDetails[index];
+      const sourceMatrix = new THREE.Matrix4().fromArray(detail.sourceMatrixElements);
       const expectedBase = new THREE.Vector3(...anchorLocalPosition).applyMatrix4(sourceMatrix);
       assert.ok(base.distanceTo(expectedBase) < 0.05,
-        record.data.name + ' support #' + index + ' actual Base must match the complete Maya root transform and Base anchor');
+        record.data.name + ' support #' + index + ' actual Base must match the Maya root transform, Base anchor and applied local grounding correction');
 
       // Verify the visible geometry's actual lower-footprint centroid, not only
       // the exported root pivot. The placed footprint must remain centred on
@@ -451,9 +476,33 @@ test('all published supports preserve Maya Base anchors and authored transforms'
       assert.ok(Math.hypot(footprintCenter.x - expectedBase.x, footprintCenter.z - expectedBase.z) < 0.05,
         record.data.name + ' support #' + index + ' actual base footprint must remain centred on the Maya Base anchor');
 
-      const detail = record.supportPlacementDetails[index];
       assert.deepEqual(detail.placementMatrixElements.slice(0, 12), detail.sourceMatrixElements.slice(0, 12),
         record.data.name + ' support #' + index + ' must preserve its complete Maya linear transform');
+
+      if(!isLead&&Number.isFinite(Number(item.distanceMeters))&&forwardBranch){
+        const cableDistance=Number(forwardBranch.startDistanceMeters||0)+Number(item.distanceMeters);
+        const returnDistance=Number(reverseBranch?.startDistanceMeters)+
+          (1-(cableDistance-Number(forwardBranch.startDistanceMeters||0))/forwardLength)*reverseLength;
+        const returnProfile=record.cableVerticalCorrectionProfile.find(entry=>
+          entry.sources?.includes('regular-support-return-'+(index+1))
+        );
+        assert.ok(returnProfile,record.data.name+' support #'+index+' must mirror its grounding correction onto the return cable branch');
+        assert.ok(Math.abs(returnProfile.distanceMeters-returnDistance)<0.05,
+          record.data.name+' support #'+index+' return cable correction must map to the same physical tower; expected='+
+          returnDistance+' actual='+returnProfile.distanceMeters);
+        const cablePoint=samplePolylinePointAtDistance(record.cableData,cableDistance);
+        assert.ok(cablePoint,record.data.name+' support #'+index+' must map to a cable sample');
+        const worldInstance=record.group.matrixWorld.clone().multiply(instance);
+        const placedSupportMesh=new THREE.Mesh(supportMesh[0].geometry,new THREE.MeshBasicMaterial());
+        placedSupportMesh.matrixAutoUpdate=false;
+        placedSupportMesh.matrix.copy(worldInstance);
+        placedSupportMesh.matrixWorld.copy(worldInstance);
+        const cableContact=nearestLoadedMeshSurfacePoint(placedSupportMesh,cablePoint);
+        assert.ok(cableContact&&cableContact.distance<2,
+          record.data.name+' support #'+index+' cable must meet the actual loaded tower geometry; gap='+
+          (cableContact?.distance??'unavailable')+' m');
+        placedSupportMesh.material.dispose();
+      }
 
       if (isLead) {
         assert.equal(detail.verticalBaseHeightPreserved, true);
