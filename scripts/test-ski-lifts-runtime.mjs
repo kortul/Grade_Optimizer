@@ -135,7 +135,7 @@ test('cable is built as a high-contrast, diagnostically reported mesh', () => {
   assert.equal(routeDiagnostics.cableLengthMeters > 0, true);
 });
 
-function makeChairRuntime(invertFront) {
+function makeChairRuntime(invertFront, direction = 'clockwise') {
   const scene = new THREE.Scene();
   const chairRoot = new THREE.Group();
   chairRoot.name = 'Lift_Chair_TEMPLATE_GRP';
@@ -163,10 +163,11 @@ function makeChairRuntime(invertFront) {
     routes: [{
       id: 'chair-direction-test',
       name: 'Chair Direction Test',
-      chairTravelDirection: invertFront ? 1 : -1,
+      chairTravelDirection: (!!invertFront !== (direction === 'counterclockwise')) ? 1 : -1,
       chairDistributionAtExport: {
         mode: 'count', count: 6, spacing_m: 12,
-        end_offset_m: 1, phase_m: 0, invert_front: !!invertFront
+        end_offset_m: 1, phase_m: 0,
+        invert_front: !!invertFront, direction
       },
       cable: {
         closed: true,
@@ -216,6 +217,24 @@ test('per-pair Builder chair count is preserved and Invert Front reverses chair 
   });
   assert.ok(invertedPose && invertedPose.tangent.z > 0.99,
     'passenger tangent must follow the actual forward chair travel direction');
+
+  const counterClockwise = makeChairRuntime(false, 'counterclockwise');
+  const counterClockwiseRecord = counterClockwise.routeRecords[0];
+  assert.equal(counterClockwiseRecord.travelDirection, 1,
+    'counter-clockwise must reverse the default clockwise passenger direction');
+  const counterClockwisePose = counterClockwise.getPassengerPose({
+    routeId: 'chair-direction-test', chairIndex: 0, stationSide: 'lower'
+  });
+  assert.ok(counterClockwisePose && counterClockwisePose.tangent.z > 0.99,
+    'passenger tangent must follow the selected counter-clockwise direction');
+  const counterClockwiseChairForward = new THREE.Vector3(0, 0, 1)
+    .applyQuaternion(counterClockwisePose.quaternion);
+  assert.ok(counterClockwiseChairForward.z < -0.99,
+    'chair front must reverse with the per-pair counter-clockwise setting');
+
+  const doubleFlip = makeChairRuntime(true, 'counterclockwise');
+  assert.equal(doubleFlip.routeRecords[0].travelDirection, -1,
+    'counter-clockwise combined with Invert Front must preserve the base direction');
 });
 
 function sampleRoutePoint(points, targetDistance) {
