@@ -2680,7 +2680,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     if(errorBox){
       errorBox.style.display='block';
       errorBox.style.zIndex='1103';
-      const webGpuHint=nativeWebGpuWasActive?'':'\\nWebGPU не смог подтвердить запуск native backend. WebGL fallback отключён; проверь поддержку WebGPU, безопасный контекст и GPU-драйвер.';
+      const webGpuHint=nativeWebGpuWasActive?'':'\nWebGPU не смог подтвердить запуск native backend. WebGL fallback отключён; проверь поддержку WebGPU, безопасный контекст и GPU-драйвер.';
       errorBox.textContent=detailText+webGpuHint;
     }
     const overlay=document.getElementById('sceneLoading');
