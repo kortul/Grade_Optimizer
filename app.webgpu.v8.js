@@ -8,7 +8,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
-import { SkierController } from './skier-controller.v121.js?v=127';
+import { SkierController } from './skier-controller.v121.js?v=128';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
@@ -5077,6 +5077,48 @@ renderer.domElement.addEventListener('dblclick',event=>{
   focusOverviewGeometryAt(event.clientX,event.clientY);
 });
 
+// OrbitControls can occasionally retain a stale touch pointer after an iOS
+// pinch sequence is interrupted (for example by pointercancel/lost capture).
+// Reconnect only after the final finger is up; this clears its internal pointer
+// registry while preserving the camera, target, zoom limits and touch mappings.
+const mobileOverviewTouchPointers=new Set();
+let mobileOverviewControlsRecoveryFrame=0;
+function scheduleMobileOverviewControlsRecovery(){
+  if(!mobileTouch.enabled||state.mode!=='overview')return;
+  if(mobileOverviewControlsRecoveryFrame)cancelAnimationFrame(mobileOverviewControlsRecoveryFrame);
+  mobileOverviewControlsRecoveryFrame=requestAnimationFrame(()=>{
+    mobileOverviewControlsRecoveryFrame=0;
+    if(mobileOverviewTouchPointers.size!==0||!mobileTouch.enabled||state.mode!=='overview')return;
+    controls.disconnect();
+    controls.connect(renderer.domElement);
+    renderer.domElement.style.touchAction='none';
+  });
+}
+function trackMobileOverviewPointerStart(event){
+  if(event.pointerType==='touch'&&mobileTouch.enabled&&state.mode==='overview'){
+    mobileOverviewTouchPointers.add(event.pointerId);
+  }
+}
+function trackMobileOverviewPointerEnd(event){
+  if(event.pointerType!=='touch'||!mobileOverviewTouchPointers.has(event.pointerId))return;
+  mobileOverviewTouchPointers.delete(event.pointerId);
+  if(mobileOverviewTouchPointers.size===0)scheduleMobileOverviewControlsRecovery();
+}
+renderer.domElement.addEventListener('pointerdown',trackMobileOverviewPointerStart,true);
+renderer.domElement.addEventListener('pointerup',trackMobileOverviewPointerEnd,true);
+renderer.domElement.addEventListener('pointercancel',trackMobileOverviewPointerEnd,true);
+renderer.domElement.addEventListener('lostpointercapture',trackMobileOverviewPointerEnd,true);
+function recoverMobileOverviewAfterNativeTouchEnd(event){
+  if(!mobileTouch.enabled||state.mode!=='overview'||event.touches?.length!==0)return;
+  mobileOverviewTouchPointers.clear();
+  scheduleMobileOverviewControlsRecovery();
+}
+window.addEventListener('touchend',recoverMobileOverviewAfterNativeTouchEnd,{capture:true,passive:true});
+window.addEventListener('touchcancel',recoverMobileOverviewAfterNativeTouchEnd,{capture:true,passive:true});
+window.addEventListener('blur',()=>{
+  mobileOverviewTouchPointers.clear();
+  scheduleMobileOverviewControlsRecovery();
+});
 let overviewTouchStart=null;
 let lastOverviewTouchTap=null;
 renderer.domElement.addEventListener('pointerdown',event=>{
@@ -11612,9 +11654,11 @@ function updateMobileModeHint(){
   if(!mobileModeHint)return;
   const labels={
     overview:'ОБЗОР · 1 палец — вращение · 2 пальца — масштаб',
-    skier:'ЛЕВЫЙ СТИК — управление лыжами · ПРАВЫЙ — поворот камеры',
     drone:'ЛЕВЫЙ СТИК — полёт · ПРАВЫЙ — поворот камеры'
   };
+  // Keep the skier view clean: its stick controls are already visible at the
+  // bottom of the screen, so do not repeat their instructions in the top HUD.
+  mobileModeHint.hidden=state.mode==='skier';
   mobileModeHint.textContent=labels[state.mode]||labels.overview;
   if(mobileSpeedBox)mobileSpeedBox.hidden=state.mode==='overview';
 }
