@@ -24,6 +24,10 @@ assert.ok(lifts.includes('findStationBoardingCandidate(worldPosition'));
 assert.ok(lifts.includes('stationRadiusMeters = 10'));
 assert.ok(lifts.includes('getPassengerPose(ride)'));
 assert.ok(lifts.includes('record.chairPhase'));
+assert.ok(lifts.includes('record.travelDirection'));
+assert.ok(lifts.includes('multiplyScalar(record.travelDirection)'));
+assert.ok(lifts.includes('chairDistributionAtExport?.invert_front'));
+assert.ok(lifts.includes('chairCountsForBranches'));
 assert.ok(lifts.includes('getSupportCollisionBoxes()'));
 assert.ok(lifts.includes('supportCollisionBoxes'));
 
