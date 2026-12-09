@@ -131,6 +131,19 @@ def test_checked_in_ski_lift_manifest_matches_declared_schema_keys():
     sample = __import__("json").loads(SAMPLE_LIFTS_PATH.read_text(encoding="utf-8"))
     ski_schema = schema["properties"]["skiLifts"]
     _assert_schema_object_keys(sample, ski_schema, schema, "skiLifts")
+    for route in sample.get("routes", []):
+        distribution = route.get("chairDistributionAtExport") or {}
+        branch_ranges = route.get("cable", {}).get("branchRanges") or []
+        assert branch_ranges, "Every published lift route must include cable branch ranges."
+        effective_flip = bool(distribution.get("invert_front", False)) ^ (
+            distribution.get("direction", "clockwise") == "counterclockwise"
+        )
+        expected_direction = int(branch_ranges[0].get("direction", 1)) * (
+            -1 if effective_flip else 1
+        )
+        assert route.get("chairTravelDirection") == expected_direction, (
+            "{} chair travel must follow its exported front orientation".format(route.get("name"))
+        )
 
     route_schema = schema["$defs"]["liftRoute"]["properties"]
     distribution_schema = schema["$defs"]["liftDistribution"]["properties"]
@@ -159,12 +172,12 @@ def test_pair_chair_direction_is_preserved_and_maps_to_runtime_sign():
     assert effective_invert_front(inverted) is True
     assert effective_invert_front(both_flipped) is False
 
-    assert travel_direction(1, clockwise) == -1
-    assert travel_direction(1, counterclockwise) == 1
-    assert travel_direction(1, inverted) == 1
-    assert travel_direction(1, both_flipped) == -1
-    assert travel_direction(-1, clockwise) == 1
-    assert travel_direction(-1, counterclockwise) == -1
+    assert travel_direction(1, clockwise) == 1
+    assert travel_direction(1, counterclockwise) == -1
+    assert travel_direction(1, inverted) == -1
+    assert travel_direction(1, both_flipped) == 1
+    assert travel_direction(-1, clockwise) == -1
+    assert travel_direction(-1, counterclockwise) == 1
 
 
 def test_spacing_count_remains_independent_for_each_branch():

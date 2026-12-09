@@ -27,7 +27,7 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.12.3"'), 'Maya exporter must be 0.12.3');
+assert.ok(maya.includes('VERSION = "0.12.4"'), 'Maya exporter must be 0.12.4');
 assert.ok(maya.includes('def _lift_branch_ranges_from_builder(') &&
           maya.includes('def _lift_normalize_chair_direction(') &&
           maya.includes('def _lift_effective_chair_invert_front(') &&
@@ -77,6 +77,24 @@ assert.ok(html.includes('id="layerParkingCurvesVisible"'),
 assert.ok(sceneSchema.properties?.dataFiles?.properties?.parkingCurves?.pattern &&
           sceneSchema.properties?.parkingCurves?.properties?.curves?.items?.properties?.closed,
           'Scene manifest schema must define parkingCurves sidecar paths and open / closed NURBS records');
+assert.ok(maya.includes('def export_cadastral_boundary_curve(*_):') &&
+          maya.includes('"cadastralBoundary": "data/cadastral-boundary.json"') &&
+          maya.includes('WINDOW + "_cadastral_boundary_export"') &&
+          maya.includes('ЭКСПОРТИРОВАТЬ КАДАСТРОВУЮ ГРАНИЦУ'),
+          'Maya exporter must accept one selected cadastral NURBS / Bezier boundary and publish a dedicated sidecar');
+assert.ok(sceneSchema.properties?.dataFiles?.properties?.cadastralBoundary?.pattern &&
+          sceneSchema.properties?.cadastralBoundary?.properties?.curves?.maxItems===1 &&
+          sceneSchema.$defs?.cadastralBoundaryCurve?.properties?.points,
+          'Scene schema must define the single-curve cadastral boundary sidecar contract');
+assert.ok(app.includes("['cadastralBoundary','кадастровая граница']") &&
+          app.includes("file:'data/cadastral-boundary.json'") &&
+          app.includes('cadastralBoundary:state.cadastralBoundaryData||undefined'),
+          'WebGPU client must load, snapshot and publish the cadastral boundary sidecar');
+assert.ok(app.includes('function renderCadastralBoundaryOverlay(data)') &&
+          app.includes('layerCadastralBoundaryVisible') &&
+          html.includes('id="layerCadastralBoundaryVisible"'),
+          'WebGPU client must render the cadastral boundary in Overview with its own visibility toggle');
+
 const parkingCurveSchema = sceneSchema.properties?.parkingCurves?.properties?.curves?.items;
 assert.ok(parkingCurveSchema?.properties?.sourceShapePath &&
           parkingCurveSchema?.properties?.shapeType?.enum?.includes('bezierCurve'),

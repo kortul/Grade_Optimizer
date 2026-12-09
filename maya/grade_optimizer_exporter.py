@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.12.3"
+VERSION = "0.12.4"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -2806,6 +2806,99 @@ def export_parking_curves(*_):
         )
 
 
+
+def export_cadastral_boundary_curve(*_):
+    """Export exactly one selected CAD cadastral-boundary curve as a separate sidecar."""
+    try:
+        repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        git_info = _inspect_git_worktree(repo)
+        curve_shapes = _selected_parking_curve_shapes()
+        if len(curve_shapes) != 1:
+            raise RuntimeError(
+                "Выдели ровно одну NURBS/Bezier-кривую кадастровой границы "
+                "или её родительский transform. Если выбрана группа, внутри неё "
+                "должна находиться ровно одна curve shape."
+            )
+        shape = curve_shapes[0]
+        parents = cmds.listRelatives(shape, parent=True, fullPath=True) or []
+        if not parents:
+            raise RuntimeError("Не удалось определить родительский transform кадастровой кривой.")
+        parent = parents[0]
+        points, closed = _sample_parking_curve_points(shape)
+        if len(points) < 2:
+            raise RuntimeError("У кадастровой границы должно быть не менее двух точек.")
+
+        shape_type = str(cmds.nodeType(shape))
+        shape_uuids = cmds.ls(shape, uuid=True) or []
+        source_uuid = str(shape_uuids[0]) if shape_uuids else ""
+        raw_parent_name = str(parent).rsplit("|", 1)[-1]
+        decoded_name = _decode_fbxasc_name(raw_parent_name) or raw_parent_name
+        digest_payload = json.dumps(points, ensure_ascii=False, separators=(",", ":"))
+        source_digest = hashlib.sha256(digest_payload.encode("utf-8")).hexdigest()
+        identity = source_uuid.replace("-", "")[:10].lower() or source_digest[:10]
+        record = {
+            "id": "cadastral_boundary_" + identity,
+            "name": decoded_name,
+            "sourceName": raw_parent_name,
+            "sourcePath": str(parent),
+            "sourceShapePath": str(shape),
+            "shapeType": shape_type,
+            "sourceUuid": source_uuid or identity,
+            "sourceDigest": source_digest,
+            "closed": bool(closed),
+            "points": points
+        }
+        bridge_context = _slope_bridge_context(shape)
+        if bridge_context:
+            record["workingGroup"] = bridge_context["group"]
+
+        client_slug, scene_path, manifest, _assets = _read_client_scene(repo)
+        manifest["cadastralBoundary"] = {
+            "schemaVersion": "1.0",
+            "source": "maya-nurbs-cadastral-boundary",
+            "sourceScene": cmds.file(query=True, sceneName=True, shortName=True) or "",
+            "generatedAtUtc": datetime.datetime.utcnow().replace(
+                microsecond=0
+            ).isoformat() + "Z",
+            "coordinateSystem": "project-world",
+            "worldFrame": "maya-working-world",
+            "coordinateFrameVersion": 2,
+            "units": "meters",
+            "curves": [record]
+        }
+        manifest["updatedAt"] = datetime.datetime.utcnow().replace(
+            microsecond=0
+        ).isoformat() + "Z"
+        changed_paths = _write_scene_manifest_atomic(
+            scene_path, manifest, ".cadastral-boundary.tmp"
+        )
+        git_result = _git_changes_for_paths(repo, changed_paths)
+        git_report = _format_git_export_report(git_info, git_result)
+        message = (
+            "Кадастровая граница экспортирована в clients/%s/data/cadastral-boundary.json.\n\n"
+            "Кривая: %s\nТип: %s · точек: %s · замкнутая: %s\n"
+            "Координаты Maya MSpace.kWorld переведены в метры без CAD Bridge inverse.\n"
+            "Предыдущая версия кадастровой границы заменена атомарно.\n\n%s"
+        ) % (
+            client_slug, decoded_name, shape_type,
+            format(len(points), ",").replace(",", " "),
+            "да" if closed else "нет", git_report
+        )
+        cmds.confirmDialog(
+            title="Grade Optimizer · Экспорт кадастровой границы",
+            message=message,
+            button=["OK"]
+        )
+        print("[Grade Optimizer] " + message.replace("\n", " | "))
+    except Exception as exc:
+        cmds.warning("[Grade Optimizer] Cadastral boundary export failed: " + str(exc))
+        cmds.confirmDialog(
+            title="Grade Optimizer · Ошибка экспорта кадастровой границы",
+            message=str(exc),
+            button=["OK"]
+        )
+
+
 # ============================================================================
 # SLOPE OPTIMIZATION BOUNDARIES — separate from the shared centerline set
 # ============================================================================
@@ -4495,7 +4588,8 @@ CLIENT_DATA_SIDECAR_PATHS = {
     "slopeCurves": "data/slope-curves.json",
     "slopeAnalysis": "data/slope-analysis.json",
     "skiLifts": "data/ski-lifts.json",
-    "parkingCurves": "data/parking-curves.json"
+    "parkingCurves": "data/parking-curves.json",
+    "cadastralBoundary": "data/cadastral-boundary.json"
 }
 
 
@@ -4811,8 +4905,10 @@ def _lift_chair_travel_direction(branch_direction, distribution):
     base_direction = int(branch_direction or 1)
     if base_direction not in (-1, 1):
         raise ValueError("Cable branch direction must be -1 or +1.")
+    # The sampled cable tangent is the Builder's unflipped chair-forward direction.
+    # When the chair front is flipped, physical travel must flip with it.
     return base_direction * (
-        1 if _lift_effective_chair_invert_front(distribution) else -1
+        -1 if _lift_effective_chair_invert_front(distribution) else 1
     )
 
 
@@ -5664,6 +5760,48 @@ def show():
         ),
         align="left",
         height=44,
+        wordWrap=True
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+
+    # CAD cadastral boundary — single source curve for the parcel perimeter.
+    cmds.frameLayout(
+        WINDOW + "_cadastral_boundary_frame",
+        label="CADASTRAL BOUNDARY · КАДАСТРОВАЯ ГРАНИЦА",
+        collapsable=True,
+        collapse=False,
+        marginWidth=10,
+        marginHeight=9,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
+    cmds.text(
+        label=(
+            "Выдели одну NURBS/Bezier-кривую кадастровой границы или её родительский "
+            "transform. При выборе группы внутри неё должна быть ровно одна curve shape. "
+            "Поддерживаются открытые и замкнутые кривые."
+        ),
+        align="left",
+        height=50,
+        wordWrap=True
+    )
+    cmds.button(
+        WINDOW + "_cadastral_boundary_export",
+        label="ЭКСПОРТИРОВАТЬ КАДАСТРОВУЮ ГРАНИЦУ",
+        height=42,
+        backgroundColor=(0.22, 0.43, 0.64),
+        command=export_cadastral_boundary_curve
+    )
+    cmds.text(
+        label=(
+            "Экспорт заменяет предыдущую cadastralBoundary и записывает "
+            "clients/<slug>/data/cadastral-boundary.json. Геометрия берётся из "
+            "Maya MSpace.kWorld и переводится в метры."
+        ),
+        align="left",
+        height=42,
         wordWrap=True
     )
     cmds.setParent("..")
