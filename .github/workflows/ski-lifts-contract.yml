@@ -1,0 +1,75 @@
+name: Ski lift integration contract
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "maya/grade_optimizer_exporter.py"
+      - "ski-lifts.webgpu.v4.js"
+      - "app.webgpu.v6.js"
+      - "index.html"
+      - "clients/alpine-resort/data/ski-lifts.json"
+      - "clients/alpine-resort/scene.json"
+      - "clients/alpine-resort/models/lift_*.fbx"
+      - "scripts/test-ski-lifts-runtime.mjs"
+      - "scripts/test-ski-lift-passenger.mjs"
+      - "scripts/test-ski-lift-passenger-wiring.mjs"
+      - "scripts/test-webgpu-preview.mjs"
+      - "scripts/validate-maya-exporter.mjs"
+      - ".github/workflows/ski-lifts-contract.yml"
+  pull_request:
+    paths:
+      - "maya/grade_optimizer_exporter.py"
+      - "ski-lifts.webgpu.v4.js"
+      - "app.webgpu.v6.js"
+      - "index.html"
+      - "clients/alpine-resort/data/ski-lifts.json"
+      - "clients/alpine-resort/scene.json"
+      - "clients/alpine-resort/models/lift_*.fbx"
+      - "scripts/test-ski-lifts-runtime.mjs"
+      - "scripts/test-ski-lift-passenger.mjs"
+      - "scripts/test-ski-lift-passenger-wiring.mjs"
+      - "scripts/test-webgpu-preview.mjs"
+      - "scripts/validate-maya-exporter.mjs"
+      - ".github/workflows/ski-lifts-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ski-lifts-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-ski-lifts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Three.js for runtime geometry tests
+        run: npm install --no-save --no-package-lock three@0.160.0
+      - name: Check exporter and WebGPU runtime syntax
+        run: |
+          python -m py_compile maya/grade_optimizer_exporter.py
+          node --input-type=module --check < ski-lifts.webgpu.v4.js
+          node --input-type=module --check < app.webgpu.v6.js
+      - name: Validate Maya exporter integration
+        run: node scripts/validate-maya-exporter.mjs
+      - name: Test moving lift chairs, cable branches and grounding
+        run: node --test scripts/test-ski-lifts-runtime.mjs
+      - name: Test skier lift passenger lifecycle
+        run: node --test scripts/test-ski-lift-passenger.mjs
+      - name: Test skier lift interaction wiring
+        run: node scripts/test-ski-lift-passenger-wiring.mjs
+      - name: Test active WebGPU module and lift runtime wiring
+        run: node --test scripts/test-webgpu-preview.mjs
