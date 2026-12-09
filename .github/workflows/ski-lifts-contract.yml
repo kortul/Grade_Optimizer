@@ -23,7 +23,9 @@ on:
     paths:
       - "maya/grade_optimizer_exporter.py"
       - "ski-lifts.webgpu.v4.js"
+      - "ski-lifts.webgpu.v5.js"
       - "app.webgpu.v6.js"
+      - "app.webgpu.v7.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
