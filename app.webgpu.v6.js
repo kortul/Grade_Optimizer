@@ -130,7 +130,7 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   slopeAnalysisLineMaterials:[],
   slopeAnalysisQueues:{
     queue1:savedSlopeLayerSettings?.queues?.queue1!==false,
-    queue2:savedSlopeLayerSettings?.queues?.queue2===true
+    queue2:savedSlopeLayerSettings?.queues?.queue2!==false
   },
   slopeAnalysisAngleMaxDistanceMeters:clampSlopeDistance(savedSlopeLayerSettings?.angleDistanceMeters,790),
   slopeAnalysisLayers:{
@@ -720,11 +720,13 @@ function applySlopeAnalysisLayerVisibility(){
   const queue1Visible=state.slopeAnalysisQueues.queue1!==false;
   const queue2Visible=state.slopeAnalysisQueues.queue2===true;
   const queueView=state.sceneLayer==='queue1'||state.sceneLayer==='queue2';
-  const queue1Active=queueView&&queue1Visible;
+  const queue1Active=state.sceneLayer==='queue1'&&queue1Visible;
   const queue2Active=state.sceneLayer==='queue2'&&queue2Visible;
+  const sharedActive=queueView&&((state.sceneLayer==='queue1'&&queue1Visible)||(state.sceneLayer==='queue2'&&queue2Visible));
   const queueConfigs=[
     {id:'queue1',name:'SlopeAnalysis_Queue_1',active:queue1Active},
-    {id:'queue2',name:'SlopeAnalysis_Queue_2',active:queue2Active}
+    {id:'queue2',name:'SlopeAnalysis_Queue_2',active:queue2Active},
+    {id:'shared',name:'SlopeAnalysis_Shared',active:sharedActive}
   ];
   if(root){
     root.visible=queueView&&(overview||rideMode)&&!state.optimizeMode;
@@ -1184,7 +1186,7 @@ async function buildSlopeAnalysisFromManifest(manifest){
       ...analysis,
       id:String(curve.id||analysis.id),
       name:String(curve.name||analysis.name),
-      queue:String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'
+      queue:['queue1','queue2','shared'].includes(String(curve.queue||'queue1').trim().toLowerCase())?String(curve.queue||'queue1').trim().toLowerCase():'queue1'
     };
   }));
   const curves=analyses.filter(Boolean);
@@ -1367,7 +1369,7 @@ function renderSlopeAnalysisOverlays(data){
   root.userData.isSlopeAnalysisOverlay=true;
   const createQueueLayerGroups=queue=>{
     const group=new THREE.Group();
-    group.name='SlopeAnalysis_Queue_'+(queue==='queue2'?'2':'1');
+    group.name=queue==='shared'?'SlopeAnalysis_Shared':'SlopeAnalysis_Queue_'+(queue==='queue2'?'2':'1');
     const angles=new THREE.Group();angles.name='SlopeAnalysis_'+queue+'_Angles';
     const difficulty=new THREE.Group();difficulty.name='SlopeAnalysis_'+queue+'_Difficulty';
     const names=new THREE.Group();names.name='SlopeAnalysis_'+queue+'_Names';
@@ -1376,11 +1378,13 @@ function renderSlopeAnalysisOverlays(data){
   };
   const queue1Groups=createQueueLayerGroups('queue1');
   const queue2Groups=createQueueLayerGroups('queue2');
-  root.add(queue1Groups.group,queue2Groups.group);
+  const sharedGroups=createQueueLayerGroups('shared');
+  root.add(queue1Groups.group,queue2Groups.group,sharedGroups.group);
 
   for(const curve of validCurves){
-    const queue=String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1';
-    const targetGroups=queue==='queue2'?queue2Groups:queue1Groups;
+    const rawQueue=String(curve.queue||'queue1').trim().toLowerCase();
+    const queue=['queue1','queue2','shared'].includes(rawQueue)?rawQueue:'queue1';
+    const targetGroups=queue==='queue2'?queue2Groups:(queue==='shared'?sharedGroups:queue1Groups);
     const sections=curve.sections.filter(section=>
       section&&Array.isArray(section.points)&&section.points.length>=2
     );
@@ -1538,9 +1542,12 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
   const root=state.slopeAnalysisGroup;
   if(!root)return;
   const activeQueues=new Set();
-  if(state.sceneLayer==='queue1'||state.sceneLayer==='queue2'){
-    if(state.slopeAnalysisQueues.queue1!==false)activeQueues.add('queue1');
-    if(state.sceneLayer==='queue2'&&state.slopeAnalysisQueues.queue2===true)activeQueues.add('queue2');
+  if(state.sceneLayer==='queue1'&&state.slopeAnalysisQueues.queue1!==false){
+    activeQueues.add('queue1');
+    activeQueues.add('shared');
+  }else if(state.sceneLayer==='queue2'&&state.slopeAnalysisQueues.queue2===true){
+    activeQueues.add('queue2');
+    activeQueues.add('shared');
   }
   const angleGroups=[...activeQueues].map(queue=>root.getObjectByName('SlopeAnalysis_'+queue+'_Angles')).filter(Boolean);
   const namesGroups=[...activeQueues].map(queue=>root.getObjectByName('SlopeAnalysis_'+queue+'_Names')).filter(Boolean);
