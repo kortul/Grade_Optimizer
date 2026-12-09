@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('visual defaults are 10% Original Terrain, 20% labels and 0% Queue 1 geometry', () => {
@@ -133,11 +133,11 @@ test('Scene Editor gear remembers a successful PIN in browser storage', () => {
 });
 
 test('active application entrypoint and test suite are versioned consistently', () => {
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v6\.js\?v=\d+/.test(html), 'active app entrypoint must load the cache-busted WebGPU version');
+  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v7\.js\?v=\d+/.test(html), 'active app entrypoint must load the cache-busted WebGPU version');
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/, 'production must not load a WebGL app');
   assert.match(app, /optimize:true/, 'soil-balance auto-pick must be enabled by default');
   assert.match(html, /id="pOptimize" checked/, 'auto-pick checkbox must start checked');
-  assert.match(html,/data-module-url="\.\/app\.webgpu\.v6\.js\?v=\d+"/);
+  assert.match(html,/data-module-url="\.\/app\.webgpu\.v7\.js\?v=\d+"/);
 });
 
 
