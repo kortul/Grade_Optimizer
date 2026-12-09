@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.11.6"
+VERSION = "0.12.0"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -1251,16 +1251,41 @@ def _sample_slope_curve_points(curve):
 
 
 def _normalize_slope_queue(value, fallback="queue1"):
-    key = str(value or "").strip().lower().replace(" ", "").replace("_", "")
+    shared_values = ("shared", "common", "both", "bothqueues", "allqueues", "общие", "обеочереди", "обе")
+    key = re.sub(r"[\s_-]+", "", str(value or "").strip().lower())
+    if key in shared_values:
+        return "shared"
     if key in ("queue2", "2", "очередь2", "q2"):
         return "queue2"
     if key in ("queue1", "1", "очередь1", "q1"):
         return "queue1"
-    return "queue2" if str(fallback).lower() in ("queue2", "2") else "queue1"
+    fallback_key = re.sub(r"[\s_-]+", "", str(fallback or "").strip().lower())
+    if fallback_key in shared_values:
+        return "shared"
+    return "queue2" if fallback_key in ("queue2", "2", "очередь2", "q2") else "queue1"
 
 
 def _slope_queue_label(queue):
-    return "Очередь 2" if _normalize_slope_queue(queue) == "queue2" else "Очередь 1"
+    normalized = _normalize_slope_queue(queue)
+    return {"queue1": "Очередь 1", "queue2": "Очередь 2", "shared": "Обе очереди (общая)"}[normalized]
+
+
+def _slope_curve_export_id(curve_name, queue, existing_records, cached_record=None):
+    """Keep two versions of one named piste as separate stable records."""
+    cached_id = str((cached_record or {}).get("id") or "").strip()
+    if cached_id:
+        return cached_id
+    base_id = _safe_asset_id(curve_name)
+    occupied = {str(item.get("id") or "") for item in (existing_records or []) if isinstance(item, dict) and item.get("id")}
+    if base_id not in occupied:
+        return base_id
+    suffix = _normalize_slope_queue(queue)
+    candidate = base_id + "_" + suffix
+    serial = 2
+    while candidate in occupied:
+        candidate = base_id + "_" + suffix + "_" + str(serial)
+        serial += 1
+    return candidate
 
 
 def _slope_queue_from_control(control_name, default="queue1"):
@@ -1299,8 +1324,10 @@ def _slope_curve_group_metadata(curve, fallback_queue="queue1", fallback_group=N
             if not hierarchy_group:
                 hierarchy_group = _maya_string_attribute(current, "pcmGroup")
         leaf = str(current).rsplit("|", 1)[-1]
-        normalized_leaf = re.sub(r"[^a-z0-9]", "", leaf.lower())
-        if normalized_leaf == "queue1" and not hierarchy_queue:
+        normalized_leaf = re.sub(r"[^a-zа-яё0-9]", "", leaf.lower())
+        if normalized_leaf in ("shared", "common", "both", "bothqueues", "allqueues", "общие", "обеочереди", "обе") and not hierarchy_queue:
+            hierarchy_queue = "shared"
+        elif normalized_leaf == "queue1" and not hierarchy_queue:
             hierarchy_queue = "queue1"
         elif normalized_leaf == "queue2" and not hierarchy_queue:
             hierarchy_queue = "queue2"
