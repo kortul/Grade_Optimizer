@@ -84,7 +84,7 @@ let initialSafetyFencesVisible=false;
 let safetyFenceAutoStartAllowed=false;
 try{const storedTreesVisible=localStorage.getItem(TREE_VISIBILITY_STORAGE_KEY);if(storedTreesVisible!==null)initialTreesVisible=storedTreesVisible!=='false';}catch{}
 try{const storedFences=localStorage.getItem(SAFETY_FENCE_VISIBILITY_STORAGE_KEY);if(storedFences!==null)initialSafetyFencesVisible=storedFences!=='false';}catch{}
-try{const storedSkiLifts=localStorage.getItem(SKI_LIFTS_VISIBILITY_STORAGE_KEY);if(storedSkiLifts!==null)initialSkiLiftsVisible=storedSkiLifts!=='false';}catch{}
+// Always start with the published ski-lift layer enabled. The in-app toggle can still hide it for the current session.
 try{const storedParkingCurves=localStorage.getItem(PARKING_CURVES_VISIBILITY_STORAGE_KEY);if(storedParkingCurves!==null)initialParkingCurvesVisible=storedParkingCurves!=='false';}catch{}
 if(DEMO_TREES_DISABLED)initialTreesVisible=false;
 // This showcase is geometry-only: never restore or build safety fences here,
@@ -1178,8 +1178,14 @@ async function buildSlopeAnalysisFromManifest(manifest){
       if(analysis)await cacheSlopeCurveAnalysis(key,analysis);
     }
     if(!analysis)return null;
-    // Names and IDs are metadata, not part of the geometry cache key.
-    return {...analysis,id:String(curve.id||analysis.id),name:String(curve.name||analysis.name)};
+    // Names, IDs and queue assignment are source metadata, not part of the
+    // geometry cache key. Restore them after both fresh analysis and cache hits.
+    return {
+      ...analysis,
+      id:String(curve.id||analysis.id),
+      name:String(curve.name||analysis.name),
+      queue:String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'
+    };
   }));
   const curves=analyses.filter(Boolean);
   renderSlopeAnalysisOverlays({
@@ -8005,12 +8011,11 @@ function normalizeMayaExportNodeName(value){
     .replace(/_\d+$/,'')
     .replace(/[^a-z0-9]/g,'');
 }
-function resolveMayaExportComponentQueue(component,fallback='queue1'){
-  const segments=String(component?.dagPath||'').split('|')
-    .map(value=>value.toLowerCase().replace(/[^a-z0-9]/g,''));
-  if(segments.some(value=>value==='queue2'||value==='q2'||value.startsWith('stage2')||value==='slopesstage2'))return 'queue2';
-  if(segments.some(value=>value==='queue1'||value==='q1'||value.startsWith('stage1')||value==='slopesstage1'))return 'queue1';
-  return fallback==='stage_2'?'queue2':'queue1';
+function resolveMayaExportComponentQueue(_component,fallback='queue1'){
+  // Queue ownership belongs to the exported asset phase only. Maya mesh names
+  // and parent DAG groups are not queue metadata: Queue 1 legitimately
+  // contains objects named Stage2_40mNew_Slopes3 under Slopes_Stage2.
+  return String(fallback||'').trim().toLowerCase()==='stage_2'?'queue2':'queue1';
 }
 function initializeImportedAssetQueueComponents(root,meta){
   const components=Array.isArray(meta?.mayaExport?.components)?meta.mayaExport.components:[];
@@ -8052,7 +8057,8 @@ function isImportedAssetInScenePhase(meta,layer=state.sceneLayer){
 }
 function hasQueue2SceneAssets(){
   return (state.importedAssets||[]).some(asset=>
-    String(asset?.meta?.phase||'').toLowerCase()==='stage_2'&&
+    (String(asset?.meta?.phase||'').trim().toLowerCase()==='stage_2'||
+     String(asset?.id||asset?.meta?.id||'').trim().toLowerCase()==='stage_2')&&
     asset?.meta?.templateOnly!==true&&asset?.root?.isObject3D
   );
 }
@@ -9568,6 +9574,59 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       useBrowserBackup=true;
     }
 
+    // Preserve an unsynced browser draft without allowing stale scene assets or
+    // stale sidecars to remove recently published Queue 2 geometry / ski lifts.
+    if(useBrowserBackup&&remoteManifest&&backupUsable){
+      const backupAssets=Array.isArray(localBackup.manifest.assets)?localBackup.manifest.assets:[];
+      localBackup.manifest.assets=backupAssets;
+      localBackup.manifest.dataFiles={
+        ...(localBackup.manifest.dataFiles||{}),
+        ...(remoteManifest.dataFiles||{})
+      };
+
+      // Queue 2 is a separately exported FBX. Replace the whole saved asset
+      // record and its cached bytes, not only phase/visibility fields: an older
+      // browser draft can contain a previous asset with the same stable ID.
+      const remoteQueue2Assets=(remoteManifest.assets||[]).filter(asset=>
+        String(asset?.phase||'').trim().toLowerCase()==='stage_2'&&asset?.templateOnly!==true
+      );
+      for(const remoteAsset of remoteQueue2Assets){
+        const index=backupAssets.findIndex(asset=>asset.id===remoteAsset.id);
+        if(index>=0)backupAssets[index]={...remoteAsset};
+        else backupAssets.push({...remoteAsset});
+        const modelResponse=await fetch('./clients/'+slug+'/'+remoteAsset.file+'?t='+Date.now(),{cache:'no-store'});
+        if(!modelResponse.ok){
+          throw new Error('Не удалось подмешать опубликованную геометрию Queue 2 '+remoteAsset.name+' ('+modelResponse.status+').');
+        }
+        const buffer=await modelResponse.arrayBuffer();
+        localBackup.assetBuffers.set(remoteAsset.id,{buffer,sourcePath:remoteAsset.file});
+      }
+
+      // Exporter sidecars are published project data, not user editor state.
+      // Refresh them from the same remote manifest so an old local backup
+      // cannot load an empty lift route set or stale curve/boundary metadata.
+      const remoteSidecars=[
+        ['slopeCurves','центральные линии склонов'],
+        ['slopeAnalysis','анализ склонов'],
+        ['skiLifts','подъёмники'],
+        ['parkingCurves','контуры парковок']
+      ];
+      for(const [key,label] of remoteSidecars){
+        let payload=remoteManifest[key]??null;
+        const relative=remoteManifest.dataFiles?.[key];
+        if(payload==null&&typeof relative==='string'&&/^data\/[A-Za-z0-9_.-]+\.json$/i.test(relative)){
+          payload=await loadJSON('./clients/'+slug+'/'+relative+bust());
+        }
+        if(payload!=null)localBackup.manifest[key]=payload;
+      }
+      console.info('[Grade Optimizer] Refreshed published Queue 2 assets and project sidecars in the local browser draft.',{
+        queue2Assets:remoteQueue2Assets.map(asset=>asset.id),
+        liftRoutes:localBackup.manifest.skiLifts?.routes?.length||0,
+        curveCount:localBackup.manifest.slopeCurves?.curves?.length||0,
+        analysisCurves:localBackup.manifest.slopeAnalysis?.curves?.length||0
+      });
+    }
+
     if(!remoteManifest&&!useBrowserBackup){
       clientWorkspaceReady=true;
       updateModeSwitcher();
@@ -9754,6 +9813,25 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     )){
       await applySceneEditorConfig(manifest.editorSettings,{quiet:true});
     }
+    // The manifest asset phase is the source of truth for queue membership.
+    // Older editorSettings snapshots may contain stale copies of phase and
+    // must not silently turn the dedicated STAGE_2 asset back into Queue 1.
+    const manifestAssetById=new Map((manifest.assets||[]).map(item=>[String(item.id||''),item]));
+    for(const asset of state.importedAssets){
+      const source=manifestAssetById.get(String(asset.id||''));
+      if(!source?.phase)continue;
+      asset.meta.phase=String(source.phase).trim().toLowerCase();
+      if(asset.root?.userData?.resortAsset){
+        asset.root.userData.resortAsset={
+          ...asset.root.userData.resortAsset,
+          phase:asset.meta.phase
+        };
+      }
+    }
+    console.info('[Grade Optimizer] Canonical queue phases restored from scene.json:',{
+      queue1:state.importedAssets.filter(asset=>asset.meta.phase==='stage_1').map(asset=>asset.id),
+      queue2:state.importedAssets.filter(asset=>asset.meta.phase==='stage_2').map(asset=>asset.id)
+    });
     // The saved Scene Editor material settings restore the authored baseColor.
     // Re-apply the Queue 1 presentation tint afterwards so scene.json cannot
     // silently turn the demo terrain back to white/grey.
@@ -11552,9 +11630,9 @@ function syncSkiLiftLayerControl(){
   if(input)input.checked=state.skiLiftsLayerVisible!==false;
 }
 function syncSkiLiftLayerVisibility(){
-  // The currently published lift sidecar belongs to Queue 1. Keep it out of
-  // the Queue 2 geometry-only preview until Queue 2 lift data is exported.
-  const shouldShow=state.sceneLayer==='queue1'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false;
+  // Existing lift routes are shared infrastructure and remain visible in both
+  // queue previews until separate Queue 2 lift routes are published.
+  const shouldShow=(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false;
   skiLiftSystem.setDisplayEnabled(shouldShow);
   syncSkiLiftLayerControl();
 }

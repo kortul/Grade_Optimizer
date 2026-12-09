@@ -185,8 +185,9 @@ assert.ok(app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='s
           app.includes("const queueView=state.sceneLayer==='queue1'||state.sceneLayer==='queue2'") &&
           app.includes('function initializeImportedAssetQueueComponents(root,meta)') &&
           app.includes('function syncImportedAssetQueueComponentVisibility(root,layer=state.sceneLayer)') &&
-          app.includes("value.startsWith('stage2')"),
-          'Queue 2 must show Stage 1 + Stage 2 while the legacy mixed Stage1 FBX is filtered by Maya DAG component queue');
+          app.includes("String(fallback||'').trim().toLowerCase()==='stage_2'?'queue2':'queue1'") &&
+          !app.includes("value.startsWith('stage2')"),
+          'Every Maya mesh must inherit Queue 1 / Queue 2 ownership only from its exported asset phase, never its DAG path or mesh name');
 assert.ok(app.includes("const queue=String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'") &&
           app.includes("angles.name='SlopeAnalysis_'+queue+'_Angles'") &&
           app.includes("target?.id==='layerQueue2Visible'"),
@@ -200,15 +201,26 @@ assert.ok(maya.includes('is_stage_two = has_named_phase(2)') &&
           maya.includes('WINDOW + "_asset_phase"'),
           'Maya exporter must infer Stage2 / Queue2 and expose explicit asset-phase selection');
 assert.ok(app.includes('function hasQueue2SceneAssets()') &&
-          app.includes("String(asset?.meta?.phase||'').toLowerCase()==='stage_2'") &&
+          app.includes("String(asset?.meta?.phase||'').trim().toLowerCase()==='stage_2'") &&
+          app.includes("String(asset?.id||asset?.meta?.id||'').trim().toLowerCase()==='stage_2'") &&
+          app.includes('const manifestAssetById=new Map((manifest.assets||[]).map') &&
+          app.includes('asset.meta.phase=String(source.phase).trim().toLowerCase()') &&
           app.includes('isImportedAssetInScenePhase(meta,state.sceneLayer)') &&
           app.includes("document.getElementById('sceneLayerQueue2').addEventListener"),
-          'Web client must reveal Queue 2 when phase=stage_2 assets exist and filter imported geometry by active phase');
-assert.ok(app.includes("state.sceneLayer==='queue1'&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false") &&
+          'Queue 2 availability and visibility must follow canonical scene.json phase even when saved editor settings are stale');
+assert.ok(app.includes('const remoteQueue2Assets=(remoteManifest.assets||[]).filter') &&
+          app.includes('backupAssets[index]={...remoteAsset}') &&
+          app.includes('localBackup.assetBuffers.set(remoteAsset.id,{buffer,sourcePath:remoteAsset.file})') &&
+          app.includes("['skiLifts','подъёмники']") &&
+          app.includes('localBackup.manifest[key]=payload'),
+          'A newer unsynced browser draft must refresh Queue 2 FBX and published lift / curve sidecars');
+assert.ok(app.includes("(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false") &&
           app.includes("state.sceneLayer==='queue2'&&mode==='skier'") &&
           app.includes("state.sceneLayer==='original'||state.sceneLayer==='queue2'") &&
-          app.includes("state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'"),
-          'Queue 2 geometry-only preview must hide Queue 1 lifts, parking contours and defer Stage1-only skier / optimizer modes');
+          app.includes("state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'") &&
+          app.includes("queue:String(curve.queue||'queue1').trim().toLowerCase()==='queue2'?'queue2':'queue1'") &&
+          app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='stage_2';"),
+          'Queue 2 must compose Stage 1 + Stage 2 geometry and preserve Queue 2 centerline assignment after analysis/cache hits');
 assert.ok(html.includes('id="sceneLayerQueue2"') &&
           html.includes('#sceneLayerSwitcher #sceneLayerQueue2.active'),
           'HTML must present an independently highlighted Queue 2 layer control');

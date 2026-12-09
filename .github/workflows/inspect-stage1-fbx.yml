@@ -6,6 +6,7 @@ on:
       - 'clients/alpine-resort/models/slopes_stage1.fbx'
       - 'clients/alpine-resort/models/slopes_stage1.glb'
       - 'clients/alpine-resort/models/stage_2.fbx'
+      - '.github/scripts/inspect-stage2-composition.mjs'
       - 'clients/alpine-resort/scene.json'
       - 'clients/alpine-resort/data/slope-curves.json'
       - 'app.v197.js'
@@ -22,6 +23,7 @@ on:
       - 'clients/alpine-resort/models/slopes_stage1.fbx'
       - 'clients/alpine-resort/models/slopes_stage1.glb'
       - 'clients/alpine-resort/models/stage_2.fbx'
+      - '.github/scripts/inspect-stage2-composition.mjs'
       - 'clients/alpine-resort/scene.json'
       - 'clients/alpine-resort/data/slope-curves.json'
       - 'assets/real-terrain.fbx'
@@ -59,6 +61,8 @@ jobs:
         run: npm install --no-save --no-package-lock three@0.160.0
       - name: Parse FBX with the browser's FBXLoader
         run: node .github/scripts/inspect-stage1-fbx.mjs
+      - name: Inspect Queue 2 FBX and compare it with Queue 1
+        run: node .github/scripts/inspect-stage2-composition.mjs
       - name: Precompute all G-piste optimizer boundaries from Stage1
         run: node scripts/precompute-slope-boundaries.mjs
       - name: Upload precomputed A/B + H + G boundaries
