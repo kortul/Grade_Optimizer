@@ -3,7 +3,6 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 
 const read = path => readFileSync(path, 'utf8');
 const maya = read('maya/grade_optimizer_exporter.py');
-const skiLifts = read('ski-lifts.webgpu.v5.js');
 const html = read('index.html');
 const entryMatch = html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimizerAppModuleBootstrap["']\s+data-module-url=["']([^"']+)["']/i);
 assert.ok(entryMatch, 'index.html must declare its active cache-busted WebGPU module bootstrap');
@@ -14,6 +13,9 @@ assert.match(htmlEntry,/^app\.webgpu\.v\d+\.js\?v=\d+$/,'index.html must use the
 assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('three@0.187.0/build/three.tsl.js'),'production HTML must import the r187 WebGPU and TSL entrypoints');
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'),'production HTML must not include WebGL bootstrap/app references');
 const app = read(entryPath);
+const activeLiftImport=app.match(/from\s+['"]\.\/(ski-lifts\.webgpu\.v\d+\.js)\?v=\d+['"]/);
+assert.ok(activeLiftImport,'active WebGPU app must import a versioned ski-lift runtime');
+const skiLifts = read(activeLiftImport[1]);
 const terrain = JSON.parse(read('assets/real-terrain.json'));
 const clientScene = JSON.parse(read('clients/alpine-resort/scene.json'));
 const sceneSchema = JSON.parse(read('scene-manifest.schema.json'));
