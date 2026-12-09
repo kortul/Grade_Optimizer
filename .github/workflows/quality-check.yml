@@ -305,7 +305,7 @@ jobs:
         run: node --test scripts/test-slope-boundary-generator.mjs scripts/test-precompute-h-slope-boundaries.mjs
       - name: Test indexed optimizer terrain-height sampling
         run: node --test scripts/test-optimizer-terrain-index.mjs
-      - name: Test Stage 1 geometry opacity in optimizer mode
+      - name: Test Queue 1 and Queue 2 geometry opacity in optimizer mode
         run: node --test scripts/test-optimizer-stage1-geometry-opacity.mjs
       - name: Test Stage 1 shadows are suppressed only in optimizer mode
         run: node --test scripts/test-optimizer-stage1-shadow-casting.mjs
