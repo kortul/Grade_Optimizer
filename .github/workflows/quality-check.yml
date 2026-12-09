@@ -279,7 +279,7 @@ jobs:
         run: node scripts/test-stage-one-materials.mjs
       - name: Test multiplayer protocol
         run: node --test server/test/*.test.mjs
-      - name: Test skier isometric front-follow camera and contextual drone button
+      - name: Test skier isometric rear right-shoulder camera and contextual drone button
         run: node --test scripts/test-skier-isometric-camera.mjs
       - name: Test skier terrain contact transitions
         run: node --test scripts/test-skier-terrain-contact.mjs scripts/test-skier-custom-spawn.mjs scripts/test-skier-surface-physics.mjs scripts/test-skier-view-presentation.mjs scripts/test-skier-avatar-color.mjs scripts/test-skier-route-assist.mjs
