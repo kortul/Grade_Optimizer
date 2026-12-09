@@ -67,6 +67,8 @@ jobs:
         run: node scripts/validate-maya-exporter.mjs
       - name: Test moving lift chairs, cable branches and grounding
         run: node --test scripts/test-ski-lifts-runtime.mjs
+      - name: Test Maya lift branch ranges and per-pair count export
+        run: python scripts/test-ski-lift-export-contract.py
       - name: Test skier lift passenger lifecycle
         run: node --test scripts/test-ski-lift-passenger.mjs
       - name: Test skier lift interaction wiring
