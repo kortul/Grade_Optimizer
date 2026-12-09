@@ -339,7 +339,7 @@ console.log('✓ Browser: restores Stage1 FBX into the Terrain working-world fra
 
 assert.ok(maya.includes('"houseWorldMatrixMeters": house_matrix') &&
           maya.includes('not all(math.isfinite(value) for value in house_matrix)') &&
-          maya.includes('GO DIAGNOSTICS не содержит корректную мировую матрицу House'),
+          maya.includes('EXPORT не содержит корректную мировую матрицу House'),
           'Ski-lift export must require a finite 16-value Maya House world matrix for each station instead of silently falling back to template placement');
 assert.ok(maya.includes('"controllerWorldMatrixMeters": [float(value) for value in controller_matrix]') &&
           maya.includes('"terrainCorridor": corridor_settings') &&
