@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../app.webgpu.v6.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
 const controller = readFileSync(new URL('../skier-controller.v110.js', import.meta.url), 'utf8');
 const lifts = readFileSync(new URL('../ski-lifts.webgpu.v4.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -41,7 +41,7 @@ assert.ok(app.includes('function getSkierStaticObstacleBoxes()') &&
           app.includes('getSkierSceneCollisionBoxes()') &&
           app.includes('setStaticObstacleBoxes(getSkierStaticObstacleBoxes())'),
           'Skier collision refresh must combine lift-support and scene-asset collision boxes');
-assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v6\.js\?v=\d+/.test(html));
+assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v7\.js\?v=\d+/.test(html));
 assert.ok(!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'production must load WebGPU directly while retaining E-key lift interactions');
 assert.ok(workflow.includes('scripts/test-ski-lift-passenger.mjs'));
 
