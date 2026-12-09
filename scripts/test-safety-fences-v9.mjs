@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   buildStageOneSlopeSurfaceLookup,
   sampleStageOneSurfaceHeight,
@@ -360,4 +361,11 @@ test('full coverage rejects an unusually wide merged piste island instead of bri
   });
   assert.equal(result.placements.length,0,'a 128 m merged Stage1 strip must not be treated as one H piste');
   assert.ok(result.diagnostics.rejectedWideCrossSections>0);
+});
+
+
+test('safety fences render in both designed queues and stay hidden in Original Terrain',()=>{
+  const app=readFileSync(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
+  assert.ok(app.includes("const designedQueue=state.sceneLayer==='queue1'||state.sceneLayer==='queue2';"));
+  assert.ok(app.includes('return designedQueue&&!state.optimizeMode&&state.safetyFencesVisible'));
 });
