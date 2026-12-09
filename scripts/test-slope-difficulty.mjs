@@ -8,8 +8,11 @@ import {
   SLOPE_DIFFICULTY_THRESHOLDS_DEGREES
 } from '../slope-difficulty.v1.js';
 
-const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const moduleMatch=html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimizerAppModuleBootstrap["']\s+data-module-url=["']([^"']+)["']/i);
+assert.ok(moduleMatch,'index must declare the active WebGPU app module');
+const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
+const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
 
 test('local angle categories use the requested inclusive degree limits', () => {
   assert.deepEqual(SLOPE_DIFFICULTY_THRESHOLDS_DEGREES, {green:8.5,blue:14,red:21.8});
@@ -49,7 +52,7 @@ test('browser slope labels and route centerline use the shared difficulty classi
   assert.match(app, /const routeColor=new THREE\.Color\(SLOPE_ANALYSIS_PALETTE\[routeDifficulty\]/);
   assert.ok(app.includes("SLOPE_ANALYSIS_CACHE_VERSION = 'curve-analysis-v5'"));
   assert.ok(!app.includes('SLOPE_ANALYSIS_AVERAGE_SLOPE_LIMITS_PERCENT'));
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v7\.js\?v=\d+/.test(html)&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app through its cache-busted module bootstrap');
+  assert.ok(/^app\.webgpu\.v\d+\.js$/.test(modulePath)&&/app\.webgpu\.v\d+\.js\?v=\d+/.test(moduleMatch[1])&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app through its cache-busted module bootstrap');
 });
 
 console.log('Unified ski-slope difficulty thresholds and route colors passed.');
