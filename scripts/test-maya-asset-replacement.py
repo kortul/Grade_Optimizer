@@ -85,7 +85,61 @@ def main():
     matches, errors = exporter._match_selected_slope_curves_by_name(
         ["|Projected_A|C", "|Projected_B|C"], slope_records
     )
-    assert not matches and len(errors) == 1 and "одинаковым именем" in errors[0]
+    assert not matches and len(errors) == 1 and "одну и ту же запись" in errors[0]
+
+    # Identically named Queue 1 / Queue 2 curves are matched by their exact
+    # full DAG paths, not collapsed into one short-name bucket.
+    same_name_records = [
+        {
+            "id": "a1",
+            "name": "A1",
+            "sourcePath": "|Projected_Slope_Curves_GRP|Queue_1|A1",
+            "sourceUuid": "uuid-queue-1-a1",
+        },
+        {
+            "id": "a1_queue2",
+            "name": "A1",
+            "sourcePath": "|Projected_Slope_Curves_GRP|Queue_2|A1",
+            "sourceUuid": "uuid-queue-2-a1",
+        },
+    ]
+    matches, errors = exporter._match_selected_slope_curves_by_name(
+        [
+            "|Projected_Slope_Curves_GRP|Queue_1|A1",
+            "|Projected_Slope_Curves_GRP|Queue_2|A1",
+        ],
+        same_name_records,
+    )
+    assert not errors, errors
+    assert matches == [
+        ("|Projected_Slope_Curves_GRP|Queue_1|A1", 0),
+        ("|Projected_Slope_Curves_GRP|Queue_2|A1", 1),
+    ]
+
+    # A projected curve can move from Queue_2 to Shared while keeping its
+    # transform UUID. UUID matching survives the changed DAG path.
+    cmds = exporter.cmds
+    original_ls_for_matcher = getattr(cmds, "ls", None)
+    uuid_by_path = {"|Projected_Slope_Curves_GRP|Shared|A1": "uuid-queue-2-a1"}
+    cmds.ls = lambda node, uuid=False, **kwargs: (
+        [uuid_by_path[node]] if uuid and node in uuid_by_path else []
+    )
+    try:
+        matches, errors = exporter._match_selected_slope_curves_by_name(
+            ["|Projected_Slope_Curves_GRP|Shared|A1"],
+            same_name_records,
+        )
+    finally:
+        if original_ls_for_matcher is None:
+            delattr(cmds, "ls")
+        else:
+            cmds.ls = original_ls_for_matcher
+    assert not errors, errors
+    assert matches == [("|Projected_Slope_Curves_GRP|Shared|A1", 1)]
+
+    assert exporter._slope_curve_export_id(
+        "A1", "queue2", [{"id": "a1"}]
+    ) == "a1_queue2"
 
     # Project Curve on Meshes writes queue/group tags to both the generated
     # curve and its queue/category ancestors. The exporter must prefer the DAG
