@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.11.6"
+VERSION = "0.12.0"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -1251,16 +1251,41 @@ def _sample_slope_curve_points(curve):
 
 
 def _normalize_slope_queue(value, fallback="queue1"):
-    key = str(value or "").strip().lower().replace(" ", "").replace("_", "")
+    shared_values = ("shared", "common", "both", "bothqueues", "allqueues", "общие", "обеочереди", "обе")
+    key = re.sub(r"[\s_-]+", "", str(value or "").strip().lower())
+    if key in shared_values:
+        return "shared"
     if key in ("queue2", "2", "очередь2", "q2"):
         return "queue2"
     if key in ("queue1", "1", "очередь1", "q1"):
         return "queue1"
-    return "queue2" if str(fallback).lower() in ("queue2", "2") else "queue1"
+    fallback_key = re.sub(r"[\s_-]+", "", str(fallback or "").strip().lower())
+    if fallback_key in shared_values:
+        return "shared"
+    return "queue2" if fallback_key in ("queue2", "2", "очередь2", "q2") else "queue1"
 
 
 def _slope_queue_label(queue):
-    return "Очередь 2" if _normalize_slope_queue(queue) == "queue2" else "Очередь 1"
+    normalized = _normalize_slope_queue(queue)
+    return {"queue1": "Очередь 1", "queue2": "Очередь 2", "shared": "Обе очереди (общая)"}[normalized]
+
+
+def _slope_curve_export_id(curve_name, queue, existing_records, cached_record=None):
+    """Keep two versions of one named piste as separate stable records."""
+    cached_id = str((cached_record or {}).get("id") or "").strip()
+    if cached_id:
+        return cached_id
+    base_id = _safe_asset_id(curve_name)
+    occupied = {str(item.get("id") or "") for item in (existing_records or []) if isinstance(item, dict) and item.get("id")}
+    if base_id not in occupied:
+        return base_id
+    suffix = _normalize_slope_queue(queue)
+    candidate = base_id + "_" + suffix
+    serial = 2
+    while candidate in occupied:
+        candidate = base_id + "_" + suffix + "_" + str(serial)
+        serial += 1
+    return candidate
 
 
 def _slope_queue_from_control(control_name, default="queue1"):
@@ -1299,10 +1324,12 @@ def _slope_curve_group_metadata(curve, fallback_queue="queue1", fallback_group=N
             if not hierarchy_group:
                 hierarchy_group = _maya_string_attribute(current, "pcmGroup")
         leaf = str(current).rsplit("|", 1)[-1]
-        normalized_leaf = re.sub(r"[^a-z0-9]", "", leaf.lower())
-        if normalized_leaf == "queue1" and not hierarchy_queue:
+        normalized_leaf = re.sub(r"[^a-zа-яё0-9]", "", leaf.lower())
+        if normalized_leaf in ("shared", "common", "both", "bothqueues", "allqueues", "общие", "обеочереди", "обе") and not hierarchy_queue:
+            hierarchy_queue = "shared"
+        elif normalized_leaf in ("queue1", "очередь1") and not hierarchy_queue:
             hierarchy_queue = "queue1"
-        elif normalized_leaf == "queue2" and not hierarchy_queue:
+        elif normalized_leaf in ("queue2", "очередь2") and not hierarchy_queue:
             hierarchy_queue = "queue2"
 
         parents = cmds.listRelatives(
@@ -1435,31 +1462,46 @@ def _write_scene_manifest_atomic(scene_path, manifest, suffix, remove_sidecar_ke
                 pass
 
 
-def _selected_slope_curve_record():
+def _selected_slope_curve_records():
     try:
         selected_items = cmds.treeView(
             WINDOW + "_slope_curve_tree", query=True, selectItem=True
         ) or []
     except Exception:
-        return None
+        return []
     if isinstance(selected_items, str):
         selected_items = [selected_items]
+    records = []
+    seen = set()
     for item in selected_items:
         record = SLOPE_CURVE_TREE_MAP.get(item)
-        if record:
-            return record
-    return None
+        if not record:
+            continue
+        identity = str(record.get("sourceUuid") or record.get("sourcePath") or record.get("id") or item)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        records.append(record)
+    return records
+
+
+def _selected_slope_curve_record():
+    records = _selected_slope_curve_records()
+    return records[0] if records else None
 
 
 def _update_slope_curve_details(*_):
-    record = _selected_slope_curve_record()
+    selected_records = _selected_slope_curve_records()
+    record = selected_records[0] if len(selected_records) == 1 else None
     info_control = WINDOW + "_slope_curve_info"
     replace_control = WINDOW + "_slope_replace_curve"
     queue_menu = WINDOW + "_slope_assign_queue_menu"
     if not cmds.control(info_control, exists=True):
         return
-    if not record:
-        message = "Выбери кривую в папке Очередь 1 или Очередь 2."
+    if not selected_records:
+        message = "Выбери кривую или несколько кривых. Доступны Очередь 1, Очередь 2 и общие трассы."
+    elif len(selected_records) > 1:
+        message = "Выбрано кривых: %d. Назначение очереди применится ко всем выбранным записям." % len(selected_records)
     else:
         group_label = str(record.get("outlinerGroup") or "Без группы")
         message = "%s  ·  %s / %s  ·  %.1f м  ·  %d точек\n%s" % (
@@ -1476,10 +1518,9 @@ def _update_slope_curve_details(*_):
             )
     cmds.text(info_control, edit=True, label=message)
     if cmds.control(replace_control, exists=True):
-        cmds.button(replace_control, edit=True, enable=bool(record))
+        cmds.button(replace_control, edit=True, enable=len(selected_records) == 1)
     if cmds.control(WINDOW + "_slope_assign_queue_button", exists=True):
-        cmds.button(WINDOW + "_slope_assign_queue_button", edit=True, enable=bool(record))
-
+        cmds.button(WINDOW + "_slope_assign_queue_button", edit=True, enable=bool(selected_records))
 
 def refresh_slope_curve_list(*_):
     global SLOPE_CURVE_TREE_MAP
@@ -1501,7 +1542,7 @@ def refresh_slope_curve_list(*_):
             if isinstance(item, dict)
         ]
         SLOPE_CURVE_TREE_MAP = {}
-        queue_groups = {"queue1": {}, "queue2": {}}
+        queue_groups = {"queue1": {}, "queue2": {}, "shared": {}}
         for record in curves:
             queue = _normalize_slope_queue(record.get("queue"), "queue1")
             record["queue"] = queue
@@ -1511,9 +1552,9 @@ def refresh_slope_curve_list(*_):
 
         cmds.treeView(tree_control, edit=True, removeAll=True)
         previous_item = None
-        queue_counts = {"queue1": 0, "queue2": 0}
-        for queue_index, queue in enumerate(("queue1", "queue2"), 1):
-            root_item = "slope_queue_%d" % queue_index
+        queue_counts = {"queue1": 0, "queue2": 0, "shared": 0}
+        for queue_index, queue in enumerate(("queue1", "queue2", "shared"), 1):
+            root_item = "slope_queue_%s" % queue
             grouped_records = queue_groups[queue]
             queue_count = sum(len(items) for items in grouped_records.values())
             queue_counts[queue] = queue_count
@@ -1561,9 +1602,10 @@ def refresh_slope_curve_list(*_):
 
         count_q1 = queue_counts["queue1"]
         count_q2 = queue_counts["queue2"]
+        count_shared = queue_counts["shared"]
         note = (
-            "Git: clients/%s/scene.json  ·  Всего кривых: %d  ·  Очередь 1: %d  ·  Очередь 2: %d"
-            % (client_slug, len(curves), count_q1, count_q2)
+            "Git: clients/%s/scene.json  ·  Всего: %d  ·  Очередь 1: %d  ·  Очередь 2: %d  ·  Общие: %d"
+            % (client_slug, len(curves), count_q1, count_q2, count_shared)
         )
         cmds.text(status_control, edit=True, label=note)
         if previous_item:
@@ -1583,52 +1625,55 @@ def refresh_slope_curve_list(*_):
 
 
 def assign_selected_slope_curve_queue(*_):
-    record = _selected_slope_curve_record()
-    if not record:
-        cmds.warning("[Grade Optimizer] Select a slope curve in the exporter list first.")
+    selected_records = _selected_slope_curve_records()
+    if not selected_records:
+        cmds.warning("[Grade Optimizer] Select one or more slope curves in the exporter list first.")
         return
     try:
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
         client_slug, scene_path, manifest, _assets = _read_client_scene(repo, load_data_keys=("slopeCurves",))
         payload = dict(manifest.get("slopeCurves") or {})
-        curves = [
-            dict(item) for item in (payload.get("curves") or [])
-            if isinstance(item, dict)
-        ]
-        target = None
-        for item in curves:
-            if (
-                str(item.get("id") or "") == str(record.get("id") or "")
-                or (
-                    record.get("sourceUuid")
-                    and str(item.get("sourceUuid") or "") == str(record.get("sourceUuid"))
-                )
-            ):
-                target = item
-                break
-        if target is None:
-            raise RuntimeError("Выбранная кривая больше не найдена в scene.json. Обнови список.")
+        curves = [dict(item) for item in (payload.get("curves") or []) if isinstance(item, dict)]
         queue = _slope_queue_from_control(WINDOW + "_slope_assign_queue_menu")
-        target["queue"] = queue
+        updated = []
+        claimed_indices = set()
+        for record in selected_records:
+            matches = []
+            source_uuid = str(record.get("sourceUuid") or "")
+            source_path = str(record.get("sourcePath") or "")
+            record_id = str(record.get("id") or "")
+            if source_uuid:
+                matches = [(index, item) for index, item in enumerate(curves) if str(item.get("sourceUuid") or "") == source_uuid]
+            if not matches and source_path:
+                matches = [(index, item) for index, item in enumerate(curves) if str(item.get("sourcePath") or "") == source_path]
+            if not matches and record_id:
+                matches = [(index, item) for index, item in enumerate(curves) if str(item.get("id") or "") == record_id]
+            matches = [(index, item) for index, item in matches if index not in claimed_indices]
+            if len(matches) != 1:
+                raise RuntimeError("Запись %s не найдена однозначно в scene.json. Обнови список; изменения не записаны." % (record.get("name") or record_id or source_path or "без имени"))
+            index, target = matches[0]
+            claimed_indices.add(index)
+            target["queue"] = queue
+            updated.append(target)
         payload["curves"] = curves
         manifest["slopeCurves"] = payload
         manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
-        _write_scene_manifest_atomic(scene_path, manifest, ".slope-queue.tmp")
+        changed_paths = _write_scene_manifest_atomic(scene_path, manifest, ".slope-queue.tmp")
         refresh_slope_curve_list()
+        try:
+            git_info = _inspect_git_worktree(repo)
+            git_result = _git_changes_for_paths(repo, changed_paths)
+            git_report = _format_git_export_report(git_info, git_result)
+        except Exception as git_error:
+            git_report = "Не удалось проверить Git: " + str(git_error)
         cmds.confirmDialog(
-            title="Grade Optimizer · Очередь кривой",
-            message="%s назначена в %s.\n\n%s" % (
-                target.get("name") or target.get("id"), _slope_queue_label(queue), scene_path
-            ),
+            title="Grade Optimizer · Очередь кривых",
+            message="%d кривых назначено: %s.\nОбщие кривые отображаются в обеих очередях; версии Queue 1 и Queue 2 остаются раздельными.\n\n%s" % (len(updated), _slope_queue_label(queue), git_report),
             button=["OK"]
         )
     except Exception as exc:
         cmds.warning("[Grade Optimizer] Could not assign slope queue: " + str(exc))
-        cmds.confirmDialog(
-            title="Grade Optimizer · Ошибка очереди",
-            message=str(exc), button=["OK"]
-        )
-
+        cmds.confirmDialog(title="Grade Optimizer · Ошибка очереди", message=str(exc), button=["OK"])
 
 def _slope_curve_name_key(value):
     """Normalize a Maya DAG path or manifest name for safe name-based matching."""
@@ -2363,7 +2408,10 @@ def export_slope_centerlines(*_):
                 fallback_group=(cached or {}).get("outlinerGroup")
             )
             record.update({
-                "id": _safe_asset_id(curve.rsplit("|", 1)[-1]),
+                "id": _slope_curve_export_id(
+                    curve.rsplit("|", 1)[-1], group_metadata["queue"],
+                    list(updated_by_path.values()), cached_record=cached
+                ),
                 "name": curve.rsplit("|", 1)[-1],
                 "sourcePath": str(curve),
                 "sourceUuid": source_uuid,
@@ -5069,7 +5117,7 @@ def export_ski_lifts(*_):
             git_report = _format_git_export_report(git_info, git_result)
         except Exception as git_error:
             git_report = (
-                "Файлы уже записаны, но Git не смог проверить изменения: %s\\n"
+                "Файлы уже записаны, но Git не смог проверить изменения: %s\n"
                 "Открой GitHub Desktop для папки: %s"
                 % (git_error, git_info["root"])
             )
@@ -5081,7 +5129,7 @@ def export_ski_lifts(*_):
             "%s · %.1f MiB" % (record["key"], record["size"] / float(1024 * 1024))
             for record in sidecar_records
         )
-        size_summary = "\\n".join(size_lines)
+        size_summary = "\n".join(size_lines)
         message = (
             "Подъёмники экспортированы в clients/%s.\n\n"
             "Маршрутов: %d · кресел по диагностике: %d · обычных опор: %d · станционных опор: %d\n\n"
@@ -5279,7 +5327,7 @@ def show():
         WINDOW + "_slope_curve_tree",
         height=245,
         width=650,
-        allowMultiSelection=False,
+        allowMultiSelection=True,
         allowDragAndDrop=False,
         selectionChangedCommand=_update_slope_curve_details
     )
@@ -5292,7 +5340,7 @@ def show():
     )
     cmds.text(
         WINDOW + "_slope_curve_info",
-        label="Выбери кривую в списке, чтобы посмотреть её данные и изменить очередь.",
+        label="Выбери одну или несколько кривых. Неизменившиеся G/H/U/T можно назначить общими для обеих очередей.",
         align="left",
         height=42,
         wordWrap=True,
@@ -5311,6 +5359,7 @@ def show():
     )
     cmds.menuItem(parent=export_queue_menu + "|OptionMenu", label="Очередь 1")
     cmds.menuItem(parent=export_queue_menu + "|OptionMenu", label="Очередь 2")
+    cmds.menuItem(parent=export_queue_menu + "|OptionMenu", label="Обе очереди (общая)")
     assign_queue_menu = cmds.optionMenuGrp(
         WINDOW + "_slope_assign_queue_menu",
         label="Назначить",
@@ -5318,6 +5367,7 @@ def show():
     )
     cmds.menuItem(parent=assign_queue_menu + "|OptionMenu", label="Очередь 1")
     cmds.menuItem(parent=assign_queue_menu + "|OptionMenu", label="Очередь 2")
+    cmds.menuItem(parent=assign_queue_menu + "|OptionMenu", label="Обе очереди (общая)")
     cmds.optionMenuGrp(
         WINDOW + "_slope_export_queue",
         edit=True,

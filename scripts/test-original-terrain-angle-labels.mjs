@@ -15,9 +15,10 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     /const anglesEnabled=angleGroups\.length>0&&state\.mode==='overview'/,
     'angle labels must only be eligible in an active queue view and Overview'
   );
-  assert.ok(updater.includes("state.sceneLayer==='queue1'||state.sceneLayer==='queue2'") &&
-            updater.includes("state.sceneLayer==='queue2'&&state.slopeAnalysisQueues.queue2===true"),
-            'Queue 2 must be able to display its own labels alongside Queue 1 labels');
+  assert.ok(updater.includes("state.sceneLayer==='queue1'&&state.slopeAnalysisQueues.queue1!==false") &&
+            updater.includes("else if(state.sceneLayer==='queue2'&&state.slopeAnalysisQueues.queue2===true)") &&
+            updater.includes("activeQueues.add('shared');"),
+            'each tab must show only its own curve labels plus shared labels, never the replaced queue’s labels');
   assert.ok(
     updater.includes('if(!anglesEnabled){') && updater.includes('removeRecord(record)'),
     'disabling angle labels must remove already-created DOM markers'
