@@ -70,6 +70,7 @@ jobs:
       - name: Check active browser module syntax
         run: |
           node --input-type=module --check < app.webgpu.v7.js
+          node --input-type=module --check < app.webgpu.v9.js
           node --input-type=module --check < app.v210.js
           node --input-type=module --check < app.v211.js
           node --input-type=module --check < app.v212.js
@@ -223,6 +224,7 @@ jobs:
           node --input-type=module --check < ski-snow-trails.v5.js
           node --input-type=module --check < ski-lifts.webgpu.v4.js
           node --input-type=module --check < ski-lifts.webgpu.v5.js
+          node --input-type=module --check < ski-lifts.webgpu.v6.js
           node --input-type=module --check < grade-optimizer-hard-refresh-sw.js
       - name: Test solar position, month calendar and photometric sun
         run: |
