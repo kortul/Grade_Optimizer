@@ -230,6 +230,8 @@ jobs:
         run: node --test scripts/test-webgpu-preview.mjs
       - name: Test Queue 2 phase-hidden asset validation
         run: node --test scripts/test-client-asset-visibility.mjs
+      - name: Test Queue 1 / Queue 2 / shared slope curve ownership
+        run: node --test scripts/test-slope-queue-ownership.mjs
       - name: Test skier HUD, low-altitude piste picker and toolbar drawer
         run: node --test scripts/test-skier-hud-toolbar-layout.mjs
       - name: Test premium loading screen progress and mountain reveal
