@@ -381,11 +381,14 @@ function terrainRayHit(terrainRoot, x, z) {
 }
 
 test('published WebGPU app cache-busts the ski-lift runtime module', () => {
-  const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const moduleMatch=html.match(/<script\\s+type=["']module["']\\s+id=["']gradeOptimizerAppModuleBootstrap["']\\s+data-module-url=["']([^"']+)["']/i);
+  assert.ok(moduleMatch,'index must declare the production WebGPU module bootstrap');
+  const modulePath=moduleMatch[1].replace(/^\\.\\//,'').split('?')[0];
+  const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
   assert.match(app, /from '\.\/ski-lifts\.webgpu\.v5\.js\?v=1'/,
     'active WebGPU app must load the versioned WebGPU ski-lift runtime');
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v7\.js\?v=\d+/.test(html),
+  assert.ok(/^app\\.webgpu\\.v\\d+\\.js$/.test(modulePath)&&/app\\.webgpu\\.v\\d+\\.js\\?v=\\d+/.test(moduleMatch[1]),
     'index must cache-bust and activate the production WebGPU app through its module bootstrap');
   assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/,
     'production must not load the WebGL renderer');
