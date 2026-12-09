@@ -8,10 +8,12 @@ const app = read('app.webgpu.v6.js');
 const html = read('index.html');
 const readme = read('maya/README.md');
 
-test('Maya Exporter supports exactly two exclusive queues plus shared centerlines', () => {
-  assert.match(exporter, /VERSION = "0\.12\.0"/);
+test('Maya Exporter supports two exclusive queues plus shared slope curves', () => {
+  assert.match(exporter, /VERSION = "0\.12\.1"/);
   assert.ok(exporter.includes('def _normalize_slope_queue(value, fallback="queue1"):'));
-  assert.ok(exporter.includes('"shared", "common", "both", "bothqueues", "allqueues", "общие", "обеочереди", "обе"'));
+  assert.ok(exporter.includes('"shared", "common", "both", "bothqueues", "allqueues"'));
+  assert.ok(exporter.includes('"обеочередиобщая"'));
+  assert.ok(exporter.includes('r"[^a-zа-яё0-9]+"'), 'queue normalization must strip punctuation from localized labels such as «Обе очереди (общая)»');
   assert.ok(exporter.includes('normalized_leaf in ("queue1", "очередь1")'));
   assert.ok(exporter.includes('normalized_leaf in ("queue2", "очередь2")'));
   assert.ok(exporter.includes('queue_groups = {"queue1": {}, "queue2": {}, "shared": {}}'));
@@ -50,8 +52,9 @@ test('Queue 2 visibility migrates from the old empty placeholder and UI explains
   assert.ok(app.includes("SLOPE_ANALYSIS_LAYER_SETTINGS_KEY='go_slope_analysis_layer_settings_v3'"));
   assert.ok(app.includes("localStorage.getItem('go_slope_analysis_layer_settings_v2')"));
   assert.ok(app.includes('queues:{...(previousSettings.queues||{}),queue2:true}'));
-  assert.ok(html.includes('Новые версии склонов + общие G/H/U/T'));
+  assert.ok(html.includes('Новые версии склонов + общие G/H/T/U, A3–A6 и B3'));
+  assert.ok(html.includes('Трассы Queue 1 + общие G/H/T/U, A3–A6 и B3'));
   assert.ok(html.includes('Старые версии заменённых склонов Queue 1, их углы и названия здесь скрыты.'));
-  assert.ok(readme.includes('Неизменившиеся G/H/U/T'));
+  assert.ok(readme.includes('все текущие G/H/T/U, а также A3, A4, A5, A6 и B3'));
   assert.ok(readme.includes('a1_queue2'));
 });
