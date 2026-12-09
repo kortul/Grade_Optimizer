@@ -152,6 +152,7 @@ function makeChairRuntime(invertFront, direction = 'clockwise') {
     templates: {
       chair: {
         assetId: 'lift_chair',
+        rootNodeName: 'Lift_Chair_TEMPLATE_GRP',
         transform: { worldMatrixMeters: identityMatrix },
         anchors: {
           attach: { localPositionMeters: [0, 0, 0] },
