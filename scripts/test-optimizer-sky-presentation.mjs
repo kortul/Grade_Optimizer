@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const app = readFileSync(new URL('../app.webgpu.v7.js', import.meta.url), 'utf8');
-const weather = readFileSync(new URL('../weather-system.webgpu.v3.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const moduleMatch=html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimizerAppModuleBootstrap["']\s+data-module-url=["']([^"']+)["']/i);
+assert.ok(moduleMatch,'index must declare the active WebGPU app module');
+const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
+const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
+const weather = readFileSync(new URL('../weather-system.webgpu.v3.js', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
 assert.ok(app.includes("import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';"));
 assert.ok(weather.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"),
@@ -108,7 +111,7 @@ assert.doesNotMatch(cloudVisibilityMethod,/applyWeather\(|this\.params\s*=/);
 const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
 assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
-assert.match(html, /app\.webgpu\.v7\.js\?v=\d+/);
+assert.match(html, /app\.webgpu\.v\\d+\.js\?v=\d+/);
 assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
 console.log('Optimizer sky visibility, geographic solar calendar, normalized 100,000-lux solar reference, 5600 K key light and temporary weather overrides passed.');
