@@ -9742,9 +9742,11 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
         meshCount++;
         vertexCount+=positions.count;
         let node=object,visible=true;
-        while(node){
+        // root.visible is the scene-level presentation switch (for example, lift
+        // templates are intentionally hidden as standalone assets). It is not a
+        // Maya FBX visibility flag, so validate only the imported child hierarchy.
+        while(node&&node!==root){
           if(node.visible===false)visible=false;
-          if(node===root)break;
           node=node.parent;
         }
         if(visible)visibleMeshCount++;
