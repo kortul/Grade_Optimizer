@@ -2443,10 +2443,11 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 
 <div id="legend">
 <div><span class="sw" style="background:#598cd9"></span>Насыпь</div><div><span class="sw" style="background:#d17a5c"></span>Выемка</div>
-<div><span class="sw" style="background:#c2c0b8"></span>Нейтральная зона</div><div><span class="sw" style="background:#eaf0f5"></span>Снежный рельеф</div>
+<div><span class="sw" style="background:#ffe000"></span>Нейтральная зона</div>
 <div class="ctl"><span>Оригинальная почва</span><input type="range" id="pTerrOp" min="10" max="100" step="5" value="10" style="width:80px"/><span id="vTerrOp">10%</span></div>
 <div class="ctl"><span>Лейблы</span><input type="range" id="pLabelOp" min="0" max="100" step="5" value="20" style="width:80px"/><span id="vLabelOp">20%</span></div>
 <div class="ctl"><span>Геометрия Очередь 1</span><input type="range" id="stageOneGeometryOpacity" min="0" max="100" step="5" value="0" style="width:80px"/><span id="vStageOneGeometryOpacity">0%</span></div>
+<div class="ctl"><span>Геометрия Очередь 2</span><input type="range" id="stageTwoGeometryOpacity" min="0" max="100" step="5" value="0" style="width:80px"/><span id="vStageTwoGeometryOpacity">0%</span></div>
 <div class="optimizer-legend-display" aria-label="Отображение">
 <div class="optimizer-legend-heading">Отображение</div>
 <label class="legend-check" for="legendPTerrain"><input type="checkbox" id="legendPTerrain" checked/> <span>Показать оригинальную почву</span></label>
@@ -2455,8 +2456,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 <label class="legend-check" for="legendPTerrainLabels"><input type="checkbox" id="legendPTerrainLabels" checked/> <span>Оригинальные высоты почвы</span></label>
 <label class="legend-check" for="legendPTerrainSlopes"><input type="checkbox" id="legendPTerrainSlopes"/> <span>Оригинальные уклоны оси</span></label>
 <label class="legend-check" for="legendPGrid"><input type="checkbox" id="legendPGrid" checked/> <span>Сетка сегментов</span></label>
-<div class="ctl sun-rotation-control"><span>Коррекция North offset</span><input type="range" id="optimizerSunRotation" min="0" max="360" step="1" value="0" aria-label="Коррекция North offset"/><span id="vOptimizerSunRotation">0°</span></div>
-<div class="optimizer-legend-sun-strength"><span>Освещённость солнца</span><strong>100 000 lux</strong></div>
+<div class="ctl sun-rotation-control"><span>Поворот света</span><input type="range" id="optimizerSunRotation" min="0" max="360" step="1" value="0" aria-label="Поворот света"/><span id="vOptimizerSunRotation">0°</span></div>
 </div></div>
 <button id="homeBtn" title="Домой">⌂</button>
 
@@ -2645,8 +2645,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v7.js?v=2">
-  const appUrl=new URL('./app.webgpu.v7.js?v=2',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v7.js?v=3">
+  const appUrl=new URL('./app.webgpu.v7.js?v=3',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2663,7 +2663,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v7.js?v=2',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v7.js?v=3',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
