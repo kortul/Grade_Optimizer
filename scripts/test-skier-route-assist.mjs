@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v120.js';
+import { SkierController } from '../skier-controller.v121.js';
 import {
   buildRouteAssistPath,
   sampleRouteAssistAtDistance,
@@ -154,7 +154,7 @@ test('nearest-piste guidance leaves steering available near the middle and only 
 });
 
 test('mouse idle blends held steering back to neutral from 3 to 10 seconds and increases center pressure',()=>{
-  const controllerSource=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
+  const controllerSource=readFileSync(new URL('../skier-controller.v121.js',import.meta.url),'utf8');
   assert.ok(controllerSource.includes('const idleRamp=THREE.MathUtils.clamp((mouseIdleSeconds-3)/7,0,1);'));
   assert.ok(controllerSource.includes('const idleReturnBlend=idleRamp*idleRamp*(3-2*idleRamp);'));
   assert.ok(controllerSource.includes('const effectiveMouseSteer=this.mouseSteerTarget*(1-idleReturnBlend);'));
@@ -184,7 +184,7 @@ test('mouse idle blends held steering back to neutral from 3 to 10 seconds and i
 });
 
 test('F, C and Z select first-person, third-person and overhead camera views directly',()=>{
-  const controllerSource=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
+  const controllerSource=readFileSync(new URL('../skier-controller.v121.js',import.meta.url),'utf8');
   assert.ok(controllerSource.includes("this.setCameraPresentation('first');"));
   assert.ok(controllerSource.includes("this.setCameraPresentation('third')"));
   assert.ok(controllerSource.includes("this.setCameraPresentation('isometric')"));
@@ -357,4 +357,44 @@ test('controller assisted steering uses the resort-wide nearest-piste provider',
   assert.ok(result?.networkPiste);
   assert.equal(result.label,'G2');
   assert.equal(result.nearestPiste,nearestPiste);
+});
+
+
+test('entering isometric mode captures the existing cursor as neutral instead of steering from canvas center',()=>{
+  const controller=Object.create(SkierController.prototype);
+  Object.assign(controller,{
+    cameraPresentation:'first',
+    previousNonIsometricCamera:'first',
+    lastMouseClientX:1370,
+    velocity:{length:()=>0},
+    slopeDeg:0,
+    lastLongitudinalAccel:0,
+    snowMu:0.084,
+    onHud:()=>{},
+    active:false,
+    airborneWorldY:null,
+    domElement:{},
+    isometricCameraOrbitYaw:0,
+    isometricCameraOrbitPitch:0,
+    mouseSteerTarget:0
+  });
+  const previousDocument=globalThis.document;
+  globalThis.document={pointerLockElement:null};
+  try{
+    controller.setCameraPresentation('isometric');
+    assert.equal(controller.isometricMouseSteerAnchorX,1370);
+    assert.equal(controller.mouseSteeringNeedsReanchor,false);
+    assert.equal(controller.mouseSteerTarget,0);
+  }finally{
+    if(previousDocument===undefined)delete globalThis.document;
+    else globalThis.document=previousDocument;
+  }
+});
+
+test('first mouse move re-anchors after an unknown starting position or a suspended steering area',()=>{
+  const source=readFileSync(new URL('../skier-controller.v121.js',import.meta.url),'utf8');
+  assert.ok(source.includes('this.lastMouseClientX=e.clientX;'));
+  assert.ok(source.includes('if(this.mouseSteeringNeedsReanchor||!Number.isFinite(this.isometricMouseSteerAnchorX)){'));
+  assert.ok(source.includes('this.isometricMouseSteerAnchorX=e.clientX;'));
+  assert.ok(source.includes('this.mouseSteeringNeedsReanchor=true;'));
 });
