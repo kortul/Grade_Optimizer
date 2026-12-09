@@ -8,7 +8,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
-import { SkierController } from './skier-controller.v120.js?v=125';
+import { SkierController } from './skier-controller.v120.js?v=126';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';
@@ -2098,7 +2098,8 @@ function syncSafetyFenceControls(){
   }
 }
 function shouldRenderSafetyFences(){
-  return state.sceneLayer==='queue1'&&!state.optimizeMode&&state.safetyFencesVisible&&['overview','skier','drone'].includes(state.mode);
+  const designedQueue=state.sceneLayer==='queue1'||state.sceneLayer==='queue2';
+  return designedQueue&&!state.optimizeMode&&state.safetyFencesVisible&&['overview','skier','drone'].includes(state.mode);
 }
 function syncSafetyFenceModeVisibility(){
   if(state.safetyFenceGroup)state.safetyFenceGroup.visible=shouldRenderSafetyFences();
@@ -13107,8 +13108,15 @@ const framePerformanceSamples=[];
   }
   if(modeCameraTransition)prepareModeCameraTransitionFrame();
   if(mobileTouch.enabled&&state.mode==='skier'&&skierController.active){
-    skierController.lookYaw=THREE.MathUtils.clamp(skierController.lookYaw-mobileTouch.lookX*0.8*dt,-1.5,1.5);
-    skierController.lookPitch=THREE.MathUtils.clamp(skierController.lookPitch-mobileTouch.lookY*0.6*dt,-0.58,0.45);
+    if(skierController.cameraPresentation==='isometric'){
+      skierController.isometricCameraOrbitYaw-=mobileTouch.lookX*0.8*dt;
+      skierController.isometricCameraOrbitPitch=THREE.MathUtils.clamp(
+        skierController.isometricCameraOrbitPitch+mobileTouch.lookY*0.6*dt,-0.38,0.65
+      );
+    }else{
+      skierController.lookYaw=THREE.MathUtils.clamp(skierController.lookYaw-mobileTouch.lookX*0.8*dt,-1.5,1.5);
+      skierController.lookPitch=THREE.MathUtils.clamp(skierController.lookPitch-mobileTouch.lookY*0.6*dt,-0.58,0.45);
+    }
   }
   if(mobileTouch.enabled&&state.mode==='drone'&&droneController.active){
     droneController.yaw-=mobileTouch.lookX*0.55*dt;
