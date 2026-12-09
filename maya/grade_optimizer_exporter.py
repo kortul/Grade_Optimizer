@@ -1327,9 +1327,9 @@ def _slope_curve_group_metadata(curve, fallback_queue="queue1", fallback_group=N
         normalized_leaf = re.sub(r"[^a-zа-яё0-9]", "", leaf.lower())
         if normalized_leaf in ("shared", "common", "both", "bothqueues", "allqueues", "общие", "обеочереди", "обе") and not hierarchy_queue:
             hierarchy_queue = "shared"
-        elif normalized_leaf == "queue1" and not hierarchy_queue:
+        elif normalized_leaf in ("queue1", "очередь1") and not hierarchy_queue:
             hierarchy_queue = "queue1"
-        elif normalized_leaf == "queue2" and not hierarchy_queue:
+        elif normalized_leaf in ("queue2", "очередь2") and not hierarchy_queue:
             hierarchy_queue = "queue2"
 
         parents = cmds.listRelatives(
