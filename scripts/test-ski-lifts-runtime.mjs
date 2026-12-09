@@ -372,6 +372,22 @@ test('published WebGPU app cache-busts the ski-lift runtime module', () => {
     'production must not load the WebGL renderer');
 });
 
+function samplePolylinePointAtDistance(polyline, distance) {
+  const points=polyline.points, cumulative=polyline.cumulative;
+  if(!Array.isArray(points)||points.length<2||!Array.isArray(cumulative))return null;
+  const target=Math.max(0,Math.min(Number(distance),Number(cumulative[cumulative.length-1])));
+  let upper=1;
+  while(upper<cumulative.length-1&&cumulative[upper]<target)upper++;
+  const lower=upper-1;
+  const span=Number(cumulative[upper])-Number(cumulative[lower]);
+  const t=span>1e-9?(target-Number(cumulative[lower]))/span:0;
+  return new THREE.Vector3(
+    points[lower].x+(points[upper].x-points[lower].x)*t,
+    points[lower].y+(points[upper].y-points[lower].y)*t,
+    points[lower].z+(points[upper].z-points[lower].z)*t
+  );
+}
+
 test('all published supports preserve Maya Base anchors and authored transforms', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
   const terrainItem = JSON.parse(readFileSync(new URL('../assets/real-terrain.json', import.meta.url), 'utf8'));
@@ -422,6 +438,9 @@ test('all published supports preserve Maya Base anchors and authored transforms'
     assert.equal(record.stationLeadScalePreservedCount, lead.length, record.data.name);
 
     const instance = new THREE.Matrix4();
+    const forwardBranch=(record.data.cable?.branchRanges||[]).find(item=>
+      String(item.id||'').toLowerCase()==='lower_to_upper'
+    )||(record.data.cable?.branchRanges||[])[0];
     for (let index = 0; index < items.length; index++) {
       batch.getMatrixAt(index, instance);
       const base = anchorLocal.clone().applyMatrix4(instance);
@@ -454,6 +473,22 @@ test('all published supports preserve Maya Base anchors and authored transforms'
       const detail = record.supportPlacementDetails[index];
       assert.deepEqual(detail.placementMatrixElements.slice(0, 12), detail.sourceMatrixElements.slice(0, 12),
         record.data.name + ' support #' + index + ' must preserve its complete Maya linear transform');
+
+      if(!isLead&&Number.isFinite(Number(item.distanceMeters))&&forwardBranch){
+        const cableDistance=Number(forwardBranch.startDistanceMeters||0)+Number(item.distanceMeters);
+        const cablePoint=samplePolylinePointAtDistance(record.cableData,cableDistance);
+        assert.ok(cablePoint,record.data.name+' support #'+index+' must map to a cable sample');
+        const worldInstance=record.group.matrixWorld.clone().multiply(instance);
+        const placedSupportMesh=new THREE.Mesh(supportMesh[0].geometry,new THREE.MeshBasicMaterial());
+        placedSupportMesh.matrixAutoUpdate=false;
+        placedSupportMesh.matrix.copy(worldInstance);
+        placedSupportMesh.matrixWorld.copy(worldInstance);
+        const cableContact=nearestLoadedMeshSurfacePoint(placedSupportMesh,cablePoint);
+        assert.ok(cableContact&&cableContact.distance<2,
+          record.data.name+' support #'+index+' cable must meet the actual loaded tower geometry; gap='+
+          (cableContact?.distance??'unavailable')+' m');
+        placedSupportMesh.material.dispose();
+      }
 
       if (isLead) {
         assert.equal(detail.verticalBaseHeightPreserved, true);
