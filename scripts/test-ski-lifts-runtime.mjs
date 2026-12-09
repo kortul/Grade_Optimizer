@@ -452,11 +452,11 @@ test('all published supports preserve Maya Base anchors and authored transforms'
       const base = anchorLocal.clone().applyMatrix4(instance);
       const item = items[index];
       const isLead = index >= regular.length;
-      const sourceMatrixValues = item.worldMatrixMeters || item.transform?.worldMatrixMeters;
-      const sourceMatrix = new THREE.Matrix4().fromArray(sourceMatrixValues);
+      const detail = record.supportPlacementDetails[index];
+      const sourceMatrix = new THREE.Matrix4().fromArray(detail.sourceMatrixElements);
       const expectedBase = new THREE.Vector3(...anchorLocalPosition).applyMatrix4(sourceMatrix);
       assert.ok(base.distanceTo(expectedBase) < 0.05,
-        record.data.name + ' support #' + index + ' actual Base must match the complete Maya root transform and Base anchor');
+        record.data.name + ' support #' + index + ' actual Base must match the Maya root transform, Base anchor and applied local grounding correction');
 
       // Verify the visible geometry's actual lower-footprint centroid, not only
       // the exported root pivot. The placed footprint must remain centred on
@@ -476,7 +476,6 @@ test('all published supports preserve Maya Base anchors and authored transforms'
       assert.ok(Math.hypot(footprintCenter.x - expectedBase.x, footprintCenter.z - expectedBase.z) < 0.05,
         record.data.name + ' support #' + index + ' actual base footprint must remain centred on the Maya Base anchor');
 
-      const detail = record.supportPlacementDetails[index];
       assert.deepEqual(detail.placementMatrixElements.slice(0, 12), detail.sourceMatrixElements.slice(0, 12),
         record.data.name + ' support #' + index + ' must preserve its complete Maya linear transform');
 
