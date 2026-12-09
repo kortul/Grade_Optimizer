@@ -111,7 +111,7 @@ assert.doesNotMatch(cloudVisibilityMethod,/applyWeather\(|this\.params\s*=/);
 const volumeEnd=weather.indexOf('  setCustom(values)',volumeStart);
 assert.ok(volumeStart>=0&&volumeEnd>volumeStart);
 assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.params\s*=/);
-assert.match(html, /app\.webgpu\.v\\d+\.js\?v=\d+/);
+assert.match(html, /app\.webgpu\.v\d+\.js\?v=\d+/);
 assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
 console.log('Optimizer sky visibility, geographic solar calendar, normalized 100,000-lux solar reference, 5600 K key light and temporary weather overrides passed.');
