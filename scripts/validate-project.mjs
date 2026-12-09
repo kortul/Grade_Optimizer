@@ -30,13 +30,13 @@ assert.equal(liftRuntimeSyntax.status,0,'active WebGPU lift runtime v5 must pass
 assert.ok(productionWebGpuSource.includes('new THREE.WebGPURenderer')&&productionWebGpuSource.includes('withStartupTimeout(renderer.init(),30000')&&productionWebGpuSource.includes('renderer.backend?.isWebGPUBackend!==true'),'production must require a native WebGPU backend with a bounded initialization wait');
 assert.doesNotMatch(productionWebGpuSource,/GRADE_OPTIMIZER_FALLBACK_TO_WEBGL|fallbackToWebGL/,'production WebGPU app must never fall back to WebGL');
 const cadastralSyncStart=productionWebGpuSource.indexOf('function syncCadastralBoundaryLayerVisibility(){');
-const cadastralSyncEnd=productionWebGpuSource.indexOf('\\nfunction ',cadastralSyncStart+10);
+const cadastralSyncEnd=productionWebGpuSource.indexOf('function applyCadastralBoundaryVisibility',cadastralSyncStart+10);
 assert.ok(cadastralSyncStart>=0&&cadastralSyncEnd>cadastralSyncStart,'cadastral visibility synchronizer must exist');
 const cadastralSyncSource=productionWebGpuSource.slice(cadastralSyncStart,cadastralSyncEnd);
-assert.doesNotMatch(cadastralSyncSource,/^\\s*syncCadastralBoundaryLayerVisibility\\(\\);\\s*$/m,
+assert.ok(!cadastralSyncSource.includes('syncCadastralBoundaryLayerVisibility();'),
   'cadastral visibility synchronization must not recursively call itself');
 const timeoutStart=productionWebGpuSource.indexOf('function withStartupTimeout(');
-const timeoutEnd=productionWebGpuSource.indexOf('\\n}',timeoutStart)+2;
+const timeoutEnd=productionWebGpuSource.indexOf('function loadSlopeList',timeoutStart);
 const timeoutSource=productionWebGpuSource.slice(timeoutStart,timeoutEnd);
 assert.ok(timeoutSource.includes('remainingMs')&&timeoutSource.includes("addEventListener('visibilitychange'")&&timeoutSource.includes('document.hidden'),
   'startup timeouts must pause while the browser tab is hidden');
@@ -44,7 +44,7 @@ assert.ok(productionWebGpuSource.includes('function loadDeferredParkingCurves(')
   productionWebGpuSource.includes('scheduleDeferredParkingCurvesLoad(manifest,slug,parkingCurveLoadSequence)'),
   'large optional parking contours must load after the core workspace is ready');
 const clientSidecarLoaderStart=productionWebGpuSource.indexOf('async function loadClientManifestDataFiles(');
-const clientSidecarLoaderEnd=productionWebGpuSource.indexOf('\\nasync function ',clientSidecarLoaderStart+10);
+const clientSidecarLoaderEnd=productionWebGpuSource.indexOf('let deferredParkingCurveLoadSequence',clientSidecarLoaderStart+10);
 const clientSidecarLoader=productionWebGpuSource.slice(clientSidecarLoaderStart,clientSidecarLoaderEnd);
 assert.ok(clientSidecarLoaderStart>=0&&clientSidecarLoaderEnd>clientSidecarLoaderStart);
 assert.doesNotMatch(clientSidecarLoader,/parkingCurves/,
