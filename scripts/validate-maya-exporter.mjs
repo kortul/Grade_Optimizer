@@ -55,10 +55,10 @@ assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
 assert.ok(maya.includes('WINDOW + "_parking_curves_export"') &&
           maya.includes('ЭКСПОРТИРОВАТЬ КОНТУРЫ ПАРКОВОК'),
           'Maya exporter must expose a dedicated parking-contour export section');
-assert.ok(app.includes("['parkingCurves','контуры парковок']") &&
-          app.includes("file:'data/parking-curves.json'") &&
+assert.ok(app.includes('function loadDeferredParkingCurves(manifest,slug,sequence)') &&
+          app.includes('manifest?.dataFiles?.parkingCurves') &&
           app.includes('parkingCurves:state.parkingCurvesData||undefined'),
-          'WebGPU client must load, snapshot and publish parkingCurves through a dedicated sidecar');
+          'WebGPU client must defer-load, snapshot and publish parkingCurves through a dedicated sidecar');
 assert.ok(app.includes('function renderParkingCurveOverlays(data)') &&
           app.includes("state.mode==='overview'&&!state.optimizeMode") &&
           app.includes('layerParkingCurvesVisible'),
