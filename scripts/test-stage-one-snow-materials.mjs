@@ -146,7 +146,7 @@ test('published Stage 1 FBX receives corduroy on Slopes and not AngledSlopes',()
 });
 
 test('WebGPU Stage 1 uses a dedicated visible corduroy albedo and stronger bump, without texturing Original Terrain',()=>{
-  const app=readSource(new URL('../app.webgpu.v6.js',import.meta.url),'utf8');
+  const app=readSource(new URL('../app.webgpu.v7.js',import.meta.url),'utf8');
   assert.ok(app.includes('const corduroyCanvas=document.createElement(\'canvas\')'));
   assert.ok(app.includes('const fineRib=Math.cos(2*Math.PI*y/8)*5'));
   assert.ok(app.includes('const broadRib=Math.cos(2*Math.PI*y/32)*4'));
