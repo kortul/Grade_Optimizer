@@ -4,12 +4,14 @@ import test from 'node:test';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const exporter = read('maya/grade_optimizer_exporter.py');
-const app = read('app.webgpu.v6.js');
 const html = read('index.html');
+const activeAppMatch = html.match(/data-module-url=["']\.\/([^?"']+\.js)\?v=\d+["']/i);
+assert.ok(activeAppMatch, 'index.html must declare the active WebGPU app module');
+const app = read(activeAppMatch[1]);
 const readme = read('maya/README.md');
 
 test('Maya Exporter supports two exclusive queues plus shared slope curves', () => {
-  assert.match(exporter, /VERSION = "0\.12\.8"/);
+  assert.match(exporter, /VERSION = "0\.13\.0"/);
   assert.ok(exporter.includes('def _slope_curve_dag_path_key(value):'));
   assert.ok(exporter.includes('records_by_uuid = {}'));
   assert.ok(exporter.includes('def _normalize_slope_queue(value, fallback="queue1"):'));
@@ -27,12 +29,20 @@ test('Maya Exporter supports two exclusive queues plus shared slope curves', () 
   assert.ok(exporter.includes('target["queue"] = queue'));
 });
 
-test('same-named Queue 1 and Queue 2 curves receive collision-safe IDs without changing display names', () => {
-  assert.ok(exporter.includes('def _slope_curve_export_id(curve_name, queue, existing_records, cached_record=None):'));
-  assert.ok(exporter.includes('cached_id = str((cached_record or {}).get("id") or "").strip()'));
+test('S2_ marks a distinct Queue 2 curve while its displayed name remains unprefixed', () => {
+  assert.ok(exporter.includes('SLOPE_QUEUE2_NAME_PREFIX = "S2_"'));
+  assert.ok(exporter.includes('def _slope_curve_has_queue2_prefix(value):'));
+  assert.ok(exporter.includes('def _slope_curve_display_name(value):'));
+  assert.ok(exporter.includes('identity_name = SLOPE_QUEUE2_NAME_PREFIX + curve_name'));
+  assert.ok(exporter.includes('curve_identity_name = SLOPE_QUEUE2_NAME_PREFIX + curve_name'));
+  assert.ok(exporter.includes('if explicit_queue2 and _identity_type.startswith("projector-source"):'));
+  assert.ok(exporter.includes('and not explicit_queue2'));
+  assert.ok(exporter.includes('"name": curve_name,'));
   assert.ok(exporter.includes('candidate = base_id + "_" + suffix'));
-  assert.ok(exporter.includes('curve.rsplit("|", 1)[-1], group_metadata["queue"]'));
-  assert.ok(exporter.includes('"name": curve.rsplit("|", 1)[-1]'));
+  assert.ok(app.includes('function slopeCurveDisplayName(curve){'));
+  assert.ok(app.includes('name:slopeCurveDisplayName(curve),'));
+  assert.ok(app.includes('.map(curve=>({...curve,name:slopeCurveDisplayName(curve)}))'));
+  assert.match(html,/app\.webgpu\.v24\.js\?v=1/);
 });
 
 test('Queue 1 and Queue 2 show only their own curves plus shared curves', () => {

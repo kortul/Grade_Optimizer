@@ -29,7 +29,7 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.12.9"'), 'Maya exporter must be 0.12.9');
+assert.ok(maya.includes('VERSION = "0.13.0"'), 'Maya exporter must be 0.13.0 with S2_ Queue 2 identity support');
 assert.ok(maya.includes('def _turn_angle_degrees_3d(') &&
           maya.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
           maya.includes('preserve_turn_angle_degrees=CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES') &&
@@ -48,6 +48,16 @@ assert.ok(skiLifts.includes('function effectiveChairInvertFront(distribution)') 
           'WebGPU runtime must apply the saved per-pair direction to chair orientation and passenger movement');
 assert.ok(maya.includes('"обеочередиобщая"') && maya.includes('r"[^a-zа-яё0-9]+"'), 'Maya exporter must normalize the localized shared-queue label including parentheses');
 assert.ok(maya.includes('def _slope_curve_dag_path_key(value):') && maya.includes('def _slope_curve_provenance(curve):') && maya.includes('pcmSourceCurveUUID') && maya.includes('pcmSourceCurvePath') && maya.includes('output_uuids = {}') && maya.includes('projector_uuids = {}') && maya.includes('allow_new=bool(selected_root)') && maya.includes('def _selected_projected_slope_root():') && maya.includes('PROJECTED_SLOPE_OUTPUT_ROOT'), 'Maya Exporter must sync projected UUID/path separately from original-source UUID/path and add new group curves');
+assert.ok(
+  maya.includes('SLOPE_QUEUE2_NAME_PREFIX = "S2_"') &&
+  maya.includes('def _slope_curve_has_queue2_prefix(value):') &&
+  maya.includes('def _slope_curve_display_name(value):') &&
+  maya.includes('"explicit_queue2": explicit_queue2') &&
+  maya.includes('if explicit_queue2 and _identity_type.startswith("projector-source"):') &&
+  maya.includes('curve_identity_name = SLOPE_QUEUE2_NAME_PREFIX + curve_name') &&
+  maya.includes('"name": curve_name,'),
+  'S2_ must create a separate Queue 2 identity while keeping the public slope name unprefixed'
+);
 assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
           maya.includes('def _selected_parking_curve_shapes():') &&
           maya.includes('def _decode_fbxasc_name(value):') &&
@@ -62,6 +72,10 @@ assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
 assert.ok(maya.includes('WINDOW + "_parking_curves_export"') &&
           maya.includes('ЭКСПОРТИРОВАТЬ КОНТУРЫ ПАРКОВОК'),
           'Maya exporter must expose a dedicated parking-contour export section');
+assert.ok(app.includes('function slopeCurveDisplayName(curve){') &&
+          app.includes('.map(curve=>({...curve,name:slopeCurveDisplayName(curve)}))') &&
+          app.includes('name:slopeCurveDisplayName(curve),'),
+          'WebGPU labels must render S2_A1 as A1 in cached and freshly analyzed slope data');
 assert.ok(app.includes('function loadDeferredParkingCurves(manifest,slug,sequence)') &&
           app.includes('manifest?.dataFiles?.parkingCurves') &&
           app.includes('parkingCurves:state.parkingCurvesData||undefined'),
