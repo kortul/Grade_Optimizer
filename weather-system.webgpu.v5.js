@@ -164,9 +164,9 @@ export class WeatherSystem {
     // Reference SkyMesh exposure is ~0.05; compensate locally for this app's
     // global 1.12 exposure so terrain and materials keep their calibration.
     this.previousSceneBackground = this.scene.background;
-    this.skyBackgroundColor = new THREE.Color(0x3a83c8);
+    this.skyBackgroundColor = new THREE.Color(0x287fcf);
     this.scene.background = this.skyBackgroundColor;
-    this.skyExposureUniform = uniform(0.052);
+    this.skyExposureUniform = uniform(0.10);
     this.skyMesh = new SkyMesh();
     this.skyMesh.name = 'GO_PhysicalSkyMesh';
     this.skyMesh.scale.setScalar(450000);
@@ -652,7 +652,7 @@ export class WeatherSystem {
     this.skyMesh.cloudElevation.value=0.52;
     this.skyMesh.showSunDisc.value=0;
     if(sunDirection)this.skyMesh.sunPosition.value.copy(sunDirection).normalize();
-    this.skyExposureUniform.value=THREE.MathUtils.clamp(Number(atmosphereStrength),0,1)>0.5?0.045:0.001125;
+    this.skyExposureUniform.value=THREE.MathUtils.clamp(Number(atmosphereStrength),0,1)>0.5?0.10:0.001125;
   }
 
   shouldRenderCloudVolume(){
