@@ -26,6 +26,7 @@ MAYA_LINEAR_UNIT_TO_METERS = {
 
 PROJECTED_SLOPE_OUTPUT_ROOT = "Projected_Slope_Curves_GRP"
 SLOPE_QUEUE2_NAME_PREFIX = "S2_"
+# S2_ is an internal identity/queue marker; public slope labels always omit it.
 
 # The Git working-copy path is remembered between Script Editor / Shelf launches.
 OPTION_REPO = "gradeOptimizerRepoPath"
