@@ -95,7 +95,7 @@ pass('skier viewport-resolution cap, rolling FPS sampling and scene draw diagnos
 const weatherActiveSource=read('weather-system.v17.js').toString('utf8');
 assert.ok(existsSync(resolve(root,'assets/cloud-atlas.v1.svg')),'AI cloud atlas asset is missing');
 assert.ok(weatherActiveSource.includes('cloud-atlas.v1.svg')&&weatherActiveSource.includes('cloudMaterials'),'AI cloud atlas is not used');
-assert.ok(weatherActiveSource.includes('CLOUD_VOLUME_FRAGMENT_SHADER')&&weatherActiveSource.includes('GROUND_FOG_FRAGMENT_SHADER')&&weatherActiveSource.includes('setSceneReady(ready)'),'volumetric cloud/fog shaders are missing');
+assert.ok(weatherActiveSource.includes('CLOUD_VOLUME_FRAGMENT_SHADER')&&weatherActiveSource.includes('setSceneReady(ready)'),'legacy cloud shader or scene-ready integration is missing');
 assert.ok(weatherActiveSource.includes('VOLUMETRIC_CLOUD_MIN_COVERAGE = 0.015')&&weatherActiveSource.includes('shouldRenderVolumetricClouds(coverage, enabled = true)')&&weatherActiveSource.includes('value > VOLUMETRIC_CLOUD_MIN_COVERAGE'),'light and partial cloud cover must retain the original volumetric cloud shader');
 assert.ok(weatherActiveSource.includes('material.opacity=volumetrics?0.12+coverage*0.12:0.50+coverage*0.30')&&weatherActiveSource.includes('this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&volumetrics&&coverage>0.015'),'cloud sprites and volumetric activation must match the original weather behavior');
 assert.ok(!weatherActiveSource.includes('sin(dot(p, vec2(127.1, 311.7)))')&&!weatherActiveSource.includes('for (int i = 0; i < 14; i++)'),'volumetric shaders must avoid expensive trigonometric hashes and 14-step fog loops');
@@ -417,13 +417,11 @@ assert.ok(modeWeatherSource.includes('const weatherVisible=!state.optimizeMode')
   'all normal scene modes must restore clouds and volumetric rendering after slope optimization');
 
 assert.ok(entrySource.includes('weatherPresetButtons.forEach(button =>')&&entrySource.includes('applyWeatherPreset(button.dataset.weatherPreset)'), 'weather preset buttons must apply the selected runtime preset');
-assert.ok(weatherSource.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"), 'ground fog must default to OFF');
 assert.ok(weatherSource.includes('shadowDensity')&&weatherSource.includes('uRayStrength'), 'broken-cloud sun shafts must be present and weather-dependent');
-assert.ok(weatherSource.includes('makeGroundFogTexture()')&&weatherSource.includes('setGroundFog(enabled)'), 'optional ground fog simulation is missing');
 assert.ok(entrySource.includes('dayTime:15.75'), 'default scene time must be 15:45');
-assert.ok(html.includes('id="weatherGroundFog"')&&html.includes('id="sceneGroundFog"'), 'ground fog controls must be exposed in Weather and Scene Look');
-assert.ok(entrySource.includes("if(typeof saved.groundFog==='boolean')weatherSystem.setGroundFog(saved.groundFog)"), 'ground fog preference must restore with project weather settings');
-pass('15:45 default, atmospheric god rays and persistent optional ground fog are present');
+const productionWeatherSource=read('weather-system.webgpu.v5.js').toString('utf8');
+assert.ok(!/groundFog|GroundFog|Наземный туман/i.test(productionWeatherSource+productionWebGpuSource+html), 'ground fog must be removed from the active WebGPU runtime and all production menus');
+pass('15:45 default, atmospheric god rays and ground-fog-free production WebGPU weather are present');
 assert.ok(!entrySource.includes("weather-open'))setWeatherPanelOpen(false)"), 'changing to skier / drone mode must not forcibly close weather settings');
 assert.doesNotMatch(html,/#[^\n]*skier-mode #weatherPanel[^\n]*display:none|#[^\n]*drone-mode #weatherPanel[^\n]*display:none/, 'weather panel must remain available in skier and drone modes');
 assert.ok(html.includes('#app.weather-open #weatherPanel{display:block}'), 'weather panel open state CSS missing');
