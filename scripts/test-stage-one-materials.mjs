@@ -94,4 +94,5 @@ test('AngledSlopes stays true black under any WebGPU lighting while Slopes keeps
     root
   );
   assert.equal(firstAngled.color.value,0x000000);
+  assert.equal(firstMesh.material[1],firstAngled,'repeated load/config passes must reuse the same locked black material');
 });
