@@ -1,5 +1,14 @@
 import * as THREE from 'three';
-import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+let meshoptSimplifierPromise = null;
+
+async function getMeshoptSimplifier() {
+  if (!meshoptSimplifierPromise) {
+    meshoptSimplifierPromise = import('three/addons/libs/meshopt_simplifier.module.js')
+      .then(module => module.MeshoptSimplifier)
+      .catch(() => null);
+  }
+  return meshoptSimplifierPromise;
+}
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const SKI_LIFT_LOD_DISTANCES = Object.freeze({
@@ -56,7 +65,11 @@ export async function buildSkiLiftGeometryLods(
     farMaxError = 0.035
   } = {}
 ) {
-  await MeshoptSimplifier.ready;
+  const Meshopt = await getMeshoptSimplifier();
+  // Older Three.js builds used by legacy QA do not ship the simplifier.
+  // Keep full-detail lift models active there; production r187 has the module.
+  if (!Meshopt) return null;
+  await Meshopt.ready;
   const source = mergeVertices(geometry.clone());
   const position = source.getAttribute('position');
   const index = source.getIndex();
@@ -117,17 +130,17 @@ export async function buildSkiLiftGeometryLods(
       Math.floor(index.count * (1 - removeCount / sourceVertexCount) / 3) * 3
     );
     const [indices, achievedError] = vertexAttributes
-      ? MeshoptSimplifier.simplifyWithAttributes(
+      ? Meshopt.simplifyWithAttributes(
           index.array, positions, 3, vertexAttributes, attributeStride,
           attributeWeights, null, targetIndexCount, maxError
         )
-      : MeshoptSimplifier.simplify(
+      : Meshopt.simplify(
           index.array, positions, 3, targetIndexCount, maxError
         );
 
     if (!indices?.length || indices.length >= index.count) return null;
 
-    const [remap, unique] = MeshoptSimplifier.compactMesh(indices);
+    const [remap, unique] = Meshopt.compactMesh(indices);
     const simplifiedGeometry = new THREE.BufferGeometry();
     for (const name in source.attributes) {
       const attribute = source.getAttribute(name);
