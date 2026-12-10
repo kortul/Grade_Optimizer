@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
       - name: Install Three.js for ski-lift runtime tests
-        run: npm install --no-save --no-package-lock three@0.160.0
+        run: npm install --no-save --no-package-lock three@0.187.0
       - name: Check active Forest Lab physical sky and snow PBR modules
         run: |
           node --input-type=module --check < webgpu-forest-lab.v4.js
@@ -232,6 +232,7 @@ jobs:
           node --input-type=module --check < ski-lifts.webgpu.v4.js
           node --input-type=module --check < ski-lifts.webgpu.v5.js
           node --input-type=module --check < ski-lifts.webgpu.v6.js
+          node --input-type=module --check < ski-lift-lod.v1.js
           node --input-type=module --check < grade-optimizer-hard-refresh-sw.js
       - name: Test solar position, month calendar and photometric sun
         run: |
@@ -282,6 +283,8 @@ jobs:
         run: node --test scripts/test-original-terrain-angle-labels.mjs
       - name: Test ski-lift support anchors, cable geometry and runtime diagnostics
         run: node --test scripts/test-ski-lifts-runtime.mjs
+      - name: Test ski-lift distance-based geometry LOD
+        run: node --test scripts/test-ski-lift-lod.mjs
       - name: Test shared imported material consolidation
         run: node scripts/test-editor-shared-materials.mjs
       - name: Test Stage1 semantic material sharing
