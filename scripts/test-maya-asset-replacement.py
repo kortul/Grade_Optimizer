@@ -102,9 +102,56 @@ def test_parking_curve_simplification(exporter):
         raise AssertionError("negative simplification tolerances must be rejected")
 
 
+
+def test_orphaned_known_sidecars_survive_unrelated_scene_writes(exporter):
+    """A stale scene.json must rediscover sidecar files that still exist on disk."""
+    with tempfile.TemporaryDirectory() as temporary:
+        repo = Path(temporary)
+        client_dir = repo / "clients" / "alpine-resort"
+        data_dir = client_dir / "data"
+        data_dir.mkdir(parents=True)
+        parking_payload = {
+            "schemaVersion": "1.0",
+            "source": "maya-nurbs-bezier-parking-curves",
+            "curves": [{
+                "id": "parking_test",
+                "name": "Parking test",
+                "points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
+            }]
+        }
+        parking_path = data_dir / "parking-curves.json"
+        parking_path.write_text(
+            json.dumps(parking_payload, ensure_ascii=False),
+            encoding="utf-8"
+        )
+        scene_path = client_dir / "scene.json"
+        scene_path.write_text(json.dumps({
+            "schemaVersion": "1.0",
+            "clientId": "alpine-resort",
+            "assets": [],
+            # Simulate an older/stale manifest that lost the parkingCurves key.
+            "dataFiles": {"slopeCurves": "data/slope-curves.json"}
+        }), encoding="utf-8")
+
+        slug, loaded_scene_path, manifest, assets = exporter._read_client_scene(str(repo))
+        assert slug == "alpine-resort"
+        assert loaded_scene_path == str(scene_path)
+        assert assets == []
+        assert manifest["parkingCurves"] == parking_payload
+        assert manifest["dataFiles"]["parkingCurves"] == "data/parking-curves.json"
+
+        exporter._write_scene_manifest_atomic(
+            str(scene_path), manifest, ".sidecar-preservation.tmp"
+        )
+        saved_manifest = json.loads(scene_path.read_text(encoding="utf-8"))
+        saved_parking = json.loads(parking_path.read_text(encoding="utf-8"))
+        assert saved_manifest["dataFiles"]["parkingCurves"] == "data/parking-curves.json"
+        assert saved_parking == parking_payload
+
 def main():
     exporter = _load_exporter_with_maya_stubs()
     test_parking_curve_simplification(exporter)
+    test_orphaned_known_sidecars_survive_unrelated_scene_writes(exporter)
 
     # Batch slope-curve replacement resolves selected projected curves by
     # unique short name, while retaining the matching scene.json record index.
