@@ -1745,84 +1745,127 @@ def _slope_curve_dag_path_key(value):
     return "|" + "|".join(parts).casefold() if parts else ""
 
 
-def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
-    """Match projected curves by source provenance, then UUID/path/name.
+def _match_selected_slope_curves_by_name(selected_curves, existing_curves, allow_new=False):
+    """Resolve selected projected curves against existing export records.
 
-    Project Curve on Meshes stores pcmSourceCurveUUID and pcmSourceCurvePath
-    on every generated curve. These original-source identifiers disambiguate
-    repeated names (for example A1 in Queue 1 and Queue 2). Raw source curves
-    remain supported through their current UUID, path and unique-name fallback.
+    Older slope-curves sidecars store the generated Projected curve UUID/path
+    in sourceUuid/sourcePath. Projector provenance (pcmSourceCurveUUID/path)
+    identifies the *input* curve and is a separate identity. Always try the
+    selected output's own UUID/path first, then explicit projector provenance,
+    and only then resolve by curve name plus queue/group metadata.
+
+    When syncing the complete Projected_Slope_Curves_GRP, allow_new=True
+    returns unmatched but tagged outputs with target_index=None so they can be
+    added rather than making the entire export fail.
     """
-    records_by_uuid = {}
-    records_by_path = {}
-    records_by_name = {}
+    output_uuids = {}
+    output_paths = {}
+    projector_uuids = {}
+    projector_paths = {}
+    names = {}
+
+    def add_index(index_map, key, index):
+        key = str(key or "").strip()
+        if key:
+            index_map.setdefault(key, set()).add(index)
+
     for index, record in enumerate(existing_curves):
-        source_uuid = str(record.get("sourceUuid") or "").strip()
-        if source_uuid:
-            records_by_uuid.setdefault(source_uuid, set()).add(index)
-        path_key = _slope_curve_dag_path_key(record.get("sourcePath"))
-        if path_key:
-            records_by_path.setdefault(path_key, set()).add(index)
+        # Backward compatibility: old sidecars put the projected Maya object
+        # identity in sourceUuid/sourcePath. New syncs also write projected*.
+        add_index(
+            output_uuids,
+            record.get("projectedUuid") or record.get("sourceUuid"),
+            index
+        )
+        add_index(
+            output_paths,
+            _slope_curve_dag_path_key(
+                record.get("projectedPath") or record.get("sourcePath")
+            ),
+            index
+        )
+        add_index(projector_uuids, record.get("projectorSourceUuid"), index)
+        add_index(
+            projector_paths,
+            _slope_curve_dag_path_key(record.get("projectorSourcePath")),
+            index
+        )
+
         for candidate in (
             record.get("name"),
-            str(record.get("sourcePath") or "").rsplit("|", 1)[-1]
+            str(record.get("sourcePath") or "").rsplit("|", 1)[-1],
+            str(record.get("projectedPath") or "").rsplit("|", 1)[-1]
         ):
-            key = _slope_curve_name_key(candidate)
-            if key:
-                records_by_name.setdefault(key, set()).add(index)
+            add_index(names, _slope_curve_name_key(candidate), index)
 
     matches = []
     errors = []
-    selected_identities = set()
     claimed_indices = set()
+    claimed_new_keys = set()
+
     for curve in selected_curves:
         provenance = _slope_curve_provenance(curve)
-        curve_name = provenance.get("sourceName") or str(curve).rsplit("|", 1)[-1]
+        curve_name = (
+            provenance.get("sourceName")
+            or str(curve).rsplit("|", 1)[-1]
+        )
         name_key = _slope_curve_name_key(curve_name)
         if not name_key:
             errors.append("У выделенной кривой не удалось определить имя: %s" % curve)
             continue
 
+        queue_group = _slope_curve_group_metadata(curve)
+        curve_queue = _normalize_slope_queue(queue_group.get("queue"), "queue1")
+        curve_group = str(queue_group.get("group") or "").strip().casefold()
+
         lookup_options = [
-            ("source-uuid", provenance.get("sourceUuid"), records_by_uuid),
-            ("source-path", _slope_curve_dag_path_key(provenance.get("sourcePath")), records_by_path),
-            ("maya-uuid", provenance.get("projectedUuid"), records_by_uuid),
-            ("maya-path", _slope_curve_dag_path_key(curve), records_by_path)
+            ("projected-uuid", provenance.get("projectedUuid"), output_uuids),
+            ("projected-path", _slope_curve_dag_path_key(provenance.get("projectedPath")), output_paths),
+            ("projector-source-uuid", provenance.get("sourceUuid"), projector_uuids),
+            ("projector-source-path", _slope_curve_dag_path_key(provenance.get("sourcePath")), projector_paths)
         ]
-        identity = ""
+
         candidates = []
+        match_identity = ""
         for identity_type, lookup_key, lookup_map in lookup_options:
             if not lookup_key:
                 continue
-            found = sorted(lookup_map.get(lookup_key, set()))
+            found = sorted(lookup_map.get(str(lookup_key), set()))
             if found:
-                identity = identity_type + ":" + str(lookup_key)
                 candidates = found
+                match_identity = identity_type + ":" + str(lookup_key)
                 break
-        if not identity:
-            identity = "name:" + name_key
-            candidates = sorted(records_by_name.get(name_key, set()))
 
-        if identity in selected_identities:
-            errors.append(
-                "Несколько выделенных Maya-кривых указывают на одну и ту же кривую назначения: %s."
-                % curve_name
-            )
-            continue
-        selected_identities.add(identity)
-
-        if not candidates:
-            if provenance.get("sourceUuid") or provenance.get("sourcePath"):
-                errors.append(
-                    "Для projected-кривой '%s' не найдена исходная запись "
-                    "по pcmSourceCurveUUID / pcmSourceCurvePath в scene.json."
-                    % curve_name
-                )
+        name_candidates = sorted(names.get(name_key, set()))
+        if not candidates and name_candidates:
+            # Same short names are legitimate across queues and groupings.
+            # Prefer exact Queue + Outliner Group, then a unique queue match,
+            # then a unique name. Never guess among several records.
+            exact_group = []
+            exact_queue = []
+            for index in name_candidates:
+                record = existing_curves[index]
+                record_queue = _normalize_slope_queue(record.get("queue"), "queue1")
+                record_group = str(record.get("outlinerGroup") or "").strip().casefold()
+                if record_queue == curve_queue:
+                    exact_queue.append(index)
+                    if curve_group and record_group == curve_group:
+                        exact_group.append(index)
+            if len(exact_group) == 1:
+                candidates = exact_group
+                match_identity = "name-queue-group:" + name_key
+            elif len(exact_queue) == 1:
+                candidates = exact_queue
+                match_identity = "name-queue:" + name_key
+            elif len(name_candidates) == 1:
+                candidates = name_candidates
+                match_identity = "unique-name:" + name_key
+            elif exact_group or exact_queue:
+                candidates = exact_group or exact_queue
             else:
-                errors.append(
-                    "Для Maya-кривой '%s' не найдена запись в scene.json." % curve_name
-                )
-        elif len(candidates) > 1:
+                candidates = name_candidates
+
+        if len(candidates) > 1:
             ids = ", ".join(
                 str(existing_curves[index].get("id") or index)
                 for index in candidates
@@ -1831,14 +1874,51 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
                 "Сопоставление кривой '%s' неоднозначно: найдено несколько записей (%s)."
                 % (curve_name, ids)
             )
-        elif candidates[0] in claimed_indices:
+            continue
+
+        if candidates:
+            target_index = candidates[0]
+            if target_index in claimed_indices:
+                errors.append(
+                    "Несколько Maya-кривых пытаются заменить одну запись scene.json: %s."
+                    % curve_name
+                )
+                continue
+            claimed_indices.add(target_index)
+            matches.append((curve, target_index))
+            continue
+
+        if allow_new:
+            # Distinct source UUIDs let same-named outputs be added separately.
+            # The queue/group part prevents duplicate copies of the same input
+            # from silently producing duplicate scene records.
+            new_identity = (
+                str(provenance.get("sourceUuid") or "").strip()
+                or _slope_curve_dag_path_key(provenance.get("sourcePath"))
+                or str(provenance.get("projectedUuid") or "").strip()
+                or _slope_curve_dag_path_key(curve)
+            )
+            new_key = (new_identity, curve_queue, curve_group, name_key)
+            if new_key in claimed_new_keys:
+                errors.append(
+                    "В Projected_Slope_Curves_GRP одна и та же исходная кривая "
+                    "встречается повторно: %s." % curve_name
+                )
+                continue
+            claimed_new_keys.add(new_key)
+            matches.append((curve, None))
+            continue
+
+        if provenance.get("sourceUuid") or provenance.get("sourcePath"):
             errors.append(
-                "Несколько Maya-кривых пытаются заменить одну запись scene.json: %s."
+                "Для projected-кривой '%s' ещё нет записи в scene.json. "
+                "Выдели корневую Projected_Slope_Curves_GRP для добавления новых линий."
                 % curve_name
             )
         else:
-            claimed_indices.add(candidates[0])
-            matches.append((curve, candidates[0]))
+            errors.append(
+                "Для Maya-кривой '%s' не найдена запись в scene.json." % curve_name
+            )
 
     return ([], errors) if errors else (matches, errors)
 
@@ -2030,7 +2110,7 @@ def replace_selected_slope_curves_by_name(*_):
             if isinstance(item, dict)
         ]
         matches, match_errors = _match_selected_slope_curves_by_name(
-            selected_curves, existing
+            selected_curves, existing, allow_new=bool(selected_root)
         )
         if match_errors:
             details = "\n".join("- " + item for item in match_errors[:12])
@@ -2053,6 +2133,7 @@ def replace_selected_slope_curves_by_name(*_):
             )
 
         replacements_by_index = {}
+        added_records = []
         report_rows = []
         reused_count = 0
         sampled_count = 0
@@ -2060,27 +2141,34 @@ def replace_selected_slope_curves_by_name(*_):
         # Prepare every replacement before writing anything. A geometry or
         # sampling error therefore cannot leave a half-updated scene.json.
         for curve, target_index in matches:
-            old_target = existing[target_index]
+            old_target = existing[target_index] if target_index is not None else None
             bridge_context = _slope_bridge_context(curve)
             digest = _slope_curve_digest(
                 curve, bridge_context, linear_unit, meters_per_unit
             )
             provenance = _slope_curve_provenance(curve)
+            # Keep sourceUuid/sourcePath as the identity of the exported curve
+            # for compatibility with existing scene sidecars. Projector input
+            # provenance is stored separately and never overwrites that identity.
             source_uuid = str(
-                provenance.get("sourceUuid") or old_target.get("sourceUuid")
-                or provenance.get("projectedUuid")
+                provenance.get("projectedUuid")
+                or (old_target or {}).get("projectedUuid")
+                or (old_target or {}).get("sourceUuid")
             ).strip()
             source_path = str(
-                provenance.get("sourcePath") or old_target.get("sourcePath")
-                or provenance.get("projectedPath")
+                provenance.get("projectedPath")
+                or (old_target or {}).get("projectedPath")
+                or (old_target or {}).get("sourcePath")
+                or curve
             )
             if not source_uuid:
                 raise RuntimeError(
-                    "Не удалось получить UUID исходной или Maya-кривой: %s" % curve
+                    "Не удалось получить UUID projected Maya-кривой: %s" % curve
                 )
 
             if (
-                old_target.get("sourceDigest") == digest
+                old_target
+                and old_target.get("sourceDigest") == digest
                 and isinstance(old_target.get("points"), list)
             ):
                 points = list(old_target.get("points"))
@@ -2089,22 +2177,29 @@ def replace_selected_slope_curves_by_name(*_):
                 points = _sample_slope_curve_points(curve)
                 sampled_count += 1
 
-            stable_id = str(
-                old_target.get("id") or _safe_asset_id(curve.rsplit("|", 1)[-1])
-            )
             group_metadata = _slope_curve_group_metadata(
                 curve,
-                fallback_queue=old_target.get("queue", "queue1"),
-                fallback_group=old_target.get("outlinerGroup")
+                fallback_queue=(old_target or {}).get("queue", "queue1"),
+                fallback_group=(old_target or {}).get("outlinerGroup")
             )
-            replacement = dict(old_target)
+            curve_name = provenance.get("sourceName") or curve.rsplit("|", 1)[-1]
+            stable_id = _slope_curve_export_id(
+                curve_name,
+                group_metadata["queue"],
+                existing + added_records + list(replacements_by_index.values()),
+                cached_record=old_target
+            )
+            replacement = dict(old_target or {})
             replacement.update({
                 "id": stable_id,
-                "name": curve.rsplit("|", 1)[-1],
+                "name": curve_name,
                 "sourcePath": source_path,
                 "sourceUuid": source_uuid,
-                "projectedPath": provenance.get("projectedPath"),
-                "projectedUuid": provenance.get("projectedUuid"),
+                "projectedPath": source_path,
+                "projectedUuid": source_uuid,
+                "projectorSourcePath": provenance.get("sourcePath") or "",
+                "projectorSourceUuid": provenance.get("sourceUuid") or "",
+                "projectorSourceName": provenance.get("sourceName") or curve_name,
                 "sourceDigest": digest,
                 "queue": group_metadata["queue"],
                 "points": points
@@ -2118,7 +2213,10 @@ def replace_selected_slope_curves_by_name(*_):
             else:
                 replacement.pop("workingGroup", None)
 
-            replacements_by_index[target_index] = replacement
+            if target_index is None:
+                added_records.append(replacement)
+            else:
+                replacements_by_index[target_index] = replacement
             report_rows.append(
                 "%s  →  %s  ·  %s" % (
                     replacement.get("name") or stable_id,
@@ -2131,6 +2229,7 @@ def replace_selected_slope_curves_by_name(*_):
             replacements_by_index.get(index, item)
             for index, item in enumerate(existing)
         ]
+        updated_curves.extend(added_records)
         updated_curves.sort(key=lambda item: (
             str(item.get("name") or "").lower(),
             str(item.get("sourcePath") or "")
@@ -2166,13 +2265,14 @@ def replace_selected_slope_curves_by_name(*_):
         cmds.confirmDialog(
             title="Grade Optimizer · Синхронизация projected curves",
             message=(
-                "Обновлено записей: %d из %d\n"
-                "Очереди и ID исходных записей сохранены.\n"
+                "Обновлено существующих: %d из %d\n"
+                "Добавлено новых: %d\n"
+                "Существующие ID сохранены; Queue / Group взяты из Project Curves.\n"
                 "Геометрия: %d пересэмплировано · %d взято из кэша\n\n"
                 "%s\n\n%s"
             ) % (
-                len(matches), len(existing), sampled_count, reused_count,
-                "\n".join(preview_rows), git_report
+                len(replacements_by_index), len(existing), len(added_records),
+                sampled_count, reused_count, "\n".join(preview_rows), git_report
             ),
             button=["OK"],
             defaultButton="OK"
