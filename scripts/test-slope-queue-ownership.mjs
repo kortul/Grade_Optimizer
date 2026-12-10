@@ -11,7 +11,7 @@ const app = read(activeAppMatch[1]);
 const readme = read('maya/README.md');
 
 test('Maya Exporter supports two exclusive queues plus shared slope curves', () => {
-  assert.match(exporter, /VERSION = "0\.13\.0"/);
+  assert.match(exporter, /VERSION = "0\.13\.1"/);
   assert.ok(exporter.includes('def _slope_curve_dag_path_key(value):'));
   assert.ok(exporter.includes('output_uuids = {}'));
   assert.ok(exporter.includes('projector_uuids = {}'));
@@ -37,7 +37,7 @@ test('S2_ marks a distinct Queue 2 curve while its displayed name remains unpref
   assert.ok(exporter.includes('def _slope_curve_is_queue2_variant(curve, provenance=None):'));
   assert.ok(exporter.includes('identity_name = SLOPE_QUEUE2_NAME_PREFIX + curve_name'));
   assert.ok(exporter.includes('curve_identity_name = SLOPE_QUEUE2_NAME_PREFIX + curve_name'));
-  assert.ok(exporter.includes('if explicit_queue2:\\n                found = ['));
+  assert.ok(exporter.includes('if explicit_queue2:\n                found = ['));
   assert.ok(exporter.includes('queue = "queue2" if explicit_queue2 else _normalize_slope_queue('));
   assert.ok(exporter.includes('Запись Queue 1 не изменена.'));
   assert.ok(exporter.includes('and not explicit_queue2'));
