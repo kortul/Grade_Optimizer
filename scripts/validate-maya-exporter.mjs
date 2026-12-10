@@ -29,7 +29,7 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.13.1"'), 'Maya exporter must be 0.13.0 with S2_ Queue 2 identity support');
+assert.ok(maya.includes('VERSION = "0.13.1"'), 'Maya exporter must be 0.13.1 with S2_ Queue 2 identity support');
 assert.ok(maya.includes('def _turn_angle_degrees_3d(') &&
           maya.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
           maya.includes('preserve_turn_angle_degrees=CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES') &&
@@ -54,7 +54,7 @@ assert.ok(
   maya.includes('def _slope_curve_display_name(value):') &&
   maya.includes('def _slope_curve_is_queue2_variant(curve, provenance=None):') &&
   maya.includes('"explicit_queue2": explicit_queue2') &&
-  maya.includes('if explicit_queue2:\\n                found = [') &&
+  maya.includes('if explicit_queue2:\n                found = [') &&
   maya.includes('queue = "queue2" if explicit_queue2 else _normalize_slope_queue(') &&
   maya.includes('Запись Queue 1 не изменена.') &&
   maya.includes('curve_identity_name = SLOPE_QUEUE2_NAME_PREFIX + curve_name') &&
