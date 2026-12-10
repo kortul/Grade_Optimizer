@@ -2163,16 +2163,16 @@ function updateDaylight(hours = state.dayTime) {
    (optimizerPresentation?2.5:1);
  // Keep the 2.5% dimmed sky only in slope optimization. Overview / Skier / Drone
  // must retain the full geographic sky and natural twilight colours.
- const optimizerSkyDarkening=1;
+ const optimizerSkyDarkening=optimizerPresentation?0.025:1;
  const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight;
  weatherSystem.drawSky({
-  top,
-  horizon,
-  bottom,
+  top:top.clone().multiplyScalar(optimizerSkyDarkening),
+  horizon:horizon.clone().multiplyScalar(optimizerSkyDarkening),
+  bottom:bottom.clone().multiplyScalar(optimizerSkyDarkening),
   sunColor,sunDirection:sunDir,sunStrength:daylight,
   sunPower:effectiveSunEnabled?1:0,
   sunVisible:effectiveSunEnabled&&sunHorizonFade>0.001,
-  twilight:effectiveSkyTwilight,atmosphereStrength:1
+  twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1
  });
  sun.color.copy(sunColor);
  sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
@@ -2194,7 +2194,7 @@ function updateDaylight(hours = state.dayTime) {
  // daylight fill used before the 100,000-lux display reference was added.
  hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale;
  const alpineFogColor=top.clone().lerp(horizon,0.58).lerp(new THREE.Color(0x4f9bdc),0.28).multiplyScalar(0.90);
- scene.fog.color.copy(alpineFogColor);
+ scene.fog.color.copy(optimizerPresentation?alpineFogColor.clone().multiplyScalar(optimizerSkyDarkening):alpineFogColor);
 }
 function formatClock(hours) {
   const total = Math.round(hours*60);
