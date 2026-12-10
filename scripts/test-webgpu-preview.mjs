@@ -9,6 +9,9 @@ const weather=readFileSync(new URL('../weather-system.webgpu.v3.js',import.meta.
 const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
 const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const productionAppMatch=productionHtml.match(/const\\s+appUrl\\s*=\\s*new URL\\(['"]\\.\\/([^'"]+\\.js)\\?v=\\d+['"]/i);
+assert.ok(productionAppMatch,'production bootstrap must import an explicit cache-busted WebGPU module');
+const productionApp=readFileSync(new URL('../'+productionAppMatch[1],import.meta.url),'utf8');
 const hardRefreshWorker=readFileSync(new URL('../grade-optimizer-hard-refresh-sw.js',import.meta.url),'utf8');
 const webglApp=readFileSync(new URL('../app.v295.js',import.meta.url),'utf8');
 const skierController=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
@@ -271,6 +274,17 @@ test('WebGPU sky uses a texture-backed dome while volumetric weather remains TSL
   assert.ok(!weather.includes('this.skyDomeMaterial = new THREE.MeshBasicNodeMaterial'));
   assert.ok(weather.includes('this.cloudVolumeMaterial.colorNode=cloudOutput.rgb'));
   assert.ok(weather.includes('this.groundFogVolumeMaterial.colorNode=groundFogOutput.rgb'));
+});
+
+test('production Stage 1 Angled surfaces are unlit black after material conversion and settings restore',()=>{
+  assert.equal(productionAppMatch[1],'app.webgpu.v25.js');
+  assert.ok(productionApp.includes("from './stage-one-materials.v1.js?v=2'"));
+  assert.ok(productionApp.includes('enforceStageOneAngledBlackMaterial(THREE,root)'));
+  assert.ok(productionApp.includes("appearance:'unlit-black'"));
+  assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(root);\\n    configureWebGpuStageOneMaterialProfiles(root);'));
+  assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(sceneRoot);\\n    configureWebGpuStageOneMaterialProfiles(sceneRoot);'));
+  assert.ok(productionApp.includes('configureWebGpuStageOneMaterialProfiles(root);'));
+  assert.ok(productionApp.includes('const stageOneMerge=shareStageOneMaterialsByKind(root);\\n        configureWebGpuStageOneMaterialProfiles(root);'));
 });
 
 test('Stage 1 AngledSlopes stay dark at long range without atmospheric fog',()=>{
