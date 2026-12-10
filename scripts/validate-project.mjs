@@ -907,7 +907,7 @@ pass('Straight-slope demo: all regular pistes in one scene, optimizer and terrai
 
 const mayaExporter = read('maya/grade_optimizer_exporter.py').toString('utf8');
 const mayaPlugin = read('maya/plug-ins/grade_optimizer.py').toString('utf8');
-assert.ok(mayaExporter.includes('VERSION = "0.12.7"'), 'Maya scene-asset exporter version must be 0.12.7');
+assert.ok(mayaExporter.includes('VERSION = "0.12.8"'), 'Maya scene-asset exporter version must be 0.12.8');
 assert.ok(mayaExporter.includes('def _turn_angle_degrees_3d(') &&
           mayaExporter.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
           mayaExporter.includes('"preservedTurnAngleDegrees": CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES'),
