@@ -2629,6 +2629,53 @@ def _decode_fbxasc_name(value):
     return re.sub(r"(?:FBXASC\d{3})+", decode_run, text).strip()
 
 
+PARKING_CURVE_SIMPLIFICATION_TOLERANCE_METERS = 0.01
+
+
+def _point_segment_distance_squared_3d(point, start, end):
+    """Squared 3D distance from a point to a finite line segment."""
+    ab = [float(end[i]) - float(start[i]) for i in range(3)]
+    ap = [float(point[i]) - float(start[i]) for i in range(3)]
+    denominator = sum(value * value for value in ab)
+    if denominator <= 1e-24:
+        return sum(value * value for value in ap)
+    projection = max(0.0, min(
+        1.0, sum(ap[i] * ab[i] for i in range(3)) / denominator
+    ))
+    return sum((ap[i] - projection * ab[i]) ** 2 for i in range(3))
+
+
+def _simplify_parking_curve_points(points, tolerance_meters=PARKING_CURVE_SIMPLIFICATION_TOLERANCE_METERS):
+    """Iterative 3D RDP: preserves endpoints and stays within tolerance of the sampled polyline."""
+    if not points or len(points) <= 2:
+        return list(points or [])
+    tolerance = float(tolerance_meters)
+    if not math.isfinite(tolerance) or tolerance < 0.0:
+        raise ValueError("Допуск упрощения CAD-кривой должен быть конечным и неотрицательным.")
+    tolerance_squared = tolerance * tolerance
+    keep = bytearray(len(points))
+    keep[0] = 1
+    keep[-1] = 1
+    pending = [(0, len(points) - 1)]
+    while pending:
+        first, last = pending.pop()
+        start, end = points[first], points[last]
+        maximum_distance_squared = tolerance_squared
+        maximum_index = -1
+        for index in range(first + 1, last):
+            distance_squared = _point_segment_distance_squared_3d(
+                points[index], start, end
+            )
+            if distance_squared > maximum_distance_squared:
+                maximum_distance_squared = distance_squared
+                maximum_index = index
+        if maximum_index >= 0:
+            keep[maximum_index] = 1
+            pending.append((first, maximum_index))
+            pending.append((maximum_index, last))
+    return [point for index, point in enumerate(points) if keep[index]]
+
+
 def _sample_parking_curve_points(curve):
     """Sample one NURBS or Bezier shape in project-world metres."""
     shape = curve
@@ -2689,6 +2736,7 @@ def export_parking_curves(*_):
 
         ordered_curves = []
         total_points = 0
+        total_sampled_points = 0
         closed_count = 0
         used_ids = set()
         type_counts = {}
@@ -2700,6 +2748,7 @@ def export_parking_curves(*_):
                 continue
 
             points, closed = _sample_parking_curve_points(shape)
+            sampled_point_count = len(points)
             shape_type = str(cmds.nodeType(shape))
             type_counts[shape_type] = type_counts.get(shape_type, 0) + 1
 
@@ -2718,8 +2767,10 @@ def export_parking_curves(*_):
             used_names.add(display_name)
 
             identity = source_uuid.replace("-", "")[:10].lower()
+            # Hash the original Maya sample; store only its tolerance-bounded polyline.
             digest_payload = json.dumps(points, ensure_ascii=False, separators=(",", ":"))
             source_digest = hashlib.sha256(digest_payload.encode("utf-8")).hexdigest()
+            points = _simplify_parking_curve_points(points)
             if not identity:
                 identity = source_digest[:10]
             base_id = _safe_asset_id(display_name) + "_" + identity
@@ -2747,6 +2798,7 @@ def export_parking_curves(*_):
                 record["workingGroup"] = bridge_context["group"]
             ordered_curves.append(record)
             total_points += len(points)
+            total_sampled_points += sampled_point_count
             if closed:
                 closed_count += 1
 
@@ -2762,6 +2814,12 @@ def export_parking_curves(*_):
             "worldFrame": "maya-working-world",
             "coordinateFrameVersion": 2,
             "units": "meters",
+            "geometryOptimization": {
+                "algorithm": "Ramer-Douglas-Peucker 3D",
+                "toleranceMeters": PARKING_CURVE_SIMPLIFICATION_TOLERANCE_METERS,
+                "sampledPointCount": total_sampled_points,
+                "storedPointCount": total_points
+            },
             "curves": ordered_curves
         }
         manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
@@ -2783,13 +2841,16 @@ def export_parking_curves(*_):
         message = (
             "CAD-контуры парковок экспортированы в clients/%s/data/parking-curves.json.\n\n"
             "Кривых shape: %d · родительских transform: %d · замкнутых: %d\n"
-            "Типы shape: %s · точек: %s\n"
+            "Типы shape: %s · точек после упрощения: %s из %s (допуск 1 см)\n"
             "Координаты взяты из Maya MSpace.kWorld и переведены в метры; "
             "CAD Bridge inverse не применяется — контуры используют ту же working-world систему, что и рельеф.\n"
             "Каждый curve-shape экспортируется отдельно, даже если у нескольких shape один parent transform.\n\n%s"
         ) % (
             client_slug, len(ordered_curves), parent_count, closed_count,
-            type_summary, format(total_points, ",").replace(",", " "), git_report
+            type_summary,
+            format(total_points, ",").replace(",", " "),
+            format(total_sampled_points, ",").replace(",", " "),
+            git_report
         )
         cmds.confirmDialog(
             title="Grade Optimizer · Экспорт парковок",
@@ -2833,8 +2894,10 @@ def export_cadastral_boundary_curve(*_):
         source_uuid = str(shape_uuids[0]) if shape_uuids else ""
         raw_parent_name = str(parent).rsplit("|", 1)[-1]
         decoded_name = _decode_fbxasc_name(raw_parent_name) or raw_parent_name
+        sampled_point_count = len(points)
         digest_payload = json.dumps(points, ensure_ascii=False, separators=(",", ":"))
         source_digest = hashlib.sha256(digest_payload.encode("utf-8")).hexdigest()
+        points = _simplify_parking_curve_points(points)
         identity = source_uuid.replace("-", "")[:10].lower() or source_digest[:10]
         record = {
             "id": "cadastral_boundary_" + identity,
@@ -2864,6 +2927,12 @@ def export_cadastral_boundary_curve(*_):
             "worldFrame": "maya-working-world",
             "coordinateFrameVersion": 2,
             "units": "meters",
+            "geometryOptimization": {
+                "algorithm": "Ramer-Douglas-Peucker 3D",
+                "toleranceMeters": PARKING_CURVE_SIMPLIFICATION_TOLERANCE_METERS,
+                "sampledPointCount": sampled_point_count,
+                "storedPointCount": len(points)
+            },
             "curves": [record]
         }
         manifest["updatedAt"] = datetime.datetime.utcnow().replace(
@@ -2876,12 +2945,13 @@ def export_cadastral_boundary_curve(*_):
         git_report = _format_git_export_report(git_info, git_result)
         message = (
             "Кадастровая граница экспортирована в clients/%s/data/cadastral-boundary.json.\n\n"
-            "Кривая: %s\nТип: %s · точек: %s · замкнутая: %s\n"
+            "Кривая: %s\nТип: %s · точек после упрощения: %s из %s · замкнутая: %s\n"
             "Координаты Maya MSpace.kWorld переведены в метры без CAD Bridge inverse.\n"
             "Предыдущая версия кадастровой границы заменена атомарно.\n\n%s"
         ) % (
             client_slug, decoded_name, shape_type,
             format(len(points), ",").replace(",", " "),
+            format(sampled_point_count, ",").replace(",", " "),
             "да" if closed else "нет", git_report
         )
         cmds.confirmDialog(
