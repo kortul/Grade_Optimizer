@@ -283,6 +283,46 @@ def main():
     assert not errors, errors
     assert matches == [(new_curve, None)]
 
+    # When only Queue 1 A1 exists in an older sidecar but the selected root
+    # now contains Queue 1 and Queue 2 variants, update the old entry once and
+    # add the second variant instead of colliding both against one record.
+    one_old_a1 = [{
+        "id": "a1", "name": "A1",
+        "sourcePath": "|Old_Project_Output|Queue_1|A1",
+        "sourceUuid": "old-output-a1-q1",
+        "queue": "queue1", "outlinerGroup": "Mound 1 Center",
+    }]
+    a1_q1 = "|Projected_Slope_Curves_GRP|Queue_1|A1"
+    a1_q2 = "|Projected_Slope_Curves_GRP|Queue_2|A1"
+    a1_provenance = {
+        a1_q1: {
+            "sourceUuid": "source-a1-q1", "sourcePath": "|Source_Q1|A1",
+            "sourceName": "A1", "projectedUuid": "new-output-a1-q1",
+            "projectedPath": a1_q1,
+        },
+        a1_q2: {
+            "sourceUuid": "source-a1-q2", "sourcePath": "|Source_Q2|A1",
+            "sourceName": "A1", "projectedUuid": "new-output-a1-q2",
+            "projectedPath": a1_q2,
+        },
+    }
+    original_provenance_reader = exporter._slope_curve_provenance
+    original_group_reader = exporter._slope_curve_group_metadata
+    exporter._slope_curve_provenance = lambda curve: a1_provenance[curve]
+    exporter._slope_curve_group_metadata = lambda curve, **kwargs: (
+        {"queue": "queue1", "group": "Mound 1 Center"}
+        if curve == a1_q1 else {"queue": "queue2", "group": "Mound 2"}
+    )
+    try:
+        matches, errors = exporter._match_selected_slope_curves_by_name(
+            [a1_q1, a1_q2], one_old_a1, allow_new=True
+        )
+    finally:
+        exporter._slope_curve_provenance = original_provenance_reader
+        exporter._slope_curve_group_metadata = original_group_reader
+    assert not errors, errors
+    assert matches == [(a1_q1, 0), (a1_q2, None)]
+
     # A projected curve can move from Queue_2 to Shared while keeping its
     # transform UUID. UUID matching survives the changed DAG path.
     cmds = exporter.cmds
