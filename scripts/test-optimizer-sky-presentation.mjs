@@ -48,8 +48,10 @@ assert.ok(app.includes('const effectiveSkyTwilight=optimizerPresentation?twiligh
 
 assert.ok(workflow.includes('Verify native WebGPU SkyMesh against Three.js r187'));
 assert.ok(workflow.includes('node scripts/test-optimizer-sky-presentation.mjs'));
-assert.ok(weather.includes('this.skyMesh.turbidity.value = 1.45'));
-assert.ok(weather.includes('this.skyMesh.rayleigh.value = 3.1'));
-assert.ok(weather.includes('this.skyMesh.mieCoefficient.value = 0.0018'));
+assert.ok(weather.includes('this.skyMesh.turbidity.value = 1.05'));
+assert.ok(weather.includes('1.0+atmosphericHaze*1.5+clouds*0.35+snowfall*1.0'));
+assert.ok(weather.includes('this.skyMesh.rayleigh.value = 3.0'));
+assert.ok(weather.includes('this.skyMesh.mieCoefficient.value = 0.0004'));
+assert.ok(weather.includes('0.00035+atmosphericHaze*0.0015+clouds*0.0005+snowfall*0.0015'));
 assert.ok(!/groundFog|GroundFog|Ground fog|Наземный туман/i.test(app+html));
 console.log('Native r187 SkyMesh, reduced atmospheric haze, clear blue horizon, no ground fog, geographic sun and cloud regressions passed.');
