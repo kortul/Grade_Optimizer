@@ -2,15 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [html,app,optics]=await Promise.all([
-  readFile(new URL('../index.html',import.meta.url),'utf8'),
-  readFile(new URL('../app.webgpu.v13.js',import.meta.url),'utf8'),
-  readFile(new URL('../camera-optics.webgpu.v3.js',import.meta.url),'utf8')
-]);
+const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+const activeAppFile=html.match(/(app\.webgpu\.v\d+\.js)\?v=\d+/)?.[1];
+assert.ok(activeAppFile,'production entrypoint must declare its active WebGPU app module');
+const app=await readFile(new URL('../'+activeAppFile,import.meta.url),'utf8');
+const opticsFile=app.match(/from ['"]\.\/(camera-optics\.webgpu\.v\d+\.js)(?:\?v=\d+)?['"]/)?.[1];
+assert.ok(opticsFile,'active WebGPU app must import a versioned Camera Lens adapter');
+const optics=await readFile(new URL('../'+opticsFile,import.meta.url),'utf8');
 
-test('production entrypoint loads current WebGPU Camera Lens adapter',()=>{
-  assert.match(html,/app\.webgpu\.v13\.js\?v=1/);
-  assert.match(app,/camera-optics\.webgpu\.v3\.js/);
+test('production entrypoint loads the active versioned WebGPU app and Camera Lens adapter',()=>{
+  assert.match(html,/app\.webgpu\.v\d+\.js\?v=\d+/);
+  assert.ok(app.includes(opticsFile),'active app must load the discovered Camera Lens adapter');
+  assert.match(opticsFile,/^camera-optics\.webgpu\.v\d+\.js$/);
 });
 
 test('each Camera Lens strength slider has its own ON/OFF switch',()=>{
