@@ -363,8 +363,8 @@ assert.ok(maya.includes('hierarchy_queue or curve_queue or fallback_queue') &&
 assert.ok(maya.includes('record.get("outlinerGroup")') &&
           maya.includes('group_item = "slope_group_%s_%04d"'),
           'Maya slope list must group exported curves by queue and their Outliner group');
-assert.ok(maya.includes('МАССОВАЯ ЗАМЕНА · ВСЕ ВЫДЕЛЕННЫЕ КРИВЫЕ') && maya.includes('Projected_Slope_Curves_GRP'), 'Maya exporter UI must expose projected-curve batch replacement');
-assert.ok(maya.includes('Массовая замена отменена. scene.json не изменён.') && maya.includes('_write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp", remove_sidecar_keys='), 'Batch replacement must abort on name errors and write the manifest atomically');
+assert.ok(maya.includes('СИНХРОНИЗИРОВАТЬ PROJECTED GROUP') && maya.includes('Projected_Slope_Curves_GRP') && maya.includes('pcmSourceCurveUUID'), 'Maya exporter UI must expose one-click Project Curves provenance sync');
+assert.ok(maya.includes('Синхронизация отменена. scene.json не изменён.') && maya.includes('_write_scene_manifest_atomic(scene_path, manifest, ".slope-replace-batch.tmp", remove_sidecar_keys='), 'Projected curve sync must abort on provenance errors and write the manifest atomically');
 
 assert.ok(maya.includes('def _selected_closed_nurbs_curve_transforms(') && maya.includes('def export_tree_marker_positions('), 'Toro closed NURBS circle markers must be exportable as tree positions');
 assert.ok(maya.includes('manifest["treeMarkers"]') && maya.includes('position_meaning = "world-space circle center"') && maya.includes('"radiusMeters"'), 'Toro circle markers must retain world-space center coordinates and radii in metres');
