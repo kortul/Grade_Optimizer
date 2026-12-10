@@ -1264,14 +1264,21 @@ const slopeIds = JSON.parse(read('assets/slopes.json').toString('utf8'));
 assert.ok(Array.isArray(slopeIds) && slopeIds.length > 0, 'assets/slopes.json must contain at least one slope');
 for (const id of slopeIds) {
   assert.match(id, /^[A-Za-z0-9_-]+$/, 'unsafe slope id: ' + id);
-  // Prefer the published slope export. A few old IDs (currently A1) survive
-  // only as explicit backups under assets/bak, so validate those as backups
-  // rather than failing before the rest of the project audit can run.
-  const assetDir = existsSync(resolve(root, 'assets', id + '.gltf')) ? 'assets' : 'assets/bak';
-  const gltfPath = assetDir + '/' + id + '.gltf';
-  const curvesPath = assetDir + '/' + id + '.curves.json';
-  assert.ok(existsSync(resolve(root, gltfPath)), id + ' glTF is missing from assets and assets/bak');
-  assert.ok(existsSync(resolve(root, curvesPath)), id + ' profile curves are missing from assets and assets/bak');
+  // Prefer the published slope export. The historical A1 backup uses
+  // the old slope1 stem, so resolve that explicit legacy alias in assets/bak.
+  const legacyStemAliases = { A1: 'slope1' };
+  const candidateStems = [id, legacyStemAliases[id]].filter(Boolean);
+  const assetMatch = candidateStems.flatMap(stem =>
+    ['assets', 'assets/bak'].map(directory => ({ stem, directory }))
+  ).find(candidate =>
+    existsSync(resolve(root, candidate.directory, candidate.stem + '.gltf')) &&
+    existsSync(resolve(root, candidate.directory, candidate.stem + '.curves.json'))
+  );
+  assert.ok(assetMatch, id + ' glTF/profile curves are missing from assets and assets/bak');
+  const assetDir = assetMatch.directory;
+  const assetStem = assetMatch.stem;
+  const gltfPath = assetDir + '/' + assetStem + '.gltf';
+  const curvesPath = assetDir + '/' + assetStem + '.curves.json';
   const gltf = JSON.parse(read(gltfPath).toString('utf8'));
   const curves = JSON.parse(read(curvesPath).toString('utf8'));
   for (const key of ['centre','left','right']) {
