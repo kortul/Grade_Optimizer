@@ -13605,7 +13605,7 @@ const framePerformanceSamples=[];
   if(editorSelectionHelper&&editorSelectionHelper.visible)editorSelectionHelper.update();
   updateEditorSelectionPulses(now);
   if(!MULTIPLAYER_DISABLED_DEMO_MODE)multiplayerClient.update(dt,state.mode);
-  skiLiftSystem.update(dt);
+  skiLiftSystem.update(dt,camera);
   if(state.mode==='skier'&&skierController.liftRide){
     const passengerPose=skiLiftSystem.getPassengerPose(skierController.liftRide);
     if(passengerPose)skierController.updateLiftRide(passengerPose);
