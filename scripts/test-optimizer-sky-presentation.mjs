@@ -5,9 +5,9 @@ const moduleMatch=html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimi
 assert.ok(moduleMatch,'index must declare the active WebGPU app module');
 const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
 const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
-const weather = readFileSync(new URL('../weather-system.webgpu.v3.js', import.meta.url), 'utf8');
+const weather = readFileSync(new URL('../weather-system.webgpu.v4.js', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/quality-check.yml', import.meta.url), 'utf8');
-assert.ok(app.includes("import { WeatherSystem } from './weather-system.webgpu.v3.js?v=4';"));
+assert.ok(app.includes("import { WeatherSystem } from './weather-system.webgpu.v4.js?v=1';"));
 assert.ok(weather.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true }"),
   'fresh-install weather defaults must be light cloud cover with volumetric effects enabled');
 assert.ok(html.includes('id="weatherVolumetrics" type="checkbox" checked'),
@@ -114,4 +114,17 @@ assert.doesNotMatch(weather.slice(volumeStart,volumeEnd),/applyWeather\(|this\.p
 assert.match(html, /app\.webgpu\.v\d+\.js\?v=\d+/);
 assert.doesNotMatch(html, /renderer-bootstrap\.v1\.js|app\.v295\.js/);
 assert.match(workflow, /node scripts\/test-optimizer-sky-presentation\.mjs/);
-console.log('Optimizer sky visibility, geographic solar calendar, normalized 100,000-lux solar reference, 5600 K key light and temporary weather overrides passed.');
+
+assert.ok(app.includes('scene.fog = new THREE.Fog(0x9bb4c8, 4500, 22000);'),
+  'clear alpine visibility should keep scene fog well beyond nearby slopes');
+assert.ok(app.includes('fogNear: 4500, fogFar: 22000'),
+  'weather presets should preserve the extended visibility range');
+assert.ok(app.includes('dayTop:new THREE.Color(0x347fc9),dayHorizon:new THREE.Color(0xa8d4f2),dayBottom:new THREE.Color(0x87b6d8)'),
+  'daylight sky palette should be clearly blue');
+assert.ok(app.includes('dayHemisphere:new THREE.Color(0xd4e9ff)'));
+assert.ok(app.includes('const warm=1-smooth01(-1,10,elevationDegrees);'),
+  'golden-hour tint should fade by 10 degrees solar elevation');
+assert.ok(weather.includes('const hazeAlpha=(0.006+sunStrength*0.010+twilight*0.045)*atmosphere;'),
+  'daylight horizon veil should be subtle');
+
+console.log('Clear alpine-blue daylight sky, reduced horizon veil, extended visibility and solar rendering checks passed.');

@@ -73,6 +73,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v9.js
           node --input-type=module --check < app.webgpu.v10.js
           node --input-type=module --check < app.webgpu.v11.js
+          node --input-type=module --check < app.webgpu.v12.js
           node --input-type=module --check < app.v210.js
           node --input-type=module --check < app.v211.js
           node --input-type=module --check < app.v212.js
@@ -218,6 +219,7 @@ jobs:
           node --input-type=module --check < ski-lifts.webgpu.v2.js
           node --input-type=module --check < app.webgpu.v4.js
           node --input-type=module --check < weather-system.webgpu.v3.js
+          node --input-type=module --check < weather-system.webgpu.v4.js
           node --input-type=module --check < app.webgpu.v5.js
           node --input-type=module --check < ski-lifts.webgpu.v3.js
           node --input-type=module --check < app.webgpu.v6.js
