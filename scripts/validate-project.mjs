@@ -354,7 +354,11 @@ pass('HTML ids are unique (' + ids.length + ')');
 // retains legacy weather-panel controls that have intentionally moved into the Layers panel.
 const staticDomRefs = [...productionWebGpuSource.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]);
 assert.ok(staticDomRefs.length > 0, 'expected to find static DOM lookups in the app');
-const missingDomRefs = [...new Set(staticDomRefs.filter(id => !ids.includes(id)))];
+const dynamicDomRefs = new Set(['sceneQueueGeometryOpacityPanel','sceneQueueGeometryOpacityStyles']);
+assert.ok(productionWebGpuSource.includes("panel.id='sceneQueueGeometryOpacityPanel'")&&
+  productionWebGpuSource.includes("style.id='sceneQueueGeometryOpacityStyles'"),
+  'queue opacity panel and style must be created dynamically before use');
+const missingDomRefs = [...new Set(staticDomRefs.filter(id => !ids.includes(id)&&!dynamicDomRefs.has(id)))];
 assert.deepEqual(missingDomRefs, [], 'app references missing HTML ids: ' + missingDomRefs.join(', '));
 pass('all static DOM lookups resolve (' + new Set(staticDomRefs).size + ')');
 
