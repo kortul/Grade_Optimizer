@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-assert.ok(html.includes('data-module-url="./app.webgpu.v15.js?v=1"'),
+assert.ok(html.includes('data-module-url="./app.webgpu.v15.js?v=2"'),
   'production index must load the physical-sky WebGPU app');
 const app=readFileSync(new URL('../app.webgpu.v15.js',import.meta.url),'utf8');
 const weather=readFileSync(new URL('../weather-system.webgpu.v5.js',import.meta.url),'utf8');
