@@ -3630,6 +3630,7 @@ async function parseSceneModel(buffer,fileName,resourcePath=''){
 const loadGLTF = (url,onProgress) => new Promise((resolve,reject)=>loader.load(url,gltf=>{
   const sceneRoot=gltf?.scene||gltf?.scenes?.[0];
   ensureWebGpuCompatibleMaterials(sceneRoot);
+  configureWebGpuStageOneMaterialProfiles(sceneRoot);
   resolve(gltf);
 },event=>{if(typeof onProgress==='function')onProgress(event);},reject));
 const loadJSON = url => fetch(url).then(r => { if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
@@ -10888,13 +10889,16 @@ async function applySceneEditorConfig(payload,{quiet=false}={}){
       const stageOneIdentity=[asset.name,root.name,asset.meta?.sourceFile,asset.sourcePath].filter(Boolean).join(' ');
       if(isMayaStageOneFbx(root,stageOneIdentity)){
         const stageOneMerge=shareStageOneMaterialsByKind(root);
-        configureWebGpuStageOneMaterialProfiles(root);
         if(stageOneMerge.mergedSlots){
           console.info('[Grade Optimizer] Re-shared Stage1 surface materials after restoring scene.json:',{
             assetId:asset.id,...stageOneMerge
           });
         }
       }
+      // Saved material colors may come from an older white Angled profile.
+      // Enforce the semantic black profile on any imported Angled slots,
+      // including Queue 2 assets which do not contain the full Stage 1 pair.
+      configureWebGpuStageOneMaterialProfiles(root);
       asset.meta.modelDirty=true;
       persistImportedEditorAsset(asset).catch(error=>console.warn('Не удалось сохранить импортированную JSON-конфигурацию модели:',error));
     }
