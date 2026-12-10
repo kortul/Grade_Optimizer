@@ -77,9 +77,9 @@ function buildCloudVolumeNode(u){
       .mul(float(1).sub(smoothstep(0.60,0.98,field)));
     const rimLight=edge.mul(float(0.18).add(forwardScatter.mul(0.82)))
       .mul(float(0.20).add(u.daylight.mul(0.80)));
-    const underside=mix(vec3(0.055,0.080,0.135),vec3(0.27,0.34,0.43),u.daylight);
-    const sunlit=u.sunColor.mul(float(0.40).add(sunlightTransmittance.mul(0.66)));
-    const lightingBlend=float(0.16).add(u.daylight.mul(0.48))
+    const underside=mix(vec3(0.12,0.18,0.28),vec3(0.48,0.59,0.72),u.daylight);
+    const sunlit=u.sunColor.mul(float(0.62).add(sunlightTransmittance.mul(0.78)));
+    const lightingBlend=float(0.24).add(u.daylight.mul(0.58))
       .add(topLighting.mul(0.28)).clamp(0,0.94);
     const cloudColor=mix(underside,sunlit,lightingBlend).mul(
       float(0.72).add(sunlightTransmittance.mul(0.38))
@@ -642,9 +642,9 @@ export class WeatherSystem {
     const clouds=this.cloudsVisible?this.params.clouds:0;
     const snowfall=this.params.snowfall;
     const atmosphericHaze=THREE.MathUtils.clamp(1-this.params.visibility,0,1);
-    this.skyMesh.turbidity.value=THREE.MathUtils.clamp(1.0+atmosphericHaze*1.5+clouds*0.35+snowfall*1.0,1.0,4.0);
+    this.skyMesh.turbidity.value=THREE.MathUtils.clamp(0.85+atmosphericHaze*0.55+clouds*0.18+snowfall*0.45,0.85,2.4);
     this.skyMesh.rayleigh.value=THREE.MathUtils.clamp(2.9-atmosphericHaze*0.2,2.4,3.1);
-    this.skyMesh.mieCoefficient.value=THREE.MathUtils.clamp(0.00035+atmosphericHaze*0.0015+clouds*0.0005+snowfall*0.0015,0.0003,0.006);
+    this.skyMesh.mieCoefficient.value=THREE.MathUtils.clamp(0.00025+atmosphericHaze*0.00045+clouds*0.00025+snowfall*0.0006,0.0002,0.0025);
     this.skyMesh.mieDirectionalG.value=0.80;
     const skyCoverage=clouds<=0.001?0:THREE.MathUtils.clamp(0.10+clouds*0.94+snowfall*0.08,0,0.90);
     this.skyMesh.cloudCoverage.value=skyCoverage;
