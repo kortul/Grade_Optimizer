@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.12.6"
+VERSION = "0.12.7"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -2645,20 +2645,64 @@ def _point_segment_distance_squared_3d(point, start, end):
     return sum((ap[i] - projection * ab[i]) ** 2 for i in range(3))
 
 
-def _simplify_parking_curve_points(points, tolerance_meters=PARKING_CURVE_SIMPLIFICATION_TOLERANCE_METERS):
-    """Iterative 3D RDP: preserves endpoints and stays within tolerance of the sampled polyline."""
+CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0
+
+
+def _turn_angle_degrees_3d(previous, current, following):
+    """Return the 3D direction change at current in degrees (0 = straight)."""
+    incoming = [float(current[i]) - float(previous[i]) for i in range(3)]
+    outgoing = [float(following[i]) - float(current[i]) for i in range(3)]
+    incoming_length = math.sqrt(sum(value * value for value in incoming))
+    outgoing_length = math.sqrt(sum(value * value for value in outgoing))
+    if incoming_length <= 1e-12 or outgoing_length <= 1e-12:
+        return 0.0
+    cosine = sum(incoming[i] * outgoing[i] for i in range(3)) / (
+        incoming_length * outgoing_length
+    )
+    cosine = max(-1.0, min(1.0, cosine))
+    return math.degrees(math.acos(cosine))
+
+
+def _simplify_parking_curve_points(
+    points,
+    tolerance_meters=PARKING_CURVE_SIMPLIFICATION_TOLERANCE_METERS,
+    preserve_turn_angle_degrees=CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES
+):
+    """Iterative 3D RDP that locks strong corners before simplifying each span."""
     if not points or len(points) <= 2:
         return list(points or [])
     tolerance = float(tolerance_meters)
     if not math.isfinite(tolerance) or tolerance < 0.0:
         raise ValueError("Допуск упрощения CAD-кривой должен быть конечным и неотрицательным.")
+    corner_angle = float(preserve_turn_angle_degrees)
+    if not math.isfinite(corner_angle) or not 0.0 <= corner_angle <= 180.0:
+        raise ValueError("Порог сохранения углов CAD-кривой должен быть от 0 до 180 градусов.")
+
     tolerance_squared = tolerance * tolerance
     keep = bytearray(len(points))
     keep[0] = 1
     keep[-1] = 1
-    pending = [(0, len(points) - 1)]
+
+    # Preserve every sampled vertex with a meaningful 3D direction change.
+    # RDP runs independently between those anchors, so it cannot cut across
+    # or round off a sharp cadastral / parking-corner vertex.
+    anchors = [0]
+    for index in range(1, len(points) - 1):
+        if _turn_angle_degrees_3d(
+            points[index - 1], points[index], points[index + 1]
+        ) >= corner_angle:
+            keep[index] = 1
+            anchors.append(index)
+    anchors.append(len(points) - 1)
+
+    pending = [
+        (anchors[index], anchors[index + 1])
+        for index in range(len(anchors) - 1)
+    ]
     while pending:
         first, last = pending.pop()
+        if last <= first + 1:
+            continue
         start, end = points[first], points[last]
         maximum_distance_squared = tolerance_squared
         maximum_index = -1
@@ -2817,6 +2861,7 @@ def export_parking_curves(*_):
             "geometryOptimization": {
                 "algorithm": "Ramer-Douglas-Peucker 3D",
                 "toleranceMeters": PARKING_CURVE_SIMPLIFICATION_TOLERANCE_METERS,
+                "preservedTurnAngleDegrees": CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES,
                 "sampledPointCount": total_sampled_points,
                 "storedPointCount": total_points
             },
@@ -3021,6 +3066,7 @@ def export_cadastral_boundary_curve(*_):
             "geometryOptimization": {
                 "algorithm": "Ramer-Douglas-Peucker 3D",
                 "toleranceMeters": PARKING_CURVE_SIMPLIFICATION_TOLERANCE_METERS,
+                "preservedTurnAngleDegrees": CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES,
                 "curveCount": len(records),
                 "closedCurveCount": closed_count,
                 "sampledPointCount": sampled_point_count,
