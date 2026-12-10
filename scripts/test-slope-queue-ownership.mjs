@@ -34,9 +34,12 @@ test('S2_ marks a distinct Queue 2 curve while its displayed name remains unpref
   assert.ok(exporter.includes('SLOPE_QUEUE2_NAME_PREFIX = "S2_"'));
   assert.ok(exporter.includes('def _slope_curve_has_queue2_prefix(value):'));
   assert.ok(exporter.includes('def _slope_curve_display_name(value):'));
+  assert.ok(exporter.includes('def _slope_curve_is_queue2_variant(curve, provenance=None):'));
   assert.ok(exporter.includes('identity_name = SLOPE_QUEUE2_NAME_PREFIX + curve_name'));
   assert.ok(exporter.includes('curve_identity_name = SLOPE_QUEUE2_NAME_PREFIX + curve_name'));
-  assert.ok(exporter.includes('if explicit_queue2 and _identity_type.startswith("projector-source"):'));
+  assert.ok(exporter.includes('if explicit_queue2:\\n                found = ['));
+  assert.ok(exporter.includes('queue = "queue2" if explicit_queue2 else _normalize_slope_queue('));
+  assert.ok(exporter.includes('Запись Queue 1 не изменена.'));
   assert.ok(exporter.includes('and not explicit_queue2'));
   assert.ok(exporter.includes('"name": curve_name,'));
   assert.ok(exporter.includes('candidate = base_id + "_" + suffix'));
