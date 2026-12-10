@@ -1072,10 +1072,10 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
 .weather-friction-scale{display:flex;justify-content:space-between;gap:8px;margin-top:1px;color:#8199aa;font-size:8px}
 .weather-friction-scale span:last-child{text-align:right}
 #weatherStatus{margin-top:9px;padding:8px 9px;border:1px solid rgba(130,184,226,.12);border-radius:7px;background:rgba(92,145,183,.07);color:#a9c7db;font-size:9px;letter-spacing:.4px}
-.weather-ground-fog-toggle{display:flex;align-items:center;gap:9px;margin-top:10px;padding:10px;border:1px solid rgba(148,187,212,.15);border-radius:8px;background:rgba(97,143,173,.08);color:#c7d9e5;font-size:10px;cursor:pointer}
-.weather-ground-fog-toggle input{width:15px;height:15px;margin:0;accent-color:#72c6a0}
-.weather-ground-fog-toggle span{display:flex;flex-direction:column;gap:2px}
-.weather-ground-fog-toggle small{color:#8199aa;font-size:8px}
+.weather-effects-toggle{display:flex;align-items:center;gap:9px;margin-top:10px;padding:10px;border:1px solid rgba(148,187,212,.15);border-radius:8px;background:rgba(97,143,173,.08);color:#c7d9e5;font-size:10px;cursor:pointer}
+.weather-effects-toggle input{width:15px;height:15px;margin:0;accent-color:#72c6a0}
+.weather-effects-toggle span{display:flex;flex-direction:column;gap:2px}
+.weather-effects-toggle small{color:#8199aa;font-size:8px}
 #weatherPanel .weather-trees-toggle{width:100%;margin-top:10px;padding:10px 12px;border:1px solid rgba(95,207,157,.35);border-radius:8px;background:rgba(46,163,106,.16);color:#a8edc9;font-size:10px;font-weight:800;letter-spacing:.45px;text-align:left}
 #weatherPanel .weather-trees-toggle[aria-pressed="true"]{border-color:rgba(255,176,132,.35);background:rgba(184,103,63,.15);color:#ffd0b5}
 #weatherPanel .weather-fences-toggle{border-color:rgba(255,143,54,.42);background:rgba(232,104,24,.16);color:#ffc18a}
@@ -1679,8 +1679,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     <input id="snowFriction" type="range" min="0.02" max="0.14" step="0.001" value="0.084" aria-label="Коэффициент трения снега"/>
     <div class="weather-friction-scale"><span>Лёд / быстро</span><span>Рыхлый снег / медленнее</span></div>
   </div>
-  <label class="weather-ground-fog-toggle" for="weatherVolumetrics"><input id="weatherVolumetrics" type="checkbox" checked/> <span>Объёмные эффекты <small>облака · god rays · ground fog</small></span></label>
-  <label class="weather-ground-fog-toggle" for="weatherGroundFog"><input id="weatherGroundFog" type="checkbox"/> <span>Наземный туман <small>выключен по умолчанию</small></span></label>
+  <label class="weather-effects-toggle" for="weatherVolumetrics"><input id="weatherVolumetrics" type="checkbox" checked/> <span>Объёмные эффекты <small>облака · god rays</small></span></label>
   <div id="weatherStatus" aria-live="polite">Ясно · лёгкие облака</div>
 </div>
 
@@ -1967,7 +1966,6 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
         <div class="scene-look-switches">
           <label for="sceneSunEnabled"><input id="sceneSunEnabled" type="checkbox" checked/> Directional sun</label>
           <label for="sceneVolumetrics"><input id="sceneVolumetrics" type="checkbox" checked/> Volumetric effects</label>
-          <label for="sceneGroundFog"><input id="sceneGroundFog" type="checkbox"/> Ground fog</label>
         </div>
       </section>
 
@@ -2667,7 +2665,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v15.js?v=1">
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v15.js?v=2">
   const appUrl=new URL('./app.webgpu.v15.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
