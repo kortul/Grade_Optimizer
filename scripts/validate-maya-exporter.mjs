@@ -8,6 +8,9 @@ const entryMatch = html.match(/<script\s+type=["']module["']\s+id=["']gradeOptim
 assert.ok(entryMatch, 'index.html must declare its active cache-busted WebGPU module bootstrap');
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const entryPath = htmlEntry.split('?')[0];
+const runtimeImportMatch = html.match(/const\s+appUrl\s*=\s*new URL\(['"]\.\/([^'"]+\.js)\?v=\d+['"]/i);
+assert.ok(runtimeImportMatch, 'production bootstrap must dynamically import its active WebGPU app');
+assert.equal(runtimeImportMatch[1], entryPath, 'bootstrap metadata and actual WebGPU module import must match');
 assert.match(entryPath,/^app\.webgpu\.v\d+\.js$/,'index.html must load the native WebGPU entrypoint directly');
 assert.match(htmlEntry,/^app\.webgpu\.v\d+\.js\?v=\d+$/,'index.html must use the active cache-busted WebGPU module');
 assert.ok(html.includes('three@0.187.0/build/three.webgpu.js')&&html.includes('three@0.187.0/build/three.tsl.js'),'production HTML must import the r187 WebGPU and TSL entrypoints');
