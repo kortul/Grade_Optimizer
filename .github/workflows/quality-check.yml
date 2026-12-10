@@ -77,6 +77,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v11.js
           node --input-type=module --check < app.webgpu.v12.js
           node --input-type=module --check < app.webgpu.v13.js
+          node --input-type=module --check < app.webgpu.v14.js
           node --input-type=module --check < app.v210.js
           node --input-type=module --check < app.v211.js
           node --input-type=module --check < app.v212.js
@@ -224,6 +225,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v4.js
           node --input-type=module --check < weather-system.webgpu.v3.js
           node --input-type=module --check < weather-system.webgpu.v4.js
+          node --input-type=module --check < weather-system.webgpu.v5.js
           node --input-type=module --check < app.webgpu.v5.js
           node --input-type=module --check < ski-lifts.webgpu.v3.js
           node --input-type=module --check < app.webgpu.v6.js
@@ -293,6 +295,8 @@ jobs:
         run: npm install --no-save --no-package-lock three@0.187.0
       - name: Verify Camera Lens imports against Three.js r187
         run: node --input-type=module -e "await import('./camera-optics.webgpu.v3.js'); console.log('Camera Lens TSL imports resolved on Three.js r187')"
+      - name: Verify native WebGPU SkyMesh against Three.js r187
+        run: node --input-type=module -e 'import { SkyMesh } from "three/addons/objects/SkyMesh.js"; const sky = new SkyMesh(); if (!sky.isSkyMesh || !sky.sunPosition || !sky.cloudCoverage) throw new Error("SkyMesh r187 API mismatch"); console.log("Native Three.js r187 SkyMesh is available");'
       - name: Test ski-lift distance-based geometry LOD
         run: node --test scripts/test-ski-lift-lod.mjs
       - name: Restore legacy Three.js version for remaining QA
