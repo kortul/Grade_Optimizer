@@ -221,8 +221,20 @@ def main():
     # Project Curves provenance disambiguates same-named original curves,
     # even when their generated outputs have different UUIDs and DAG paths.
     provenance_records = [
-        {"id": "source_a1_q1", "name": "A1", "sourcePath": "|Source_Q1|A1", "sourceUuid": "source-uuid-q1"},
-        {"id": "source_a1_q2", "name": "A1", "sourcePath": "|Source_Q2|A1", "sourceUuid": "source-uuid-q2"},
+        {
+            "id": "source_a1_q1", "name": "A1",
+            "sourcePath": "|Old_Projected|Queue_1|A1",
+            "sourceUuid": "old-projected-uuid-q1",
+            "projectorSourcePath": "|Source_Q1|A1",
+            "projectorSourceUuid": "source-uuid-q1",
+        },
+        {
+            "id": "source_a1_q2", "name": "A1",
+            "sourcePath": "|Old_Projected|Queue_2|A1",
+            "sourceUuid": "old-projected-uuid-q2",
+            "projectorSourcePath": "|Source_Q2|A1",
+            "projectorSourceUuid": "source-uuid-q2",
+        },
     ]
     projected_curves = [
         "|Projected_Slope_Curves_GRP|Queue_1|A1",
@@ -231,12 +243,12 @@ def main():
     provenance_by_path = {
         projected_curves[0]: {
             "sourceUuid": "source-uuid-q1", "sourcePath": "|Source_Q1|A1",
-            "sourceName": "A1", "projectedUuid": "projected-uuid-q1",
+            "sourceName": "A1", "projectedUuid": "new-projected-uuid-q1",
             "projectedPath": projected_curves[0],
         },
         projected_curves[1]: {
             "sourceUuid": "source-uuid-q2", "sourcePath": "|Source_Q2|A1",
-            "sourceName": "A1", "projectedUuid": "projected-uuid-q2",
+            "sourceName": "A1", "projectedUuid": "new-projected-uuid-q2",
             "projectedPath": projected_curves[1],
         },
     }
@@ -250,6 +262,26 @@ def main():
         exporter._slope_curve_provenance = original_provenance_reader
     assert not errors, errors
     assert matches == [(projected_curves[0], 0), (projected_curves[1], 1)]
+
+    # Curves not yet present in the sidecar are added during root-group sync,
+    # rather than aborting the whole operation.
+    new_curve = "|Projected_Slope_Curves_GRP|Queue_2|B0"
+    original_provenance_reader = exporter._slope_curve_provenance
+    exporter._slope_curve_provenance = lambda curve: {
+        "sourceUuid": "source-uuid-b0",
+        "sourcePath": "|Source_Curves|B0",
+        "sourceName": "B0",
+        "projectedUuid": "projected-uuid-b0",
+        "projectedPath": new_curve,
+    }
+    try:
+        matches, errors = exporter._match_selected_slope_curves_by_name(
+            [new_curve], provenance_records, allow_new=True
+        )
+    finally:
+        exporter._slope_curve_provenance = original_provenance_reader
+    assert not errors, errors
+    assert matches == [(new_curve, None)]
 
     # A projected curve can move from Queue_2 to Shared while keeping its
     # transform UUID. UUID matching survives the changed DAG path.
