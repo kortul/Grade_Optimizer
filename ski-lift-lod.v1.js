@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const SKI_LIFT_LOD_DISTANCES = Object.freeze({
@@ -49,8 +49,14 @@ function prepareSimplifiedGeometry(source, original, name, materialGroup) {
  */
 export async function buildSkiLiftGeometryLods(
   geometry,
-  { mediumRatio = MEDIUM_VERTEX_RATIO, farRatio = FAR_VERTEX_RATIO } = {}
+  {
+    mediumRatio = MEDIUM_VERTEX_RATIO,
+    farRatio = FAR_VERTEX_RATIO,
+    mediumMaxError = 0.012,
+    farMaxError = 0.035
+  } = {}
 ) {
+  await MeshoptSimplifier.ready;
   const source = mergeVertices(geometry.clone());
   const position = source.getAttribute('position');
   const index = source.getIndex();
@@ -66,40 +72,103 @@ export async function buildSkiLiftGeometryLods(
     return null;
   }
 
-  const modifier = new SimplifyModifier();
+  const positions = new Float32Array(sourceVertexCount * 3);
+  for (let i = 0; i < sourceVertexCount; i++) {
+    positions[i * 3] = position.getX(i);
+    positions[i * 3 + 1] = position.getY(i);
+    positions[i * 3 + 2] = position.getZ(i);
+  }
+
+  // Match the upstream Three.js r187 SimplifyModifier attribute metric, but
+  // choose an explicit geometric error limit instead of its permissive 1.0.
+  const normal = source.getAttribute('normal');
+  const uv = source.getAttribute('uv');
+  const attributeStride = (normal ? 3 : 0) + (uv ? 2 : 0);
+  const vertexAttributes = attributeStride
+    ? new Float32Array(sourceVertexCount * attributeStride)
+    : null;
+  const attributeWeights = [];
+  if (normal) attributeWeights.push(0.25, 0.25, 0.25);
+  if (uv) attributeWeights.push(0.5, 0.5);
+  if (vertexAttributes) {
+    for (let i = 0; i < sourceVertexCount; i++) {
+      let offset = i * attributeStride;
+      if (normal) {
+        vertexAttributes[offset++] = normal.getX(i);
+        vertexAttributes[offset++] = normal.getY(i);
+        vertexAttributes[offset++] = normal.getZ(i);
+      }
+      if (uv) {
+        vertexAttributes[offset++] = uv.getX(i);
+        vertexAttributes[offset++] = uv.getY(i);
+      }
+    }
+  }
+
   const materialGroup = geometry.groups?.length === 1 ? geometry.groups[0] : null;
 
-  const simplifyToRatio = async (ratio, suffix) => {
+  const simplifyToRatio = (ratio, maxError, suffix) => {
     const removeCount = Math.max(
       1,
       Math.min(sourceVertexCount - 4, Math.round(sourceVertexCount * (1 - ratio)))
     );
-    const result = await modifier.modify(source, removeCount);
-    if (!result?.getAttribute('position') || !result.getIndex()) {
-      result?.dispose?.();
-      return null;
+    const targetIndexCount = Math.max(
+      3,
+      Math.floor(index.count * (1 - removeCount / sourceVertexCount) / 3) * 3
+    );
+    const [indices, achievedError] = vertexAttributes
+      ? MeshoptSimplifier.simplifyWithAttributes(
+          index.array, positions, 3, vertexAttributes, attributeStride,
+          attributeWeights, null, targetIndexCount, maxError
+        )
+      : MeshoptSimplifier.simplify(
+          index.array, positions, 3, targetIndexCount, maxError
+        );
+
+    if (!indices?.length || indices.length >= index.count) return null;
+
+    const [remap, unique] = MeshoptSimplifier.compactMesh(indices);
+    const simplifiedGeometry = new THREE.BufferGeometry();
+    for (const name in source.attributes) {
+      const attribute = source.getAttribute(name);
+      const itemSize = attribute.itemSize;
+      const array = new attribute.array.constructor(unique * itemSize);
+      const compacted = new THREE.BufferAttribute(array, itemSize, attribute.normalized);
+      for (let i = 0; i < remap.length; i++) {
+        const target = remap[i];
+        if (target === 0xffffffff) continue;
+        for (let component = 0; component < itemSize; component++) {
+          compacted.setComponent(
+            target, component, attribute.getComponent(i, component)
+          );
+        }
+      }
+      simplifiedGeometry.setAttribute(name, compacted);
     }
-    return prepareSimplifiedGeometry(
-      result,
-      geometry,
+    simplifiedGeometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    prepareSimplifiedGeometry(
+      simplifiedGeometry, geometry,
       (geometry.name || 'LiftGeometry') + '__LOD_' + suffix,
       materialGroup
     );
+    return { geometry: simplifiedGeometry, achievedError };
   };
 
   let medium = null;
   let far = null;
   try {
-    medium = await simplifyToRatio(mediumRatio, 'MEDIUM');
+    const mediumResult = simplifyToRatio(mediumRatio, mediumMaxError, 'MEDIUM');
+    medium = mediumResult?.geometry || null;
     if (!medium || triangleCount(medium) >= sourceTriangleCount) {
       medium?.dispose?.();
       medium = null;
       return null;
     }
 
-    far = await simplifyToRatio(farRatio, 'FAR');
-    if (!far || triangleCount(far) >= triangleCount(medium)) {
-      far?.dispose?.();
+    const farResult = simplifyToRatio(farRatio, farMaxError, 'FAR');
+    far = farResult?.geometry || null;
+    if (far && triangleCount(far) >= triangleCount(medium)) {
+      far.dispose();
       far = null;
     }
 
@@ -112,7 +181,11 @@ export async function buildSkiLiftGeometryLods(
         farVertexCount: far?.getAttribute('position').count || null,
         sourceTriangleCount,
         mediumTriangleCount: triangleCount(medium),
-        farTriangleCount: far ? triangleCount(far) : null
+        farTriangleCount: far ? triangleCount(far) : null,
+        mediumMaxError,
+        mediumAchievedError: mediumResult?.achievedError ?? null,
+        farMaxError: farMaxError,
+        farAchievedError: farResult?.achievedError ?? null
       }
     };
   } catch (error) {
