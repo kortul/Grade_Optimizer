@@ -1612,12 +1612,10 @@ export class SkiLiftSystem {
       for (const lod of this.stationLodNodes) {
         if (lod.parent) lod.update(camera);
       }
-      // Support towers are static, but their instance matrices move between
-      // LOD batches as the overview / skier camera travels through the resort.
+      // Static support towers and moving chairs both change LOD as the
+      // overview / skier camera travels through the resort.
       for (const batchRecord of this.lodBatchRecords) {
-        if (batchRecord.role === 'support') {
-          this._writeLodBatchMatrices(batchRecord, batchRecord.matrices || []);
-        }
+        this._writeLodBatchMatrices(batchRecord, batchRecord.matrices || []);
       }
     }
     if (!this.routeRecords.length || !this.root.visible) return;
