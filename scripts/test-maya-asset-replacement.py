@@ -218,6 +218,39 @@ def main():
         ("|Projected_Slope_Curves_GRP|Queue_2|A1", 1),
     ]
 
+    # Project Curves provenance disambiguates same-named original curves,
+    # even when their generated outputs have different UUIDs and DAG paths.
+    provenance_records = [
+        {"id": "source_a1_q1", "name": "A1", "sourcePath": "|Source_Q1|A1", "sourceUuid": "source-uuid-q1"},
+        {"id": "source_a1_q2", "name": "A1", "sourcePath": "|Source_Q2|A1", "sourceUuid": "source-uuid-q2"},
+    ]
+    projected_curves = [
+        "|Projected_Slope_Curves_GRP|Queue_1|A1",
+        "|Projected_Slope_Curves_GRP|Queue_2|A1",
+    ]
+    provenance_by_path = {
+        projected_curves[0]: {
+            "sourceUuid": "source-uuid-q1", "sourcePath": "|Source_Q1|A1",
+            "sourceName": "A1", "projectedUuid": "projected-uuid-q1",
+            "projectedPath": projected_curves[0],
+        },
+        projected_curves[1]: {
+            "sourceUuid": "source-uuid-q2", "sourcePath": "|Source_Q2|A1",
+            "sourceName": "A1", "projectedUuid": "projected-uuid-q2",
+            "projectedPath": projected_curves[1],
+        },
+    }
+    original_provenance_reader = exporter._slope_curve_provenance
+    exporter._slope_curve_provenance = lambda curve: provenance_by_path[curve]
+    try:
+        matches, errors = exporter._match_selected_slope_curves_by_name(
+            projected_curves, provenance_records
+        )
+    finally:
+        exporter._slope_curve_provenance = original_provenance_reader
+    assert not errors, errors
+    assert matches == [(projected_curves[0], 0), (projected_curves[1], 1)]
+
     # A projected curve can move from Queue_2 to Shared while keeping its
     # transform UUID. UUID matching survives the changed DAG path.
     cmds = exporter.cmds
