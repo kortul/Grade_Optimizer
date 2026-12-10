@@ -87,6 +87,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v15.js
           node --input-type=module --check < app.webgpu.v16.js
           node --input-type=module --check < app.webgpu.v24.js
+          node --input-type=module --check < app.webgpu.v25.js
           node --input-type=module --check < app.v210.js
           node --input-type=module --check < app.v211.js
           node --input-type=module --check < app.v212.js
