@@ -82,7 +82,7 @@ assert.ok(sceneSchema.properties?.dataFiles?.properties?.parkingCurves?.pattern 
 assert.ok(maya.includes('def export_cadastral_boundary_curve(*_):') &&
           maya.includes('"cadastralBoundary": "data/cadastral-boundary.json"') &&
           maya.includes('WINDOW + "_cadastral_boundary_export"') &&
-          maya.includes('ЭКСПОРТИРОВАТЬ КАДАСТРОВЫЕ ГРАНИЦЫ') &&
+          maya.includes('ПОЛНОСТЬЮ ЗАМЕНИТЬ КАДАСТРОВЫЕ ГРАНИЦЫ') &&
           maya.includes('for shape in curve_shapes:') &&
           maya.includes('"curves": records') &&
           maya.includes('sampledPointCount": sampled_point_count') &&
