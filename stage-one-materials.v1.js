@@ -120,29 +120,33 @@ export function enforceStageOneAngledBlackMaterial(THREE, root) {
       stats.angledSlots++;
 
       if (!canonicalBlack) {
-        canonicalBlack = new THREE.MeshBasicMaterial({
-          color: 0x000000,
-          map: null,
-          alphaMap: null,
-          side: source.side ?? THREE.DoubleSide ?? THREE.FrontSide,
-          opacity: Number.isFinite(Number(source.opacity)) ? Number(source.opacity) : 1,
-          transparent: !!source.transparent,
-          alphaTest: Number(source.alphaTest) || 0,
-          depthTest: source.depthTest !== false,
-          depthWrite: source.depthWrite !== false,
-          wireframe: !!source.wireframe,
-          fog: false,
-          toneMapped: false
-        });
-        canonicalBlack.name = source.name || 'AngledSlopes';
-        canonicalBlack.userData = {
-          ...(source.userData || {}),
-          gradeOptimizerStageOneSurfaceKind: 'angled',
-          gradeOptimizerWebGpuStageOneKind: 'angled',
-          gradeOptimizerWebGpuFogOverride: 'disabled',
-          gradeOptimizerAngledBlackMaterial: true
-        };
-        stats.replacedMaterials++;
+        if (source.isMeshBasicMaterial && source.userData?.gradeOptimizerAngledBlackMaterial === true) {
+          canonicalBlack = source;
+        } else {
+          canonicalBlack = new THREE.MeshBasicMaterial({
+            color: 0x000000,
+            map: null,
+            alphaMap: null,
+            side: source.side ?? THREE.DoubleSide ?? THREE.FrontSide,
+            opacity: Number.isFinite(Number(source.opacity)) ? Number(source.opacity) : 1,
+            transparent: !!source.transparent,
+            alphaTest: Number(source.alphaTest) || 0,
+            depthTest: source.depthTest !== false,
+            depthWrite: source.depthWrite !== false,
+            wireframe: !!source.wireframe,
+            fog: false,
+            toneMapped: false
+          });
+          canonicalBlack.name = source.name || 'AngledSlopes';
+          canonicalBlack.userData = {
+            ...(source.userData || {}),
+            gradeOptimizerStageOneSurfaceKind: 'angled',
+            gradeOptimizerWebGpuStageOneKind: 'angled',
+            gradeOptimizerWebGpuFogOverride: 'disabled',
+            gradeOptimizerAngledBlackMaterial: true
+          };
+          stats.replacedMaterials++;
+        }
       }
 
       // Reassert black on subsequent passes, including after saved editor
