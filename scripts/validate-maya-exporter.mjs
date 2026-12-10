@@ -29,7 +29,12 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.12.6"'), 'Maya exporter must be 0.12.5');
+assert.ok(maya.includes('VERSION = "0.12.7"'), 'Maya exporter must be 0.12.7');
+assert.ok(maya.includes('def _turn_angle_degrees_3d(') &&
+          maya.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
+          maya.includes('preserve_turn_angle_degrees=CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES') &&
+          maya.includes('"preservedTurnAngleDegrees": CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES'),
+          'Maya CAD curve simplification must preserve sampled corners of 8 degrees or more');
 assert.ok(maya.includes('def _lift_branch_ranges_from_builder(') &&
           maya.includes('def _lift_normalize_chair_direction(') &&
           maya.includes('def _lift_effective_chair_invert_front(') &&
