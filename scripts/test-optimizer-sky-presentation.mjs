@@ -44,12 +44,12 @@ assert.ok(app.includes('fogNear: 14000, fogFar: 56000'));
 assert.ok(app.includes('scene.fog.near=Math.max(13000,diagonal*1.60)'));
 assert.ok(app.includes('scene.fog.far=Math.max(52000,diagonal*9.2)'));
 assert.ok(app.includes('const alpineFogColor=top.clone().lerp(horizon,0.58).lerp(new THREE.Color(0x4f9bdc),0.28).multiplyScalar(0.90)'));
-assert.ok(app.includes('const optimizerSkyDarkening=1'));
-assert.ok(app.includes('twilight:effectiveSkyTwilight,atmosphereStrength:1'));
-assert.ok(app.includes('scene.fog.color.copy(alpineFogColor)'));
-assert.ok(app.includes('  top,'));
-assert.ok(app.includes('  horizon,'));
-assert.ok(app.includes('  bottom,'));
+assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.025:1'));
+assert.ok(app.includes('twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1'));
+assert.ok(app.includes('scene.fog.color.copy(optimizerPresentation?alpineFogColor.clone().multiplyScalar(optimizerSkyDarkening):alpineFogColor)'));
+assert.ok(app.includes('top:top.clone().multiplyScalar(optimizerSkyDarkening)'));
+assert.ok(app.includes('horizon:horizon.clone().multiplyScalar(optimizerSkyDarkening)'));
+assert.ok(app.includes('bottom:bottom.clone().multiplyScalar(optimizerSkyDarkening)'));
 assert.ok(app.includes('const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight'));
 
 assert.ok(workflow.includes('Verify native WebGPU SkyMesh against Three.js r187'));
