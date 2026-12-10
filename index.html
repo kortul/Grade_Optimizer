@@ -1439,6 +1439,21 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 <script>
 (()=>{const demoMode=new URLSearchParams(window.location.search).get('demo');if(demoMode==='queue1'||demoMode==='straight-slopes')document.documentElement.classList.add('grade-optimizer-no-multiplayer');if(demoMode==='straight-slopes')document.documentElement.classList.add('grade-optimizer-straight-slopes-demo');})();
 </script>
+
+<style id="camera-lens-effect-switches-v1">
+#sceneEditorPanel .scene-effect-control{min-width:0}
+#sceneEditorPanel .scene-effect-control-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px}
+#sceneEditorPanel .scene-effect-control-head>label:first-child{min-width:0;margin:0;font-size:10px;line-height:1.25;color:#c5d3df}
+#sceneEditorPanel label.scene-effect-toggle{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:5px;margin:0 0 0 auto;padding:2px 0;color:#9fb2c2;font-size:8px;font-weight:850;letter-spacing:.8px;cursor:pointer}
+#sceneEditorPanel .scene-effect-toggle input{appearance:none;-webkit-appearance:none;position:relative;width:25px;height:14px;min-width:25px;margin:0;border:1px solid rgba(160,183,204,.35);border-radius:999px;background:#344250;cursor:pointer;transition:background .15s,border-color .15s}
+#sceneEditorPanel .scene-effect-toggle input::after{content:"";position:absolute;left:2px;top:2px;width:8px;height:8px;border-radius:50%;background:#aab9c6;transition:transform .15s,background .15s}
+#sceneEditorPanel .scene-effect-toggle input:checked{border-color:rgba(97,206,154,.72);background:rgba(34,132,88,.72)}
+#sceneEditorPanel .scene-effect-toggle input:checked::after{transform:translateX(11px);background:#f1fff7}
+#sceneEditorPanel .scene-effect-toggle input:focus-visible{outline:2px solid #83c8f0;outline-offset:2px}
+#sceneEditorPanel .scene-effect-toggle-state{min-width:19px;text-align:right}
+#sceneEditorPanel .scene-effect-control-head+input[type=range]{margin-top:4px}
+</style>
+
 </head>
 <body>
 <div id="app"><div id="panel">
@@ -1998,16 +2013,16 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
           <div class="scene-look-subsection">
             <div class="scene-look-subhead"><strong>LENS CHARACTER</strong><span>EDGE RESPONSE · DISTORTION</span></div>
             <div class="scene-look-grid">
-              <div class="scene-look-control"><label for="sceneVignette">Vignette <strong id="sceneVignetteValue">24%</strong></label><input id="sceneVignette" type="range" min="0" max="100" step="1" value="24"/></div>
-              <div class="scene-look-control"><label for="sceneChromatic">Chromatic aberration <strong id="sceneChromaticValue">18%</strong></label><input id="sceneChromatic" type="range" min="0" max="100" step="1" value="18"/></div>
-              <div class="scene-look-control wide"><label for="sceneDistortion">Lens distortion <strong id="sceneDistortionValue">6%</strong></label><input id="sceneDistortion" type="range" min="0" max="100" step="1" value="6"/></div>
+              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneVignette">Vignette <strong id="sceneVignetteValue">24%</strong></label><label class="scene-effect-toggle" for="sceneVignetteEnabled"><input id="sceneVignetteEnabled" type="checkbox" checked/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneVignette" type="range" min="0" max="100" step="1" value="24"/></div>
+              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneChromatic">Chromatic aberration <strong id="sceneChromaticValue">18%</strong></label><label class="scene-effect-toggle" for="sceneChromaticEnabled"><input id="sceneChromaticEnabled" type="checkbox" checked/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneChromatic" type="range" min="0" max="100" step="1" value="18"/></div>
+              <div class="scene-look-control scene-effect-control wide"><div class="scene-effect-control-head"><label for="sceneDistortion">Lens distortion <strong id="sceneDistortionValue">6%</strong></label><label class="scene-effect-toggle" for="sceneDistortionEnabled"><input id="sceneDistortionEnabled" type="checkbox" checked/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneDistortion" type="range" min="0" max="100" step="1" value="6"/></div>
             </div>
           </div>
           <div class="scene-look-subsection">
             <div class="scene-look-subhead"><strong>IMAGE TEXTURE</strong><span>GRAIN · MICRO-CONTRAST</span></div>
             <div class="scene-look-grid">
-              <div class="scene-look-control"><label for="sceneGrain">Film grain <strong id="sceneGrainValue">4%</strong></label><input id="sceneGrain" type="range" min="0" max="100" step="1" value="4"/></div>
-              <div class="scene-look-control"><label for="sceneSharpness">Sharpness <strong id="sceneSharpnessValue">14%</strong></label><input id="sceneSharpness" type="range" min="0" max="100" step="1" value="14"/></div>
+              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneGrain">Film grain <strong id="sceneGrainValue">4%</strong></label><label class="scene-effect-toggle" for="sceneGrainEnabled"><input id="sceneGrainEnabled" type="checkbox" checked/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneGrain" type="range" min="0" max="100" step="1" value="4"/></div>
+              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneSharpness">Sharpness <strong id="sceneSharpnessValue">14%</strong></label><label class="scene-effect-toggle" for="sceneSharpnessEnabled"><input id="sceneSharpnessEnabled" type="checkbox" checked/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneSharpness" type="range" min="0" max="100" step="1" value="14"/></div>
             </div>
           </div>
         </div>
@@ -2017,20 +2032,20 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
           <div class="scene-look-switches">
           <label for="sceneOpticsEnabled"><input id="sceneOpticsEnabled" type="checkbox" checked/> Post-processing enabled</label>
           <label for="sceneBokeh"><input id="sceneBokeh" type="checkbox"/> Depth of field / Bokeh <small class="scene-look-switch-hint">Off by default · extra GPU cost</small></label>
-          <label for="sceneFlareEnabled"><input id="sceneFlareEnabled" type="checkbox" checked/> Lens flare / ghosts</label>
+          
         </div>
         <div class="scene-look-subsection">
           <div class="scene-look-subhead"><strong>HIGHLIGHTS & HALATION</strong><span>BLOOM · THRESHOLD</span></div>
           <div class="scene-look-grid">
-            <div class="scene-look-control"><label for="sceneBloom">Bloom <strong id="sceneBloomValue">58%</strong></label><input id="sceneBloom" type="range" min="0" max="100" step="1" value="58"/></div>
+            <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneBloom">Bloom <strong id="sceneBloomValue">58%</strong></label><label class="scene-effect-toggle" for="sceneBloomEnabled"><input id="sceneBloomEnabled" type="checkbox" checked/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneBloom" type="range" min="0" max="100" step="1" value="58"/></div>
             <div class="scene-look-control"><label for="sceneBloomThreshold">Bloom threshold <strong id="sceneBloomThresholdValue">0.78</strong></label><input id="sceneBloomThreshold" type="range" min="0.1" max="2" step="0.01" value="0.78"/></div>
           </div>
         </div>
         <div class="scene-look-subsection">
           <div class="scene-look-subhead"><strong>FLARE & LENS DIRT</strong><span>GHOSTS · SENSOR GLASS</span></div>
           <div class="scene-look-grid">
-            <div class="scene-look-control"><label for="sceneFlare">Lens flare strength <strong id="sceneFlareValue">70%</strong></label><input id="sceneFlare" type="range" min="0" max="100" step="1" value="70"/></div>
-            <div class="scene-look-control"><label for="sceneDirt">Lens dirt <strong id="sceneDirtValue">38%</strong></label><input id="sceneDirt" type="range" min="0" max="100" step="1" value="38"/></div>
+            <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneFlare">Lens flare strength <strong id="sceneFlareValue">70%</strong></label><label class="scene-effect-toggle" for="sceneFlareEnabled"><input id="sceneFlareEnabled" type="checkbox" checked/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneFlare" type="range" min="0" max="100" step="1" value="70"/></div>
+            <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneDirt">Lens dirt <strong id="sceneDirtValue">38%</strong></label><label class="scene-effect-toggle" for="sceneDirtEnabled"><input id="sceneDirtEnabled" type="checkbox" checked/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneDirt" type="range" min="0" max="100" step="1" value="38"/></div>
           </div>
         </div>
         <div class="scene-look-note">Depth of field is disabled on startup to preserve a sharp, responsive viewport. Enable it deliberately when a shallow-focus shot is required.</div>
@@ -2652,8 +2667,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v12.js?v=1">
-  const appUrl=new URL('./app.webgpu.v12.js?v=1',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v13.js?v=1">
+  const appUrl=new URL('./app.webgpu.v13.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2670,7 +2685,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v12.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v13.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
