@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-assert.ok(html.includes('data-module-url="./app.webgpu.v15.js?v=2"'),
-  'production index must load the physical-sky WebGPU app');
-const app=readFileSync(new URL('../app.webgpu.v15.js',import.meta.url),'utf8');
-const weather=readFileSync(new URL('../weather-system.webgpu.v5.js',import.meta.url),'utf8');
+const activeAppFile=html.match(/data-module-url=["']\.\/(app\.webgpu\.v\d+\.js)\?v=\d+["']/)?.[1];
+assert.ok(activeAppFile,'production index must load a versioned WebGPU app module');
+const app=readFileSync(new URL('../'+activeAppFile,import.meta.url),'utf8');
+const activeWeatherFile=app.match(/from ['"]\.\/(weather-system\.webgpu\.v\d+\.js)(?:\?v=\d+)?['"]/)?.[1];
+assert.ok(activeWeatherFile,'active app must import a versioned WebGPU weather module');
+const weather=readFileSync(new URL('../'+activeWeatherFile,import.meta.url),'utf8');
 const workflow=readFileSync(new URL('../.github/workflows/quality-check.yml',import.meta.url),'utf8');
 
-assert.ok(app.includes("from './weather-system.webgpu.v5.js?v=2'"));
+assert.ok(app.includes(activeWeatherFile),'active WebGPU app must load its discovered weather module');
 assert.ok(app.includes("import * as THREE from 'three/webgpu'"));
 assert.ok(weather.includes("import { SkyMesh } from 'three/addons/objects/SkyMesh.js'"));
 assert.ok(weather.includes('this.skyMesh = new SkyMesh()'));
