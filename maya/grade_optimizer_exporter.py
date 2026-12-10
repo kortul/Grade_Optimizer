@@ -1899,11 +1899,11 @@ def replace_selected_slope_curve(*_):
         old_target = existing[target_index]
         provenance = _slope_curve_provenance(curve)
         source_uuid = str(
-            old_target.get("sourceUuid") or provenance.get("sourceUuid")
+            provenance.get("sourceUuid") or old_target.get("sourceUuid")
             or provenance.get("projectedUuid")
         )
         source_path = str(
-            old_target.get("sourcePath") or provenance.get("sourcePath")
+            provenance.get("sourcePath") or old_target.get("sourcePath")
             or provenance.get("projectedPath")
         )
         group_metadata = _slope_curve_group_metadata(
@@ -1998,7 +1998,7 @@ def replace_selected_slope_curve(*_):
 
 
 def replace_selected_slope_curves_by_name(*_):
-    """Batch-replace manifest slope curves from selected Maya curves by name."""
+    """Synchronize projected outputs, retaining source identity and manifest IDs."""
     try:
         selected_root = _selected_projected_slope_root()
         selected_curves = _selected_nurbs_curve_transforms()
@@ -2037,7 +2037,7 @@ def replace_selected_slope_curves_by_name(*_):
             if len(match_errors) > 12:
                 details += "\n- И ещё ошибок: %d" % (len(match_errors) - 12)
             raise RuntimeError(
-                "Массовая замена отменена. scene.json не изменён.\n\n%s" % details
+                "Синхронизация отменена. scene.json не изменён.\n\n%s" % details
             )
         if not matches:
             raise RuntimeError("Не найдено ни одной кривой для замены по имени.")
@@ -2067,11 +2067,11 @@ def replace_selected_slope_curves_by_name(*_):
             )
             provenance = _slope_curve_provenance(curve)
             source_uuid = str(
-                old_target.get("sourceUuid") or provenance.get("sourceUuid")
+                provenance.get("sourceUuid") or old_target.get("sourceUuid")
                 or provenance.get("projectedUuid")
             ).strip()
             source_path = str(
-                old_target.get("sourcePath") or provenance.get("sourcePath")
+                provenance.get("sourcePath") or old_target.get("sourcePath")
                 or provenance.get("projectedPath")
             )
             if not source_uuid:
@@ -2164,7 +2164,7 @@ def replace_selected_slope_curves_by_name(*_):
         if len(report_rows) > 18:
             preview_rows.append("… и ещё %d кривых" % (len(report_rows) - 18))
         cmds.confirmDialog(
-            title="Grade Optimizer · Массовая замена кривых",
+            title="Grade Optimizer · Синхронизация projected curves",
             message=(
                 "Обновлено записей: %d из %d\n"
                 "Очереди и ID исходных записей сохранены.\n"
@@ -2180,7 +2180,7 @@ def replace_selected_slope_curves_by_name(*_):
     except Exception as exc:
         cmds.warning("[Grade Optimizer] Batch slope curve replacement failed: " + str(exc))
         cmds.confirmDialog(
-            title="Grade Optimizer · Ошибка массовой замены",
+            title="Grade Optimizer · Ошибка синхронизации",
             message=str(exc),
             button=["OK"],
             defaultButton="OK"
@@ -5838,8 +5838,9 @@ def show():
     cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
     cmds.text(
         label=(
-            "Выбери исходные NURBS-кривые и синхронизируй их с scene.json. "
-            "Углы, интервалы и сложность рассчитывает сайт."
+            "Для первичного экспорта выбери исходные NURBS-кривые. Для обновления "
+            "уже спроецированных линий выбери Projected_Slope_Curves_GRP и нажми "
+            "СИНХРОНИЗИРОВАТЬ PROJECTED GROUP. Углы, интервалы и сложность рассчитывает сайт."
         ),
         align="left",
         height=34,
@@ -5857,7 +5858,7 @@ def show():
         font="smallBoldLabelFont"
     )
     cmds.button(
-        label="ПЕРЕЧИТАТЬ СПИСОК ИЗ GIT",
+        label="ОБНОВИТЬ ИЗ GIT",
         height=28,
         command=refresh_slope_curve_list
     )
