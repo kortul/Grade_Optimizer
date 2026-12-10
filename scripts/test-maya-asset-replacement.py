@@ -3,6 +3,7 @@
 """Regression tests for the Maya Exporter's client-model replacement inventory."""
 import importlib.util
 import json
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -48,8 +49,62 @@ def _write_bytes(path, payload):
     path.write_bytes(payload)
 
 
+def _distance_squared_to_segment(point, start, end):
+    ab = [float(end[i]) - float(start[i]) for i in range(3)]
+    ap = [float(point[i]) - float(start[i]) for i in range(3)]
+    denominator = sum(value * value for value in ab)
+    if denominator <= 1e-24:
+        return sum(value * value for value in ap)
+    t = max(0.0, min(1.0, sum(ap[i] * ab[i] for i in range(3)) / denominator))
+    return sum((ap[i] - t * ab[i]) ** 2 for i in range(3))
+
+
+def _distance_to_polyline(point, polyline):
+    return math.sqrt(min(
+        _distance_squared_to_segment(point, polyline[index], polyline[index + 1])
+        for index in range(len(polyline) - 1)
+    ))
+
+
+def test_parking_curve_simplification(exporter):
+    tolerance = exporter.PARKING_CURVE_SIMPLIFICATION_TOLERANCE_METERS
+    straight = [[index * 0.01, 0.0, 0.0] for index in range(1001)]
+    straight_result = exporter._simplify_parking_curve_points(straight, tolerance)
+    assert len(straight_result) == 2, "straight oversampled curves should collapse to endpoints"
+
+    corner = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 1.0]]
+    assert exporter._simplify_parking_curve_points(corner, tolerance) == corner
+
+    curved = [
+        [index * 0.01, 0.025 * math.sin(index * 0.035), 0.015 * math.sin(index * 0.021)]
+        for index in range(1001)
+    ]
+    curved_result = exporter._simplify_parking_curve_points(curved, tolerance)
+    assert curved_result[0] == curved[0] and curved_result[-1] == curved[-1]
+    assert len(curved_result) < len(curved), "smooth curves should be simplified"
+    assert all(_distance_to_polyline(point, curved_result) <= tolerance + 1e-9 for point in curved)
+
+    closed = [
+        [math.cos(index * math.tau / 256.0), 0.0, math.sin(index * math.tau / 256.0)]
+        for index in range(257)
+    ]
+    closed_result = exporter._simplify_parking_curve_points(closed, tolerance)
+    assert closed_result[0] == closed[0] and closed_result[-1] == closed[-1]
+    assert len(closed_result) >= 5, "closed contours must retain their loop shape"
+    assert all(_distance_to_polyline(point, closed_result) <= tolerance + 1e-9 for point in closed)
+
+    assert exporter._simplify_parking_curve_points([], tolerance) == []
+    try:
+        exporter._simplify_parking_curve_points(straight, -0.01)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("negative simplification tolerances must be rejected")
+
+
 def main():
     exporter = _load_exporter_with_maya_stubs()
+    test_parking_curve_simplification(exporter)
 
     # Batch slope-curve replacement resolves selected projected curves by
     # unique short name, while retaining the matching scene.json record index.
