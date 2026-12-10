@@ -36,7 +36,7 @@ assert.deepEqual(root.userData.gradeOptimizerStageOneSharedMaterials,result);
 console.log('✓ Stage1 material aliases collapse into exactly two semantic materials');
 console.log('✓ original material groups and geometry remain unchanged');
 
-test('AngledSlopes stays true black under any WebGPU lighting while Slopes keeps its snow material',()=>{
+{
   class FakeMeshBasicMaterial {
     constructor(options){
       Object.assign(this,options);
@@ -95,4 +95,5 @@ test('AngledSlopes stays true black under any WebGPU lighting while Slopes keeps
   );
   assert.equal(firstAngled.color.value,0x000000);
   assert.equal(firstMesh.material[1],firstAngled,'repeated load/config passes must reuse the same locked black material');
-});
+  console.log('✓ AngledSlopes is unlit black across queues and Slopes keeps its snow material');
+}
