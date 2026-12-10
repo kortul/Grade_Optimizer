@@ -92,32 +92,10 @@ export async function buildSkiLiftGeometryLods(
     positions[i * 3 + 2] = position.getZ(i);
   }
 
-  // Match the upstream Three.js r187 SimplifyModifier attribute metric, but
-  // choose an explicit geometric error limit instead of its permissive 1.0.
-  const normal = source.getAttribute('normal');
-  const uv = source.getAttribute('uv');
-  const attributeStride = (normal ? 3 : 0) + (uv ? 2 : 0);
-  const vertexAttributes = attributeStride
-    ? new Float32Array(sourceVertexCount * attributeStride)
-    : null;
-  const attributeWeights = [];
-  if (normal) attributeWeights.push(0.25, 0.25, 0.25);
-  if (uv) attributeWeights.push(0.5, 0.5);
-  if (vertexAttributes) {
-    for (let i = 0; i < sourceVertexCount; i++) {
-      let offset = i * attributeStride;
-      if (normal) {
-        vertexAttributes[offset++] = normal.getX(i);
-        vertexAttributes[offset++] = normal.getY(i);
-        vertexAttributes[offset++] = normal.getZ(i);
-      }
-      if (uv) {
-        vertexAttributes[offset++] = uv.getX(i);
-        vertexAttributes[offset++] = uv.getY(i);
-      }
-    }
-  }
-
+  // Simplify only the position surface and enforce a strict normalized
+  // geometric error. UVs and normals remain attached to the retained source
+  // vertices; mergeVertices keeps authored UV / hard-normal seams disconnected.
+  // This avoids letting a shading-attribute penalty silently disable LODs.
   const materialGroup = geometry.groups?.length === 1 ? geometry.groups[0] : null;
 
   const simplifyToRatio = (ratio, maxError, suffix) => {
@@ -129,14 +107,9 @@ export async function buildSkiLiftGeometryLods(
       3,
       Math.floor(index.count * (1 - removeCount / sourceVertexCount) / 3) * 3
     );
-    const [indices, achievedError] = vertexAttributes
-      ? Meshopt.simplifyWithAttributes(
-          index.array, positions, 3, vertexAttributes, attributeStride,
-          attributeWeights, null, targetIndexCount, maxError
-        )
-      : Meshopt.simplify(
-          index.array, positions, 3, targetIndexCount, maxError
-        );
+    const [indices, achievedError] = Meshopt.simplify(
+      index.array, positions, 3, targetIndexCount, maxError
+    );
 
     if (!indices?.length || indices.length >= index.count) return null;
 
