@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.12.8"
+VERSION = "0.12.9"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -6072,7 +6072,7 @@ def show():
         command=export_slope_centerlines
     )
     cmds.text(
-        label="При выбранном Projected_Slope_Curves_GRP команда синхронизации сохраняет исходные записи; для первичного экспорта исходных линий используй эту кнопку без projected-группы.",
+        label="Синхронизация Projected_Slope_Curves_GRP обновляет найденные записи и добавляет новые кривые, которых ещё нет в scene.json. Для первичного экспорта исходных линий используй эту кнопку без projected-группы.",
         align="left",
         height=28,
         wordWrap=True
