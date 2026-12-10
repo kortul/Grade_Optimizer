@@ -15,7 +15,6 @@ const skierImportLine=app.split('\n').find(line=>line.includes("from './skier-co
 const skierImportPath=skierImportLine?.match(/'([^']+)'/)?.[1];
 assert.ok(skierImportPath,'active WebGPU app must import a skier controller');
 const skier = readFileSync(new URL('../'+skierImportPath.slice(2).split('?')[0], import.meta.url), 'utf8');
-const skier = readFileSync(new URL('../'+skierMatch[1], import.meta.url), 'utf8');
 
 test('Stage 1 mesh casters are temporarily disabled only while optimization is open', () => {
   assert.match(app, /const stageOneShadowCasterOverrides=new Map\(\)/);
