@@ -783,6 +783,12 @@ export class WeatherSystem {
     return this.cloudsVisible;
   }
 
+  setVolumetricsVisible(visible) {
+    this.volumetricsVisible = !!visible;
+    this.cloudVolume.visible = this.volumetricsVisible && this.shouldRenderCloudVolume();
+    return this.volumetricsVisible;
+  }
+
   setCustom(values) {
     const clouds = this.THREE.MathUtils.clamp(Number(values.clouds ?? this.params.clouds), 0, 1);
     const snowfall = this.THREE.MathUtils.clamp(Number(values.snowfall ?? this.params.snowfall), 0, 1);
