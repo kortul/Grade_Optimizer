@@ -54,6 +54,6 @@ test('WebGPU render graph includes real TSL lens effects and optional DOF',()=>{
 
 test('skier performance profile bypasses Bloom and Bokeh without overwriting preferences',()=>{
   assert.match(optics,/setPerformanceProfile\(profile\)/);
-  assert.match(app,/setPerformanceProfile\?\.\('skier'\)/);
-  assert.match(app,/setPerformanceProfile\?\.\('default'\)/);
+  assert.match(app,/cameraOptics\.setPerformanceProfile\('skier'\)/);
+  assert.match(app,/cameraOptics\.setPerformanceProfile\?\.\('default'\)/);
 });

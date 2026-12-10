@@ -289,6 +289,8 @@ jobs:
         run: node --test scripts/test-ski-lifts-runtime.mjs
       - name: Install Three.js r187 for ski-lift LOD validation
         run: npm install --no-save --no-package-lock three@0.187.0
+      - name: Verify Camera Lens imports against Three.js r187
+        run: node --input-type=module -e "await import('./camera-optics.webgpu.v3.js'); console.log('Camera Lens TSL imports resolved on Three.js r187')"
       - name: Test ski-lift distance-based geometry LOD
         run: node --test scripts/test-ski-lift-lod.mjs
       - name: Restore legacy Three.js version for remaining QA
