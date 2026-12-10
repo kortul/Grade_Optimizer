@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { SkierController } from '../skier-controller.v122.js';
+import { SkierController } from '../skier-controller.v123.js';
 
 const UP = new THREE.Vector3(0,1,0);
-const TARGET_SPEED = 9/3.6;
+const TARGET_SPEED = 11/3.6;
 
 function makeController({
   cameraPresentation='first',
@@ -56,7 +56,7 @@ test('isometric automatic push keeps working below 29 m',()=>{
   assert.ok(controller.velocity.length()>0);
 });
 
-test('automatic acceleration is strongest at low speed and fades near 9 km/h',()=>{
+test('automatic acceleration is strongest at low speed and fades near 11 km/h',()=>{
   const slow=makeController({speed:0});
   const medium=makeController({speed:1.25});
   const nearTarget=makeController({speed:2.4});
@@ -74,12 +74,22 @@ test('automatic acceleration is strongest at low speed and fades near 9 km/h',()
     'standstill assist should reach the 3x maximum acceleration');
 });
 
-test('automatic push eases to, but never exceeds, 9 km/h',()=>{
+test('automatic push eases to, but never exceeds, 11 km/h',()=>{
   const controller=makeController();
   for(let i=0;i<240;i++)controller._applyAutomaticSpeedAssist(UP,1/60);
   assert.ok(controller.velocity.length()<=TARGET_SPEED+1e-6);
   assert.ok(controller.velocity.length()>TARGET_SPEED-0.02);
   assert.equal(controller.autoSpeedAssistPending,false);
+});
+
+
+test('automatic assist is already strong at 6 km/h and tapers toward 11 km/h',()=>{
+  const controller=makeController({speed:6/3.6});
+  assert.equal(controller._applyAutomaticSpeedAssist(UP,1/60),true);
+  const baseAcceleration=90/(75*0.42);
+  const appliedAcceleration=controller.velocity.length()/(1/60);
+  assert.ok(appliedAcceleration>baseAcceleration*1.9,
+    '6 km/h should receive more than 1.9x the original pole-push acceleration');
 });
 
 test('assist re-arms only after speed falls below 3 km/h',()=>{
@@ -88,7 +98,7 @@ test('assist re-arms only after speed falls below 3 km/h',()=>{
     pending:false
   });
   assert.equal(controller._applyAutomaticSpeedAssist(UP,0.1),false);
-  controller.velocity.set(0,0,-2.9/3.6);
+  controller.velocity.set(0,0,-2.11/3.6);
   assert.equal(controller._applyAutomaticSpeedAssist(UP,0.1),true);
   assert.equal(controller.autoSpeedAssistPending,true);
 });
