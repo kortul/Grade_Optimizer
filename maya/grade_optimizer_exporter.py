@@ -1883,7 +1883,7 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves, allow
             target_index = candidates[0]
             if target_index in claimed_indices:
                 errors.append(
-                    "Несколько Maya-кривых пытаются заменить одну запись scene.json: %s."
+                    "Несколько Maya-кривых пытаются заменить одну и ту же кривую назначения в scene.json: %s."
                     % curve_name
                 )
                 continue
