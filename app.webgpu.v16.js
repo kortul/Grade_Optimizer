@@ -11,7 +11,7 @@ import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_
 import { SkierController } from './skier-controller.v123.js?v=130';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
-import { WeatherSystem } from './weather-system.webgpu.v5.js?v=2';
+import { WeatherSystem } from './weather-system.webgpu.v5.js?v=3';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind } from './stage-one-materials.v1.js';
 import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=3';
@@ -2163,16 +2163,16 @@ function updateDaylight(hours = state.dayTime) {
    (optimizerPresentation?2.5:1);
  // Keep the 2.5% dimmed sky only in slope optimization. Overview / Skier / Drone
  // must retain the full geographic sky and natural twilight colours.
- const optimizerSkyDarkening=optimizerPresentation?0.025:1;
+ const optimizerSkyDarkening=1;
  const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight;
  weatherSystem.drawSky({
-  top:top.clone().multiplyScalar(optimizerSkyDarkening),
-  horizon:horizon.clone().multiplyScalar(optimizerSkyDarkening),
-  bottom:bottom.clone().multiplyScalar(optimizerSkyDarkening),
+  top,
+  horizon,
+  bottom,
   sunColor,sunDirection:sunDir,sunStrength:daylight,
   sunPower:effectiveSunEnabled?1:0,
   sunVisible:effectiveSunEnabled&&sunHorizonFade>0.001,
-  twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1
+  twilight:effectiveSkyTwilight,atmosphereStrength:1
  });
  sun.color.copy(sunColor);
  sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
@@ -2194,7 +2194,7 @@ function updateDaylight(hours = state.dayTime) {
  // daylight fill used before the 100,000-lux display reference was added.
  hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale;
  const alpineFogColor=top.clone().lerp(horizon,0.58).lerp(new THREE.Color(0x4f9bdc),0.28).multiplyScalar(0.90);
- scene.fog.color.copy(optimizerPresentation?alpineFogColor.clone().multiplyScalar(optimizerSkyDarkening):alpineFogColor);
+ scene.fog.color.copy(alpineFogColor);
 }
 function formatClock(hours) {
   const total = Math.round(hours*60);
