@@ -1828,7 +1828,7 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
                 for index in candidates
             )
             errors.append(
-                "Идентификатор кривой '%s' неоднозначен: найдено несколько записей (%s)."
+                "Сопоставление кривой '%s' неоднозначно: найдено несколько записей (%s)."
                 % (curve_name, ids)
             )
         elif candidates[0] in claimed_indices:
