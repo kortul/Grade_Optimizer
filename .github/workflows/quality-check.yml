@@ -67,6 +67,8 @@ jobs:
         run: python scripts/test-cadastral-corner-preservation.py
       - name: Test Maya FBX and GLB replacement inventory
         run: python scripts/test-maya-asset-replacement.py
+      - name: Test cadastral and parking contour display
+        run: node --test scripts/test-cadastral-parking-overlays.mjs
       - name: Validate Maya exporter integration
         run: node scripts/validate-maya-exporter.mjs
       - name: Check active browser module syntax
@@ -79,6 +81,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v13.js
           node --input-type=module --check < app.webgpu.v14.js
           node --input-type=module --check < app.webgpu.v15.js
+          node --input-type=module --check < app.webgpu.v16.js
           node --input-type=module --check < app.v210.js
           node --input-type=module --check < app.v211.js
           node --input-type=module --check < app.v212.js
