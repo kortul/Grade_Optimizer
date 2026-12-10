@@ -1805,7 +1805,7 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves):
 
         if identity in selected_identities:
             errors.append(
-                "Несколько выделенных Maya-кривых указывают на один источник: %s."
+                "Несколько выделенных Maya-кривых указывают на одну и ту же кривую назначения: %s."
                 % curve_name
             )
             continue
