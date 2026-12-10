@@ -166,7 +166,8 @@ export function installSkiLiftMeshLod(mesh, geometryLods, distances = SKI_LIFT_L
     levelMesh.userData = {
       ...(mesh.userData || {}),
       skiLiftLodLevel: level,
-      skiLiftOwned: geometry !== mesh.geometry
+      skiLiftOwned: geometry !== mesh.geometry,
+      skiLiftSharedMaterial: geometry !== mesh.geometry
     };
     lod.addLevel(levelMesh, distance, 0.12);
   };
