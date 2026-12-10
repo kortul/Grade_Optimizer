@@ -1498,7 +1498,7 @@ function renderCadastralBoundaryOverlay(data){
   // world-space ribbon mesh so CAD contours remain visible in wide Overview shots.
   const positions=[];
   const indices=[];
-  const cadastralHalfWidthMeters=0.15;
+  const cadastralHalfWidthMeters=0.30;
   const verticalOffsetMeters=0.30;
   let renderedCurves=0,renderedPoints=0,renderedSegments=0;
 
@@ -1576,7 +1576,7 @@ function renderCadastralBoundaryOverlay(data){
   geometry.computeBoundingSphere();
 
   const material=new THREE.MeshBasicMaterial({
-    color:0x42d6ff,
+    color:0xe54848,
     transparent:true,
     opacity:0.98,
     side:THREE.DoubleSide,
