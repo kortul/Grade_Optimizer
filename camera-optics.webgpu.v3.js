@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   pass, mrt, output, velocity, uniform, vec2, vec3, vec4, int,
-  screenUV, texture, convertToTexture, vignette
+  screenUV, texture, convertToTexture
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
@@ -250,7 +250,12 @@ export class CameraOptics {
     }
 
     if(this.lensPass.enabled&&this._preferences.vignetteEnabled){
-      current=vec4(vignette(current.rgb,this.vignetteStrength,0.55,screenUV),current.a);
+      // In r187 the docs describe vignette(), but it is not exported by three/tsl.
+      // Keep the effect as a compact native TSL falloff so the import stays valid.
+      const vignetteDistance=screenUV.sub(vec2(0.5,0.5)).mul(vec2(this.aspect,1)).length();
+      const vignetteFalloff=vignetteDistance.sub(0.28).div(0.52).clamp();
+      const vignetteScale=vignetteFalloff.mul(this.vignetteStrength).oneMinus();
+      current=vec4(current.rgb.mul(vignetteScale),current.a);
     }
     if(this.lensPass.enabled&&this._preferences.chromaticEnabled){
       current=chromaticAberration(current,this.chromaticStrength,vec2(0.5,0.5),1.1);

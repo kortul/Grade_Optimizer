@@ -44,7 +44,7 @@ test('Camera Lens state is persisted, migrated from v3 and restored from project
 });
 
 test('WebGPU render graph includes real TSL lens effects and optional DOF',()=>{
-  for(const marker of ['chromaticAberration(','lensflare(','lensDirt(','vignette(','film(','dof(','convertToTexture(','sampledImage.sample(','motionBlur(']){
+  for(const marker of ['chromaticAberration(','lensflare(','lensDirt(','vignetteFalloff','film(','dof(','convertToTexture(','sampledImage.sample(','motionBlur(']){
     assert.ok(optics.includes(marker),'missing TSL effect '+marker);
   }
   for(const key of ['distortionEnabled','sharpnessEnabled','flareEnabled','dirtEnabled']){
