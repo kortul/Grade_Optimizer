@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.12.7"
+VERSION = "0.12.8"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -599,7 +599,7 @@ def find_client_scene_manifest(repo):
 
 
 def _read_client_scene(repo, load_data_keys=None):
-    """Read a client manifest and optionally hydrate selected datasets from sidecar JSON files."""
+    """Read a client manifest and hydrate requested plus orphaned known sidecars."""
     client_slug, scene_path = find_client_scene_manifest(repo)
     with open(scene_path, "r", encoding="utf-8") as stream:
         manifest = json.load(stream)
@@ -613,27 +613,48 @@ def _read_client_scene(repo, load_data_keys=None):
     if not isinstance(data_files, dict):
         raise RuntimeError("Поле dataFiles в scene.json должно быть JSON-объектом.")
     client_dir = os.path.dirname(os.path.abspath(scene_path))
-    for key in load_data_keys or ():
-        if manifest.get(key) is not None:
-            continue
-        relative = data_files.get(key)
-        if not relative:
-            continue
-        relative = str(relative).replace("\\", "/")
+
+    def _load_sidecar(key, relative, required):
+        relative = str(relative or "").replace("\\", "/")
         if not re.match(r"^data/[A-Za-z0-9_.-]+\.json$", relative, re.IGNORECASE):
             raise RuntimeError("Недопустимый путь sidecar-файла для %s: %s" % (key, relative))
         sidecar_path = os.path.abspath(os.path.join(client_dir, *relative.split("/")))
         if os.path.commonpath([client_dir, sidecar_path]) != client_dir:
             raise RuntimeError("Путь sidecar-файла выходит за пределы клиентской папки: " + relative)
         if not os.path.isfile(sidecar_path):
-            raise RuntimeError("В scene.json указан sidecar-файл, но он не найден: " + sidecar_path)
+            if required:
+                raise RuntimeError("В scene.json указан sidecar-файл, но он не найден: " + sidecar_path)
+            return None
         with open(sidecar_path, "r", encoding="utf-8") as stream:
             payload = json.load(stream)
         if not isinstance(payload, dict):
             raise RuntimeError("Sidecar-файл %s должен содержать JSON-объект." % relative)
-        manifest[key] = payload
-    return client_slug, scene_path, manifest, assets
+        return payload
 
+    for key in load_data_keys or ():
+        if manifest.get(key) is not None:
+            continue
+        relative = data_files.get(key)
+        if relative:
+            manifest[key] = _load_sidecar(key, relative, required=True)
+
+    # Preserve known sidecars that still exist on disk even if an older local
+    # scene.json lost their dataFiles entry. This prevents unrelated Maya
+    # exports (for example cadastral replacement) from dropping parking curves.
+    default_paths = globals().get("CLIENT_DATA_SIDECAR_PATHS", {})
+    if isinstance(default_paths, dict):
+        for key, relative in default_paths.items():
+            if manifest.get(key) is not None or data_files.get(key):
+                continue
+            payload = _load_sidecar(key, relative, required=False)
+            if payload is None:
+                continue
+            manifest[key] = payload
+            data_files[key] = relative
+
+    if data_files:
+        manifest["dataFiles"] = data_files
+    return client_slug, scene_path, manifest, assets
 
 def _safe_existing_fbx_path(client_dir, relative_file, require_exists=True):
     normalized = str(relative_file or "").replace("\\", "/").strip()
