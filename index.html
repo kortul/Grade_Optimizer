@@ -2667,8 +2667,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v14.js?v=1">
-  const appUrl=new URL('./app.webgpu.v14.js?v=1',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v15.js?v=1">
+  const appUrl=new URL('./app.webgpu.v15.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2685,7 +2685,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v14.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v15.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
