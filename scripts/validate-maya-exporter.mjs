@@ -29,7 +29,7 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.12.5"'), 'Maya exporter must be 0.12.5');
+assert.ok(maya.includes('VERSION = "0.12.6"'), 'Maya exporter must be 0.12.5');
 assert.ok(maya.includes('def _lift_branch_ranges_from_builder(') &&
           maya.includes('def _lift_normalize_chair_direction(') &&
           maya.includes('def _lift_effective_chair_invert_front(') &&
@@ -88,6 +88,21 @@ assert.ok(maya.includes('def export_cadastral_boundary_curve(*_):') &&
           maya.includes('sampledPointCount": sampled_point_count') &&
           maya.includes('storedPointCount": stored_point_count'),
           'Maya exporter must export every selected cadastral NURBS / Bezier shape as an independent record');
+const cadastralExportStart = maya.indexOf('def export_cadastral_boundary_curve(*_):');
+const cadastralExportEnd = maya.indexOf('# SLOPE OPTIMIZATION BOUNDARIES', cadastralExportStart + 10);
+const cadastralExportSource = cadastralExportStart >= 0 && cadastralExportEnd > cadastralExportStart
+  ? maya.slice(cadastralExportStart, cadastralExportEnd) : '';
+assert.ok(cadastralExportSource.includes('button=["ПОЛНОСТЬЮ ЗАМЕНИТЬ", "ОТМЕНА"]') &&
+          cadastralExportSource.includes('defaultButton="ОТМЕНА"') &&
+          cadastralExportSource.includes('if confirmation != "ПОЛНОСТЬЮ ЗАМЕНИТЬ":') &&
+          cadastralExportSource.includes('records = []') &&
+          cadastralExportSource.includes('"curves": records') &&
+          !cadastralExportSource.includes('records.extend(previous_records)'),
+          'Cadastral export must be an explicit cancel-safe full replacement, never append or merge old records');
+assert.ok(maya.includes('ПОЛНОСТЬЮ ЗАМЕНИТЬ КАДАСТРОВЫЕ ГРАНИЦЫ') &&
+          maya.includes('Старый sidecar перезаписывается') &&
+          maya.includes('existing boundary data was not changed'),
+          'Maya UI must clearly disclose full replacement and preserve old data on cancel');
 assert.ok(sceneSchema.properties?.dataFiles?.properties?.cadastralBoundary?.pattern &&
           sceneSchema.properties?.cadastralBoundary?.properties?.curves?.minItems===1 &&
           sceneSchema.properties?.cadastralBoundary?.properties?.curves?.maxItems===undefined &&
