@@ -52,8 +52,6 @@ assert.doesNotMatch(clientSidecarLoader,/parkingCurves/,
 assert.ok(html.includes("const nativeWebGpuWasActive=status?.dataset?.state==='active'")&&
   html.includes('const webGpuHint=nativeWebGpuWasActive?'),
   'startup error reporting must not blame WebGPU when native WebGPU already started');
-  productionWebGpuSource.includes('const webGpuHint=nativeWebGpuWasActive?'),
-  'startup error reporting must not blame WebGPU when native WebGPU already started');
 assert.ok(activeLiftRuntimeSource.includes('sourceTemplateRoot.clone(true)')&&
   activeLiftRuntimeSource.includes('inverseSourceTemplateLocal')&&
   activeLiftRuntimeSource.includes('meshNodes(templateRoot)')&&
