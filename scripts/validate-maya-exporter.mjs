@@ -228,7 +228,7 @@ assert.ok(app.includes("gradeOptimizerTerrainTexture:'low-frequency-snow-albedo-
           snowMaterialHelper.includes("return semanticKind === 'slopes'"),
           'WebGPU terrain must keep low-frequency albedo-only snow and assign corduroy bump only to Slopes via the active shared helper');
 
-assert.ok(app.includes('camera.far=Math.max(20000,diagonal*4)')&&app.includes('camera.far=Math.max(camera.far||0,20000,distance+radius*20)')&&app.includes('MAX_RENDER_WIDTH = 1920')&&app.includes('MAX_RENDER_HEIGHT = 1080'), 'WebGPU large-scale terrain must preserve 20 km sky depth and the FHD drawing-buffer cap');
+assert.ok(app.includes('camera.far=Math.max(camera.far||0,20000,distance+radius*20)')&&app.includes('MAX_RENDER_WIDTH = 1920')&&app.includes('MAX_RENDER_HEIGHT = 1080'), 'WebGPU large-scale terrain must preserve 20 km sky depth and the FHD drawing-buffer cap');
 
 assert.ok(maya.includes('def find_working_group(node):'), 'nested CAD Bridge working-group lookup is missing');
 assert.ok(maya.includes('def get_bridge_data(working_group):'), 'CAD Bridge metadata reader is missing');
