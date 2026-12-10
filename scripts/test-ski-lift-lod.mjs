@@ -11,11 +11,11 @@ import { SkiLiftSystem } from '../ski-lifts.webgpu.v6.js';
 function matrixAt(x, y = 0, z = 0) {
   const matrix = new THREE.Matrix4();
   matrix.setPosition(x, y, z);
-  return matrix.toArray();
+  return matrix;
 }
 
 test('meshoptimizer creates smaller medium and far lift geometry without mutating the source', async () => {
-  const source = new THREE.IcosahedronGeometry(12, 5);
+  const source = new THREE.SphereGeometry(12, 48, 32);
   source.name = 'Lift_LOD_Test';
   const originalTriangles = source.index.count / 3;
   const originalVertices = source.attributes.position.count;
@@ -40,7 +40,7 @@ test('meshoptimizer creates smaller medium and far lift geometry without mutatin
 });
 
 test('station mesh LOD keeps the source geometry centre and complete world transform', async () => {
-  const source = new THREE.IcosahedronGeometry(8, 4);
+  const source = new THREE.SphereGeometry(8, 36, 24);
   const variants = await buildSkiLiftGeometryLods(source);
   assert.ok(variants?.medium);
 
@@ -121,19 +121,19 @@ test('WebGPU lift runtime enables LOD on stations, support towers and moving cha
   const stationAsset = new THREE.Group();
   const stationTemplate = new THREE.Group();
   stationTemplate.name = 'Lift_Station_TEMPLATE_GRP';
-  stationTemplate.add(new THREE.Mesh(new THREE.IcosahedronGeometry(5, 4), material));
+  stationTemplate.add(new THREE.Mesh(new THREE.SphereGeometry(5, 36, 24), material));
   stationAsset.add(stationTemplate);
 
   const supportAsset = new THREE.Group();
   const supportTemplate = new THREE.Group();
   supportTemplate.name = 'Lift_Support_TEMPLATE_GRP';
-  supportTemplate.add(new THREE.Mesh(new THREE.IcosahedronGeometry(2, 4), material));
+  supportTemplate.add(new THREE.Mesh(new THREE.SphereGeometry(2, 36, 24), material));
   supportAsset.add(supportTemplate);
 
   const chairAsset = new THREE.Group();
   const chairTemplate = new THREE.Group();
   chairTemplate.name = 'Lift_Chair_TEMPLATE_GRP';
-  chairTemplate.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), material));
+  chairTemplate.add(new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), material));
   chairAsset.add(chairTemplate);
 
   const manifest = {
@@ -147,7 +147,7 @@ test('WebGPU lift runtime enables LOD on stations, support towers and moving cha
       support: {
         assetId: 'lift_support', rootNodeName: 'Lift_Support_TEMPLATE_GRP',
         assetUnitScaleToMeters: 1,
-        transform: { worldMatrixMeters: matrixAt(0) },
+        transform: { worldMatrixMeters: matrixAt(0.toArray()) },
         anchors: { base: { localPositionMeters: [0, 0, 0] } }
       },
       chair: {
@@ -177,13 +177,13 @@ test('WebGPU lift runtime enables LOD on stations, support towers and moving cha
       },
       stations: {
         lower: { worldMatrixMeters: matrixAt(0) },
-        upper: { worldMatrixMeters: matrixAt(500) }
+        upper: { worldMatrixMeters: matrixAt(500.toArray()) }
       },
       supports: {
         regular: [
           { worldMatrixMeters: matrixAt(0) },
-          { worldMatrixMeters: matrixAt(150) },
-          { worldMatrixMeters: matrixAt(400) }
+          { worldMatrixMeters: matrixAt(150.toArray()) },
+          { worldMatrixMeters: matrixAt(400.toArray()) }
         ],
         stationLead: []
       },
