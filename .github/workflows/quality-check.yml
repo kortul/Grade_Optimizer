@@ -63,6 +63,8 @@ jobs:
         run: |
           python -m py_compile maya/grade_optimizer_exporter.py
           python scripts/test-maya-slope-boundary-names.py
+      - name: Test CAD curve simplification preserves sharp corners
+        run: python scripts/test-cadastral-corner-preservation.py
       - name: Test Maya FBX and GLB replacement inventory
         run: python scripts/test-maya-asset-replacement.py
       - name: Validate Maya exporter integration
