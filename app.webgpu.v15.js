@@ -11,7 +11,7 @@ import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_
 import { SkierController } from './skier-controller.v123.js?v=130';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
-import { WeatherSystem } from './weather-system.webgpu.v5.js?v=1';
+import { WeatherSystem } from './weather-system.webgpu.v5.js?v=2';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind } from './stage-one-materials.v1.js';
 import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=3';
@@ -686,7 +686,7 @@ view.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = null;
-scene.fog = new THREE.Fog(0x7faedb, 7000, 28000);
+scene.fog = new THREE.Fog(0x7faedb, 14000, 56000);
 
 const skiLiftSystem = new SkiLiftSystem({
   scene,
@@ -2083,7 +2083,7 @@ scene.add(sun.target);
 // Shader cost is deliberately capped so weather cannot stall terrain initialization.
 const weatherSystem = new WeatherSystem({
   THREE, scene, camera, hemisphere, sun,
-  fogNear: 7000, fogFar: 28000
+  fogNear: 14000, fogFar: 56000
 });
 const cameraOptics = new CameraOptics({
   renderer, scene, camera,
@@ -2193,7 +2193,7 @@ function updateDaylight(hours = state.dayTime) {
  // HemisphereLight intensity is also relative (not lux); retain the calibrated
  // daylight fill used before the 100,000-lux display reference was added.
  hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale;
- const alpineFogColor=top.clone().lerp(horizon,0.58).lerp(new THREE.Color(0x6f9fce),0.20).multiplyScalar(0.82);
+ const alpineFogColor=top.clone().lerp(horizon,0.58).lerp(new THREE.Color(0x4f9bdc),0.28).multiplyScalar(0.90);
  scene.fog.color.copy(optimizerPresentation?alpineFogColor.clone().multiplyScalar(optimizerSkyDarkening):alpineFogColor);
 }
 function formatClock(hours) {
@@ -2294,7 +2294,6 @@ const weatherSnowInput = document.getElementById('weatherSnow');
 const weatherWindInput = document.getElementById('weatherWind');
 const weatherSunIntensityInput = document.getElementById('weatherSunIntensity');
 const weatherSunIntensityValue = document.getElementById('weatherSunIntensityValue');
-const weatherGroundFogInput = document.getElementById('weatherGroundFog');
 const weatherVolumetricsInput = document.getElementById('weatherVolumetrics');
 const treesLayerVisibilityInput=document.getElementById('layerTreesVisible');
 const safetyFencesLayerVisibilityInput=document.getElementById('layerSafetyFencesVisible');
@@ -2565,15 +2564,12 @@ function updateWeatherControls() {
   weatherSnowValue.textContent = weatherSnowInput.value + '%';
   weatherWindValue.textContent = weatherWindInput.value + ' км/ч';
   syncWeatherSunIntensityControl();
-  if(weatherGroundFogInput)weatherGroundFogInput.checked=!!settings.groundFog;
   if(weatherVolumetricsInput)weatherVolumetricsInput.checked=settings.volumetrics!==false;
   if(treesLayerVisibilityInput){
     treesLayerVisibilityInput.checked=QUEUE1_DEMO_MODE?false:!!state.treesVisible;
     treesLayerVisibilityInput.disabled=QUEUE1_DEMO_MODE;
   }
   syncSafetyFenceControls();
-  const sceneGroundFog=document.getElementById('sceneGroundFog');
-  if(sceneGroundFog)sceneGroundFog.checked=!!settings.groundFog;
   const sceneVolumetrics=document.getElementById('sceneVolumetrics');
   if(sceneVolumetrics)sceneVolumetrics.checked=settings.volumetrics!==false;
   const sceneClouds=document.getElementById('sceneClouds');
@@ -2627,15 +2623,6 @@ function applyCustomWeather() {
   persistWeatherSettings();
   markClientProjectDirty('погодные настройки');
 }
-function applyGroundFogToggle(event) {
-  weatherSystem.setGroundFog(!!event.target.checked);
-  updateWeatherControls();
-  persistWeatherSettings();
-  markClientProjectDirty('настройки наземного тумана');
-}
-if(weatherGroundFogInput)weatherGroundFogInput.addEventListener('change',applyGroundFogToggle);
-const sceneGroundFogInput=document.getElementById('sceneGroundFog');
-if(sceneGroundFogInput)sceneGroundFogInput.addEventListener('change',applyGroundFogToggle);
 function applyVolumetricsToggle(event){weatherSystem.setVolumetrics(!!event.target.checked);updateWeatherControls();persistWeatherSettings();markClientProjectDirty('настройки volumetric effects');}
 if(weatherVolumetricsInput)weatherVolumetricsInput.addEventListener('change',applyVolumetricsToggle);
 if(treesLayerVisibilityInput)treesLayerVisibilityInput.addEventListener('change',event=>applyTreesVisibility(event.target.checked));
@@ -2648,7 +2635,6 @@ function applyWeatherSettingsFromProject(saved) {
   if(saved.preset==='custom')weatherSystem.setCustom(saved);
   else if(WeatherSystem.PRESETS[saved.preset])weatherSystem.setPreset(saved.preset);
   else weatherSystem.setCustom(saved);
-  if(typeof saved.groundFog==='boolean')weatherSystem.setGroundFog(saved.groundFog);
   if(typeof saved.volumetrics==='boolean')weatherSystem.setVolumetrics(saved.volumetrics);
   updateDaylight(state.dayTime);
   updateWeatherControls();
@@ -3024,7 +3010,6 @@ document.getElementById('sceneLookReset').addEventListener('click',()=>{
   });
   applyOpticsSettings();
   weatherSystem.setPreset('light');
-  weatherSystem.setGroundFog(false);
   weatherSystem.setVolumetrics(true);
   updateWeatherControls();
   persistWeatherSettings();
@@ -3078,10 +3063,6 @@ try {
     }else{
       // Preserve previously saved presets that are no longer offered in the UI.
       weatherSystem.setCustom(savedWeather);
-    }
-    if(typeof weatherToRestore.groundFog==='boolean'){
-      weatherSystem.setGroundFog(weatherToRestore.groundFog);
-      if(legacyWeather)persistWeatherSettings();
     }
     if(typeof weatherToRestore.volumetrics==='boolean'){
       weatherSystem.setVolumetrics(weatherToRestore.volumetrics);
@@ -7512,8 +7493,8 @@ function adaptSceneScaleToBounds(bounds){
   camera.updateProjectionMatrix();
 
   // Keep nearby slopes crisp and reserve atmospheric blue haze for far ridgelines.
-  scene.fog.near=Math.max(6500,diagonal*0.80);
-  scene.fog.far=Math.max(26000,diagonal*4.6);
+  scene.fog.near=Math.max(13000,diagonal*1.60);
+  scene.fog.far=Math.max(52000,diagonal*9.2);
 
   // The old 2.4 km shadow frustum clipped most of this 4.5 km terrain.
   const shadowHalfSpan=THREE.MathUtils.clamp((controls.getDistance()||1100)*0.68,700,2400);
