@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const appFile = html.match(/data-module-url=["']\.\/(app\.webgpu\.v\d+\.js)\?v=\d+["']/)?.[1];
+assert.ok(appFile, 'production index must declare its active versioned WebGPU app module');
+const app = readFileSync(new URL('../' + appFile, import.meta.url), 'utf8');
+const scene = JSON.parse(readFileSync(new URL('../clients/alpine-resort/scene.json', import.meta.url), 'utf8'));
+const parking = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/parking-curves.json', import.meta.url), 'utf8'));
+
+test('cadastral boundary is a bright-red ribbon at twice its previous width', () => {
+  assert.ok(app.includes('const cadastralHalfWidthMeters=0.60;'),
+    'cadastral half-width must be 0.60 m, giving a 1.20 m ribbon');
+  assert.ok(app.includes('color:0xff0000,'),
+    'cadastral ribbon must use pure bright red');
+  assert.ok(app.includes('mesh.userData.widthMeters=cadastralHalfWidthMeters*2;'),
+    'runtime diagnostics must report the actual cadastral ribbon width');
+});
+
+test('parking curves remain rendered and load after the core workspace', () => {
+  assert.ok(app.includes('function renderParkingCurveOverlays(data)'));
+  assert.ok(app.includes('function loadDeferredParkingCurves(manifest,slug,sequence)'));
+  assert.ok(app.includes('scheduleDeferredParkingCurvesLoad(manifest,slug,parkingCurveLoadSequence)'));
+  assert.ok(app.includes('const parkingHalfWidthMeters=0.25;'),
+    'existing parking ribbon dimensions must remain unchanged');
+});
+
+test('published scene reconnects the restored optimized parking sidecar', () => {
+  assert.equal(scene.dataFiles?.parkingCurves, 'data/parking-curves.json');
+  assert.equal(parking.source, 'maya-nurbs-bezier-parking-curves');
+  assert.equal(parking.curves.length, 1634);
+  const pointCount = parking.curves.reduce((sum, curve) => sum + curve.points.length, 0);
+  assert.equal(pointCount, 11189);
+  assert.ok(parking.geometryOptimization.maxMeasuredDeviationMeters <= 0.01);
+  assert.ok(parking.curves.every(curve =>
+    Array.isArray(curve.points) && curve.points.length >= 2 &&
+    curve.points.every(point => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite))
+  ));
+});
