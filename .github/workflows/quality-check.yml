@@ -67,10 +67,14 @@ jobs:
         run: python scripts/test-cadastral-corner-preservation.py
       - name: Test Maya FBX and GLB replacement inventory
         run: python scripts/test-maya-asset-replacement.py
-      - name: Test cadastral and parking contour display
-        run: node --test scripts/test-cadastral-parking-overlays.mjs
       - name: Validate Maya exporter integration
         run: node scripts/validate-maya-exporter.mjs
+      - name: Check active WebGPU entrypoint syntax
+        run: node --input-type=module --check < app.webgpu.v24.js
+      - name: Test Queue 1 / Queue 2 / shared slope curve ownership
+        run: node --test scripts/test-slope-queue-ownership.mjs
+      - name: Test cadastral and parking contour display
+        run: node --test scripts/test-cadastral-parking-overlays.mjs
       - name: Check active browser module syntax
         run: |
           node --input-type=module --check < app.webgpu.v7.js
@@ -255,8 +259,6 @@ jobs:
         run: node --test scripts/test-camera-optics-webgpu.mjs
       - name: Test Queue 2 phase-hidden asset validation
         run: node --test scripts/test-client-asset-visibility.mjs
-      - name: Test Queue 1 / Queue 2 / shared slope curve ownership
-        run: node --test scripts/test-slope-queue-ownership.mjs
       - name: Test skier HUD, low-altitude piste picker and toolbar drawer
         run: node --test scripts/test-skier-hud-toolbar-layout.mjs
       - name: Test premium loading screen progress and mountain reveal
