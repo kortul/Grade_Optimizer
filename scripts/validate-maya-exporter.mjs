@@ -85,7 +85,8 @@ assert.ok(maya.includes('def export_cadastral_boundary_curve(*_):') &&
           maya.includes('ЭКСПОРТИРОВАТЬ КАДАСТРОВЫЕ ГРАНИЦЫ') &&
           maya.includes('for shape in curve_shapes:') &&
           maya.includes('"curves": records') &&
-          maya.includes('each curve shape')===false,
+          maya.includes('sampledPointCount": sampled_point_count') &&
+          maya.includes('storedPointCount": stored_point_count'),
           'Maya exporter must export every selected cadastral NURBS / Bezier shape as an independent record');
 assert.ok(sceneSchema.properties?.dataFiles?.properties?.cadastralBoundary?.pattern &&
           sceneSchema.properties?.cadastralBoundary?.properties?.curves?.minItems===1 &&
