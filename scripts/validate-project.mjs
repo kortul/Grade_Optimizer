@@ -49,7 +49,9 @@ const clientSidecarLoader=productionWebGpuSource.slice(clientSidecarLoaderStart,
 assert.ok(clientSidecarLoaderStart>=0&&clientSidecarLoaderEnd>clientSidecarLoaderStart);
 assert.doesNotMatch(clientSidecarLoader,/parkingCurves/,
   'parking contours must not block the critical client sidecar load');
-assert.ok(productionWebGpuSource.includes("const nativeWebGpuWasActive=status?.dataset?.state==='active'")&&
+assert.ok(html.includes("const nativeWebGpuWasActive=status?.dataset?.state==='active'")&&
+  html.includes('const webGpuHint=nativeWebGpuWasActive?'),
+  'startup error reporting must not blame WebGPU when native WebGPU already started');
   productionWebGpuSource.includes('const webGpuHint=nativeWebGpuWasActive?'),
   'startup error reporting must not blame WebGPU when native WebGPU already started');
 assert.ok(activeLiftRuntimeSource.includes('sourceTemplateRoot.clone(true)')&&
