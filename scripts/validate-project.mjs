@@ -12,6 +12,9 @@ const entryMatch = html.match(/<script\s+type=["']module["']\s+id=["']gradeOptim
 assert.ok(entryMatch, 'index.html must declare its cache-busted WebGPU module bootstrap');
 const htmlEntry = entryMatch[1].replace(/^\.\//, '');
 const htmlEntryPath = htmlEntry.split('?')[0];
+const runtimeImportMatch = html.match(/const\s+appUrl\s*=\s*new URL\(['"]\.\/([^'"]+\.js)\?v=\d+['"]/i);
+assert.ok(runtimeImportMatch, 'production bootstrap must dynamically import its active WebGPU app');
+assert.equal(runtimeImportMatch[1], htmlEntryPath, 'bootstrap metadata and the actual imported WebGPU app must match');
 const webGpuEntryIsCacheBusted = /^app\.webgpu\.v\d+\.js\?v=\d+$/.test(htmlEntry);
 assert.ok(/^app\.webgpu\.v\d+\.js$/.test(htmlEntryPath),'index.html must load a versioned production WebGPU module directly');
 assert.ok(webGpuEntryIsCacheBusted,'production WebGPU app must use the active cache-busted entry');
@@ -255,6 +258,11 @@ assert.equal(stageOneSurfaceRules.classifyStageOneSurfaceKind('zzShapka_Angled')
 assert.equal(stageOneSurfaceRules.hasStageOneSurfaceMaterialPair(['Slopes','AngledSlopes']),true);
 assert.equal(stageOneSurfaceRules.hasStageOneSurfaceMaterialPair(['Slopes','Terrain']),false);
 assert.ok(entrySource.includes('hasStageOneSurfaceMaterialPair(surfaceNames)')&&entrySource.includes('const classify=classifyStageOneSurfaceKind')&&entrySource.includes("material.color.set(kind==='slopes'?0xffffff:0x383838)")&&entrySource.includes("(/openpbr/i.test(materialName)?'slopes':'')"), 'Stage 1 detection and canonical material assignment must recognize compound AngledSlopes names and retain the OpenPBR fallback');
+assert.ok(stageOneMaterialsSource.includes('export function enforceStageOneAngledBlackMaterial')&&
+  entrySource.includes('enforceStageOneAngledBlackMaterial(THREE,root)')&&
+  entrySource.includes("appearance:'unlit-black'")&&
+  entrySource.includes('configureWebGpuStageOneMaterialProfiles(root);'),
+  'Stage 1 Angled slots must be forced to unlit black after WebGPU conversion and saved material restoration');
 assert.ok(entrySource.includes('material.map=null')&&entrySource.includes('material.emissiveMap=null')&&entrySource.includes('material.vertexColors=false'), 'Stage 1 surface colors must not be tinted by imported albedo maps, emission maps or vertex colors');
 assert.ok(entrySource.includes('gradeOptimizerAlbedoRecovery')&&entrySource.includes('emissive-map-recovered-as-base-color-map')&&entrySource.includes('emissive-color-recovered-as-base-color'), 'black diffuse materials must recover usable albedo from FBX emission data');
 pass('Slopes_Stage1 recognizes Slopes / AngledSlopes aliases and applies two canonical surface materials');
