@@ -74,6 +74,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v10.js
           node --input-type=module --check < app.webgpu.v11.js
           node --input-type=module --check < app.webgpu.v12.js
+          node --input-type=module --check < app.webgpu.v13.js
           node --input-type=module --check < app.v210.js
           node --input-type=module --check < app.v211.js
           node --input-type=module --check < app.v212.js
@@ -216,6 +217,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v3.js
           node --input-type=module --check < weather-system.webgpu.v2.js
           node --input-type=module --check < camera-optics.webgpu.v2.js
+          node --input-type=module --check < camera-optics.webgpu.v3.js
           node --input-type=module --check < ski-lifts.webgpu.v2.js
           node --input-type=module --check < app.webgpu.v4.js
           node --input-type=module --check < weather-system.webgpu.v3.js
@@ -240,6 +242,8 @@ jobs:
           node --test scripts/test-solar-position.mjs
       - name: Test isolated WebGPU site wiring
         run: node --test scripts/test-webgpu-preview.mjs
+      - name: Test production WebGPU Camera Lens effects and switches
+        run: node --test scripts/test-camera-optics-webgpu.mjs
       - name: Test Queue 2 phase-hidden asset validation
         run: node --test scripts/test-client-asset-visibility.mjs
       - name: Test Queue 1 / Queue 2 / shared slope curve ownership
