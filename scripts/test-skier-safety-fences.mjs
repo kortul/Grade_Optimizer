@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app,html]=await Promise.all([
-  readFile(new URL('../app.webgpu.v11.js',import.meta.url),'utf8'),
-  readFile(new URL('../index.html',import.meta.url),'utf8')
-]);
+const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+const entrypointMatch=html.match(/data-module-url="(\.\/app\.webgpu\.v\d+\.js(?:\?v=\d+)?)"/);
+assert.ok(entrypointMatch,'the published page must declare its active WebGPU module URL');
+const activeModulePath=entrypointMatch[1].split('?')[0].replace(/^\.\//,'');
+const app=await readFile(new URL('../'+activeModulePath,import.meta.url),'utf8');
 
 test('entering skier mode automatically enables safety fences even if Overview preference was off',()=>{
   const start=app.indexOf('async function setSceneMode(mode,{skierSpawnHint=null}={}){');
@@ -26,7 +27,8 @@ test('safety fences are rendered in skier mode and their build resumes after sce
   assert.ok(app.includes('buildSafetyFenceGroup(THREE,finalPlacements,texture,{visible:shouldRenderSafetyFences()})'));
 });
 
-test('published production page loads the updated WebGPU entrypoint',()=>{
-  assert.ok(html.includes("new URL('./app.webgpu.v11.js?v=1',document.baseURI)"));
-  assert.ok(html.includes("data-module-url=\"./app.webgpu.v11.js?v=1\""));
+test('published production page loads the active WebGPU entrypoint',()=>{
+  const moduleUrl=entrypointMatch[1];
+  assert.ok(html.includes(`const appUrl=new URL('${moduleUrl}',document.baseURI)`));
+  assert.ok(html.includes('import(appUrl.href)'));
 });
