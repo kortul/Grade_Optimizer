@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE, WeatherSystem, calculateSnowfallVisualIntensity, calculateSnowParticleCount, calculateSnowStreakFactor } from '../weather-system.v14.js';
+import { shouldRenderVolumetricClouds, VOLUMETRIC_CLOUD_MIN_COVERAGE, WeatherSystem, calculateSnowfallVisualIntensity, calculateSnowParticleCount, calculateSnowStreakFactor } from '../weather-system.webgpu.v5.js';
 
 test('light and partly cloudy presets retain volumetric clouds', () => {
   assert.equal(VOLUMETRIC_CLOUD_MIN_COVERAGE, 0.015);
