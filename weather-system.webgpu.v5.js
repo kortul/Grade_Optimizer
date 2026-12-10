@@ -92,35 +92,6 @@ function buildCloudVolumeNode(u){
   })();
 }
 
-function buildGroundFogVolumeNode(u){
-  return Fn(() => {
-    const drift=vec2(
-      u.time.mul(float(0.020).add(u.wind.mul(0.00026))),
-      u.time.mul(float(0.009).add(u.wind.mul(0.00012)))
-    );
-    const p=positionWorld.xz.mul(0.00105).sub(drift);
-    const broad=noise2(p.mul(0.82));
-    const detail=noise2(p.mul(3.2).add(vec2(7.4,2.2)));
-    const patches=smoothstep(0.28,0.68,broad.add(detail.sub(0.5).mul(0.17)));
-    const integratedDensity=patches.mul(0.302).mul(float(0.88).add(detail.mul(0.12)));
-    const lightA=noise2(p.add(u.sunDirection.xz.mul(0.20)));
-    const lightB=noise2(p.add(u.sunDirection.xz.mul(0.44)));
-    const transmittance=exp(lightA.add(lightB).mul(-0.22));
-    const alpha=float(1).sub(exp(integratedDensity.mul(-15.0)))
-      .mul(u.density).clamp(0,0.46);
-    const viewDirection=normalize(u.cameraPosition.sub(positionWorld));
-    const lightDirection=normalize(u.sunDirection).negate();
-    const viewSun=max(viewDirection.dot(lightDirection),0).pow(2);
-    const nightFog=vec3(0.14,0.19,0.28);
-    const dayFog=vec3(0.72,0.81,0.86);
-    const baseColor=mix(nightFog,dayFog,u.daylight);
-    const sunlitColor=u.sunColor.mul(float(0.72).add(transmittance.mul(0.22)));
-    const fogColor=mix(baseColor,sunlitColor,
-      u.twilight.mul(0.24).add(viewSun.mul(0.08)));
-    return vec4(fogColor,alpha);
-  })();
-}
-
 /*
  * Grade Optimizer — sky, AI cloud atlas and volumetric weather.
  * Volumetric clouds retain the original activation threshold for all cloud presets.
@@ -177,7 +148,7 @@ export class WeatherSystem {
     this.cameraWeatherRig.position.copy(camera.position);
     this.cameraWeatherRig.quaternion.copy(camera.quaternion);
     this.elapsed = 0;
-    this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', groundFog: false, volumetrics: true };
+    this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', volumetrics: true };
     // Keep expensive volumetric passes out of the first terrain-loading frames.
     this.sceneReady = false;
     // Temporary presentation override; it never mutates saved weather settings.
@@ -201,9 +172,9 @@ export class WeatherSystem {
     this.skyMesh.scale.setScalar(450000);
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -1100;
-    this.skyMesh.turbidity.value = 2.0;
-    this.skyMesh.rayleigh.value = 2.8;
-    this.skyMesh.mieCoefficient.value = 0.0032;
+    this.skyMesh.turbidity.value = 1.45;
+    this.skyMesh.rayleigh.value = 3.1;
+    this.skyMesh.mieCoefficient.value = 0.0018;
     this.skyMesh.mieDirectionalG.value = 0.80;
     this.skyMesh.cloudScale.value = 0.0002;
     this.skyMesh.cloudSpeed.value = 0.00002;
@@ -311,57 +282,6 @@ export class WeatherSystem {
     this.cloudVolume.frustumCulled=false;
     this.cloudVolume.renderOrder=-900;
     this.scene.add(this.cloudVolume);
-    // Optional low-altitude mist. The group starts hidden and follows the scene focus.
-    this.groundFogTexture = this.makeGroundFogTexture();
-    this.groundFogMaterial = new THREE.SpriteMaterial({
-      map: this.groundFogTexture, color: 0xd6e4eb, transparent: true,
-      opacity: 0.16, depthWrite: false, depthTest: true,
-      fog: false, toneMapped: true
-    });
-    this.groundFogGroup = new THREE.Group();
-    this.groundFogGroup.name = 'GO_GroundFog';
-    this.groundFogGroup.visible = false;
-    this.scene.add(this.groundFogGroup);
-    this.groundFogSprites = [];
-    this.groundFogAnchor = new THREE.Vector3();
-    for (let i = 0; i < 12; i++) {
-      const angle = i * goldenAngle + random() * 0.45;
-      const radius = 280 + random() * 1850;
-      const offset = new THREE.Vector3(
-        Math.cos(angle) * radius, 7 + random() * 26, Math.sin(angle) * radius
-      );
-      const sprite = new THREE.Sprite(this.groundFogMaterial);
-      sprite.name = 'GO_GroundFog_' + String(i + 1).padStart(2, '0');
-      sprite.scale.set(850 + random() * 1150, 150 + random() * 170, 1);
-      sprite.renderOrder = 2;
-      sprite.visible = false;
-      this.groundFogGroup.add(sprite);
-      this.groundFogSprites.push({ sprite, offset, drift: 0.08 + random() * 0.14 });
-    }
-
-    this.groundFogVolumeUniforms={
-      time:uniform(0),density:uniform(0.46),wind:uniform(this.params.wind),
-      daylight:uniform(1),twilight:uniform(0),
-      sunDirection:uniform(this.sunDirection.clone()),
-      sunColor:uniform(new THREE.Color(0xfff0d1)),
-      cameraPosition:uniform(camera.position.clone())
-    };
-    this.groundFogVolumeGeometry=new THREE.PlaneGeometry(9000,9000);
-    this.groundFogVolumeMaterial=new THREE.MeshBasicNodeMaterial({
-      transparent:true,depthWrite:false,depthTest:true,side:THREE.DoubleSide,
-      toneMapped:false,alphaTest:0.008
-    });
-    const groundFogOutput=buildGroundFogVolumeNode(this.groundFogVolumeUniforms);
-    this.groundFogVolumeMaterial.colorNode=groundFogOutput.rgb;
-    this.groundFogVolumeMaterial.opacityNode=groundFogOutput.a;
-    this.groundFogVolume=new THREE.Mesh(this.groundFogVolumeGeometry,this.groundFogVolumeMaterial);
-    this.groundFogVolume.name='GO_VolumetricGroundFog';
-    this.groundFogVolume.rotation.x=-Math.PI/2;
-    this.groundFogVolume.position.y=55;
-    this.groundFogVolume.frustumCulled=false;
-    this.groundFogVolume.renderOrder=3;
-    this.groundFogVolume.visible=false;
-    this.scene.add(this.groundFogVolume);
     this.createNightSky();
 
     this.snowTexture = this.makeSnowTexture();
@@ -700,37 +620,6 @@ export class WeatherSystem {
     return texture;
   }
 
-  makeGroundFogTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    let seed = 0x31d9a7;
-    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    for (let i = 0; i < 26; i++) {
-      const x = 25 + random() * 974;
-      const y = 68 + random() * 132;
-      const rx = 65 + random() * 135;
-      const ry = 9 + random() * 28;
-      const g = ctx.createRadialGradient(x, y, 1, x, y, Math.max(rx, ry));
-      g.addColorStop(0, 'rgba(220,233,239,0.24)');
-      g.addColorStop(0.42, 'rgba(209,226,235,0.15)');
-      g.addColorStop(0.78, 'rgba(190,212,225,0.055)');
-      g.addColorStop(1, 'rgba(190,212,225,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(x, y, rx, ry, (random() - 0.5) * 0.05, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const texture = new this.THREE.CanvasTexture(canvas);
-    texture.colorSpace = this.THREE.SRGBColorSpace;
-    texture.minFilter = this.THREE.LinearMipmapLinearFilter;
-    texture.magFilter = this.THREE.LinearFilter;
-    texture.generateMipmaps = true;
-    return texture;
-  }
-
   makeSnowTexture() {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 32;
@@ -799,11 +688,6 @@ export class WeatherSystem {
       cloudUniforms.daylight.value=sunStrength;
       cloudUniforms.twilight.value=twilight;
       cloudUniforms.rayStrength.value=this.params.volumetrics&&this.volumetricsVisible?this.volumetricRayStrength:0;
-      const fogUniforms=this.groundFogVolumeUniforms;
-      fogUniforms.sunDirection.value.copy(this.sunDirection);
-      fogUniforms.sunColor.value.copy(sunColor);
-      fogUniforms.daylight.value=sunStrength;
-      fogUniforms.twilight.value=twilight;
     }else{
       this.sunGlow.visible=false;
       this.volumetricRayStrength=0;
@@ -830,7 +714,7 @@ export class WeatherSystem {
   getSettings() {
     return {
       preset:this.params.preset,clouds:this.params.clouds,snowfall:this.params.snowfall,
-      wind:this.params.wind,groundFog:!!this.params.groundFog,volumetrics:this.params.volumetrics!==false
+      wind:this.params.wind,volumetrics:this.params.volumetrics!==false
     };
   }
 
@@ -841,7 +725,6 @@ export class WeatherSystem {
       snowfall:this.THREE.MathUtils.clamp(Number(next.snowfall??this.params.snowfall),0,1),
       wind:this.THREE.MathUtils.clamp(Number(next.wind??this.params.wind),0,60),
       visibility:this.THREE.MathUtils.clamp(Number(next.visibility??this.params.visibility??1),0.15,1),
-      groundFog:!!(next.groundFog??this.params.groundFog),
       volumetrics:next.volumetrics===undefined?this.params.volumetrics!==false:!!next.volumetrics
     };
     const coverage=this.params.clouds,volumetrics=this.params.volumetrics;
@@ -866,12 +749,6 @@ export class WeatherSystem {
     this.streakGeometry.setDrawRange(0,this.activeStreaks*2);
     this.streakMaterial.opacity=0.18+streakFactor*0.36;
 
-    this.groundFogGroup.visible=this.volumetricsVisible&&this.params.groundFog&&!volumetrics;
-    this.groundFogSprites.forEach(({sprite})=>{sprite.visible=this.volumetricsVisible&&this.params.groundFog&&!volumetrics;});
-    this.groundFogMaterial.opacity=volumetrics?0.16:0.24;
-    this.groundFogVolumeUniforms.density.value=0.38+coverage*0.16;
-    this.groundFogVolumeUniforms.wind.value=this.params.wind;
-    this.groundFogVolume.visible=this.volumetricsVisible&&this.sceneReady&&this.params.groundFog&&volumetrics;
     const fog=this.scene.fog;
     if(fog&&fog.isFog){
       const visibility=this.params.visibility*(1-coverage*0.12)*(1-this.params.snowfall*0.42);
@@ -887,11 +764,6 @@ export class WeatherSystem {
     return true;
   }
 
-  setGroundFog(enabled) {
-    this.applyWeather({ groundFog: !!enabled });
-    return this.params.groundFog;
-  }
-
   setVolumetrics(enabled) {
     this.applyWeather({ volumetrics: !!enabled });
     return this.params.volumetrics;
@@ -901,7 +773,6 @@ export class WeatherSystem {
     this.sceneReady = !!ready;
     const volumetrics=this.params.volumetrics!==false;
     this.cloudVolume.visible=this.shouldRenderCloudVolume();
-    this.groundFogVolume.visible=this.volumetricsVisible&&this.sceneReady&&this.params.groundFog&&volumetrics;
   }
 
   setCloudsVisible(visible) {
@@ -910,23 +781,6 @@ export class WeatherSystem {
     this.cloudVolume.visible=this.shouldRenderCloudVolume();
     this.syncSkyMeshWeather();
     return this.cloudsVisible;
-  }
-
-  setVolumetricsVisible(visible) {
-    this.volumetricsVisible=!!visible;
-    if(!this.volumetricsVisible){
-      this.cloudVolume.visible=false;
-      this.groundFogVolume.visible=false;
-      this.groundFogGroup.visible=false;
-      this.groundFogSprites.forEach(({sprite})=>{sprite.visible=false;});
-    }else{
-      const volumetrics=this.params.volumetrics!==false;
-      this.cloudVolume.visible=this.shouldRenderCloudVolume();
-      this.groundFogVolume.visible=this.sceneReady&&this.params.groundFog&&volumetrics;
-      this.groundFogGroup.visible=this.params.groundFog&&!volumetrics;
-      this.groundFogSprites.forEach(({sprite})=>{sprite.visible=this.params.groundFog&&!volumetrics;});
-    }
-    return this.volumetricsVisible;
   }
 
   setCustom(values) {
@@ -960,26 +814,6 @@ export class WeatherSystem {
       this.cloudVolumeUniforms.wind.value=this.params.wind;
       this.cloudVolumeUniforms.coverage.value=this.params.clouds;
       this.cloudVolumeUniforms.cameraPosition.value.copy(this.cameraPosition);
-    }
-    if(this.volumetricsVisible&&this.params.groundFog){
-      const reference=groundReference||this.cameraPosition;
-      this.groundFogAnchor.copy(reference);
-      if(reference===cameraPosition)this.groundFogAnchor.y-=18;
-      this.groundFogVolume.position.set(this.groundFogAnchor.x,this.groundFogAnchor.y+58,this.groundFogAnchor.z);
-      this.groundFogVolumeUniforms.time.value=this.elapsed;
-      this.groundFogVolumeUniforms.wind.value=this.params.wind;
-      this.groundFogVolumeUniforms.cameraPosition.value.copy(this.cameraPosition);
-      if(!this.params.volumetrics){
-        for(const layer of this.groundFogSprites){
-          layer.offset.x+=dt*(1.2+this.params.wind*0.20)*layer.drift;
-          layer.offset.z+=dt*(0.35+this.params.wind*0.08)*layer.drift;
-          if(layer.offset.x>2400)layer.offset.x-=4800;
-          if(layer.offset.x< -2400)layer.offset.x+=4800;
-          if(layer.offset.z>2400)layer.offset.z-=4800;
-          if(layer.offset.z< -2400)layer.offset.z+=4800;
-          layer.sprite.position.copy(this.groundFogAnchor).add(layer.offset);
-        }
-      }
     }
 
     const wind = this.params.wind;
@@ -1040,9 +874,7 @@ export class WeatherSystem {
 
   dispose() {
     this.scene.remove(this.sunGlow);
-    this.scene.remove(this.groundFogGroup);
     this.scene.remove(this.cloudVolume);
-    this.scene.remove(this.groundFogVolume);
     this.scene.remove(this.stars);
     this.scene.remove(this.moon);
     this.scene.remove(this.moonGlow);
@@ -1059,8 +891,6 @@ export class WeatherSystem {
     });
     this.cloudAtlasTexture.dispose();this.cloudFallbackTexture.dispose();
     this.cloudVolumeGeometry.dispose();this.cloudVolumeMaterial.dispose();
-    this.groundFogVolumeGeometry.dispose();this.groundFogVolumeMaterial.dispose();
-    this.groundFogMaterial.dispose();this.groundFogTexture.dispose();
     this.starsGeometry.dispose();this.starsMaterial.dispose();
     this.moonTexture.dispose();this.moonGlowTexture.dispose();
     this.moonMaterial.dispose();this.moonGlowMaterial.dispose();
