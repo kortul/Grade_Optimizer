@@ -77,3 +77,91 @@ export function shareStageOneMaterialsByKind(root,{defaultKind='slopes'}={}){
   }
   return summary;
 }
+
+/**
+ * Keep Stage 1 / Stage 2 Angled surfaces visually black under the WebGPU
+ * renderer's physically-based sun. A dark StandardMaterial can still reflect
+ * very bright direct/environment lighting, so Angled uses an unlit black
+ * material. Slopes remains the original snow/PBR material.
+ */
+export function enforceStageOneAngledBlackMaterial(THREE, root) {
+  const stats = { angledMeshes: 0, angledSlots: 0, replacedMaterials: 0 };
+  if (!root?.traverse || typeof THREE?.MeshBasicMaterial !== 'function') return stats;
+
+  let canonicalBlack = null;
+  root.traverse(object => {
+    if (!object?.isMesh || !object.material) return;
+
+    let inheritedKind = '';
+    for (let node = object; node; node = node.parent) {
+      const kind = classifyStageOneSurfaceKind(node.name);
+      if (kind === 'angled') {
+        inheritedKind = 'angled';
+        break;
+      }
+      if (kind === 'slopes' && !inheritedKind) inheritedKind = 'slopes';
+    }
+
+    const sourceMaterials = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
+    let meshHasAngled = false;
+
+    const normalized = sourceMaterials.map(source => {
+      if (!source) return source;
+      const kind =
+        classifyStageOneSurfaceKind(source.userData?.gradeOptimizerStageOneSurfaceKind) ||
+        classifyStageOneSurfaceKind(source.userData?.gradeOptimizerFbxSourceMaterialName) ||
+        classifyStageOneSurfaceKind(source.name) ||
+        inheritedKind;
+      if (kind !== 'angled') return source;
+
+      meshHasAngled = true;
+      stats.angledSlots++;
+
+      if (!canonicalBlack) {
+        canonicalBlack = new THREE.MeshBasicMaterial({
+          color: 0x000000,
+          map: null,
+          alphaMap: null,
+          side: source.side ?? THREE.DoubleSide ?? THREE.FrontSide,
+          opacity: Number.isFinite(Number(source.opacity)) ? Number(source.opacity) : 1,
+          transparent: !!source.transparent,
+          alphaTest: Number(source.alphaTest) || 0,
+          depthTest: source.depthTest !== false,
+          depthWrite: source.depthWrite !== false,
+          wireframe: !!source.wireframe,
+          fog: false,
+          toneMapped: false
+        });
+        canonicalBlack.name = source.name || 'AngledSlopes';
+        canonicalBlack.userData = {
+          ...(source.userData || {}),
+          gradeOptimizerStageOneSurfaceKind: 'angled',
+          gradeOptimizerWebGpuStageOneKind: 'angled',
+          gradeOptimizerWebGpuFogOverride: 'disabled',
+          gradeOptimizerAngledBlackMaterial: true
+        };
+        stats.replacedMaterials++;
+      }
+
+      // Reassert black on subsequent passes, including after saved editor
+      // settings have been restored. The material editor can still be used
+      // interactively afterwards, but stale saved colors cannot whiten it.
+      canonicalBlack.color?.set?.(0x000000);
+      canonicalBlack.map = null;
+      canonicalBlack.alphaMap = null;
+      canonicalBlack.fog = false;
+      canonicalBlack.toneMapped = false;
+      canonicalBlack.needsUpdate = true;
+      return canonicalBlack;
+    });
+
+    object.material = Array.isArray(object.material) ? normalized : normalized[0];
+    if (meshHasAngled) stats.angledMeshes++;
+  });
+
+  root.userData = root.userData || {};
+  root.userData.gradeOptimizerAngledBlackMaterial = stats;
+  return stats;
+}
