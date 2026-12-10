@@ -71,6 +71,7 @@ jobs:
         run: |
           node --input-type=module --check < app.webgpu.v7.js
           node --input-type=module --check < app.webgpu.v9.js
+          node --input-type=module --check < app.webgpu.v10.js
           node --input-type=module --check < app.v210.js
           node --input-type=module --check < app.v211.js
           node --input-type=module --check < app.v212.js
@@ -182,6 +183,8 @@ jobs:
           node --input-type=module --check < skier-controller.v114.js
           node --input-type=module --check < skier-controller.v115.js
           node --input-type=module --check < skier-controller.v116.js
+          node --input-type=module --check < skier-controller.v121.js
+          node --input-type=module --check < skier-controller.v122.js
           node --input-type=module --check < skier-route-assist.v2.js
           node --input-type=module --check < skier-route-assist.v1.js
           node --input-type=module --check < skier-terrain-contact.v4.js
@@ -283,6 +286,8 @@ jobs:
         run: node --test server/test/*.test.mjs
       - name: Test skier isometric rear right-shoulder camera and contextual drone button
         run: node --test scripts/test-skier-isometric-camera.mjs
+      - name: Test automatic skier speed assist and 29 m elevation gate
+        run: node --test scripts/test-skier-auto-push.mjs
       - name: Test skier terrain contact transitions
         run: node --test scripts/test-skier-terrain-contact.mjs scripts/test-skier-custom-spawn.mjs scripts/test-skier-surface-physics.mjs scripts/test-skier-view-presentation.mjs scripts/test-skier-avatar-color.mjs scripts/test-skier-route-assist.mjs
       - name: Test slope angle label spatial culling
