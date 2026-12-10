@@ -147,13 +147,13 @@ test('WebGPU lift runtime enables LOD on stations, support towers and moving cha
       support: {
         assetId: 'lift_support', rootNodeName: 'Lift_Support_TEMPLATE_GRP',
         assetUnitScaleToMeters: 1,
-        transform: { worldMatrixMeters: matrixAt(0).toArray().toArray() },
+        transform: { worldMatrixMeters: matrixAt(0).toArray() },
         anchors: { base: { localPositionMeters: [0, 0, 0] } }
       },
       chair: {
         assetId: 'lift_chair', rootNodeName: 'Lift_Chair_TEMPLATE_GRP',
         assetUnitScaleToMeters: 1,
-        transform: { worldMatrixMeters: matrixAt(0) },
+        transform: { worldMatrixMeters: matrixAt(0).toArray() },
         anchors: {
           attach: { localPositionMeters: [0, 0, 0] },
           front: { localPositionMeters: [0, 0, 1] },
@@ -176,12 +176,12 @@ test('WebGPU lift runtime enables LOD on stations, support towers and moving cha
         ]
       },
       stations: {
-        lower: { worldMatrixMeters: matrixAt(0) },
+        lower: { worldMatrixMeters: matrixAt(0).toArray() },
         upper: { worldMatrixMeters: matrixAt(500).toArray() }
       },
       supports: {
         regular: [
-          { worldMatrixMeters: matrixAt(0) },
+          { worldMatrixMeters: matrixAt(0).toArray() },
           { worldMatrixMeters: matrixAt(150).toArray() },
           { worldMatrixMeters: matrixAt(400).toArray() }
         ],
