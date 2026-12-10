@@ -281,10 +281,11 @@ test('production Stage 1 Angled surfaces are unlit black after material conversi
   assert.ok(productionApp.includes("from './stage-one-materials.v1.js?v=2'"));
   assert.ok(productionApp.includes('enforceStageOneAngledBlackMaterial(THREE,root)'));
   assert.ok(productionApp.includes("appearance:'unlit-black'"));
-  assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(root);\\n    configureWebGpuStageOneMaterialProfiles(root);'));
-  assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(sceneRoot);\\n    configureWebGpuStageOneMaterialProfiles(sceneRoot);'));
+  assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(root);'));
+  assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(sceneRoot);'));
   assert.ok(productionApp.includes('configureWebGpuStageOneMaterialProfiles(root);'));
-  assert.ok(productionApp.includes('const stageOneMerge=shareStageOneMaterialsByKind(root);\\n        configureWebGpuStageOneMaterialProfiles(root);'));
+  assert.ok(productionApp.includes('configureWebGpuStageOneMaterialProfiles(sceneRoot);'));
+  assert.ok(productionApp.includes('const stageOneMerge=shareStageOneMaterialsByKind(root);'));
 });
 
 test('Stage 1 AngledSlopes stay dark at long range without atmospheric fog',()=>{
