@@ -283,8 +283,12 @@ jobs:
         run: node --test scripts/test-original-terrain-angle-labels.mjs
       - name: Test ski-lift support anchors, cable geometry and runtime diagnostics
         run: node --test scripts/test-ski-lifts-runtime.mjs
+      - name: Install Three.js r187 for ski-lift LOD validation
+        run: npm install --no-save --no-package-lock three@0.187.0
       - name: Test ski-lift distance-based geometry LOD
         run: node --test scripts/test-ski-lift-lod.mjs
+      - name: Restore legacy Three.js version for remaining QA
+        run: npm install --no-save --no-package-lock three@0.160.0
       - name: Test shared imported material consolidation
         run: node scripts/test-editor-shared-materials.mjs
       - name: Test Stage1 semantic material sharing
