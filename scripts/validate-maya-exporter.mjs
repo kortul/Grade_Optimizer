@@ -47,7 +47,7 @@ assert.ok(skiLifts.includes('function effectiveChairInvertFront(distribution)') 
           skiLifts.includes('effectiveChairInvertFront(record.data.chairDistributionAtExport)'),
           'WebGPU runtime must apply the saved per-pair direction to chair orientation and passenger movement');
 assert.ok(maya.includes('"обеочередиобщая"') && maya.includes('r"[^a-zа-яё0-9]+"'), 'Maya exporter must normalize the localized shared-queue label including parentheses');
-assert.ok(maya.includes('def _slope_curve_dag_path_key(value):') && maya.includes('records_by_uuid = {}') && maya.includes('uuid_candidates'), 'Maya Exporter batch replacement must distinguish same-named slopes by full DAG path and stable Maya UUID');
+assert.ok(maya.includes('def _slope_curve_dag_path_key(value):') && maya.includes('def _slope_curve_provenance(curve):') && maya.includes('pcmSourceCurveUUID') && maya.includes('pcmSourceCurvePath') && maya.includes('records_by_uuid = {}') && maya.includes('def _selected_projected_slope_root():') && maya.includes('PROJECTED_SLOPE_OUTPUT_ROOT'), 'Maya Exporter must sync Project Curves outputs to their original source IDs and paths');
 assert.ok(maya.includes('def _sample_parking_curve_points(curve):') &&
           maya.includes('def _selected_parking_curve_shapes():') &&
           maya.includes('def _decode_fbxasc_name(value):') &&
