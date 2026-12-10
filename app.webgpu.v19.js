@@ -686,7 +686,7 @@ view.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = null;
-scene.fog = new THREE.Fog(0x7faedb, 14000, 56000);
+scene.fog = new THREE.Fog(0x7faedb, 28000, 112000);
 
 const skiLiftSystem = new SkiLiftSystem({
   scene,
@@ -2084,7 +2084,7 @@ scene.add(sun.target);
 // Shader cost is deliberately capped so weather cannot stall terrain initialization.
 const weatherSystem = new WeatherSystem({
   THREE, scene, camera, hemisphere, sun,
-  fogNear: 14000, fogFar: 56000
+  fogNear: 28000, fogFar: 112000
 });
 const cameraOptics = new CameraOptics({
   renderer, scene, camera,
@@ -7494,8 +7494,8 @@ function adaptSceneScaleToBounds(bounds){
   camera.updateProjectionMatrix();
 
   // Keep nearby slopes crisp and reserve atmospheric blue haze for far ridgelines.
-  scene.fog.near=Math.max(13000,diagonal*1.60);
-  scene.fog.far=Math.max(52000,diagonal*9.2);
+  scene.fog.near=Math.max(26000,diagonal*2.80);
+  scene.fog.far=Math.max(104000,diagonal*18.4);
 
   // The old 2.4 km shadow frustum clipped most of this 4.5 km terrain.
   const shadowHalfSpan=THREE.MathUtils.clamp((controls.getDistance()||1100)*0.68,700,2400);
