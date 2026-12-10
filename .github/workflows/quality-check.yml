@@ -70,7 +70,7 @@ jobs:
       - name: Validate Maya exporter integration
         run: node scripts/validate-maya-exporter.mjs
       - name: Check active WebGPU entrypoint syntax
-        run: node --input-type=module --check < app.webgpu.v24.js
+        run: node --input-type=module --check < app.webgpu.v25.js
       - name: Test Queue 1 / Queue 2 / shared slope curve ownership
         run: node --test scripts/test-slope-queue-ownership.mjs
       - name: Test cadastral and parking contour display
