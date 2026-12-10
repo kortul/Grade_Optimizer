@@ -593,8 +593,13 @@ export class SkiLiftSystem {
   waitForLods() { return this._lodPromise; }
   _applySkiLiftLodGeometry(geometryId, variants) {
     for (const target of this.stationLodTargets) {
+      const matchingMeshes = [];
       target.root.traverse(node => {
-        if (!node.isMesh || node.geometry?.uuid !== geometryId || node.userData?.skiLiftLodInstalled) return;
+        if (node.isMesh && node.geometry?.uuid === geometryId && !node.userData?.skiLiftLodInstalled) {
+          matchingMeshes.push(node);
+        }
+      });
+      for (const node of matchingMeshes) {
         const lod = installSkiLiftMeshLod(
           node, variants, SKI_LIFT_LOD_DISTANCES.station
         );
@@ -602,7 +607,7 @@ export class SkiLiftSystem {
           target.record.stationLodMeshes++;
           this.stationLodNodes.push(lod);
         }
-      });
+      }
     }
     for (const batchRecord of this.lodBatchRecords) {
       if (batchRecord.geometryUuid !== geometryId || batchRecord.meshes.length > 1) continue;
