@@ -71,7 +71,7 @@ console.log('✓ original material groups and geometry remain unchanged');
   const [firstMesh,secondMesh,queue2Mesh]=root.children;
   const firstAngled=firstMesh.material[1];
   const secondAngled=secondMesh.material[1];
-  const queue2Angled=queue2Mesh.material;
+  const queue2Angled=Array.isArray(queue2Mesh.material)?queue2Mesh.material[0]:queue2Mesh.material;
   assert.equal(result.angledMeshes,3);
   assert.equal(result.angledSlots,3);
   assert.equal(firstAngled,secondAngled,'all angled material slots must share one canonical black material');
