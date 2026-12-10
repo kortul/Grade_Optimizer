@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.12.5"
+VERSION = "0.12.6"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -2869,7 +2869,7 @@ def export_parking_curves(*_):
 
 
 def export_cadastral_boundary_curve(*_):
-    """Export every selected CAD cadastral-boundary NURBS/Bezier shape as its own record."""
+    """Replace the complete cadastral-boundary dataset with the selected curve shapes."""
     try:
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
         git_info = _inspect_git_worktree(repo)
@@ -2891,6 +2891,32 @@ def export_cadastral_boundary_curve(*_):
                     str(previous.get("sourceUuid")), previous
                 )
 
+        confirmation = cmds.confirmDialog(
+            title="Grade Optimizer · ПОЛНАЯ ЗАМЕНА КАДАСТРОВЫХ ГРАНИЦ",
+            message=(
+                "Будет полностью заменён текущий набор кадастровых границ.\\n\\n"
+                "Сейчас в проекте: %d кривых\\n"
+                "В новом выделении Maya: %d кривых\\n\\n"
+                "Старые кривые, которых нет в новом выделении, будут удалены "
+                "из cadastralBoundary. Новые кривые будут записаны как единственный "
+                "актуальный набор. Это НЕ добавление и НЕ объединение наборов.\\n\\n"
+                "Продолжить полную замену?"
+            ) % (len(previous_records), len(curve_shapes)),
+            button=["ПОЛНОСТЬЮ ЗАМЕНИТЬ", "ОТМЕНА"],
+            defaultButton="ОТМЕНА",
+            cancelButton="ОТМЕНА",
+            dismissString="ОТМЕНА"
+        )
+        if confirmation != "ПОЛНОСТЬЮ ЗАМЕНИТЬ":
+            cmds.warning(
+                "[Grade Optimizer] Cadastral boundary replacement cancelled; "
+                "existing boundary data was not changed."
+            )
+            return
+
+        # Build a fresh list exclusively from the current selection. Previous
+        # records are consulted only to preserve IDs for unchanged source UUIDs;
+        # no old geometry is appended to the new cadastral dataset.
         records = []
         used_ids = set()
         sampled_point_count = 0
@@ -3015,7 +3041,7 @@ def export_cadastral_boundary_curve(*_):
             "Кривых: %d · замкнутых: %d · типы: %s\n"
             "Точек после упрощения: %s из %s суммарно · допуск 1 см\n"
             "Координаты Maya MSpace.kWorld переведены в метры без CAD Bridge inverse.\n"
-            "Предыдущий набор заменён полностью; каждая curve shape записана отдельно.\n\n%s"
+            "ПОЛНАЯ ЗАМЕНА: прежние записи удалены, сохранены только кривые из текущего выделения. Каждая curve shape записана отдельно.\n\n%s"
         ) % (
             client_slug, len(records), closed_count, type_summary,
             format(stored_point_count, ",").replace(",", " "),
@@ -5916,9 +5942,10 @@ def show():
     cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
     cmds.text(
         label=(
-            "Выдели одну или несколько NURBS/Bezier-кривых кадастровых границ "
-            "или их общую родительскую группу. Экспортируются все подходящие "
-            "curve shapes из выбранной иерархии; открытые и замкнутые кривые поддерживаются."
+            "Выдели новую группу кадастровых NURBS/Bezier-кривых или несколько новых "
+            "кривых. Экспортируются все подходящие curve shapes из выбранной иерархии. "
+            "Перед записью появится подтверждение полной замены; открытые и замкнутые "
+            "кривые поддерживаются."
         ),
         align="left",
         height=58,
@@ -5926,17 +5953,17 @@ def show():
     )
     cmds.button(
         WINDOW + "_cadastral_boundary_export",
-        label="ЭКСПОРТИРОВАТЬ КАДАСТРОВЫЕ ГРАНИЦЫ",
+        label="ПОЛНОСТЬЮ ЗАМЕНИТЬ КАДАСТРОВЫЕ ГРАНИЦЫ",
         height=42,
         backgroundColor=(0.22, 0.43, 0.64),
         command=export_cadastral_boundary_curve
     )
     cmds.text(
         label=(
-            "Экспорт заменяет весь предыдущий набор cadastralBoundary кривыми "
-            "из текущего выделения. Каждая curve shape получает отдельную запись "
-            "в clients/<slug>/data/cadastral-boundary.json; координаты переводятся "
-            "из Maya MSpace.kWorld в метры."
+            "Это операция ПОЛНОЙ ЗАМЕНЫ, не добавление: прежние cadastralBoundary "
+            "записи целиком удаляются. Экспортируются только curve shapes из текущего "
+            "выделения, каждая отдельной записью. Старый sidecar перезаписывается "
+            "атомарно; при отмене или ошибке прежние данные остаются без изменений."
         ),
         align="left",
         height=52,
