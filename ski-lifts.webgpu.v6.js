@@ -1,5 +1,12 @@
 import * as THREE from 'three';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import {
+  SKI_LIFT_LOD_DISTANCES,
+  buildSkiLiftGeometryLods,
+  canBuildSkiLiftGeometryLods,
+  installSkiLiftMeshLod,
+  writeSkiLiftInstancedLods
+} from './ski-lift-lod.v1.js';
 
 const DEFAULT_SETTINGS = {
   visible: true, speedKmh: 18, distributionMode: 'spacing',
@@ -395,17 +402,56 @@ export class SkiLiftSystem {
     this.root = new THREE.Group(); this.root.name = 'GradeOptimizer_SkiLifts'; this.scene?.add(this.root);
     this.routeRecords = []; this.chairBatches = []; this.panel = null; this.panelStatus = null;
     this.loadWarnings = [];
+    this.lodGeometryCache = new Map();
+    this.lodBatchRecords = [];
+    this.stationLodTargets = [];
+    this.stationLodNodes = [];
+    this._lodGeneration = 0;
+    this._lodPromise = Promise.resolve();
+    this._lodCameraPosition = new THREE.Vector3();
+    this._hasLodCamera = false;
+    this.lodStats = {
+      status: 'idle', sourceGeometryCount: 0, generatedGeometryCount: 0,
+      skippedGeometryCount: 0, sourceTriangles: 0, mediumTriangles: 0,
+      farTriangles: 0, errors: []
+    };
     this.routeDistributionOverrides = false;
     this._createPanel();
   }
   clear() {
+    this._lodGeneration++;
+    const disposedGeometries = new Set();
+    const disposedMaterials = new Set();
     this.root.traverse(node => {
       if (!node.userData?.skiLiftOwned) return;
-      node.geometry?.dispose?.();
+      if (node.geometry && !disposedGeometries.has(node.geometry)) {
+        disposedGeometries.add(node.geometry);
+        node.geometry.dispose?.();
+      }
+      if (node.userData?.skiLiftSharedMaterial) return;
       const materials = Array.isArray(node.material) ? node.material : [node.material];
-      materials.forEach(material => material?.dispose?.());
+      materials.forEach(material => {
+        if (!material || disposedMaterials.has(material)) return;
+        disposedMaterials.add(material);
+        material.dispose?.();
+      });
     });
+    for (const variants of this.lodGeometryCache.values()) {
+      for (const geometry of [variants?.medium, variants?.far]) {
+        if (!geometry || disposedGeometries.has(geometry)) continue;
+        disposedGeometries.add(geometry);
+        geometry.dispose?.();
+      }
+    }
     this.root.clear(); this.routeRecords = []; this.chairBatches = [];
+    this.lodGeometryCache.clear(); this.lodBatchRecords = [];
+    this.stationLodTargets = []; this.stationLodNodes = [];
+    this._lodPromise = Promise.resolve();
+    this.lodStats = {
+      status: 'idle', sourceGeometryCount: 0, generatedGeometryCount: 0,
+      skippedGeometryCount: 0, sourceTriangles: 0, mediumTriangles: 0,
+      farTriangles: 0, errors: []
+    };
     this.assetRoots.clear(); this.manifest = null; this.loadWarnings = [];
     this.terrain = null; this.terrainHeightSampler = null;
     this.routeDistributionOverrides = false;
@@ -442,7 +488,8 @@ export class SkiLiftSystem {
         travelDirection: Number(route.chairTravelDirection) === -1 ? -1 : 1,
         group: new THREE.Group(),
         cableMesh: null, cableLineWidthPixels: 0, stationPlacements: 0,
-        supportPlacements: 0, supportBatches: [], supportCollisionBoxes: [],
+        stationLodMeshes: 0,
+        supportPlacements: 0, supportBatches: [], supportLodBatchRecords: [], supportCollisionBoxes: [],
         supportOffset: { x: 0, z: 0, sampleCount: 0, maxResidual: 0 },
         supportBaseAnchorPlacementCount: 0, supportScalePreservedCount: 0,
         terrainCorridorMeshes: [], terrainCorridorAxis: null,
@@ -479,8 +526,111 @@ export class SkiLiftSystem {
       });
     }
     this._renderPanel();
-
+    this._startLodPreparation({
+      stationRoot, supportRoot, chairRoot, templates
+    });
     this._setStatus(this._statusText());
+  }
+  _startLodPreparation({ stationRoot, supportRoot, chairRoot, templates }) {
+    const generation = this._lodGeneration;
+    const sourceGeometries = new Map();
+    const collect = (assetRoot, template) => {
+      if (!assetRoot || !template) return;
+      const templateRoot = this._findTemplateRoot(assetRoot, template);
+      if (!templateRoot) return;
+      for (const mesh of meshNodes(templateRoot)) {
+        const geometry = mesh.geometry;
+        if (!geometry || sourceGeometries.has(geometry.uuid)) continue;
+        if (mesh.isSkinnedMesh || !canBuildSkiLiftGeometryLods(geometry, mesh.material)) {
+          this.lodStats.skippedGeometryCount++;
+          continue;
+        }
+        sourceGeometries.set(geometry.uuid, geometry);
+      }
+    };
+    this.lodStats = {
+      status: 'building', sourceGeometryCount: 0, generatedGeometryCount: 0,
+      skippedGeometryCount: 0, sourceTriangles: 0, mediumTriangles: 0,
+      farTriangles: 0, errors: []
+    };
+    collect(stationRoot, templates.station);
+    collect(supportRoot, templates.support);
+    collect(chairRoot, templates.chair);
+    const entries = [...sourceGeometries.entries()];
+    this.lodStats.sourceGeometryCount = entries.length;
+    this._lodPromise = (async () => {
+      for (const [geometryId, geometry] of entries) {
+        if (generation !== this._lodGeneration) return;
+        // Yield between source meshes so the initial high-detail scene remains
+        // interactive while the background LOD copies are generated.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        try {
+          const variants = await buildSkiLiftGeometryLods(geometry);
+          if (generation !== this._lodGeneration) {
+            variants?.medium?.dispose?.();
+            variants?.far?.dispose?.();
+            return;
+          }
+          if (!variants?.medium) {
+            this.lodStats.skippedGeometryCount++;
+            continue;
+          }
+          this.lodGeometryCache.set(geometryId, variants);
+          this.lodStats.generatedGeometryCount++;
+          this.lodStats.sourceTriangles += variants.stats.sourceTriangleCount;
+          this.lodStats.mediumTriangles += variants.stats.mediumTriangleCount;
+          this.lodStats.farTriangles += variants.stats.farTriangleCount || 0;
+          this._applySkiLiftLodGeometry(geometryId, variants);
+        } catch (error) {
+          this.lodStats.skippedGeometryCount++;
+          this.lodStats.errors.push(String(error?.message || error));
+          this.loadWarnings.push('LOD подъёмника пропущен: ' + String(error?.message || error));
+        }
+      }
+      if (generation === this._lodGeneration) this.lodStats.status = 'ready';
+    })();
+  }
+  waitForLods() { return this._lodPromise; }
+  _applySkiLiftLodGeometry(geometryId, variants) {
+    for (const target of this.stationLodTargets) {
+      target.root.traverse(node => {
+        if (!node.isMesh || node.geometry?.uuid !== geometryId || node.userData?.skiLiftLodInstalled) return;
+        const lod = installSkiLiftMeshLod(
+          node, variants, SKI_LIFT_LOD_DISTANCES.station
+        );
+        if (lod) {
+          target.record.stationLodMeshes++;
+          this.stationLodNodes.push(lod);
+        }
+      });
+    }
+    for (const batchRecord of this.lodBatchRecords) {
+      if (batchRecord.geometryUuid !== geometryId || batchRecord.meshes.length > 1) continue;
+      for (const [level, geometry] of [
+        ['MEDIUM', variants.medium], ['FAR', variants.far]
+      ]) {
+        if (!geometry) continue;
+        const batch = new THREE.InstancedMesh(
+          geometry, batchRecord.material, batchRecord.capacity
+        );
+        batch.name = batchRecord.mesh.name + '__LOD_' + level;
+        batch.castShadow = false;
+        batch.receiveShadow = batchRecord.mesh.receiveShadow;
+        batch.frustumCulled = false;
+        batch.count = 0;
+        batch.userData = { skiLiftOwned: true, skiLiftSharedMaterial: true };
+        batchRecord.group.add(batch);
+        batchRecord.meshes.push(batch);
+      }
+      this._writeLodBatchMatrices(batchRecord, batchRecord.matrices || []);
+    }
+  }
+  _writeLodBatchMatrices(batchRecord, matrices) {
+    batchRecord.matrices = matrices;
+    return writeSkiLiftInstancedLods(
+      batchRecord, matrices,
+      this._hasLodCamera ? this._lodCameraPosition : null
+    );
   }
   _resolveVerticalDatumCorrection(record,supportTemplate,stationTemplate){
     const terrain=this.terrainHeightSampler;
@@ -869,6 +1019,7 @@ export class SkiLiftSystem {
       wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(placement); wrapper.add(clone);
       record.group.add(wrapper);
       record.stationPlacements++;
+      this.stationLodTargets.push({ root: clone, record });
       clone.updateWorldMatrix(true, true);
       const templateHouseScaleX = Number(template?.houseScaleX ?? 1) || 1;
       let houseFound = false;
@@ -998,8 +1149,11 @@ export class SkiLiftSystem {
       batch.castShadow = false;
       batch.receiveShadow = true;
       batch.frustumCulled = false;
+      const instanceMatrices = [];
       for (let i = 0; i < placements.length; i++) {
-        batch.setMatrixAt(i, placements[i].clone().multiply(anchorToOrigin).multiply(meshWorld));
+        const instanceMatrix = placements[i].clone().multiply(anchorToOrigin).multiply(meshWorld);
+        instanceMatrices.push(instanceMatrix);
+        batch.setMatrixAt(i, instanceMatrix);
       }
       batch.instanceMatrix.needsUpdate = true;
       sourceMesh.geometry.computeBoundingBox?.();
@@ -1007,6 +1161,15 @@ export class SkiLiftSystem {
       batch.computeBoundingBox();
       batch.computeBoundingSphere();
       record.group.add(batch);
+      const batchRecord = {
+        mesh: batch, meshes: [batch], matrices: instanceMatrices,
+        geometryUuid: sourceMesh.geometry.uuid, material: sourceMesh.material,
+        capacity: placements.length, group: record.group, record, role: 'support',
+        distances: SKI_LIFT_LOD_DISTANCES.support,
+        lodCenter: sourceMesh.geometry.boundingSphere?.center?.clone() || new THREE.Vector3()
+      };
+      record.supportLodBatchRecords.push(batchRecord);
+      this.lodBatchRecords.push(batchRecord);
       result.push(batch);
     }
     return result;
@@ -1275,7 +1438,15 @@ export class SkiLiftSystem {
       batch.name = 'Lift_Chairs_' + (record.data.name || record.data.id);
       batch.castShadow = false; batch.receiveShadow = true;
       batch.count = record.branchPlacements.length;
-      record.chairBatches.push({ mesh: batch, inverseTemplate, sourceMeshWorld: sourceMesh.matrixWorld.clone() });
+      const batchRecord = {
+        mesh: batch, meshes: [batch], matrices: [], geometryUuid: sourceMesh.geometry.uuid,
+        material: sourceMesh.material, capacity: 1000, group: record.group, record,
+        role: 'chair', distances: SKI_LIFT_LOD_DISTANCES.chair,
+        lodCenter: sourceMesh.geometry.boundingSphere?.center?.clone() || new THREE.Vector3(),
+        inverseTemplate, sourceMeshWorld: sourceMesh.matrixWorld.clone()
+      };
+      record.chairBatches.push(batchRecord);
+      this.lodBatchRecords.push(batchRecord);
       record.group.add(batch);
     }
     this._updateRouteChairs(record, 0);
@@ -1287,7 +1458,8 @@ export class SkiLiftSystem {
     if (length <= 0) return;
     const positions = record.branchPlacements || [];
     for (const batchRecord of record.chairBatches) {
-      const batch = batchRecord.mesh, count = Math.min(positions.length, batch.count);
+      const count = Math.min(positions.length, batchRecord.capacity);
+      const matrices = [];
       const matrix = new THREE.Matrix4();
       for (let i = 0; i < count; i++) {
         const distance = ((positions[i] + travelDistance) % length + length) % length;
@@ -1297,9 +1469,9 @@ export class SkiLiftSystem {
           effectiveChairInvertFront(record.data.chairDistributionAtExport)
         ))
           .multiply(batchRecord.inverseTemplate).multiply(batchRecord.sourceMeshWorld);
-        batch.setMatrixAt(i, matrix);
+        matrices.push(matrix.clone());
       }
-      batch.count = count; batch.instanceMatrix.needsUpdate = true;
+      this._writeLodBatchMatrices(batchRecord, matrices);
     }
   }
   _rebuildAllChairs() {
@@ -1427,7 +1599,22 @@ export class SkiLiftSystem {
     );
     return candidates[0] || null;
   }
-  update(dt) {
+  update(dt, camera = null) {
+    if (camera?.isCamera) {
+      camera.updateWorldMatrix(true, false);
+      camera.getWorldPosition(this._lodCameraPosition);
+      this._hasLodCamera = true;
+      for (const lod of this.stationLodNodes) {
+        if (lod.parent) lod.update(camera);
+      }
+      // Support towers are static, but their instance matrices move between
+      // LOD batches as the overview / skier camera travels through the resort.
+      for (const batchRecord of this.lodBatchRecords) {
+        if (batchRecord.role === 'support') {
+          this._writeLodBatchMatrices(batchRecord, batchRecord.matrices || []);
+        }
+      }
+    }
     if (!this.routeRecords.length || !this.root.visible) return;
     const speed = this.settings.speedKmh / 3.6;
     if (speed <= 0 || !(dt > 0)) return;
@@ -1484,6 +1671,14 @@ export class SkiLiftSystem {
     return {
       routeCount: this.routeRecords.length, settings: { ...this.settings },
       displayEnabled: this.displayEnabled, effectiveVisible: this.root.visible,
+      lod: {
+        ...this.lodStats,
+        stationMeshCount: this.stationLodNodes.length,
+        instancedBatchCount: this.lodBatchRecords.length,
+        instancedVariantMeshCount: this.lodBatchRecords.reduce(
+          (sum, batch) => sum + Math.max(0, batch.meshes.length - 1), 0
+        )
+      },
       warnings: [...this.loadWarnings],
       routes: this.routeRecords.map(record => ({
         id: record.data.id, name: record.data.name, visible: record.visible,
@@ -1492,7 +1687,9 @@ export class SkiLiftSystem {
         cableLineWidthPixels: record.cableLineWidthPixels,
         cableLengthMeters: record.cableData.length,
         stationPlacements: record.stationPlacements,
+        stationLodMeshes: record.stationLodMeshes || 0,
         supportPlacements: record.supportPlacements,
+        supportLodBatches: record.supportLodBatchRecords?.filter(batch => batch.meshes.length > 1).length || 0,
         supportCollisionBoxCount: record.supportCollisionBoxes?.length || 0,
         supportGroundSnapCount: record.supportGroundSnapCount || 0,
         supportGroundMissCount: record.supportGroundMissCount || 0,
@@ -1523,6 +1720,7 @@ export class SkiLiftSystem {
         supportBatches: record.supportBatches?.length || 0,
         chairCount: record.branchPlacements.length,
         chairBatches: record.chairBatches?.length || 0,
+        chairLodBatches: record.chairBatches?.filter(batch => batch.meshes.length > 1).length || 0,
         chairSeatDropMeters: record.chairSeatDropMeters ?? null
       }))
     };
