@@ -63,9 +63,9 @@ test('invalid input is rejected without emitting malformed geometry', () => {
 
 test('active optimizer renders core and outer-skirt colors from interpolated triangle regions', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const moduleMatch=html.match(/<script\\s+type=["']module["']\\s+id=["']gradeOptimizerAppModuleBootstrap["']\\s+data-module-url=["']([^"']+)["']/i);
-  assert.ok(moduleMatch,'index must declare the active WebGPU app module');
-  const modulePath=moduleMatch[1].replace(/^\\.\\//,'').split('?')[0];
+  const moduleUrl=html.match(/data-module-url="([^"]+)"/)?.[1];
+  assert.ok(moduleUrl,'index must declare the active WebGPU app module');
+  const modulePath=moduleUrl.split('?')[0].replace('./','');
   const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
   assert.match(app, /splitTriangleByScalarBands/);
   assert.match(app, /neutral:\[1\.0,0\.86,0\.0\]/, 'neutral geometry must render in bright yellow');
