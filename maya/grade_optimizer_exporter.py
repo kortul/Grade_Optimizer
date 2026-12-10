@@ -1814,7 +1814,10 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves, allow
             errors.append("У выделенной кривой не удалось определить имя: %s" % curve)
             continue
 
-        queue_group = _slope_curve_group_metadata(curve)
+        try:
+            queue_group = _slope_curve_group_metadata(curve)
+        except Exception:
+            queue_group = {"queue": "queue1", "group": ""}
         curve_queue = _normalize_slope_queue(queue_group.get("queue"), "queue1")
         curve_group = str(queue_group.get("group") or "").strip().casefold()
 
