@@ -55,6 +55,16 @@ test('WebGPU render graph includes real TSL lens effects and optional DOF',()=>{
   }
 });
 
+test('piste and CAD annotations bypass global grading without disabling depth occlusion',()=>{
+  assert.ok(optics.includes("import { renderOutput } from 'three/tsl'"));
+  assert.ok(optics.includes("overlayMask:vec4(0,0,0,0)"));
+  assert.ok(optics.includes("scenePass.getTextureNode('overlayMask').r.greaterThan(0.5)"));
+  assert.ok(optics.includes("renderOutput(current,toneMapping,outputColorSpace)"));
+  assert.ok(optics.includes("renderOutput(beauty,THREE.NoToneMapping,outputColorSpace)"));
+  assert.ok(optics.includes("overlayMask.select(annotationOutput,processedOutput)"));
+  assert.ok(optics.includes("this.pipeline.outputColorTransform=false"));
+});
+
 test('skier performance profile bypasses Bloom and Bokeh without overwriting preferences',()=>{
   assert.match(optics,/setPerformanceProfile\(profile\)/);
   assert.match(app,/cameraOptics\.setPerformanceProfile\('skier'\)/);

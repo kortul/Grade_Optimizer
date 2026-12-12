@@ -291,6 +291,9 @@ test('Stage1 overlap priority splits only near-coincident white faces into the b
   assert.ok(pisteLineMaterial.includes('fog:false'), 'piste classification lines must not be faded by scene fog');
   assert.ok(pisteLineMaterial.includes('toneMapped:false'), 'piste classification colors must bypass tone mapping');
   assert.ok(pisteLineMaterial.includes('depthTest:true'), 'piste lines must remain occluded by terrain and geometry');
+  assert.ok(productionApp.includes("material.mrtNode=mrt({overlayMask:vec4(1,0,0,1)})"),
+    'piste annotations must be tagged for clean post-processing compositing');
+  assert.ok(productionApp.includes("import { mrt, vec4 } from 'three/tsl'"));
   assert.ok(productionApp.includes('black: 0x171717'));
   assert.ok(productionApp.includes("green: '#00E83F'"));
   assert.ok(productionApp.includes("blue: '#007BFF'"));

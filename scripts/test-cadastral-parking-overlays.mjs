@@ -18,6 +18,23 @@ test('cadastral boundary is a bright-red ribbon at twice its previous width', ()
     'runtime diagnostics must report the actual cadastral ribbon width');
 });
 
+test('cadastral ribbon is depth-tested and tagged for ungraded display', () => {
+  const start = app.indexOf('function renderCadastralBoundaryOverlay(data)');
+  assert.ok(start >= 0, 'cadastral overlay renderer must exist');
+  const renderer = app.slice(start);
+  const materialStart = renderer.indexOf('const material=new THREE.MeshBasicNodeMaterial({');
+  const materialEnd = renderer.indexOf('});', materialStart);
+  assert.ok(materialStart >= 0 && materialEnd > materialStart,
+    'cadastral ribbon must use a node material so it can mark the annotation MRT');
+  const material = renderer.slice(materialStart, materialEnd + 3);
+  assert.ok(material.includes('depthTest:true'),
+    'cadastral geometry must be hidden by nearer terrain and piste surfaces');
+  assert.ok(!material.includes('depthTest:false'),
+    'cadastral geometry must never draw through terrain');
+  assert.ok(renderer.includes('material.mrtNode=mrt({overlayMask:vec4(1,0,0,1)})'),
+    'cadastral ribbon must bypass global image grading');
+});
+
 test('parking curves remain rendered and load after the core workspace', () => {
   assert.ok(app.includes('function renderParkingCurveOverlays(data)'));
   assert.ok(app.includes('function loadDeferredParkingCurves(manifest,slug,sequence)'));
