@@ -1,6 +1,6 @@
 import {
   Fn, float, vec2, vec3, vec4, floor, fract, dot, mix, smoothstep,
-  abs, exp, max, normalize, positionWorld, uniform,
+  abs, exp, max, normalize, positionWorld, cameraPosition, uniform,
   instancedBufferAttribute, positionLocal, texture, uv, sin, cos
 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
@@ -182,7 +182,23 @@ export class WeatherSystem {
     this.skyMesh.cloudDensity.value = 0.30;
     this.skyMesh.cloudElevation.value = 0.50;
     this.skyMesh.showSunDisc.value = 0;
-    this.skyMesh.material.colorNode = this.skyMesh.material.colorNode.mul(this.skyExposureUniform);
+    // SkyMesh's analytic scattering is designed for the upper atmosphere. Its
+    // lower hemisphere otherwise evaluates as a flat grey-blue atmospheric veil.
+    // Give rays below the horizon a clean alpine-blue gradient, with a soft blend
+    // across the horizon. Scale it by the same exposure uniform so optimizer mode
+    // retains its existing 2.5%-presentation darkness.
+    const atmosphericSkyColorNode = this.skyMesh.material.colorNode;
+    this.skyMesh.material.colorNode = Fn(() => {
+      const viewDirection = normalize(positionWorld.sub(cameraPosition));
+      const belowHorizon = float(1).sub(smoothstep(-0.055,0.035,viewDirection.y));
+      const lowerAmount = smoothstep(0.0,0.82,viewDirection.y.negate());
+      const horizonBlue = vec3(0.42,0.66,1.02);
+      const nadirBlue = vec3(0.18,0.39,0.78);
+      const blueGround = mix(horizonBlue,nadirBlue,lowerAmount)
+        .mul(this.skyExposureUniform.div(0.10));
+      const atmosphericColor = atmosphericSkyColorNode.mul(this.skyExposureUniform);
+      return vec4(mix(atmosphericColor.rgb,blueGround,belowHorizon),atmosphericColor.a);
+    })();
     this.skyMesh.material.toneMapped = true;
     this.skyMesh.material.fog = false;
     this.skyMesh.position.copy(camera.position);
