@@ -127,7 +127,8 @@ export function enforceStageOneAngledBlackMaterial(THREE, root) {
             color: 0x000000,
             map: null,
             alphaMap: null,
-            side: source.side ?? THREE.DoubleSide ?? THREE.FrontSide,
+            // Angled is a thin authored face: it must stay visible from both camera sides.
+            side: THREE.DoubleSide ?? source.side ?? THREE.FrontSide,
             opacity: Number.isFinite(Number(source.opacity)) ? Number(source.opacity) : 1,
             transparent: !!source.transparent,
             alphaTest: Number(source.alphaTest) || 0,
@@ -157,6 +158,12 @@ export function enforceStageOneAngledBlackMaterial(THREE, root) {
       canonicalBlack.alphaMap = null;
       canonicalBlack.fog = false;
       canonicalBlack.toneMapped = false;
+      canonicalBlack.side = THREE.DoubleSide ?? canonicalBlack.side;
+      canonicalBlack.shadowSide = THREE.DoubleSide ?? canonicalBlack.shadowSide;
+      canonicalBlack.userData = {
+        ...(canonicalBlack.userData || {}),
+        gradeOptimizerAngledTwoSided: true
+      };
       canonicalBlack.needsUpdate = true;
       return canonicalBlack;
     });
