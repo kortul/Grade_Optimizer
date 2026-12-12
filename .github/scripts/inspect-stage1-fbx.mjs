@@ -175,6 +175,8 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
   const verticalDeltas = [];
   const examples = [];
   let candidatePairs = 0;
+  let sameMeshPairs = 0;
+  let crossMeshPairs = 0;
   const a = new Vector3(), b = new Vector3(), c = new Vector3();
 
   const cellKey = (x, z) => Math.floor(z / cellSize) + ':' + Math.floor(x / cellSize);
@@ -228,6 +230,7 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
       nx /= normalLength; ny /= normalLength; nz /= normalLength;
 
       const triangle = {
+        id: `${mesh.uuid || mesh.name || 'mesh'}:${offset}`,
         mesh: mesh.name || '(unnamed)',
         kind,
         x: (a.x + b.x + c.x) / 3,
@@ -241,13 +244,17 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
         for (let dx = -1; dx <= 1; dx++) {
           const bucket = cells.get((iz + dz) + ':' + (ix + dx)) || [];
           for (const previous of bucket) {
-            if (previous.kind === kind || previous.mesh === triangle.mesh) continue;
+            // Check same-mesh material groups too: Stage1 combines Slopes and AngledSlopes
+            // in shared meshes, so skipping same-mesh pairs hides the most likely z-fighting case.
+            if (previous.kind === kind || previous.id === triangle.id) continue;
             const horizontal = Math.hypot(previous.x - triangle.x, previous.z - triangle.z);
             if (horizontal > 0.10) continue;
             const vertical = Math.abs(previous.y - triangle.y);
             const normalDot = Math.abs(previous.nx * nx + previous.ny * ny + previous.nz * nz);
             if (normalDot < 0.97) continue;
             candidatePairs++;
+            if (previous.mesh === triangle.mesh) sameMeshPairs++;
+            else crossMeshPairs++;
             verticalDeltas.push(vertical);
             if (examples.length < 20) {
               examples.push({
@@ -271,8 +278,10 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
     ? sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]
     : null;
   return {
-    method: 'cross-mesh angled/slopes triangle-centroid proximity; XZ <= 0.10m; abs(normal dot) >= 0.97',
+    method: 'all-mesh angled/slopes triangle-centroid proximity; XZ <= 0.10m; abs(normal dot) >= 0.97',
     candidatePairs,
+    sameMeshPairs,
+    crossMeshPairs,
     verticalDeltaMeters: {
       min: percentile(0), p05: percentile(0.05), median: percentile(0.5),
       p95: percentile(0.95), max: percentile(1),
