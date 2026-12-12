@@ -102,8 +102,8 @@ test('Stage1 Slopes and Angled materials render from both sides, with black dept
   assert.equal(white.side, THREE.DoubleSide);
   assert.equal(black.side, THREE.DoubleSide);
   assert.equal(white.polygonOffset, true);
-  assert.equal(white.polygonOffsetFactor, 0);
-  assert.equal(white.polygonOffsetUnits, 0);
+  assert.equal(white.polygonOffsetFactor, -1);
+  assert.equal(white.polygonOffsetUnits, -1);
   assert.equal(black.polygonOffset, true);
   assert.ok(black.polygonOffsetFactor < white.polygonOffsetFactor);
   assert.ok(black.polygonOffsetUnits < white.polygonOffsetUnits);

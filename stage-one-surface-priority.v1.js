@@ -474,6 +474,8 @@ export function prioritizeStageOneAngledOverlappingSlopes(THREE, root, {
  * would overwrite the material-specific priority.
  */
 export function enforceStageOneSurfaceRenderPriority(THREE, root, {
+  slopesPolygonOffsetFactor = -1,
+  slopesPolygonOffsetUnits = -1,
   angledPolygonOffsetFactor = -4,
   angledPolygonOffsetUnits = -4
 } = {}) {
@@ -502,9 +504,11 @@ export function enforceStageOneSurfaceRenderPriority(THREE, root, {
 
       if (kind === 'slopes') {
         stats.slopesMaterials++;
+        // Preserve the existing Stage 1-over-terrain bias (-1/-1).
+        // Angled receives a stronger bias so it wins only the overlap.
         material.polygonOffset = true;
-        material.polygonOffsetFactor = 0;
-        material.polygonOffsetUnits = 0;
+        material.polygonOffsetFactor = slopesPolygonOffsetFactor;
+        material.polygonOffsetUnits = slopesPolygonOffsetUnits;
       } else {
         stats.angledMaterials++;
         material.polygonOffset = true;
