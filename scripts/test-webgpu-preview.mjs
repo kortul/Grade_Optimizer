@@ -282,6 +282,15 @@ test('Stage1 overlap priority splits only near-coincident white faces into the b
   assert.ok(productionApp.includes('enforceStageOneSurfaceRenderPriority(THREE,root)'));
   assert.ok(productionApp.includes('prioritizeStageOneAngledOverlappingSlopes(THREE,root,{'));
   assert.ok(productionApp.includes('maxVerticalGapMeters:0.10'));
+  const pisteLineMaterialStart=productionApp.indexOf('const material=new THREE.Line2NodeMaterial({');
+  const pisteLineMaterialEnd=productionApp.indexOf('});',pisteLineMaterialStart);
+  const pisteLineMaterial=pisteLineMaterialStart>=0
+    ?productionApp.slice(pisteLineMaterialStart,pisteLineMaterialEnd+3)
+    :'';
+  assert.ok(pisteLineMaterial.includes('lights:false'), 'piste classification lines must not receive scene lighting');
+  assert.ok(pisteLineMaterial.includes('fog:false'), 'piste classification lines must not be faded by scene fog');
+  assert.ok(pisteLineMaterial.includes('toneMapped:false'), 'piste classification colors must bypass tone mapping');
+  assert.ok(pisteLineMaterial.includes('depthTest:true'), 'piste lines must remain occluded by terrain and geometry');
   assert.ok(productionApp.includes('black: 0x171717'));
   assert.ok(productionApp.includes("green: '#009B3A'"));
   assert.ok(productionApp.includes("blue: '#0066CC'"));
