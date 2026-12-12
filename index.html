@@ -1568,7 +1568,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   </div>
   <div class="slope-layer-block">
     <label class="slope-layer-row" for="slopeLayer_difficulty">
-      <span class="slope-layer-symbol slope-difficulty-symbol"><i></i><i></i><i></i></span>
+      <span class="slope-layer-symbol slope-difficulty-symbol"><i></i><i></i><i></i><i></i></span>
       <span><strong>Сложность склонов</strong><small>Доли всех участков сложнее текущего класса суммируются. Если их общая доля превышает 20% длины трассы, проверка продолжается со следующей, более сложной категорией.</small></span>
       <input id="slopeLayer_difficulty" type="checkbox" checked/>
     </label>
@@ -2665,8 +2665,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v28.js?v=2">
-  const appUrl=new URL('./app.webgpu.v28.js?v=2',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v29.js?v=2">
+  const appUrl=new URL('./app.webgpu.v29.js?v=2',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2683,7 +2683,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v28.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v29.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3463,17 +3463,18 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 .slope-layer-symbol{display:flex;align-items:center;justify-content:center;width:27px;height:27px;border:1px solid rgba(160,195,220,.16);border-radius:7px;background:rgba(118,160,190,.08);color:#9fd0ee;font-size:16px;font-weight:800}
 #slopeLayersPanel .lift-layer-symbol{color:#e8c27d;border-color:rgba(232,194,125,.2);background:rgba(184,139,62,.09)}
 .slope-difficulty-symbol{gap:2px}
-.slope-difficulty-symbol i{width:5px;height:15px;border-radius:2px;background:#128342}
-.slope-difficulty-symbol i:nth-child(2){background:#3988ff}
-.slope-difficulty-symbol i:nth-child(3){background:#ff5353}
+.slope-difficulty-symbol i{width:4px;height:15px;border-radius:2px;background:#009B3A}
+.slope-difficulty-symbol i:nth-child(2){background:#0066CC}
+.slope-difficulty-symbol i:nth-child(3){background:#E31E24}
+.slope-difficulty-symbol i:nth-child(4){background:#171717}
 .slope-name-symbol{font-size:13px}
 .slope-analysis-label{display:inline-flex;align-items:center;justify-content:center;max-width:220px;padding:3px 7px;border:1px solid color-mix(in srgb,var(--slope-analysis-color) 76%,transparent);border-radius:6px;background:rgba(13,20,27,.88);color:#fff;font:750 11px/1.2 Inter,system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.8);box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:none;user-select:none}
 .slope-analysis-angle{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--slope-analysis-color);font-size:calc(15px * var(--slope-analysis-angle-scale,1));font-weight:800;line-height:1;text-shadow:none;font-variant-numeric:tabular-nums}
 .slope-analysis-name{padding:5px 9px;font-size:12px;letter-spacing:.2px;border-width:1.5px;white-space:pre-line}
-.slope-difficulty-green{--slope-analysis-color:#128342}
-.slope-difficulty-blue{--slope-analysis-color:#3988ff}
-.slope-difficulty-red{--slope-analysis-color:#ff5353}
-.slope-difficulty-black{--slope-analysis-color:#000000}
+.slope-difficulty-green{--slope-analysis-color:#009B3A}
+.slope-difficulty-blue{--slope-analysis-color:#0066CC}
+.slope-difficulty-red{--slope-analysis-color:#E31E24}
+.slope-difficulty-black{--slope-analysis-color:#171717}
 @media(max-width:700px){#slopeLayersPanel{width:min(300px,calc(100vw - 24px))}}
 
 /* v182 — configurable angle-label distance and Scene Editor slope queues */
