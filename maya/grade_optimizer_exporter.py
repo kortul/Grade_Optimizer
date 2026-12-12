@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.0"
+VERSION = "0.13.1"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -1376,7 +1376,16 @@ def _slope_curve_group_metadata(curve, fallback_queue="queue1", fallback_group=N
         if current and current.rsplit("|", 1)[-1] == "Projected_Slope_Curves_GRP":
             break
 
-    queue = _normalize_slope_queue(
+    # S2_ is an explicit Queue 2 discriminator. It overrides stale pcmQueue
+    # attributes and a Queue 1 Outliner parent left behind by Project Curves.
+    explicit_queue2 = _slope_curve_is_queue2_variant(
+        curve,
+        {
+            "sourceName": _maya_string_attribute(curve, "pcmSourceCurve"),
+            "sourcePath": _maya_string_attribute(curve, "pcmSourceCurvePath")
+        }
+    )
+    queue = "queue2" if explicit_queue2 else _normalize_slope_queue(
         hierarchy_queue or curve_queue or fallback_queue,
         fallback_queue
     )
@@ -1733,6 +1742,19 @@ def _slope_curve_display_name(value):
     return name.strip()
 
 
+def _slope_curve_is_queue2_variant(curve, provenance=None):
+    """Recognize Queue 2 from either the projected name or Project Curves provenance."""
+    provenance = provenance or {}
+    return any(
+        _slope_curve_has_queue2_prefix(value)
+        for value in (
+            curve,
+            provenance.get("sourceName"),
+            provenance.get("sourcePath")
+        )
+    )
+
+
 def _slope_curve_provenance(curve):
     """Read original-curve identity stored by Project Curve on Meshes."""
     try:
@@ -1822,10 +1844,7 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves, allow
         provenance = _slope_curve_provenance(curve)
         projected_name = str(curve).rsplit("|", 1)[-1]
         raw_curve_name = provenance.get("sourceName") or projected_name
-        explicit_queue2 = (
-            _slope_curve_has_queue2_prefix(raw_curve_name)
-            or _slope_curve_has_queue2_prefix(projected_name)
-        )
+        explicit_queue2 = _slope_curve_is_queue2_variant(curve, provenance)
         curve_name = _slope_curve_display_name(raw_curve_name)
         identity_name = raw_curve_name
         if explicit_queue2 and not _slope_curve_has_queue2_prefix(identity_name):
@@ -1879,7 +1898,7 @@ def _match_selected_slope_curves_by_name(selected_curves, existing_curves, allow
             if not lookup_key:
                 continue
             found = sorted(lookup_map.get(str(lookup_key), set()))
-            if explicit_queue2 and _identity_type.startswith("projector-source"):
+            if explicit_queue2:
                 found = [
                     index for index in found
                     if _normalize_slope_queue(
@@ -2061,11 +2080,13 @@ def replace_selected_slope_curve(*_):
         )
         projected_name = str(curve).rsplit("|", 1)[-1]
         raw_curve_name = provenance.get("sourceName") or projected_name
-        explicit_queue2 = (
-            _slope_curve_has_queue2_prefix(raw_curve_name)
-            or _slope_curve_has_queue2_prefix(projected_name)
-        )
+        explicit_queue2 = _slope_curve_is_queue2_variant(curve, provenance)
         curve_name = _slope_curve_display_name(raw_curve_name)
+        if explicit_queue2 and _normalize_slope_queue(old_target.get("queue"), "queue1") != "queue2":
+            raise RuntimeError(
+                "Кривая с префиксом S2_ является отдельной версией Queue 2. "
+                "Запись Queue 1 не изменена. Обнови список кривых и выбери запись Queue 2."
+            )
         group_metadata = _slope_curve_group_metadata(
             curve,
             fallback_queue=old_target.get("queue", "queue1"),
@@ -2759,12 +2780,13 @@ def export_slope_centerlines(*_):
                 fallback_queue=(cached or {}).get("queue", default_queue),
                 fallback_group=(cached or {}).get("outlinerGroup")
             )
+            curve_leaf_name = curve.rsplit("|", 1)[-1]
             record.update({
                 "id": _slope_curve_export_id(
-                    curve.rsplit("|", 1)[-1], group_metadata["queue"],
+                    curve_leaf_name, group_metadata["queue"],
                     list(updated_by_path.values()), cached_record=cached
                 ),
-                "name": curve.rsplit("|", 1)[-1],
+                "name": _slope_curve_display_name(curve_leaf_name),
                 "sourcePath": str(curve),
                 "sourceUuid": source_uuid,
                 "sourceDigest": digest,
