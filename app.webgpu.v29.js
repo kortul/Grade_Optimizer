@@ -11,7 +11,7 @@ import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_
 import { SkierController } from './skier-controller.v123.js?v=130';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
-import { WeatherSystem } from './weather-system.webgpu.v5.js?v=5';
+import { WeatherSystem } from './weather-system.webgpu.v5.js?v=6';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind, enforceStageOneAngledBlackMaterial } from './stage-one-materials.v1.js?v=3';
 import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=3';
@@ -687,7 +687,7 @@ view.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = null;
-scene.fog = new THREE.Fog(0x7faedb, 28000, 112000);
+scene.fog = null; // No distance haze: keep the alpine scene crisp.
 
 const skiLiftSystem = new SkiLiftSystem({
   scene,
@@ -2092,7 +2092,6 @@ scene.add(sun.target);
 // Shader cost is deliberately capped so weather cannot stall terrain initialization.
 const weatherSystem = new WeatherSystem({
   THREE, scene, camera, hemisphere, sun,
-  fogNear: 28000, fogFar: 112000
 });
 const cameraOptics = new CameraOptics({
   renderer, scene, camera,
@@ -2202,8 +2201,6 @@ function updateDaylight(hours = state.dayTime) {
  // HemisphereLight intensity is also relative (not lux); retain the calibrated
  // daylight fill used before the 100,000-lux display reference was added.
  hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale;
- const alpineFogColor=top.clone().lerp(horizon,0.58).lerp(new THREE.Color(0x4f9bdc),0.28).multiplyScalar(0.90);
- scene.fog.color.copy(optimizerPresentation?alpineFogColor.clone().multiplyScalar(optimizerSkyDarkening):alpineFogColor);
 }
 function formatClock(hours) {
   const total = Math.round(hours*60);
@@ -7474,10 +7471,6 @@ function adaptSceneScaleToBounds(bounds){
 
   camera.far=Math.max(20000,diagonal*4);
   camera.updateProjectionMatrix();
-
-  // Keep nearby slopes crisp and reserve atmospheric blue haze for far ridgelines.
-  scene.fog.near=Math.max(26000,diagonal*2.80);
-  scene.fog.far=Math.max(104000,diagonal*18.4);
 
   // The old 2.4 km shadow frustum clipped most of this 4.5 km terrain.
   const shadowHalfSpan=THREE.MathUtils.clamp((controls.getDistance()||1100)*0.68,700,2400);
