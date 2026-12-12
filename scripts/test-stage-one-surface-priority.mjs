@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-import { shareStageOneMaterialsByKind } from '../stage-one-materials.v1.js';
+import { shareStageOneMaterialsByKind, enforceStageOneAngledBlackMaterial } from '../stage-one-materials.v1.js';
+import { compactStageOneMaterialGroups } from '../stage-one-material-groups.v1.js';
 import { prioritizeStageOneAngledOverlappingSlopes } from '../stage-one-surface-priority.v1.js';
 
 function material(name, color) {
@@ -104,18 +105,53 @@ test('the published Stage1 FBX contains actionable near-overlap patches', () => 
   const bytes = readFileSync(file);
   const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const root = new FBXLoader().parse(arrayBuffer, '');
+  const scene = JSON.parse(readFileSync('clients/alpine-resort/scene.json', 'utf8'));
+  const asset = scene.assets.find(item => item.id === 'slopes_stage1');
+  assert.ok(asset, 'scene.json must contain the Stage1 asset');
+
+  // Mirror parseSceneModel: canonicalize surface identities, enforce black,
+  // then compact Maya's thousands of alternating material groups.
   shareStageOneMaterialsByKind(root);
-  // Maya exporter stores centimetres; scene.json applies 0.01 after CAD
-  // Bridge coordinate restoration. For the geometry-only test use the same
-  // final metre scale (the overlap relationship is scale invariant).
-  root.scale.multiplyScalar(0.01);
-  root.updateMatrixWorld(true, true);
+  enforceStageOneAngledBlackMaterial(THREE, root);
+  root.traverse(mesh => {
+    if (mesh.isMesh) compactStageOneMaterialGroups(THREE, mesh);
+  });
+
+  // Mirror the live loader's CAD Bridge restoration and manifest transform.
+  const bridge = asset.mayaExport?.cadBridge;
+  if (bridge?.inverseApplied === true) {
+    const record = bridge.workingGroups.find(item =>
+      Array.isArray(item.originalOffset) && item.originalOffset.length === 3 &&
+      Number.isFinite(Number(item.originalScale)) && Number(item.originalScale) > 0
+    );
+    assert.ok(record, 'CAD Bridge restore metadata must be present');
+    const [ox, oy, oz] = record.originalOffset.map(Number);
+    const scale = Number(record.originalScale);
+    const geometries = new Set();
+    root.traverse(mesh => {
+      if (!mesh.isMesh || !mesh.geometry || geometries.has(mesh.geometry)) return;
+      geometries.add(mesh.geometry);
+      const position = mesh.geometry.attributes.position;
+      if (!position) return;
+      for (let i = 0; i < position.count; i++) {
+        const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+        position.setXYZ(i, (x - ox) * scale, (y - oy) * scale, (z - oz) * scale);
+      }
+      position.needsUpdate = true;
+      mesh.geometry.computeBoundingBox();
+      mesh.geometry.computeBoundingSphere();
+    });
+  }
+  root.position.fromArray(asset.transform?.position || [0, 0, 0]);
+  root.rotation.fromArray(asset.transform?.rotation || [0, 0, 0]);
+  root.scale.fromArray(asset.transform?.scale || [1, 1, 1]);
+  root.updateWorldMatrix(true, true);
 
   const result = prioritizeStageOneAngledOverlappingSlopes(THREE, root, {
     maxVerticalGapMeters: 0.10
   });
   assert.ok(result.sourceSlopesTriangles > 0);
-  assert.ok(result.changedMeshes >= 2, 'both shared Stage1 surfaces should be processed');
+  assert.ok(result.changedMeshes >= 2, 'both shared Stage1 surfaces should be processed: ' + JSON.stringify(result));
   assert.ok(result.recoloredSourceSlopesTriangles > 0);
   assert.ok(result.recoloredTriangleFragments > 0);
   assert.ok(result.recoloredProjectedAreaM2 > 0);
