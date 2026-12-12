@@ -278,11 +278,15 @@ test('WebGPU sky uses a texture-backed dome while volumetric weather remains TSL
 });
 
 test('Stage1 overlap priority splits only near-coincident white faces into the black Angled material',()=>{
-  assert.ok(productionApp.includes("from './stage-one-surface-priority.v1.js?v=2'"));
+  assert.ok(productionApp.includes("from './stage-one-surface-priority.v2.js?v=1'"));
   assert.ok(productionApp.includes('enforceStageOneSurfaceRenderPriority(THREE,root)'));
   assert.ok(productionApp.includes('prioritizeStageOneAngledOverlappingSlopes(THREE,root,{'));
   assert.ok(productionApp.includes('maxVerticalGapMeters:0.10'));
-  const priority=readFileSync(new URL('../stage-one-surface-priority.v1.js',import.meta.url),'utf8');
+  assert.ok(productionApp.includes('black: 0x171717'));
+  assert.ok(productionApp.includes("green: '#009B3A'"));
+  assert.ok(productionApp.includes("blue: '#0066CC'"));
+  assert.ok(productionApp.includes("red: '#E31E24'"));
+  const priority=readFileSync(new URL('../stage-one-surface-priority.v2.js',import.meta.url),'utf8');
   assert.ok(priority.includes('clipTriangle(subject, angledTriangle.worldPoints)'));
   assert.ok(priority.includes('maxVerticalGapMeters'));
   assert.ok(priority.includes('output.addGroup(slopesElementCount, angledElementCount, 1)'));
@@ -290,7 +294,7 @@ test('Stage1 overlap priority splits only near-coincident white faces into the b
 });
  
 test('production Stage 1 Angled surfaces are unlit black after material conversion and settings restore',()=>{
-  assert.equal(productionAppMatch[1],'app.webgpu.v28.js');
+  assert.equal(productionAppMatch[1],'app.webgpu.v29.js');
   assert.ok(productionApp.includes("from './stage-one-materials.v1.js?v=3'"));
   assert.ok(productionApp.includes('enforceStageOneAngledBlackMaterial(THREE,root)'));
   assert.ok(productionApp.includes("appearance:'unlit-black'"));
