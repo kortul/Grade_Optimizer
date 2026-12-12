@@ -277,9 +277,10 @@ test('WebGPU sky uses a texture-backed dome while volumetric weather remains TSL
 });
 
 test('production Stage 1 Angled surfaces are unlit black after material conversion and settings restore',()=>{
-  assert.equal(productionAppMatch[1],'app.webgpu.v25.js');
-  assert.ok(productionApp.includes("from './stage-one-materials.v1.js?v=2'"));
+  assert.equal(productionAppMatch[1],'app.webgpu.v26.js');
+  assert.ok(productionApp.includes("from './stage-one-materials.v1.js?v=3'"));
   assert.ok(productionApp.includes('enforceStageOneAngledBlackMaterial(THREE,root)'));
+  assert.ok(productionApp.includes("appearance:'unlit-black'"));
   assert.ok(productionApp.includes("appearance:'unlit-black'"));
   assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(root);'));
   assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(sceneRoot);'));
