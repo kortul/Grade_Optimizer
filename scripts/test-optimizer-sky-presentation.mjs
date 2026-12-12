@@ -15,6 +15,11 @@ assert.ok(app.includes('latitude:60.52372')&&app.includes('longitude:29.80154'))
 assert.ok(app.includes('timezoneOffsetHours:3')&&app.includes('northOffsetDegrees:254'));
 assert.ok(app.includes('sunTemperatureKelvin:5600')&&app.includes('sunIlluminanceLux:100000'));
 assert.ok(app.includes('geographicSunToSceneDirection(THREE,solar.azimuthDegrees,solar.elevationDegrees,northOffset+optimizerNorthAdjustment)'));
+assert.ok(app.includes('dayTime:13'),'the app must start at 13:00 by default');
+assert.ok(html.includes('id="timeValue">13:00</span>')&&html.includes('id="timeCompactValue">13:00</strong>'),'the visible clock controls must start at 13:00');
+assert.ok(app.includes('const warm=Math.exp(-Math.pow((elevationDegrees-1.5)/5.5,2));'),'sunset warmth must be a localized twilight band');
+const nightWarmth=Math.exp(-Math.pow((-30-1.5)/5.5,2));
+assert.ok(nightWarmth<0.0001,'full night must not retain sunset tint');
 assert.ok(app.includes('dayTop:new THREE.Color(0x287bd1),dayHorizon:new THREE.Color(0x60b0f0),dayBottom:new THREE.Color(0x609fd5)'));
 assert.ok(app.includes('nightTop:new THREE.Color(0x01030a),nightHorizon:new THREE.Color(0x070b16),nightBottom:new THREE.Color(0x03050c)'));
 assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.025:1'));
@@ -28,13 +33,14 @@ assert.ok(!app.includes('new THREE.Fog(')&&!app.includes('scene.fog.near=')&&!ap
 
 assert.ok(weather.includes("import { SkyMesh } from 'three/addons/objects/SkyMesh.js'"));
 assert.ok(weather.includes('this.skyMesh = new SkyMesh()'));
-assert.ok(weather.includes('const count=2600,radius=9300'));
-assert.ok(weather.includes('new THREE.MeshBasicMaterial({'));
-assert.ok(weather.includes('new THREE.Mesh(this.starsGeometry,this.starsMaterial)'));
-assert.ok(weather.includes('this.stars.visible=nightStrength>0.015'));
-assert.ok(weather.includes('this.starsMaterial.opacity=nightStrength'));
-assert.ok(weather.includes('this.starsTexture.dispose()'));
-assert.ok(!weather.includes('new THREE.Points('),'night stars must not rely on one-pixel WebGPU point primitives');
+assert.ok(weather.includes('this.nightSkyStrength = uniform(0)'),'night sky must expose a TSL star-strength uniform');
+assert.ok(weather.includes('const starGrid=viewDirection.mul(320.0)'),'star positions must be generated from the sky view direction');
+assert.ok(weather.includes('const starSelection=smoothstep(0.9986,0.9995,starHash)'),'the shader must create sparse deterministic stars');
+assert.ok(weather.includes('const starsColor=starTint.mul(starIntensity.mul(1.35))'),'the procedural star field must have visible colour');
+assert.ok(weather.includes('gradientColor.mul(exposure).add(starsColor)'),'stars must composite after sky exposure');
+assert.ok(weather.includes('this.nightSkyStrength.value=nightStrength'),'solar night state must control the TSL stars');
+assert.ok(!weather.includes('this.starsGeometry')&&!weather.includes('this.starsMaterial'),'the detached star mesh must be removed');
+assert.ok(!weather.includes('new THREE.Points('),'stars must not rely on fixed-size WebGPU point primitives');
 assert.ok(weather.includes('this.skyExposureUniform = uniform(0.10)'));
 assert.ok(weather.includes('>0.5?0.10:0.001125'));
 assert.ok(weather.includes('this.skyColorUniforms = {'));
@@ -60,7 +66,7 @@ assert.ok(weather.includes('this.skyMesh.cloudCoverage.value=skyCoverage'));
 assert.ok(weather.includes('this.skyMesh.cloudDensity.value='));
 assert.ok(weather.includes('this.skyMesh.showSunDisc.value=0'));
 assert.ok(weather.includes('this.skyMesh.position.copy(this.cameraPosition)'));
-assert.ok(weather.includes('this.starsMaterial.opacity=nightStrength'));
+assert.ok(weather.includes('this.nightSkyStrength.value=nightStrength'));
 assert.ok(weather.includes('this.moonDirection.copy(this.sunDirection).negate()'));
 assert.ok(weather.includes('this.moonMaterial.opacity=nightStrength*moonFade*0.95'));
 assert.ok(weather.includes('this.moonGlowMaterial.opacity=nightStrength*moonFade*0.62'));
@@ -70,4 +76,4 @@ assert.ok(weather.includes("this.params = { ...WeatherSystem.PRESETS.light, pres
 assert.ok(!/groundFog|GroundFog|ground fog/i.test(weather+app+html));
 assert.ok(workflow.includes('node scripts/test-optimizer-sky-presentation.mjs'));
 
-console.log('Active WebGPU sky gradient, daylight/twilight/night palette, moon/stars, optimizer exposure and haze removal passed.');
+console.log('Active WebGPU sky gradient, 13:00 default, localized twilight and procedural TSL night stars passed.');

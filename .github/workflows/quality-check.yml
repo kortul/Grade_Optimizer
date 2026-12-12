@@ -76,6 +76,8 @@ jobs:
           node --input-type=module --check < app.webgpu.v28.js
           node --input-type=module --check < app.webgpu.v32.js
           node --input-type=module --check < weather-system.webgpu.v6.js
+          node --input-type=module --check < app.webgpu.v35.js
+          node --input-type=module --check < weather-system.webgpu.v8.js
           node --input-type=module --check < app.webgpu.v34.js
           node --input-type=module --check < weather-system.webgpu.v7.js
       - name: Test Queue 1 / Queue 2 / shared slope curve ownership

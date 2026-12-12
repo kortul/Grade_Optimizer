@@ -1633,8 +1633,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   </div>
   <div class="weather-section-heading">ВРЕМЯ И СЕЗОН</div>
   <div class="dayCycle" id="dayCycle">
-    <button id="timeToggle" type="button" aria-expanded="false" aria-label="Показать управление временем" title="Время суток"><span aria-hidden="true">◷</span><strong id="timeCompactValue">15:45</strong></button>
-    <div class="timeControls"><span>ВРЕМЯ</span><span class="timeValue" id="timeValue">15:45</span><input id="timeOfDay" type="range" min="0" max="24" step="0.25" value="15.75" aria-label="Время суток"/><button id="autoDay" type="button" title="Автоматическая смена времени">▶</button><label class="sunMonthControl" for="sunMonth">
+    <button id="timeToggle" type="button" aria-expanded="false" aria-label="Показать управление временем" title="Время суток"><span aria-hidden="true">◷</span><strong id="timeCompactValue">13:00</strong></button>
+    <div class="timeControls"><span>ВРЕМЯ</span><span class="timeValue" id="timeValue">13:00</span><input id="timeOfDay" type="range" min="0" max="24" step="0.25" value="13" aria-label="Время суток"/><button id="autoDay" type="button" title="Автоматическая смена времени">▶</button><label class="sunMonthControl" for="sunMonth">
         <span>МЕСЯЦ</span>
         <select id="sunMonth" aria-label="Месяц солнечного положения">
           <option value="1">Январь</option><option value="2">Февраль</option>
@@ -2665,8 +2665,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v34.js?v=1">
-  const appUrl=new URL('./app.webgpu.v34.js?v=1',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v35.js?v=1">
+  const appUrl=new URL('./app.webgpu.v35.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2683,7 +2683,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v34.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v35.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
