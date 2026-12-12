@@ -74,6 +74,8 @@ jobs:
       - name: Check active WebGPU entrypoint syntax
         run: |
           node --input-type=module --check < app.webgpu.v28.js
+          node --input-type=module --check < app.webgpu.v32.js
+          node --input-type=module --check < weather-system.webgpu.v6.js
       - name: Test Queue 1 / Queue 2 / shared slope curve ownership
         run: node --test scripts/test-slope-queue-ownership.mjs
       - name: Test active production WebGPU app and Stage1 overlap wiring
