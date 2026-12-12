@@ -424,11 +424,11 @@ export function prioritizeStageOneAngledOverlappingSlopes(THREE, root, {
       }
     };
     for (const [name, sourceAttribute] of record.attributes) {
-      const values = [];
       const slopeValues = buckets.slopes.attributes.get(name);
       const angledValues = buckets.angled.attributes.get(name);
-      values.push(...slopeValues, ...angledValues);
-      const typed = new sourceAttribute.array.constructor(values);
+      const typed = new sourceAttribute.array.constructor(slopeValues.length + angledValues.length);
+      typed.set(slopeValues, 0);
+      typed.set(angledValues, slopeValues.length);
       const attribute = new THREE.BufferAttribute(typed, sourceAttribute.itemSize, sourceAttribute.normalized);
       attribute.name = sourceAttribute.name || '';
       if (sourceAttribute.usage !== undefined && attribute.setUsage) attribute.setUsage(sourceAttribute.usage);
