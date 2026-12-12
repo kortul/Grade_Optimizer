@@ -6,7 +6,7 @@ function mesh(name,materials,geometry){
 }
 const slopesA={uuid:'s-a',name:'Slopes',type:'MeshStandardMaterial',roughness:0.92,userData:{}};
 const slopesB={uuid:'s-b',name:'pasted__Slopes__02',type:'MeshPhysicalMaterial',roughness:0.2,userData:{gradeOptimizerFbxSourceMaterialName:'MayaNS::Slopes'}};
-const angledA={uuid:'a-a',name:'AngledSlopes',type:'MeshPhongMaterial',userData:{}};
+const angledA={uuid:'a-a',name:'AngledSlopes',type:'MeshPhongMaterial',side:0,userData:{}};
 const angledB={uuid:'a-b',name:'pasted__AngledSlopes__03',type:'MeshStandardMaterial',userData:{gradeOptimizerFbxSourceMaterialName:'zzShapka_Angled'}};
 const fallback={uuid:'fallback',name:'OpenPBR Material',type:'MeshPhysicalMaterial',userData:{}};
 const geometryA={groups:[{start:0,count:600,materialIndex:0},{start:600,count:300,materialIndex:1}]};
@@ -78,6 +78,8 @@ console.log('✓ original material groups and geometry remain unchanged');
   assert.equal(firstAngled,queue2Angled,'the Queue 2 Angled variant must use the same black profile');
   assert.equal(firstAngled.isMeshBasicMaterial,true,'Angled must be unlit so the 100,000-lux sun cannot wash it out');
   assert.equal(firstAngled.color.value,0x000000);
+  assert.equal(firstAngled.side,2,'Angled must render on both front and back faces even when FBX authored FrontSide');
+  assert.equal(firstAngled.userData.gradeOptimizerAngledTwoSided,true);
   assert.equal(firstAngled.map,null);
   assert.equal(firstAngled.alphaMap,null);
   assert.equal(firstAngled.fog,false);
@@ -89,11 +91,13 @@ console.log('✓ original material groups and geometry remain unchanged');
 
   // Running after editor-config restore must reassert black on that same object.
   firstAngled.color.set(0xffffff);
+  firstAngled.side=0;
   enforceStageOneAngledBlackMaterial(
     {MeshBasicMaterial:FakeMeshBasicMaterial,DoubleSide:2,FrontSide:0},
     root
   );
   assert.equal(firstAngled.color.value,0x000000);
+  assert.equal(firstAngled.side,2,'repeated asset/config passes must reassert DoubleSide');
   assert.equal(firstMesh.material[1],firstAngled,'repeated load/config passes must reuse the same locked black material');
   console.log('✓ AngledSlopes is unlit black across queues and Slopes keeps its snow material');
 }
