@@ -169,10 +169,18 @@ if (Array.isArray(scale) && scale.length === 3) root.scale.fromArray(scale);
 root.updateWorldMatrix(true, true);
 
 function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
+  // Centroid-only proximity misses different triangulations of the same surface.
+  // Compare exact projected XZ triangle overlap and interpolate each surface's Y
+  // over the shared polygon. This catches coplanar / near-coplanar face overlap
+  // even when opposite material classes use different triangle tessellations.
   rootObject.updateWorldMatrix(true, true);
-  const cellSize = 1;
+  const cellSize = 8;
   const cells = new Map();
+  const largeTriangles = [];
+  const triangles = [];
+  const paired = new Set();
   const verticalDeltas = [];
+  const areas = [];
   const examples = [];
   let candidatePairs = 0;
   let sameMeshPairs = 0;
@@ -180,11 +188,55 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
   const a = new Vector3(), b = new Vector3(), c = new Vector3();
 
   const cellKey = (x, z) => Math.floor(z / cellSize) + ':' + Math.floor(x / cellSize);
-  const add = triangle => {
-    const key = cellKey(triangle.x, triangle.z);
-    let bucket = cells.get(key);
-    if (!bucket) { bucket = []; cells.set(key, bucket); }
-    bucket.push(triangle);
+  const cross2 = (ax, az, bx, bz, px, pz) =>
+    (bx - ax) * (pz - az) - (bz - az) * (px - ax);
+  const triangleArea2 = points => cross2(
+    points[0].x, points[0].z, points[1].x, points[1].z,
+    points[2].x, points[2].z
+  );
+  const clipTriangle = (subject, clip) => {
+    const orientation = Math.sign(triangleArea2(clip));
+    if (!orientation) return [];
+    let polygon = subject.map(point => ({ x: point.x, z: point.z }));
+    for (let edge = 0; edge < 3 && polygon.length; edge++) {
+      const p = clip[edge], q = clip[(edge + 1) % 3];
+      const input = polygon;
+      polygon = [];
+      const signed = point => orientation * cross2(p.x, p.z, q.x, q.z, point.x, point.z);
+      for (let index = 0; index < input.length; index++) {
+        const current = input[index];
+        const previous = input[(index + input.length - 1) % input.length];
+        const dc = signed(current), dp = signed(previous);
+        const currentInside = dc >= -1e-8, previousInside = dp >= -1e-8;
+        if (currentInside !== previousInside) {
+          const denominator = dp - dc;
+          const t = Math.abs(denominator) > 1e-12 ? dp / denominator : 0;
+          polygon.push({
+            x: previous.x + (current.x - previous.x) * t,
+            z: previous.z + (current.z - previous.z) * t
+          });
+        }
+        if (currentInside) polygon.push(current);
+      }
+    }
+    return polygon;
+  };
+  const polygonArea = polygon => {
+    let sum = 0;
+    for (let index = 0; index < polygon.length; index++) {
+      const p = polygon[index], q = polygon[(index + 1) % polygon.length];
+      sum += p.x * q.z - q.x * p.z;
+    }
+    return Math.abs(sum) * 0.5;
+  };
+  const interpolateY = (triangle, point) => {
+    const [p0, p1, p2] = triangle.points;
+    const denominator = cross2(p0.x, p0.z, p1.x, p1.z, p2.x, p2.z);
+    if (Math.abs(denominator) < 1e-12) return NaN;
+    const w1 = cross2(p0.x, p0.z, point.x, point.z, p2.x, p2.z) / denominator;
+    const w2 = cross2(p0.x, p0.z, p1.x, p1.z, point.x, point.z) / denominator;
+    const w0 = 1 - w1 - w2;
+    return w0 * p0.y + w1 * p1.y + w2 * p2.y;
   };
   const groupAt = (groups, offset, fallback) => {
     for (const group of groups) {
@@ -193,6 +245,72 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
       }
     }
     return fallback;
+  };
+  const boundsOverlap = (left, right) =>
+    left.maxX >= right.minX - 1e-7 && right.maxX >= left.minX - 1e-7 &&
+    left.maxZ >= right.minZ - 1e-7 && right.maxZ >= left.minZ - 1e-7;
+
+  const compare = (left, right) => {
+    if (left.kind === right.kind || !boundsOverlap(left, right)) return;
+    const key = left.id < right.id ? left.id + '|' + right.id : right.id + '|' + left.id;
+    if (paired.has(key)) return;
+    paired.add(key);
+    const polygon = clipTriangle(left.points, right.points);
+    if (polygon.length < 3) return;
+    const area = polygonArea(polygon);
+    if (!(area > 1e-5)) return;
+
+    const samples = polygon.slice();
+    let centerX = 0, centerZ = 0;
+    polygon.forEach(point => { centerX += point.x; centerZ += point.z; });
+    samples.push({ x: centerX / polygon.length, z: centerZ / polygon.length });
+    const deltas = samples.map(point =>
+      Math.abs(interpolateY(left, point) - interpolateY(right, point))
+    ).filter(Number.isFinite);
+    if (!deltas.length) return;
+    const minDelta = Math.min(...deltas);
+    const maxDelta = Math.max(...deltas);
+    candidatePairs++;
+    areas.push(area);
+    verticalDeltas.push(minDelta);
+    if (left.mesh === right.mesh) sameMeshPairs++;
+    else crossMeshPairs++;
+    if (examples.length < 40 && minDelta <= 1) {
+      examples.push({
+        angledMesh: left.kind === 'angled' ? left.mesh : right.mesh,
+        slopesMesh: left.kind === 'slopes' ? left.mesh : right.mesh,
+        sameMesh: left.mesh === right.mesh,
+        overlapAreaM2: area,
+        verticalDeltaMinMeters: minDelta,
+        verticalDeltaMaxMeters: maxDelta,
+        angledTriangle: left.kind === 'angled' ? left.id : right.id,
+        slopesTriangle: left.kind === 'slopes' ? left.id : right.id
+      });
+    }
+  };
+
+  const insert = triangle => {
+    const minX = Math.floor(triangle.minX / cellSize);
+    const maxX = Math.floor(triangle.maxX / cellSize);
+    const minZ = Math.floor(triangle.minZ / cellSize);
+    const maxZ = Math.floor(triangle.maxZ / cellSize);
+    const cellCount = (maxX - minX + 1) * (maxZ - minZ + 1);
+    if (cellCount > 2500) {
+      triangles.forEach(previous => compare(previous, triangle));
+      largeTriangles.push(triangle);
+    } else {
+      largeTriangles.forEach(previous => compare(previous, triangle));
+      for (let z = minZ; z <= maxZ; z++) {
+        for (let x = minX; x <= maxX; x++) {
+          const key = cellKey(x * cellSize, z * cellSize);
+          const bucket = cells.get(key) || [];
+          bucket.forEach(previous => compare(previous, triangle));
+          if (!cells.has(key)) cells.set(key, bucket);
+          bucket.push(triangle);
+        }
+      }
+    }
+    triangles.push(triangle);
   };
 
   rootObject.traverseVisible(mesh => {
@@ -208,9 +326,10 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
     for (let offset = 0; offset + 2 < count; offset += 3) {
       const materialIndex = groupAt(groups, offset, 0);
       const material = materials[materialIndex] || materials[0];
-      const materialName = String(material?.name || '').toLowerCase();
-      const kind = materialName.includes('angled') ? 'angled'
-        : materialName.includes('slope') ? 'slopes' : '';
+      const kind = String(material?.userData?.gradeOptimizerStageOneSurfaceKind || material?.name || '')
+        .toLowerCase().includes('angled') ? 'angled'
+        : String(material?.userData?.gradeOptimizerStageOneSurfaceKind || material?.name || '')
+          .toLowerCase().includes('slope') ? 'slopes' : '';
       if (!kind) continue;
 
       const ia = index ? index.getX(offset) : offset;
@@ -219,82 +338,55 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
       a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
       b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
       c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
-
-      const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
-      const acx = c.x - a.x, acy = c.y - a.y, acz = c.z - a.z;
-      let nx = aby * acz - abz * acy;
-      let ny = abz * acx - abx * acz;
-      let nz = abx * acy - aby * acx;
-      const normalLength = Math.hypot(nx, ny, nz);
-      if (normalLength < 1e-9) continue;
-      nx /= normalLength; ny /= normalLength; nz /= normalLength;
-
-      const triangle = {
-        id: `${mesh.uuid || mesh.name || 'mesh'}:${offset}`,
+      const points = [
+        { x: a.x, y: a.y, z: a.z },
+        { x: b.x, y: b.y, z: b.z },
+        { x: c.x, y: c.y, z: c.z }
+      ];
+      const area2 = Math.abs(triangleArea2(points));
+      if (area2 < 1e-8) continue;
+      insert({
+        id: (mesh.uuid || mesh.name || 'mesh') + ':' + offset,
         mesh: mesh.name || '(unnamed)',
         kind,
-        x: (a.x + b.x + c.x) / 3,
-        y: (a.y + b.y + c.y) / 3,
-        z: (a.z + b.z + c.z) / 3,
-        nx, ny, nz
-      };
-      const ix = Math.floor(triangle.x / cellSize);
-      const iz = Math.floor(triangle.z / cellSize);
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const bucket = cells.get((iz + dz) + ':' + (ix + dx)) || [];
-          for (const previous of bucket) {
-            // Check same-mesh material groups too: Stage1 combines Slopes and AngledSlopes
-            // in shared meshes, so skipping same-mesh pairs hides the most likely z-fighting case.
-            if (previous.kind === kind || previous.id === triangle.id) continue;
-            const horizontal = Math.hypot(previous.x - triangle.x, previous.z - triangle.z);
-            if (horizontal > 0.10) continue;
-            const vertical = Math.abs(previous.y - triangle.y);
-            const normalDot = Math.abs(previous.nx * nx + previous.ny * ny + previous.nz * nz);
-            if (normalDot < 0.97) continue;
-            candidatePairs++;
-            if (previous.mesh === triangle.mesh) sameMeshPairs++;
-            else crossMeshPairs++;
-            verticalDeltas.push(vertical);
-            if (examples.length < 20) {
-              examples.push({
-                angledMesh: kind === 'angled' ? triangle.mesh : previous.mesh,
-                slopesMesh: kind === 'slopes' ? triangle.mesh : previous.mesh,
-                horizontalCentroidDistanceMeters: horizontal,
-                verticalCentroidDistanceMeters: vertical,
-                absNormalDot: normalDot,
-                centroid: [triangle.x, triangle.y, triangle.z]
-              });
-            }
-          }
-        }
-      }
-      add(triangle);
+        points,
+        minX: Math.min(a.x, b.x, c.x),
+        maxX: Math.max(a.x, b.x, c.x),
+        minZ: Math.min(a.z, b.z, c.z),
+        maxZ: Math.max(a.z, b.z, c.z)
+      });
     }
   });
 
   const sorted = verticalDeltas.slice().sort((x,y)=>x-y);
-  const percentile = p => sorted.length
-    ? sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]
+  const sortedAreas = areas.slice().sort((x,y)=>x-y);
+  const percentile = (values, p) => values.length
+    ? values[Math.min(values.length - 1, Math.floor((values.length - 1) * p))]
     : null;
   return {
-    method: 'all-mesh angled/slopes triangle-centroid proximity; XZ <= 0.10m; abs(normal dot) >= 0.97',
+    method: 'exact 2D triangle clipping in XZ + interpolated Y; overlap area > 1e-5 m2',
     candidatePairs,
     sameMeshPairs,
     crossMeshPairs,
-    verticalDeltaMeters: {
-      min: percentile(0), p05: percentile(0.05), median: percentile(0.5),
-      p95: percentile(0.95), max: percentile(1),
+    overlapAreaM2: {
+      min: percentile(sortedAreas, 0),
+      median: percentile(sortedAreas, 0.5),
+      max: percentile(sortedAreas, 1)
+    },
+    verticalDeltaAtOverlapMeters: {
+      min: percentile(sorted, 0), p05: percentile(sorted, 0.05), median: percentile(sorted, 0.5),
+      p95: percentile(sorted, 0.95), max: percentile(sorted, 1),
       within1cm: sorted.filter(value => value <= 0.01).length,
       within3cm: sorted.filter(value => value <= 0.03).length,
       within10cm: sorted.filter(value => value <= 0.10).length,
       within25cm: sorted.filter(value => value <= 0.25).length,
-      within50cm: sorted.filter(value => value <= 0.50).length
+      within50cm: sorted.filter(value => value <= 0.50).length,
+      within1m: sorted.filter(value => value <= 1).length,
+      within2m: sorted.filter(value => value <= 2).length
     },
     examples
   };
 }
-
 const crossMeshAngledSlopeCoincidence = inspectCrossMeshAngledSlopeCoincidence(root);
 
 const meshes = [];
