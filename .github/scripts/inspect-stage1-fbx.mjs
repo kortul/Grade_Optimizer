@@ -166,6 +166,126 @@ const scale = asset.transform?.scale;
 if (Array.isArray(scale) && scale.length === 3) root.scale.fromArray(scale);
 root.updateWorldMatrix(true, true);
 
+function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
+  rootObject.updateWorldMatrix(true, true);
+  const cellSize = 1;
+  const cells = new Map();
+  const verticalDeltas = [];
+  const examples = [];
+  let candidatePairs = 0;
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+
+  const cellKey = (x, z) => Math.floor(z / cellSize) + ':' + Math.floor(x / cellSize);
+  const add = triangle => {
+    const key = cellKey(triangle.x, triangle.z);
+    let bucket = cells.get(key);
+    if (!bucket) { bucket = []; cells.set(key, bucket); }
+    bucket.push(triangle);
+  };
+  const groupAt = (groups, offset, fallback) => {
+    for (const group of groups) {
+      if (offset >= group.start && offset + 3 <= group.start + group.count) {
+        return group.materialIndex ?? 0;
+      }
+    }
+    return fallback;
+  };
+
+  rootObject.traverseVisible(mesh => {
+    if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
+    mesh.updateWorldMatrix(true, false);
+    const geometry = mesh.geometry;
+    const position = geometry.attributes.position;
+    const index = geometry.index;
+    const count = index ? index.count : position.count;
+    const groups = geometry.groups || [];
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+
+    for (let offset = 0; offset + 2 < count; offset += 3) {
+      const materialIndex = groupAt(groups, offset, 0);
+      const material = materials[materialIndex] || materials[0];
+      const materialName = String(material?.name || '').toLowerCase();
+      const kind = materialName.includes('angled') ? 'angled'
+        : materialName.includes('slope') ? 'slopes' : '';
+      if (!kind) continue;
+
+      const ia = index ? index.getX(offset) : offset;
+      const ib = index ? index.getX(offset + 1) : offset + 1;
+      const ic = index ? index.getX(offset + 2) : offset + 2;
+      a.fromBufferAttribute(position, ia).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(position, ib).applyMatrix4(mesh.matrixWorld);
+      c.fromBufferAttribute(position, ic).applyMatrix4(mesh.matrixWorld);
+
+      const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
+      const acx = c.x - a.x, acy = c.y - a.y, acz = c.z - a.z;
+      let nx = aby * acz - abz * acy;
+      let ny = abz * acx - abx * acz;
+      let nz = abx * acy - aby * acx;
+      const normalLength = Math.hypot(nx, ny, nz);
+      if (normalLength < 1e-9) continue;
+      nx /= normalLength; ny /= normalLength; nz /= normalLength;
+
+      const triangle = {
+        mesh: mesh.name || '(unnamed)',
+        kind,
+        x: (a.x + b.x + c.x) / 3,
+        y: (a.y + b.y + c.y) / 3,
+        z: (a.z + b.z + c.z) / 3,
+        nx, ny, nz
+      };
+      const ix = Math.floor(triangle.x / cellSize);
+      const iz = Math.floor(triangle.z / cellSize);
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const bucket = cells.get((iz + dz) + ':' + (ix + dx)) || [];
+          for (const previous of bucket) {
+            if (previous.kind === kind || previous.mesh === triangle.mesh) continue;
+            const horizontal = Math.hypot(previous.x - triangle.x, previous.z - triangle.z);
+            if (horizontal > 0.10) continue;
+            const vertical = Math.abs(previous.y - triangle.y);
+            const normalDot = Math.abs(previous.nx * nx + previous.ny * ny + previous.nz * nz);
+            if (normalDot < 0.97) continue;
+            candidatePairs++;
+            verticalDeltas.push(vertical);
+            if (examples.length < 20) {
+              examples.push({
+                angledMesh: kind === 'angled' ? triangle.mesh : previous.mesh,
+                slopesMesh: kind === 'slopes' ? triangle.mesh : previous.mesh,
+                horizontalCentroidDistanceMeters: horizontal,
+                verticalCentroidDistanceMeters: vertical,
+                absNormalDot: normalDot,
+                centroid: [triangle.x, triangle.y, triangle.z]
+              });
+            }
+          }
+        }
+      }
+      add(triangle);
+    }
+  });
+
+  const sorted = verticalDeltas.slice().sort((x,y)=>x-y);
+  const percentile = p => sorted.length
+    ? sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))]
+    : null;
+  return {
+    method: 'cross-mesh angled/slopes triangle-centroid proximity; XZ <= 0.10m; abs(normal dot) >= 0.97',
+    candidatePairs,
+    verticalDeltaMeters: {
+      min: percentile(0), p05: percentile(0.05), median: percentile(0.5),
+      p95: percentile(0.95), max: percentile(1),
+      within1cm: sorted.filter(value => value <= 0.01).length,
+      within3cm: sorted.filter(value => value <= 0.03).length,
+      within10cm: sorted.filter(value => value <= 0.10).length,
+      within25cm: sorted.filter(value => value <= 0.25).length,
+      within50cm: sorted.filter(value => value <= 0.50).length
+    },
+    examples
+  };
+}
+
+const crossMeshAngledSlopeCoincidence = inspectCrossMeshAngledSlopeCoincidence(root);
+
 const meshes = [];
 let vertexCount = 0;
 let visibleMeshCount = 0;
@@ -723,6 +843,7 @@ console.log(JSON.stringify({
   },
   fbxUnitScaleFactor: root.userData?.unitScaleFactor ?? null,
   cadBridgeRestoration,
+  crossMeshAngledSlopeCoincidence,
   exportedBoundsBeforeCadRestoration: exportedBounds.isEmpty() ? null : {
     min: exportedBounds.min.toArray(), max: exportedBounds.max.toArray()
   },
