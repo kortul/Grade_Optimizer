@@ -27,8 +27,23 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     'disabling angle labels must remove already-created DOM markers'
   );
 
-  assert.ok(app.includes("slope-label-occlusion.v1.js?v=1"), 'the lightweight terrain occlusion helper must be loaded');
+  assert.ok(app.includes("slope-label-occlusion.v1.js?v=2"), 'the lightweight terrain occlusion helper must be loaded');
   assert.ok(updater.includes('isSlopeLabelTerrainOccluded'), 'visible angle labels must be checked against terrain height samples');
+  assert.ok(app.includes('sampleSpacingMeters:4,maxSamples:128,startInsetMeters:2,endInsetMeters:1'));
+  assert.ok(app.includes('clearanceMeters:0.25,minHorizontalDistanceMeters:1.5'),
+    'angle labels close to the camera must still be tested for occlusion');
+  assert.ok(app.includes('function getSlopeAnalysisAngleOcclusionState()'));
+  assert.ok(app.includes('function getVisibleSlopeAnalysisSurfaceAssets()'));
+  assert.ok(app.includes('buildStageOneSlopeSurfaceLookup(THREE,root'));
+  assert.ok(app.includes('buildGenericSlopeAnalysisHeightLookup(root)'),
+    'Queue geometry without semantic slope materials must still receive a generic height index');
+  assert.ok(app.includes('ensureSlopeAnalysisAngleOcclusionLookups(occlusionState)'),
+    'visible Queue 1 / Queue 2 surfaces must be indexed automatically for label occlusion');
+  assert.ok(app.includes(':!!occlusionState?.pending'),
+    'labels must remain hidden while a visible surface index is being built');
+  assert.ok(app.includes('slopeAnalysisLabelOcclusionLastUpdatedAt=0;')&&
+    app.includes('updateSlopeAnalysisAngleLabelVisibility(true);'),
+    'new surface indexes must immediately refresh DOM label visibility');
   assert.ok(updater.includes('SLOPE_ANALYSIS_LABEL_OCCLUSION_INTERVAL_MS'), 'terrain occlusion work must be throttled');
   assert.ok(updater.includes("element.style.visibility=occluded?'hidden':'visible'"), 'occluded DOM labels must be hidden without removing their records');
 

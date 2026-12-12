@@ -295,7 +295,9 @@ test('Stage1 overlap priority splits only near-coincident white faces into the b
     'piste annotations must be tagged for clean post-processing compositing');
   assert.ok(productionApp.includes("import { mrt, vec4 } from 'three/tsl'"));
   assert.ok(productionApp.includes('black: 0x171717'));
-  assert.ok(productionApp.includes("green: '#00E83F'"));
+  assert.ok(productionApp.includes("green: '#009B3A'"));
+  assert.ok(productionHtml.includes('.slope-difficulty-green{--slope-analysis-color:#009B3A}'),
+    'the piste difficulty legend and CSS labels must share the calmer green');
   assert.ok(productionApp.includes("blue: '#007BFF'"));
   assert.ok(productionApp.includes("red: '#FF242F'"));
   const priority=readFileSync(new URL('../stage-one-surface-priority.v2.js',import.meta.url),'utf8');

@@ -2665,8 +2665,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v35.js?v=1">
-  const appUrl=new URL('./app.webgpu.v35.js?v=1',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v36.js?v=1">
+  const appUrl=new URL('./app.webgpu.v36.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2683,7 +2683,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v35.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v36.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3463,7 +3463,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 .slope-layer-symbol{display:flex;align-items:center;justify-content:center;width:27px;height:27px;border:1px solid rgba(160,195,220,.16);border-radius:7px;background:rgba(118,160,190,.08);color:#9fd0ee;font-size:16px;font-weight:800}
 #slopeLayersPanel .lift-layer-symbol{color:#e8c27d;border-color:rgba(232,194,125,.2);background:rgba(184,139,62,.09)}
 .slope-difficulty-symbol{gap:2px}
-.slope-difficulty-symbol i{width:4px;height:15px;border-radius:2px;background:#00E83F}
+.slope-difficulty-symbol i{width:4px;height:15px;border-radius:2px;background:#009B3A}
 .slope-difficulty-symbol i:nth-child(2){background:#007BFF}
 .slope-difficulty-symbol i:nth-child(3){background:#FF242F}
 .slope-difficulty-symbol i:nth-child(4){background:#171717}
@@ -3471,7 +3471,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 .slope-analysis-label{display:inline-flex;align-items:center;justify-content:center;max-width:220px;padding:3px 7px;border:1px solid color-mix(in srgb,var(--slope-analysis-color) 76%,transparent);border-radius:6px;background:rgba(13,20,27,.88);color:#fff;font:750 11px/1.2 Inter,system-ui,sans-serif;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.8);box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:none;user-select:none}
 .slope-analysis-angle{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--slope-analysis-color);font-size:calc(15px * var(--slope-analysis-angle-scale,1));font-weight:800;line-height:1;text-shadow:none;font-variant-numeric:tabular-nums}
 .slope-analysis-name{padding:5px 9px;font-size:12px;letter-spacing:.2px;border-width:1.5px;white-space:pre-line}
-.slope-difficulty-green{--slope-analysis-color:#00E83F}
+.slope-difficulty-green{--slope-analysis-color:#009B3A}
 .slope-difficulty-blue{--slope-analysis-color:#007BFF}
 .slope-difficulty-red{--slope-analysis-color:#FF242F}
 .slope-difficulty-black{--slope-analysis-color:#171717}

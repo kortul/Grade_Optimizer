@@ -62,6 +62,18 @@ test('terrain occlusion work is bounded even for long camera-to-label distances'
   assert.ok(samples<=7);
 });
 
+test('nearby slope-angle labels are checked when a ridge crosses the camera-to-label segment',()=>{
+  let samples=0;
+  const camera={x:0,y:10,z:0};
+  const label={x:8,y:10,z:0};
+  const ridgeHeight=x=>{samples++;return x>2&&x<6?24:0;};
+  assert.equal(isSlopeLabelTerrainOccluded(camera,label,ridgeHeight,{
+    sampleSpacingMeters:2,maxSamples:32,startInsetMeters:1,endInsetMeters:1,
+    clearanceMeters:0.25,minHorizontalDistanceMeters:1.5
+  }),true);
+  assert.ok(samples>0);
+});
+
 test('near-vertical and very close label segments avoid unnecessary terrain samples',()=>{
   let samples=0;
   const sampleHeight=()=>{samples++;return 100;};
