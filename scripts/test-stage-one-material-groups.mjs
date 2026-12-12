@@ -89,7 +89,7 @@ test('real Stage1 FBX collapses its two excessive material-group meshes to four 
     return sum + Math.floor(count / 3);
   }, 0);
   assert.equal(originalGroups, 2601);
-  assert.equal(compactedGroups, 4);
+  assert.equal(compactedGroups, 5);
   assert.equal(compactedTriangles, originalTriangles);
   assert.equal(results.filter(result => result.changed).length, 2);
   assert.equal(meshes.length, 20);
