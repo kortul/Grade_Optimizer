@@ -172,9 +172,9 @@ export class WeatherSystem {
     this.skyMesh.scale.setScalar(450000);
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -1100;
-    this.skyMesh.turbidity.value = 1.05;
-    this.skyMesh.rayleigh.value = 3.0;
-    this.skyMesh.mieCoefficient.value = 0.0004;
+    this.skyMesh.turbidity.value = 0.05;
+    this.skyMesh.rayleigh.value = 3.35;
+    this.skyMesh.mieCoefficient.value = 0.000005;
     this.skyMesh.mieDirectionalG.value = 0.80;
     this.skyMesh.cloudScale.value = 0.0002;
     this.skyMesh.cloudSpeed.value = 0.00002;
@@ -190,14 +190,21 @@ export class WeatherSystem {
     const atmosphericSkyColorNode = this.skyMesh.material.colorNode;
     this.skyMesh.material.colorNode = Fn(() => {
       const viewDirection = normalize(positionWorld.sub(cameraPosition));
-      const belowHorizon = float(1).sub(smoothstep(-0.055,0.035,viewDirection.y));
-      const lowerAmount = smoothstep(0.0,0.82,viewDirection.y.negate());
-      const horizonBlue = vec3(0.42,0.66,1.02);
-      const nadirBlue = vec3(0.18,0.39,0.78);
-      const blueGround = mix(horizonBlue,nadirBlue,lowerAmount)
+      const elevation = viewDirection.y;
+      const lowerAmount = smoothstep(0.0,0.92,elevation.negate());
+      const upperAmount = smoothstep(-0.04,0.04,elevation);
+      const horizonBlue = vec3(0.40,0.68,1.04);
+      const zenithBlue = vec3(0.085,0.27,0.74);
+      const nadirBlue = vec3(0.16,0.38,0.78);
+      const upperBlue = mix(horizonBlue,zenithBlue,smoothstep(0.02,0.96,elevation));
+      const lowerBlue = mix(horizonBlue,nadirBlue,lowerAmount);
+      const cleanBlue = mix(lowerBlue,upperBlue,upperAmount)
         .mul(this.skyExposureUniform.div(0.10));
+      const horizonInfluence = float(1).sub(smoothstep(-0.015,0.36,elevation));
+      // Correct 96% at/below the horizon and keep 30% blue correction at zenith.
+      const clearBlueMix = float(0.30).add(horizonInfluence.mul(0.66));
       const atmosphericColor = atmosphericSkyColorNode.mul(this.skyExposureUniform);
-      return vec4(mix(atmosphericColor.rgb,blueGround,belowHorizon),atmosphericColor.a);
+      return vec4(mix(atmosphericColor.rgb,cleanBlue,clearBlueMix),atmosphericColor.a);
     })();
     this.skyMesh.material.toneMapped = true;
     this.skyMesh.material.fog = false;
@@ -658,9 +665,15 @@ export class WeatherSystem {
     const clouds=this.cloudsVisible?this.params.clouds:0;
     const snowfall=this.params.snowfall;
     const atmosphericHaze=THREE.MathUtils.clamp(1-this.params.visibility,0,1);
-    this.skyMesh.turbidity.value=THREE.MathUtils.clamp(0.85+atmosphericHaze*0.55+clouds*0.18+snowfall*0.45,0.85,2.4);
-    this.skyMesh.rayleigh.value=THREE.MathUtils.clamp(2.9-atmosphericHaze*0.2,2.4,3.1);
-    this.skyMesh.mieCoefficient.value=THREE.MathUtils.clamp(0.00025+atmosphericHaze*0.00045+clouds*0.00025+snowfall*0.0006,0.0002,0.0025);
+    // Keep normal alpine weather crystal-clear. Aerosol haze is reintroduced
+    // only very gently for actual snowfall / poor-visibility weather.
+    this.skyMesh.turbidity.value=THREE.MathUtils.clamp(
+      0.045+atmosphericHaze*0.045+clouds*0.035+snowfall*0.14,0.04,0.28
+    );
+    this.skyMesh.rayleigh.value=3.35;
+    this.skyMesh.mieCoefficient.value=THREE.MathUtils.clamp(
+      0.000004+atmosphericHaze*0.000006+clouds*0.000012+snowfall*0.00008,0.000004,0.00012
+    );
     this.skyMesh.mieDirectionalG.value=0.80;
     const skyCoverage=clouds<=0.001?0:THREE.MathUtils.clamp(0.10+clouds*0.94+snowfall*0.08,0,0.90);
     this.skyMesh.cloudCoverage.value=skyCoverage;
@@ -681,7 +694,7 @@ export class WeatherSystem {
 
   drawSky({top,horizon,bottom,sunColor,sunStrength=1,sunPower=1,sunDirection,sunVisible=true,twilight=0,atmosphereStrength=1}) {
     const THREE=this.THREE;
-    this.skyBackgroundColor.copy(horizon).lerp(new THREE.Color(0x2b70b7),0.48);
+    this.skyBackgroundColor.copy(horizon).lerp(new THREE.Color(0x2b70b7),0.78);
     this.syncSkyMeshWeather(sunDirection,atmosphereStrength);
     this.sunMaterial.color.copy(sunColor);
     const sunDiscStrength=Math.max(sunStrength,twilight*0.72);
@@ -765,12 +778,6 @@ export class WeatherSystem {
     this.streakGeometry.setDrawRange(0,this.activeStreaks*2);
     this.streakMaterial.opacity=0.18+streakFactor*0.36;
 
-    const fog=this.scene.fog;
-    if(fog&&fog.isFog){
-      const visibility=this.params.visibility*(1-coverage*0.12)*(1-this.params.snowfall*0.42);
-      fog.near=this.baseFogNear*(0.72+visibility*0.28);
-      fog.far=this.baseFogFar*(0.34+visibility*0.66);
-    }
   }
 
   setPreset(name) {
