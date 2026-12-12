@@ -44,14 +44,10 @@ assert.ok(app.includes('geographicSunToSceneDirection(THREE,solar.azimuthDegrees
 assert.ok(app.includes('sunPower:effectiveSunEnabled?1:0'));
 
 assert.ok(app.includes('camera.far=Math.max(20000,diagonal*4)'));
-assert.ok(app.includes('scene.fog = new THREE.Fog(0x7faedb, 28000, 112000)'));
-assert.ok(app.includes('fogNear: 28000, fogFar: 112000'));
-assert.ok(app.includes('scene.fog.near=Math.max(26000,diagonal*2.80)'));
-assert.ok(app.includes('scene.fog.far=Math.max(104000,diagonal*18.4)'));
-assert.ok(app.includes('const alpineFogColor=top.clone().lerp(horizon,0.58).lerp(new THREE.Color(0x4f9bdc),0.28).multiplyScalar(0.90)'));
+assert.ok(app.includes('scene.fog = null; // No distance haze: keep the alpine scene crisp.'));
+assert.ok(!app.includes('new THREE.Fog(')&&!app.includes('scene.fog.near=')&&!app.includes('scene.fog.far='));
 assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.025:1'));
 assert.ok(app.includes('twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1'));
-assert.ok(app.includes('scene.fog.color.copy(optimizerPresentation?alpineFogColor.clone().multiplyScalar(optimizerSkyDarkening):alpineFogColor)'));
 assert.ok(app.includes('top:top.clone().multiplyScalar(optimizerSkyDarkening)'));
 assert.ok(app.includes('horizon:horizon.clone().multiplyScalar(optimizerSkyDarkening)'));
 assert.ok(app.includes('bottom:bottom.clone().multiplyScalar(optimizerSkyDarkening)'));
@@ -59,13 +55,18 @@ assert.ok(app.includes('const effectiveSkyTwilight=optimizerPresentation?twiligh
 
 assert.ok(workflow.includes('Verify native WebGPU SkyMesh against Three.js r187'));
 assert.ok(workflow.includes('node scripts/test-optimizer-sky-presentation.mjs'));
-assert.ok(weather.includes('this.skyMesh.turbidity.value = 1.05'));
-assert.ok(weather.includes('0.85+atmosphericHaze*0.55+clouds*0.18+snowfall*0.45'));
-assert.ok(weather.includes('0.00025+atmosphericHaze*0.00045+clouds*0.00025+snowfall*0.0006'));
+assert.ok(weather.includes('this.skyMesh.turbidity.value = 0.05'));
+assert.ok(weather.includes('0.045+atmosphericHaze*0.045+clouds*0.035+snowfall*0.14'));
+assert.ok(weather.includes('this.skyMesh.rayleigh.value=3.35'));
+assert.ok(weather.includes('0.000004+atmosphericHaze*0.000006+clouds*0.000012+snowfall*0.00008'));
+assert.ok(weather.includes('const zenithBlue = vec3(0.085,0.27,0.74)'));
+assert.ok(weather.includes('const clearBlueMix = float(0.30).add(horizonInfluence.mul(0.66))'));
+assert.ok(weather.includes('lerp(new THREE.Color(0x2b70b7),0.78)'));
+
 assert.ok(weather.includes('vec3(0.48,0.59,0.72)'));
 assert.ok(weather.includes('u.daylight.mul(0.58)'));
 assert.ok(weather.includes('this.skyMesh.rayleigh.value = 3.0'));
-assert.ok(weather.includes('this.skyMesh.mieCoefficient.value = 0.0004'));
+assert.ok(weather.includes('this.skyMesh.mieCoefficient.value = 0.000005'));
 
 assert.ok(!/groundFog|GroundFog|Ground fog|Наземный туман/i.test(app+html));
 console.log('Native r187 SkyMesh, reduced atmospheric haze, clear blue horizon, no ground fog, geographic sun and cloud regressions passed.');
