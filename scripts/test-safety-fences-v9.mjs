@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { buildTerrainHeightLookup, sampleTerrainHeight } from '../safety-fences.v1.js';
 import {
   buildStageOneSlopeSurfaceLookup,
   sampleStageOneSurfaceHeight,
@@ -82,6 +83,35 @@ test('builds a Stage1 surface index from Slopes material triangles',async()=>{
   assert.equal(result.stats.byKind.angled.triangles,0);
   assert.equal(sampleStageOneSurfaceHeight(result.byKind.slopes,0,0),100);
   assert.equal(sampleStageOneSurfaceHeight(result.byKind.slopes,0,20),null);
+});
+
+
+test('large Stage1 triangles use a coarse spatial index instead of a full global scan',async()=>{
+  const root=makeRoot([makeRectSurface(-100,100,-100,100)]);
+  const result=await buildStageOneSlopeSurfaceLookup(THREE,root,{
+    cellSize:3,yieldControl:async()=>{}
+  });
+  const surface=result.byKind.slopes;
+  assert.equal(surface.large.length,2,'both oversized rectangle triangles should enter the large-triangle path');
+  assert.ok(surface.largeCells.size>0,'large triangles must be distributed into coarse spatial cells');
+  assert.equal(surface.largeGlobal.length,0,'moderately large triangles should not remain in a global scan list');
+  assert.equal(sampleStageOneSurfaceHeight(surface,0,0),100);
+  assert.equal(sampleStageOneSurfaceHeight(surface,90,90),100);
+  assert.equal(sampleStageOneSurfaceHeight(surface,120,0),null);
+});
+
+test('generic terrain lookup samples large triangles from the matching coarse cell',async()=>{
+  const root=makeRoot([makeRectSurface(-100,100,-100,100)]);
+  const lookup=await buildTerrainHeightLookup(THREE,root,{
+    cellSize:4,yieldEveryVertices:10000,yieldEveryTriangles:10000,yieldControl:async()=>{}
+  });
+  assert.equal(lookup.triangleCount,2);
+  assert.equal(lookup.large.length,2,'both oversized rectangle triangles should enter the large-triangle path');
+  assert.ok(lookup.largeCells.size>0,'large triangles must be distributed into coarse spatial cells');
+  assert.equal(lookup.largeGlobal.length,0,'moderately large triangles should not remain in a global scan list');
+  assert.equal(sampleTerrainHeight(lookup,0,0),100);
+  assert.equal(sampleTerrainHeight(lookup,90,90),100);
+  assert.equal(sampleTerrainHeight(lookup,120,0),null);
 });
 
 test('places nets only along the steep outside edge of a straight H3 segment',async()=>{

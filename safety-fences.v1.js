@@ -147,7 +147,9 @@ export async function buildTerrainHeightLookup(THREE,root,{cellSize:requestedCel
  const spanX=Math.max(1e-4,maxX-minX),spanZ=Math.max(1e-4,maxZ-minZ);
  const cellSize=Number.isFinite(requestedCellSize)&&requestedCellSize>0?requestedCellSize:Math.max(8,Math.min(24,Math.max(spanX,spanZ)/400));
  const cols=Math.max(1,Math.ceil(spanX/cellSize)+1),rows=Math.max(1,Math.ceil(spanZ/cellSize)+1);
- const cells=new Map(),large=[];
+ const cells=new Map(),large=[],largeCells=new Map(),largeGlobal=[];
+ const largeCellSize=cellSize*16;
+ const largeCols=Math.max(1,Math.ceil(spanX/largeCellSize)+1);
  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
  let triangleCount=0;
  const insert=triangle=>{
@@ -156,7 +158,21 @@ export async function buildTerrainHeightLookup(THREE,root,{cellSize:requestedCel
   const iz0=Math.max(0,Math.floor((Math.min(triangle.az,triangle.bz,triangle.cz)-minZ)/cellSize));
   const iz1=Math.min(rows-1,Math.floor((Math.max(triangle.az,triangle.bz,triangle.cz)-minZ)/cellSize));
   if(ix1<ix0||iz1<iz0)return;
-  if((ix1-ix0+1)*(iz1-iz0+1)>256){large.push(triangle);return;}
+  if((ix1-ix0+1)*(iz1-iz0+1)>256){
+   large.push(triangle);
+   const lx0=Math.max(0,Math.floor((Math.min(triangle.ax,triangle.bx,triangle.cx)-minX)/largeCellSize));
+   const lx1=Math.min(cols-1,Math.floor((Math.max(triangle.ax,triangle.bx,triangle.cx)-minX)/largeCellSize));
+   const lz0=Math.max(0,Math.floor((Math.min(triangle.az,triangle.bz,triangle.cz)-minZ)/largeCellSize));
+   const lz1=Math.min(rows-1,Math.floor((Math.max(triangle.az,triangle.bz,triangle.cz)-minZ)/largeCellSize));
+   const coarseCellCount=(lx1-lx0+1)*(lz1-lz0+1);
+   if(!Number.isFinite(coarseCellCount)||coarseCellCount<=0)return;
+   if(coarseCellCount>256){largeGlobal.push(triangle);return;}
+   for(let lz=lz0;lz<=lz1;lz++)for(let lx=lx0;lx<=lx1;lx++){
+    const key=lz*largeCols+lx;
+    let bucket=largeCells.get(key);if(!bucket){bucket=[];largeCells.set(key,bucket);}bucket.push(triangle);
+   }
+   return;
+  }
   for(let iz=iz0;iz<=iz1;iz++)for(let ix=ix0;ix<=ix1;ix++){
    const key=iz*cols+ix;let bucket=cells.get(key);if(!bucket){bucket=[];cells.set(key,bucket);}bucket.push(triangle);
   }
@@ -178,7 +194,7 @@ export async function buildTerrainHeightLookup(THREE,root,{cellSize:requestedCel
    if(triangleCount%Math.max(1,yieldEveryTriangles)===0)await yieldControl();
   }
  }
- return {originX:minX,originZ:minZ,cellSize,cols,rows,cells,large,meshCount:meshes.length,vertexCount,triangleCount};
+ return {originX:minX,originZ:minZ,cellSize,cols,rows,cells,large,largeCells,largeGlobal,largeCellSize,largeCols,meshCount:meshes.length,vertexCount,triangleCount};
 }
 
 export function sampleTerrainHeight(lookup,x,z){
@@ -196,7 +212,16 @@ export function sampleTerrainHeight(lookup,x,z){
   if(Number.isFinite(y)&&(best===null||y>best))best=y;
  };
  for(const triangle of bucket)sample(triangle);
- for(const triangle of lookup.large)sample(triangle);
+ if(lookup.largeCells instanceof Map&&Number.isFinite(lookup.largeCellSize)&&lookup.largeCellSize>0){
+  const lx=Math.floor((x-lookup.originX)/lookup.largeCellSize);
+  const lz=Math.floor((z-lookup.originZ)/lookup.largeCellSize);
+  const largeBucket=lookup.largeCells.get(lz*(lookup.largeCols||0)+lx)||[];
+  for(const triangle of largeBucket)sample(triangle);
+  for(const triangle of lookup.largeGlobal||[])sample(triangle);
+ }else{
+  // Backward compatibility for previously constructed / cached lookup shapes.
+  for(const triangle of lookup.large||[])sample(triangle);
+ }
  return best;
 }
 

@@ -51,7 +51,8 @@ function isObjectVisible(object) {
 }
 
 function emptySurfaceIndex(cellSize) {
-  return { cellSize, cells: new Map(), large: [], triangleCount: 0, meshIds: new Set() };
+  const largeCellSize=cellSize*16;
+  return { cellSize, cells: new Map(), large: [], largeCells:new Map(), largeGlobal:[], largeCellSize, triangleCount: 0, meshIds: new Set() };
 }
 
 function materialRanges(mesh, geometry) {
@@ -92,6 +93,18 @@ function insertTriangle(index, triangle) {
   index.triangleCount++;
   if (cellCount > 196) {
     index.large.push(triangle);
+    const size=index.largeCellSize||index.cellSize*16;
+    const lx0=Math.floor(triangle.minX/size),lx1=Math.floor(triangle.maxX/size);
+    const lz0=Math.floor(triangle.minZ/size),lz1=Math.floor(triangle.maxZ/size);
+    const coarseCellCount=(lx1-lx0+1)*(lz1-lz0+1);
+    if(!Number.isFinite(coarseCellCount)||coarseCellCount<=0)return;
+    if(coarseCellCount>256){index.largeGlobal.push(triangle);return;}
+    for(let iz=lz0;iz<=lz1;iz++)for(let ix=lx0;ix<=lx1;ix++){
+      const key=ix+','+iz;
+      let bucket=index.largeCells.get(key);
+      if(!bucket){bucket=[];index.largeCells.set(key,bucket);}
+      bucket.push(triangle);
+    }
     return;
   }
   for (let iz = iz0; iz <= iz1; iz++) {
@@ -173,6 +186,8 @@ export async function buildStageOneSlopeSurfaceLookup(THREE, root, {
     stats.byKind[kind] = {
       triangles: index.triangleCount,
       largeTriangles: index.large.length,
+      largeCells:index.largeCells.size,
+      globalLargeTriangles:index.largeGlobal.length,
       cells: index.cells.size,
       meshes: index.meshIds.size
     };
@@ -203,9 +218,23 @@ export function sampleStageOneSurfaceHeight(index, x, z) {
     const height = triangleContains(triangle, x, z);
     if (height !== null && (best === null || height > best)) best = height;
   }
-  for (const triangle of index.large || []) {
-    const height = triangleContains(triangle, x, z);
-    if (height !== null && (best === null || height > best)) best = height;
+  if(index.largeCells instanceof Map&&Number.isFinite(index.largeCellSize)&&index.largeCellSize>0){
+    const largeKey=Math.floor(x/index.largeCellSize)+','+Math.floor(z/index.largeCellSize);
+    const largeBucket=index.largeCells.get(largeKey)||[];
+    for(const triangle of largeBucket){
+      const height=triangleContains(triangle,x,z);
+      if(height!==null&&(best===null||height>best))best=height;
+    }
+    for(const triangle of index.largeGlobal||[]){
+      const height=triangleContains(triangle,x,z);
+      if(height!==null&&(best===null||height>best))best=height;
+    }
+  }else{
+    // Backward compatibility with legacy lookups that have no secondary index.
+    for(const triangle of index.large||[]){
+      const height=triangleContains(triangle,x,z);
+      if(height!==null&&(best===null||height>best))best=height;
+    }
   }
   return best;
 }
