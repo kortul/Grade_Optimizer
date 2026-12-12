@@ -48,7 +48,7 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
   assert.ok(updater.includes('occlusionCameraMovedSquared>=0.25'), 'terrain samples must be reused while the camera only rotates');
   assert.ok(updater.includes('slopeAnalysisLabelOcclusionNeedsRefresh'), 'new labels and rebuilt indexes must still trigger an immediate visibility refresh');
   assert.ok(app.includes('yieldEveryVertices:6000,yieldEveryTriangles:3000')&&app.includes('cellSize:3.0,yieldEveryTriangles:4000'), 'large lookup builds must yield to rendering in smaller chunks');
-  assert.ok(updater.includes("element.style.visibility=occluded?'hidden':'visible'"), 'occluded DOM labels must be hidden without removing their records');
+  assert.ok(updater.includes("const visibility=occluded?'hidden':'visible'")&&updater.includes('if(element.style.visibility!==visibility)element.style.visibility=visibility'), 'occluded DOM labels must be hidden without removing their records or rewriting unchanged visibility');
 
   assert.ok(updater.includes("root.getObjectByName('SlopeAnalysis_'+queue+'_Names')"), 'queue-specific piste name labels must be included in the terrain visibility updater');
   assert.ok(updater.includes('state.slopeAnalysisLayers.names!==false'), 'name label occlusion must follow the independent names-layer toggle');
