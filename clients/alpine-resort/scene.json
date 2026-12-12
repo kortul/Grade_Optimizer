@@ -36103,6 +36103,7 @@
   "dataFiles": {
     "slopeCurves": "data/slope-curves.json",
     "skiLifts": "data/ski-lifts.json",
-    "cadastralBoundary": "data/cadastral-boundary.json"
+    "cadastralBoundary": "data/cadastral-boundary.json",
+    "parkingCurves": "data/parking-curves.json"
   }
 }

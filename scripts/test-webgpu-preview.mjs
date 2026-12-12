@@ -292,9 +292,9 @@ test('Stage1 overlap priority splits only near-coincident white faces into the b
   assert.ok(pisteLineMaterial.includes('toneMapped:false'), 'piste classification colors must bypass tone mapping');
   assert.ok(pisteLineMaterial.includes('depthTest:true'), 'piste lines must remain occluded by terrain and geometry');
   assert.ok(productionApp.includes('black: 0x171717'));
-  assert.ok(productionApp.includes("green: '#009B3A'"));
-  assert.ok(productionApp.includes("blue: '#0066CC'"));
-  assert.ok(productionApp.includes("red: '#E31E24'"));
+  assert.ok(productionApp.includes("green: '#00E83F'"));
+  assert.ok(productionApp.includes("blue: '#007BFF'"));
+  assert.ok(productionApp.includes("red: '#FF242F'"));
   const priority=readFileSync(new URL('../stage-one-surface-priority.v2.js',import.meta.url),'utf8');
   assert.ok(priority.includes('clipTriangle(subject, angledTriangle.worldPoints)'));
   assert.ok(priority.includes('maxVerticalGapMeters'));
@@ -303,7 +303,7 @@ test('Stage1 overlap priority splits only near-coincident white faces into the b
 });
  
 test('production Stage 1 Angled surfaces are unlit black after material conversion and settings restore',()=>{
-  assert.equal(productionAppMatch[1],'app.webgpu.v30.js');
+  assert.equal(productionAppMatch[1],'app.webgpu.v31.js');
   assert.ok(productionApp.includes("from './stage-one-materials.v1.js?v=3'"));
   assert.ok(productionApp.includes('enforceStageOneAngledBlackMaterial(THREE,root)'));
   assert.ok(productionApp.includes("appearance:'unlit-black'"));
