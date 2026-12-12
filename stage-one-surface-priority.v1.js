@@ -460,3 +460,72 @@ export function prioritizeStageOneAngledOverlappingSlopes(THREE, root, {
   root.userData.gradeOptimizerAngledOverlapPriority = stats;
   return stats;
 }
+
+/**
+ * Final Stage 1 render-state pass.
+ *
+ * The white Slopes material can be FrontSide while Angled is DoubleSide.
+ * That leaves the white face able to disappear on its reverse side and expose
+ * a second, nearly coincident surface. Both semantic materials must render
+ * from either side. Where they coincide, give the authored black Angled face
+ * an explicit depth-buffer lead over the white snow material.
+ *
+ * Run after the generic imported-slope depth bias, otherwise that later pass
+ * would overwrite the material-specific priority.
+ */
+export function enforceStageOneSurfaceRenderPriority(THREE, root, {
+  angledPolygonOffsetFactor = -4,
+  angledPolygonOffsetUnits = -4
+} = {}) {
+  const stats = {
+    meshes: 0,
+    slopesMaterials: 0,
+    angledMaterials: 0,
+    adjustedMaterials: 0
+  };
+  if (!THREE?.DoubleSide || !root?.traverse) return stats;
+
+  const materialKind = material =>
+    classifyStageOneSurfaceKind(material?.userData?.gradeOptimizerStageOneSurfaceKind) ||
+    classifyStageOneSurfaceKind(material?.userData?.gradeOptimizerFbxSourceMaterialName) ||
+    classifyStageOneSurfaceKind(material?.name);
+
+  root.traverse(object => {
+    if (!object.isMesh || !object.material) return;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    let meshAdjusted = false;
+
+    const adjusted = materials.map(material => {
+      if (!material) return material;
+      const kind = materialKind(material);
+      if (kind !== 'slopes' && kind !== 'angled') return material;
+
+      if (kind === 'slopes') {
+        stats.slopesMaterials++;
+        material.polygonOffset = true;
+        material.polygonOffsetFactor = 0;
+        material.polygonOffsetUnits = 0;
+      } else {
+        stats.angledMaterials++;
+        material.polygonOffset = true;
+        material.polygonOffsetFactor = angledPolygonOffsetFactor;
+        material.polygonOffsetUnits = angledPolygonOffsetUnits;
+      }
+
+      material.side = THREE.DoubleSide;
+      material.depthTest = true;
+      if (!material.transparent) material.depthWrite = true;
+      material.needsUpdate = true;
+      stats.adjustedMaterials++;
+      meshAdjusted = true;
+      return material;
+    });
+
+    object.material = Array.isArray(object.material) ? adjusted : adjusted[0];
+    if (meshAdjusted) stats.meshes++;
+  });
+
+  root.userData = root.userData || {};
+  root.userData.gradeOptimizerStageOneRenderPriority = stats;
+  return stats;
+}

@@ -5,10 +5,10 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { shareStageOneMaterialsByKind, enforceStageOneAngledBlackMaterial } from '../stage-one-materials.v1.js';
 import { compactStageOneMaterialGroups } from '../stage-one-material-groups.v1.js';
-import { prioritizeStageOneAngledOverlappingSlopes } from '../stage-one-surface-priority.v1.js';
+import { prioritizeStageOneAngledOverlappingSlopes, enforceStageOneSurfaceRenderPriority } from '../stage-one-surface-priority.v1.js';
 
 function material(name, color) {
-  const result = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  const result = new THREE.MeshBasicMaterial({ color, side: THREE.FrontSide });
   result.name = name;
   result.userData.gradeOptimizerStageOneSurfaceKind =
     name === 'AngledSlopes' ? 'angled' : 'slopes';
@@ -90,6 +90,27 @@ test('partial overlap preserves the unaffected white portion of the source trian
     'splitting must preserve the source projected area');
 });
 
+
+test('Stage1 Slopes and Angled materials render from both sides, with black depth priority', () => {
+  const root = makeFixture();
+  const result = enforceStageOneSurfaceRenderPriority(THREE, root);
+  const white = root.children[0].material;
+  const black = root.children[1].material;
+
+  assert.equal(result.slopesMaterials, 1);
+  assert.equal(result.angledMaterials, 1);
+  assert.equal(white.side, THREE.DoubleSide);
+  assert.equal(black.side, THREE.DoubleSide);
+  assert.equal(white.polygonOffset, true);
+  assert.equal(white.polygonOffsetFactor, 0);
+  assert.equal(white.polygonOffsetUnits, 0);
+  assert.equal(black.polygonOffset, true);
+  assert.ok(black.polygonOffsetFactor < white.polygonOffsetFactor);
+  assert.ok(black.polygonOffsetUnits < white.polygonOffsetUnits);
+  assert.equal(black.depthTest, true);
+  assert.equal(black.depthWrite, true);
+});
+
 test('surfaces separated by more than the vertical tolerance remain unchanged', () => {
   const root = makeFixture({ angledY: 0.5 });
   const slope = root.children[0];
@@ -155,6 +176,10 @@ test('the published Stage1 FBX contains actionable near-overlap patches', () => 
   assert.ok(result.recoloredSourceSlopesTriangles > 0);
   assert.ok(result.recoloredTriangleFragments > 0);
   assert.ok(result.recoloredProjectedAreaM2 > 0);
+
+  const renderPriority = enforceStageOneSurfaceRenderPriority(THREE, root);
+  assert.ok(renderPriority.slopesMaterials > 0);
+  assert.ok(renderPriority.angledMaterials > 0);
 
   const rewrittenMeshes = [];
   root.traverse(object => {
