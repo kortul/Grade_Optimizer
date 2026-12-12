@@ -12,6 +12,7 @@ const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8
 const productionAppMatch=productionHtml.match(/const\\s+appUrl\\s*=\\s*new URL\\(['"]\\.\\/([^'"]+\\.js)\\?v=\\d+['"]/i);
 assert.ok(productionAppMatch,'production bootstrap must import an explicit cache-busted WebGPU module');
 const productionApp=readFileSync(new URL('../'+productionAppMatch[1],import.meta.url),'utf8');
+const stageOneMaterialsSource=readFileSync(new URL('../stage-one-materials.v1.js',import.meta.url),'utf8');
 const hardRefreshWorker=readFileSync(new URL('../grade-optimizer-hard-refresh-sw.js',import.meta.url),'utf8');
 const webglApp=readFileSync(new URL('../app.v295.js',import.meta.url),'utf8');
 const skierController=readFileSync(new URL('../skier-controller.v120.js',import.meta.url),'utf8');
@@ -281,7 +282,9 @@ test('production Stage 1 Angled surfaces are unlit black after material conversi
   assert.ok(productionApp.includes("from './stage-one-materials.v1.js?v=3'"));
   assert.ok(productionApp.includes('enforceStageOneAngledBlackMaterial(THREE,root)'));
   assert.ok(productionApp.includes("appearance:'unlit-black'"));
-  assert.ok(productionApp.includes("appearance:'unlit-black'"));
+  assert.ok(stageOneMaterialsSource.includes('side: THREE.DoubleSide ?? source.side ?? THREE.FrontSide'));
+  assert.ok(stageOneMaterialsSource.includes('canonicalBlack.side = THREE.DoubleSide ?? canonicalBlack.side'));
+  assert.ok(stageOneMaterialsSource.includes('gradeOptimizerAngledTwoSided: true'));
   assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(root);'));
   assert.ok(productionApp.includes('ensureWebGpuCompatibleMaterials(sceneRoot);'));
   assert.ok(productionApp.includes('configureWebGpuStageOneMaterialProfiles(root);'));
@@ -289,12 +292,13 @@ test('production Stage 1 Angled surfaces are unlit black after material conversi
   assert.ok(productionApp.includes('const stageOneMerge=shareStageOneMaterialsByKind(root);'));
 });
 
-test('Stage 1 AngledSlopes stay dark at long range without atmospheric fog',()=>{
-  assert.ok(app.includes('function configureWebGpuStageOneMaterialProfiles(root)'));
-  assert.ok(app.includes('material.fog=false'));
-  assert.ok(app.includes("gradeOptimizerWebGpuFogOverride:'disabled'"));
-  assert.ok(app.includes('configureWebGpuStageOneMaterialProfiles(root);'));
-  assert.ok(app.includes('configureWebGpuStageOneMaterialProfiles(sceneRoot);'));
+test('production AngledSlopes stays unlit, fog-free and double-sided',()=>{
+  assert.ok(productionApp.includes('function configureWebGpuStageOneMaterialProfiles(root)'));
+  assert.ok(productionApp.includes('enforceStageOneAngledBlackMaterial(THREE,root)'));
+  assert.ok(stageOneMaterialsSource.includes('canonicalBlack.fog = false'));
+  assert.ok(stageOneMaterialsSource.includes('canonicalBlack.side = THREE.DoubleSide ?? canonicalBlack.side'));
+  assert.ok(productionApp.includes('configureWebGpuStageOneMaterialProfiles(root);'));
+  assert.ok(productionApp.includes('configureWebGpuStageOneMaterialProfiles(sceneRoot);'));
 });
 
 test('Safety fences find Stage 1 by stable asset id and retry after client assets load',()=>{
