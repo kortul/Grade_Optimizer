@@ -185,6 +185,7 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
   let candidatePairs = 0;
   let sameMeshPairs = 0;
   let crossMeshPairs = 0;
+  const meshPairGroups = new Map();
   const a = new Vector3(), b = new Vector3(), c = new Vector3();
 
   const cellKey = (x, z) => Math.floor(z / cellSize) + ':' + Math.floor(x / cellSize);
@@ -275,6 +276,48 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
     verticalDeltas.push(minDelta);
     if (left.mesh === right.mesh) sameMeshPairs++;
     else crossMeshPairs++;
+    const pairLabel = left.mesh <= right.mesh
+      ? left.mesh + ' <> ' + right.mesh
+      : right.mesh + ' <> ' + left.mesh;
+    let pairGroup = meshPairGroups.get(pairLabel);
+    if (!pairGroup) {
+      pairGroup = {
+        meshes: pairLabel, pairs: 0, sameMesh: left.mesh === right.mesh,
+        near1cm: 0, near3cm: 0, near10cm: 0,
+        minimumVerticalDeltaMeters: Infinity, totalOverlapAreaM2: 0,
+        largestOverlapAreaM2: 0, closestExamples: []
+      };
+      meshPairGroups.set(pairLabel, pairGroup);
+    }
+    pairGroup.pairs++;
+    if (minDelta <= 0.01) pairGroup.near1cm++;
+    if (minDelta <= 0.03) pairGroup.near3cm++;
+    if (minDelta <= 0.10) pairGroup.near10cm++;
+    pairGroup.minimumVerticalDeltaMeters = Math.min(pairGroup.minimumVerticalDeltaMeters, minDelta);
+    pairGroup.totalOverlapAreaM2 += area;
+    pairGroup.largestOverlapAreaM2 = Math.max(pairGroup.largestOverlapAreaM2, area);
+    const overlapCenter = polygon.reduce((center, point) => ({
+      x: center.x + point.x / polygon.length,
+      z: center.z + point.z / polygon.length
+    }), { x: 0, z: 0 });
+    const leftY = interpolateY(left, overlapCenter);
+    const rightY = interpolateY(right, overlapCenter);
+    const example = {
+      angledMesh: left.kind === 'angled' ? left.mesh : right.mesh,
+      slopesMesh: left.kind === 'slopes' ? left.mesh : right.mesh,
+      sameMesh: left.mesh === right.mesh,
+      overlapAreaM2: area,
+      verticalDeltaMinMeters: minDelta,
+      verticalDeltaMaxMeters: maxDelta,
+      overlapCenterXZ: [overlapCenter.x, overlapCenter.z],
+      angledYAtCenter: left.kind === 'angled' ? leftY : rightY,
+      slopesYAtCenter: left.kind === 'slopes' ? leftY : rightY,
+      angledTriangle: left.kind === 'angled' ? left.id : right.id,
+      slopesTriangle: left.kind === 'slopes' ? left.id : right.id
+    };
+    pairGroup.closestExamples.push(example);
+    pairGroup.closestExamples.sort((x, y) => x.verticalDeltaMinMeters - y.verticalDeltaMinMeters);
+    if (pairGroup.closestExamples.length > 10) pairGroup.closestExamples.length = 10;
     if (examples.length < 40 && minDelta <= 1) {
       examples.push({
         angledMesh: left.kind === 'angled' ? left.mesh : right.mesh,
@@ -384,6 +427,11 @@ function inspectCrossMeshAngledSlopeCoincidence(rootObject) {
       within1m: sorted.filter(value => value <= 1).length,
       within2m: sorted.filter(value => value <= 2).length
     },
+    meshPairGroups: [...meshPairGroups.values()].map(group => ({
+      ...group,
+      minimumVerticalDeltaMeters: Number.isFinite(group.minimumVerticalDeltaMeters)
+        ? group.minimumVerticalDeltaMeters : null
+    })),
     examples
   };
 }
