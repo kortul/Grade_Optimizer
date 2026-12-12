@@ -15,7 +15,7 @@ assert.ok(app.includes('latitude:60.52372')&&app.includes('longitude:29.80154'))
 assert.ok(app.includes('timezoneOffsetHours:3')&&app.includes('northOffsetDegrees:254'));
 assert.ok(app.includes('sunTemperatureKelvin:5600')&&app.includes('sunIlluminanceLux:100000'));
 assert.ok(app.includes('geographicSunToSceneDirection(THREE,solar.azimuthDegrees,solar.elevationDegrees,northOffset+optimizerNorthAdjustment)'));
-assert.ok(app.includes('dayTop:new THREE.Color(0x287bd1),dayHorizon:new THREE.Color(0x7dbdf0),dayBottom:new THREE.Color(0x609fd5)'));
+assert.ok(app.includes('dayTop:new THREE.Color(0x287bd1),dayHorizon:new THREE.Color(0x60b0f0),dayBottom:new THREE.Color(0x609fd5)'));
 assert.ok(app.includes('nightTop:new THREE.Color(0x01030a),nightHorizon:new THREE.Color(0x070b16),nightBottom:new THREE.Color(0x03050c)'));
 assert.ok(app.includes('const optimizerSkyDarkening=optimizerPresentation?0.025:1'));
 assert.ok(app.includes('const effectiveSkyTwilight=optimizerPresentation?twilight*0.12:twilight'));
@@ -28,12 +28,18 @@ assert.ok(!app.includes('new THREE.Fog(')&&!app.includes('scene.fog.near=')&&!ap
 
 assert.ok(weather.includes("import { SkyMesh } from 'three/addons/objects/SkyMesh.js'"));
 assert.ok(weather.includes('this.skyMesh = new SkyMesh()'));
-assert.ok(weather.includes('this.skyMesh.scale.setScalar(450000)'));
+assert.ok(weather.includes('const count=2600,radius=9300'));
+assert.ok(weather.includes('new THREE.MeshBasicMaterial({'));
+assert.ok(weather.includes('new THREE.Mesh(this.starsGeometry,this.starsMaterial)'));
+assert.ok(weather.includes('this.stars.visible=nightStrength>0.015'));
+assert.ok(weather.includes('this.starsMaterial.opacity=nightStrength'));
+assert.ok(weather.includes('this.starsTexture.dispose()'));
+assert.ok(!weather.includes('new THREE.Points('),'night stars must not rely on one-pixel WebGPU point primitives');
 assert.ok(weather.includes('this.skyExposureUniform = uniform(0.10)'));
 assert.ok(weather.includes('>0.5?0.10:0.001125'));
 assert.ok(weather.includes('this.skyColorUniforms = {'));
 assert.ok(weather.includes('top: uniform(new THREE.Color(0x287bd1))'));
-assert.ok(weather.includes('horizon: uniform(new THREE.Color(0x7dbdf0))'));
+assert.ok(weather.includes('horizon: uniform(new THREE.Color(0x60b0f0))'));
 assert.ok(weather.includes('bottom: uniform(new THREE.Color(0x609fd5))'));
 assert.ok(weather.includes('const viewDirection = normalize(positionWorld.sub(cameraPosition))'));
 assert.ok(weather.includes('const upperAmount = smoothstep(0.0,0.72,elevation)'));
