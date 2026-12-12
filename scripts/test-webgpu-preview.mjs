@@ -9,7 +9,7 @@ const weather=readFileSync(new URL('../weather-system.webgpu.v3.js',import.meta.
 const optics=readFileSync(new URL('../camera-optics.webgpu.v2.js',import.meta.url),'utf8');
 const lifts=readFileSync(new URL('../ski-lifts.webgpu.v4.js',import.meta.url),'utf8');
 const productionHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const productionAppMatch=productionHtml.match(/const\\s+appUrl\\s*=\\s*new URL\\(['"]\\.\\/([^'"]+\\.js)\\?v=\\d+['"]/i);
+const productionAppMatch=productionHtml.match(/data-module-url=["']\.\/([^?"']+\.js)\?v=\d+["']/i);
 assert.ok(productionAppMatch,'production bootstrap must import an explicit cache-busted WebGPU module');
 const productionApp=readFileSync(new URL('../'+productionAppMatch[1],import.meta.url),'utf8');
 const stageOneMaterialsSource=readFileSync(new URL('../stage-one-materials.v1.js',import.meta.url),'utf8');
