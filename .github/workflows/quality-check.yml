@@ -76,6 +76,8 @@ jobs:
           node --input-type=module --check < app.webgpu.v27.js
       - name: Test Queue 1 / Queue 2 / shared slope curve ownership
         run: node --test scripts/test-slope-queue-ownership.mjs
+      - name: Test active production WebGPU app and Stage1 overlap wiring
+        run: node --test scripts/test-webgpu-preview.mjs
       - name: Test cadastral and parking contour display
         run: node --test scripts/test-cadastral-parking-overlays.mjs
       - name: Check active browser module syntax
