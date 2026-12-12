@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSlopeAngleSpatialIndex, forEachSlopeAngleSpatialCandidate } from '../slope-label-index.v1.js';
-import { isSlopeLabelTerrainOccluded } from '../slope-label-occlusion.v1.js';
+import { isSlopeLabelTerrainOccluded } from '../slope-label-occlusion.v2.js';
 
 test('spatial index preserves negative and positive world coordinates',()=>{
   const records=[{id:'west',x:-15,z:-20},{id:'center',x:15,z:20},{id:'east',x:225,z:20},{id:'far',x:1200,z:900}];
@@ -72,6 +72,25 @@ test('nearby slope-angle labels are checked when a ridge crosses the camera-to-l
     clearanceMeters:0.25,minHorizontalDistanceMeters:1.5
   }),true);
   assert.ok(samples>0);
+});
+
+test('adaptive sampling stays precise near labels and bounded for distant labels',()=>{
+  let nearbySamples=0;
+  const camera={x:0,y:10,z:0};
+  const nearbyLabel={x:8,y:10,z:0};
+  const ridgeHeight=x=>{nearbySamples++;return x>2&&x<6?24:0;};
+  assert.equal(isSlopeLabelTerrainOccluded(camera,nearbyLabel,ridgeHeight,{
+    sampleSpacingMeters:10,maxSamples:64,startInsetMeters:1,endInsetMeters:1,
+    clearanceMeters:0.25,minHorizontalDistanceMeters:1.5
+  }),true);
+  assert.ok(nearbySamples>=1&&nearbySamples<=3);
+
+  let distantSamples=0;
+  assert.equal(isSlopeLabelTerrainOccluded(camera,{x:1500,y:10,z:0},()=>{distantSamples++;return 0;},{
+    sampleSpacingMeters:10,maxSamples:64,startInsetMeters:1,endInsetMeters:1,
+    minHorizontalDistanceMeters:1.5
+  }),false);
+  assert.equal(distantSamples,64);
 });
 
 test('near-vertical and very close label segments avoid unnecessary terrain samples',()=>{

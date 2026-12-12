@@ -27,9 +27,9 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     'disabling angle labels must remove already-created DOM markers'
   );
 
-  assert.ok(app.includes("slope-label-occlusion.v1.js?v=2"), 'the lightweight terrain occlusion helper must be loaded');
+  assert.ok(app.includes("slope-label-occlusion.v2.js?v=1"), 'the lightweight terrain occlusion helper must be loaded');
   assert.ok(updater.includes('isSlopeLabelTerrainOccluded'), 'visible angle labels must be checked against terrain height samples');
-  assert.ok(app.includes('sampleSpacingMeters:4,maxSamples:128,startInsetMeters:2,endInsetMeters:1'));
+  assert.ok(app.includes('sampleSpacingMeters:10,maxSamples:64,startInsetMeters:1,endInsetMeters:1'));
   assert.ok(app.includes('clearanceMeters:0.25,minHorizontalDistanceMeters:1.5'),
     'angle labels close to the camera must still be tested for occlusion');
   assert.ok(app.includes('function getSlopeAnalysisAngleOcclusionState()'));
@@ -45,6 +45,9 @@ test('Original Terrain removes slope angle labels and Queue 1 restores their nor
     app.includes('updateSlopeAnalysisAngleLabelVisibility(true);'),
     'new surface indexes must immediately refresh DOM label visibility');
   assert.ok(updater.includes('SLOPE_ANALYSIS_LABEL_OCCLUSION_INTERVAL_MS'), 'terrain occlusion work must be throttled');
+  assert.ok(updater.includes('occlusionCameraMovedSquared>=0.25'), 'terrain samples must be reused while the camera only rotates');
+  assert.ok(updater.includes('slopeAnalysisLabelOcclusionNeedsRefresh'), 'new labels and rebuilt indexes must still trigger an immediate visibility refresh');
+  assert.ok(app.includes('yieldEveryVertices:6000,yieldEveryTriangles:3000')&&app.includes('cellSize:3.0,yieldEveryTriangles:4000'), 'large lookup builds must yield to rendering in smaller chunks');
   assert.ok(updater.includes("element.style.visibility=occluded?'hidden':'visible'"), 'occluded DOM labels must be hidden without removing their records');
 
   assert.ok(updater.includes("root.getObjectByName('SlopeAnalysis_'+queue+'_Names')"), 'queue-specific piste name labels must be included in the terrain visibility updater');
