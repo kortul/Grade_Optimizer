@@ -46,7 +46,7 @@ test('S2_ marks a distinct Queue 2 curve while its displayed name remains unpref
   assert.ok(app.includes('function slopeCurveDisplayName(curve){'));
   assert.ok(app.includes('name:slopeCurveDisplayName(curve),'));
   assert.ok(app.includes('.map(curve=>({...curve,name:slopeCurveDisplayName(curve)}))'));
-  assert.match(html,/app\.webgpu\.v27\.js\?v=1/);
+  assert.match(html,/app\.webgpu\.v28\.js\?v=2/);
 });
 
 test('Queue 1 and Queue 2 show only their own curves plus shared curves', () => {
