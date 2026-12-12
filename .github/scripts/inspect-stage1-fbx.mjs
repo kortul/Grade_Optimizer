@@ -47,6 +47,8 @@ function collectMaterialAudit(rootObject) {
       let record = records.get(id);
       if (!record) {
         record = { name: material.name || 'Material', type: material.type || null,
+          side: material.side,
+          sideLabel: material.side === 2 ? 'DoubleSide' : material.side === 1 ? 'BackSide' : 'FrontSide',
           sourceName: material.userData?.gradeOptimizerFbxSourceMaterialName || null, slots: 0 };
         records.set(id, record);
       }
