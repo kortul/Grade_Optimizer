@@ -61,9 +61,6 @@ function projectedAreaForMaterial(mesh, materialIndex) {
 test('fully overlapping white Slopes face is assigned the black Angled material', () => {
   const root = makeFixture();
   const slope = root.children[0];
-  const originalArea = projectedAreaForMaterial(
-    { geometry: new THREE.BufferGeometry() }, 0
-  ) || 8;
   const result = prioritizeStageOneAngledOverlappingSlopes(THREE, root);
   assert.equal(result.changedMeshes, 1);
   assert.equal(result.recoloredSourceSlopesTriangles, 1);
@@ -73,7 +70,7 @@ test('fully overlapping white Slopes face is assigned the black Angled material'
   assert.equal(slope.geometry.groups[0].count, 3);
   assert.equal(slope.material[1].color.getHex(), 0x000000);
   assert.ok(slope.geometry.attributes.position.count >= 3);
-  assert.equal(originalArea, 8);
+  assert.ok(Math.abs(projectedAreaForMaterial(slope, 1) - 8) < 1e-4);
 });
 
 test('partial overlap preserves the unaffected white portion of the source triangle', () => {
