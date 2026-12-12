@@ -303,7 +303,7 @@ test('Stage1 overlap priority splits only near-coincident white faces into the b
 });
  
 test('production Stage 1 Angled surfaces are unlit black after material conversion and settings restore',()=>{
-  assert.equal(productionAppMatch[1],'app.webgpu.v29.js');
+  assert.equal(productionAppMatch[1],'app.webgpu.v30.js');
   assert.ok(productionApp.includes("from './stage-one-materials.v1.js?v=3'"));
   assert.ok(productionApp.includes('enforceStageOneAngledBlackMaterial(THREE,root)'));
   assert.ok(productionApp.includes("appearance:'unlit-black'"));
