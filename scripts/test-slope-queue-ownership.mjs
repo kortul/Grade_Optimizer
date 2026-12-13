@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from '../skier-route-queue.v1.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const exporter = read('maya/grade_optimizer_exporter.py');
@@ -62,6 +63,38 @@ test('Queue 1 and Queue 2 show only their own curves plus shared curves', () => 
   );
   assert.ok(app.includes("SlopeAnalysis_Shared"));
   assert.ok(app.includes("if(!activeQueues.has(record.queue||'queue1')||distanceSquared>keepDistanceSquared||"), 'inactive Queue 1 angle DOM markers must be removed immediately when Queue 2 is selected');
+});
+
+
+test('Skier mode Queue 1 spawn candidates exclude every Queue 2 duplicate and retain shared slopes',()=>{
+  const queue1={name:'A1',queue:'queue1',points:[[0,100,0],[0,90,-20]]};
+  const queue2ByMetadata={name:'A1',queue:'queue2',points:[[10,100,0],[10,90,-20]]};
+  const queue2ByPrefix={id:'S2_B1',name:'B1',points:[[20,100,0],[20,90,-20]]};
+  const queue2BySourcePath={name:'H2',sourcePath:'|Projected_Slope_Curves_GRP|Queue_2|S2_H2'};
+  const shared={name:'G1',queue:'shared',points:[[30,100,0],[30,90,-20]]};
+  const curves=[queue1,queue2ByMetadata,queue2ByPrefix,queue2BySourcePath,shared];
+
+  assert.equal(getSkierRouteCurveQueue(queue1),'queue1');
+  assert.equal(getSkierRouteCurveQueue(queue2ByMetadata),'queue2');
+  assert.equal(getSkierRouteCurveQueue(queue2ByPrefix),'queue2');
+  assert.equal(getSkierRouteCurveQueue(queue2BySourcePath),'queue2');
+  assert.equal(getSkierRouteCurveQueue(shared),'shared');
+
+  const queue1Candidates=curves.filter(curve=>isSkierRouteCurveAllowedForQueue(curve,'queue1'));
+  assert.deepEqual(queue1Candidates,[queue1,shared],
+    'only Queue 1 and explicitly shared curves may supply skier spawn routes');
+  assert.equal(isSkierRouteCurveAllowedForQueue(queue2ByMetadata,'queue1'),false);
+  assert.equal(isSkierRouteCurveAllowedForQueue(queue2ByPrefix,'queue1'),false);
+  assert.equal(isSkierRouteCurveAllowedForQueue(shared,'queue1'),true);
+});
+
+test('production skier route picker, nearest-piste index and route start all enforce Queue 1 ownership',()=>{
+  assert.ok(app.includes("if(!isSkierRouteCurveAllowedForQueue(curve,'queue1'))continue;"),
+    'Queue 2 must be removed before its centerlines enter nearest-piste guidance');
+  assert.ok(app.includes("if(!isSkierRouteCurveAllowedForQueue(option?.curve,'queue1'))"),
+    'stale or externally supplied Queue 2 route options must be rejected at spawn time');
+  assert.match(app,/for\(const curve of curves\)\{\s*if\(!isSkierRouteCurveAllowedForQueue\(curve,'queue1'\)\)continue;/,
+    'route picker must only list Queue 1 and shared slopes');
 });
 
 test('Queue 2 visibility migrates from the old empty placeholder and UI explains exclusive replacement', () => {
