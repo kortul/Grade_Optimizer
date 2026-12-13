@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { calculateCloudSpriteCount } from '../weather-system.webgpu.v8.js';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
@@ -71,6 +72,18 @@ assert.ok(weather.includes('this.moonDirection.copy(this.sunDirection).negate()'
 assert.ok(weather.includes('this.moonMaterial.opacity=nightStrength*moonFade*0.95'));
 assert.ok(weather.includes('this.moonGlowMaterial.opacity=nightStrength*moonFade*0.62'));
 assert.ok(weather.includes('this.params.clouds>=0.52'));
+assert.ok(weather.includes('this.skyMesh.material.colorNode = Fn(() => {'));
+assert.ok(weather.includes('this.clouds.forEach(({sprite,offset},index)=>{'));
+assert.ok(weather.includes('this.syncCloudPresentation();'));
+assert.ok(!/this\.clouds\.forEach\(\(\{sprite\}\)=>\{sprite\.visible=false;\}\)/.test(weather),
+  'the light-cloud sprite layer must not be forced off after every weather update');
+
+assert.equal(calculateCloudSpriteCount(0),0,'clear weather must show no cloud sprites');
+assert.ok(calculateCloudSpriteCount(0.18)>0,'the default 18% light-cloud preset must produce visible cloud sprites');
+assert.ok(calculateCloudSpriteCount(0.52,true)>0,'sprite clouds must overlap the volumetric handoff smoothly');
+assert.equal(calculateCloudSpriteCount(0.66,true),0,'dense volumetric clouds must take over fully by 66% coverage');
+assert.equal(calculateCloudSpriteCount(0.18,false),calculateCloudSpriteCount(0.18,true),
+  'light clouds remain sprite-based when the volume system is not ready yet');
 assert.ok(weather.includes('function buildCloudVolumeNode(u){'));
 assert.ok(weather.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', volumetrics: true }"));
 assert.ok(!/groundFog|GroundFog|ground fog/i.test(weather+app+html));
