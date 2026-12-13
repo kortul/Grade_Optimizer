@@ -14,6 +14,8 @@ test('difficulty colors use solid WebGPU materials, not instanceColor', () => {
   assert.match(moduleSource, /color:\s*colorHex/);
   assert.match(moduleSource, /blending: transparent \? this\.THREE\.NormalBlending : this\.THREE\.NoBlending/);
   assert.match(moduleSource, /opacity: this\.opacity/);
+  assert.match(moduleSource, /MeshBasicNodeMaterial/);
+  assert.match(moduleSource, /material\.mrtNode = this\.annotationMrtNode/);
   assert.match(moduleSource, /SLOPE_ANGLE_LABEL_COLORS\[String\(record\?\.difficulty/);
   assert.match(moduleSource, /glyph\.character \+ '\\|' \+ colorHex\.toString\(16\)/);
   assert.doesNotMatch(moduleSource, /setColorAt|vertexColors:\s*true/);
