@@ -37,13 +37,29 @@ test('each Camera Lens strength slider has its own ON/OFF switch',()=>{
   assert.match(html,/id="sceneOpticsEnabled"/);
 });
 
-test('Camera Lens state is persisted, migrated from v3 and restored from project settings',()=>{
-  assert.match(app,/grade_optimizer_optics_v4/);
-  assert.match(app,/grade_optimizer_optics_v3/);
+test('Camera Lens neutral engineering defaults are used on a fresh browser profile',()=>{
+  assert.match(app,/grade_optimizer_optics_v5/);
+  assert.match(app,/bloomEnabled:false, bloom:0/);
+  assert.match(app,/flare:false, flareStrength:0, dirtEnabled:false, dirt:0/);
+  assert.match(app,/vignetteEnabled:false, vignette:0, chromaticEnabled:false, chromatic:0/);
+  assert.match(app,/grainEnabled:false, grain:0, sharpnessEnabled:false, sharpness:0/);
+  assert.match(app,/distortionEnabled:false, distortion:0/);
+  assert.match(app,/shadowLift:0, highlightCompression:0/);
+  assert.match(app,/contrast:100, saturation:100/);
+  assert.match(app,/toneMapping:'linear'/);
   for(const key of ['bloomEnabled','dirtEnabled','vignetteEnabled','chromaticEnabled','distortionEnabled','grainEnabled','sharpnessEnabled']){
     assert.ok(app.includes(key),'missing saved switch '+key);
   }
   assert.match(app,/JSON\.stringify\(\{\.\.\.opticsSettings/);
+  assert.match(app,/function applyOpticsSettingsFromProject\(saved\)/);
+});
+
+test('CameraOptics constructor also starts with optional visual effects disabled',()=>{
+  assert.match(optics,/this\.bloomPass=\{enabled:false\}/);
+  assert.match(optics,/flareEnabled:false/);
+  assert.match(optics,/chromaticEnabled:false/);
+  assert.match(optics,/this\.saturation=uniform\(1\)/);
+  assert.match(optics,/this\.contrast=uniform\(1\)/);
 });
 
 test('WebGPU render graph includes real TSL lens effects and optional DOF',()=>{
