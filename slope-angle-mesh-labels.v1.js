@@ -374,7 +374,9 @@ export class SlopeAngleMeshLabelSystem {
         // Keep the full billboard above the piste. At long camera distances a
         // pixel-sized glyph occupies more world units, so a fixed 1.15 m anchor
         // alone lets its lower half intersect the terrain.
-        this._position.y += worldScale * layout.height * 0.5 + 0.12;
+        if (record.terrainClearance) {
+          this._position.y += worldScale * layout.height * 0.5 + 0.12;
+        }
         this._matrix.compose(this._position, cameraQuaternion, this._scale);
         mesh.setMatrixAt(instanceIndex, this._matrix);
         mesh.setColorAt(instanceIndex, this._color.setHex(colorHex));
