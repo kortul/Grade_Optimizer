@@ -8,7 +8,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
-import { SlopeAngleMeshLabelSystem } from './slope-angle-mesh-labels.v1.js?v=4';
+import { SlopeAngleMeshLabelSystem } from './slope-angle-mesh-labels.v1.js?v=5';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
