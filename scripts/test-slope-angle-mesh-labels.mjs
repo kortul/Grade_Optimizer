@@ -48,8 +48,11 @@ test('em dash used for undefined optimizer grades has a polygon glyph', () => {
 });
 
 test('fixed-world-size optimizer angles and custom colour metadata are accepted', () => {
-  const layout = buildSlopeAngleGlyphLayout('12.5°', metrics);
+  const record = { text:'36.5°', worldHeightMeters:3.75, colorHex:0x7fd4ff };
+  const layout = buildSlopeAngleGlyphLayout(record.text, metrics);
   assert.ok(layout);
+  assert.equal(record.worldHeightMeters, 3.75);
+  assert.equal(record.colorHex, 0x7fd4ff);
   assert.ok(SLOPE_ANGLE_GLYPH_CHARACTERS.includes('—'));
 });
 
