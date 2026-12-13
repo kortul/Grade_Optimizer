@@ -52,8 +52,9 @@ test('instanced polygon angle labels preserve queue ownership and hide on Origin
   assert.ok(app.includes("slope-label-occlusion.v2.js?v=1"), 'the height-field occlusion helper remains available for sparse route names');
   assert.ok(updater.includes('updateNameTerrainOcclusion(label.element,slopeAnalysisNameLabelWorldPosition)'),
     'sparse route-name CSS labels must retain terrain occlusion');
-  assert.ok(!updater.includes('isSlopeLabelTerrainOccluded(\n        {x:cameraX,y:cameraY,z:cameraZ},\n        position'),
-    'angle meshes must not run the old per-label CPU height-sampling occlusion');
+  assert.ok(!updater.includes('updateNameTerrainOcclusion(record') &&
+            !updater.includes('record.marker'),
+    'the angle batch must not perform per-label DOM or CPU height-sampling updates');
   assert.ok(app.includes('function getSlopeAnalysisAngleOcclusionState()'));
   assert.ok(app.includes('function getVisibleSlopeAnalysisSurfaceAssets()'));
   assert.ok(app.includes('buildStageOneSlopeSurfaceLookup(THREE,root'));
