@@ -36,7 +36,7 @@ test('instanced polygon angle labels preserve queue ownership and hide on Origin
             updater.includes('forEachSlopeAngleSpatialCandidate('),
             'camera frustum and spatial culling must be preserved');
 
-  assert.match(glyphModule, /new (?:this\\.THREE|THREE)\\.InstancedMesh\\(//,
+  assert.ok(glyphModule.includes('new this.THREE.InstancedMesh('),
     'glyphs must use InstancedMesh rather than one mesh per label');
   assert.match(glyphModule, /new this\.TextGeometryClass\(character/,
     'glyph shapes must be polygonal TextGeometry');
