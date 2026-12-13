@@ -34,44 +34,44 @@ export class CameraOptics {
 
     // Legacy pass handles are kept because the main app uses them when
     // entering/leaving the performance-oriented skier render profile.
-    this.bloomPass={enabled:true};
+    this.bloomPass={enabled:false};
     this.bokehPass={enabled:false};
     this.lensPass={enabled:true};
 
     this._preferences={
-      bloomEnabled:true,
+      bloomEnabled:false,
       bokehEnabled:false,
-      flareEnabled:true,
-      dirtEnabled:true,
-      vignetteEnabled:true,
-      chromaticEnabled:true,
-      distortionEnabled:true,
-      grainEnabled:true,
-      sharpnessEnabled:true
+      flareEnabled:false,
+      dirtEnabled:false,
+      vignetteEnabled:false,
+      chromaticEnabled:false,
+      distortionEnabled:false,
+      grainEnabled:false,
+      sharpnessEnabled:false
     };
 
     // Bloom has a dedicated source for lens ghosts and dirt, so disabling
     // visible Bloom does not also disable the other optical effects.
     this.bloomSourceStrength=uniform(0.28);
-    this.bloomMix=uniform(0.51);
+    this.bloomMix=uniform(0);
     this.bloomThreshold=uniform(0.78);
     this.bloomRadius=uniform(0.42);
     this.motionBlurAmount=uniform(0);
-    this.flareStrength=uniform(0.78*0.70);
+    this.flareStrength=uniform(0);
     this.flareThreshold=uniform(0.72);
-    this.dirtStrength=uniform(0.34*0.38);
-    this.vignetteStrength=uniform(0.48*0.24);
-    this.chromaticStrength=uniform(0.0034*0.18);
-    this.grainStrength=uniform(0.032*0.04);
-    this.distortionStrength=uniform(0.0014*0.06);
-    this.sharpnessStrength=uniform(0.48*0.14);
+    this.dirtStrength=uniform(0);
+    this.vignetteStrength=uniform(0);
+    this.chromaticStrength=uniform(0);
+    this.grainStrength=uniform(0);
+    this.distortionStrength=uniform(0);
+    this.sharpnessStrength=uniform(0);
     this.focusDistance=uniform(48);
     this.dofFocalLength=uniform(3.8);
     this.bokehScale=uniform(2.5);
-    this.saturation=uniform(1.04);
-    this.contrast=uniform(1.04);
-    this.shadowLift=uniform(0.12*0.12);
-    this.highlightCompression=uniform(0.18*0.28);
+    this.saturation=uniform(1);
+    this.contrast=uniform(1);
+    this.shadowLift=uniform(0);
+    this.highlightCompression=uniform(0);
     this.tintStrength=uniform(0);
     this.temperatureScale=uniform(new THREE.Vector3(1,1,1));
     this.aspect=uniform(this.width/this.height);
@@ -85,21 +85,21 @@ export class CameraOptics {
     this.pipeline=null;
     this.scenePass=null;
     this._lastPipelineSignature='';
-    this._bloomAmount=0.58;
+    this._bloomAmount=0;
     this._bloomThreshold=0.78;
-    this._flareAmount=0.70;
-    this._dirtAmount=0.38;
-    this._vignetteAmount=0.24;
-    this._chromaticAmount=0.18;
-    this._grainAmount=0.04;
-    this._sharpnessAmount=0.14;
-    this._distortionAmount=0.06;
+    this._flareAmount=0;
+    this._dirtAmount=0;
+    this._vignetteAmount=0;
+    this._chromaticAmount=0;
+    this._grainAmount=0;
+    this._sharpnessAmount=0;
+    this._distortionAmount=0;
     this._temperature=6500;
     this._tint=0;
-    this._contrast=1.04;
-    this._saturation=1.04;
-    this._shadowLift=0.12;
-    this._highlightCompression=0.18;
+    this._contrast=1;
+    this._saturation=1;
+    this._shadowLift=0;
+    this._highlightCompression=0;
 
     this.syncUniforms();
     this.rebuildPipeline();
