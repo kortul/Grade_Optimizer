@@ -8,7 +8,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
-import { SlopeAngleMeshLabelSystem } from './slope-angle-mesh-labels.v1.js?v=7';
+import { SlopeAngleMeshLabelSystem } from './slope-angle-mesh-labels.v1.js?v=8';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
@@ -2907,24 +2907,25 @@ weatherCloudsInput.addEventListener('input', applyCustomWeather);
 weatherSnowInput.addEventListener('input', applyCustomWeather);
 weatherWindInput.addEventListener('input', applyCustomWeather);
 
-const OPTICS_STORAGE_KEY = 'grade_optimizer_optics_v4';
-const LEGACY_OPTICS_STORAGE_KEYS = ['grade_optimizer_optics_v3','grade_optimizer_optics_v2','grade_optimizer_optics_v1'];
+const OPTICS_STORAGE_KEY = 'grade_optimizer_optics_v5';
 const opticsSettings = {
-  enabled:true, bloomEnabled:true, bloom:58, bloomThreshold:0.78,
-  flare:true, flareStrength:70, dirtEnabled:true, dirt:38, bokeh:false, focusDistance:48, aperture:4,
-  vignetteEnabled:true, vignette:24, chromaticEnabled:true, chromatic:18,
-  grainEnabled:true, grain:4, sharpnessEnabled:true, sharpness:14,
-  distortionEnabled:true, distortion:6,
-  shadowLift:12, highlightCompression:18, focusMode:'target',
-  temperature:6500, tint:0, contrast:104, saturation:104, exposure:0,
-  cameraFov:55, toneMapping:'aces', quality:'balanced',
+  // Keep the post-processing pipeline active for the normal WebGPU output path,
+  // but start with an unstyled engineering image. Artistic effects remain optional.
+  enabled:true,
+  bloomEnabled:false, bloom:0, bloomThreshold:0.78,
+  flare:false, flareStrength:0, dirtEnabled:false, dirt:0, bokeh:false, focusDistance:48, aperture:4,
+  vignetteEnabled:false, vignette:0, chromaticEnabled:false, chromatic:0,
+  grainEnabled:false, grain:0, sharpnessEnabled:false, sharpness:0,
+  distortionEnabled:false, distortion:0,
+  shadowLift:0, highlightCompression:0, focusMode:'target',
+  temperature:6500, tint:0, contrast:100, saturation:100, exposure:0,
+  cameraFov:55, toneMapping:'linear', quality:'balanced',
   sunIntensity:100, sunRotation:254, ambientFill:100, sunEnabled:true, shadowQuality:1
 };
 try {
-  const currentOptics=localStorage.getItem(OPTICS_STORAGE_KEY);
-  const legacyOpticsEntry=LEGACY_OPTICS_STORAGE_KEYS.map(key=>({key,value:localStorage.getItem(key)})).find(entry=>entry.value)||null;
-  const legacyOptics=legacyOpticsEntry?.value||null;
-  const savedOptics=JSON.parse(currentOptics||legacyOptics||'null');
+  // v5 intentionally starts from the neutral engineering profile instead of
+  // silently restoring the old heavily graded v4 defaults from local storage.
+  const savedOptics=JSON.parse(localStorage.getItem(OPTICS_STORAGE_KEY)||'null');
   if(savedOptics&&typeof savedOptics==='object'){
     const numericKeys={
       bloom:[0,100],bloomThreshold:[0.1,2],flareStrength:[0,100],dirt:[0,100],
@@ -2941,16 +2942,13 @@ try {
       ?THREE.MathUtils.clamp(Number(savedOptics.northOffset),0,360)
       :RESORT_SOLAR.northOffsetDegrees;
     // Preserve explicitly saved v3 Bokeh preferences; new effect switches use their live defaults.
-    const booleanKeys=currentOptics
-      ?['enabled','bloomEnabled','flare','dirtEnabled','bokeh','vignetteEnabled','chromaticEnabled','distortionEnabled','grainEnabled','sharpnessEnabled','sunEnabled']
-      :['enabled','flare','sunEnabled',...(legacyOpticsEntry?.key==='grade_optimizer_optics_v3'?['bokeh']:[])];
+    const booleanKeys=['enabled','bloomEnabled','flare','dirtEnabled','bokeh','vignetteEnabled','chromaticEnabled','distortionEnabled','grainEnabled','sharpnessEnabled','sunEnabled'];
     booleanKeys.forEach(key=>{
       if(typeof savedOptics[key]==='boolean')opticsSettings[key]=savedOptics[key];
     });
     if(['aces','agx','reinhard','linear'].includes(savedOptics.toneMapping))opticsSettings.toneMapping=savedOptics.toneMapping;
     if(['target','manual'].includes(savedOptics.focusMode))opticsSettings.focusMode=savedOptics.focusMode;
     if(['performance','balanced','high','cinematic'].includes(savedOptics.quality))opticsSettings.quality=savedOptics.quality;
-    if(!currentOptics&&Number(savedOptics.bloom)===34)opticsSettings.bloom=58;
   }
 } catch (error) {
   console.warn('Не удалось восстановить настройки камеры; используются стандартные.', error);
@@ -3244,13 +3242,13 @@ document.querySelectorAll('#sceneEditorPanel .scene-look-panel input[type="range
 bindSceneLookControls();
 document.getElementById('sceneLookReset').addEventListener('click',()=>{
   Object.assign(opticsSettings,{
-    enabled:true,bloomEnabled:true,bloom:58,bloomThreshold:0.78,flare:true,flareStrength:70,
-    dirtEnabled:true,dirt:38,bokeh:false,focusDistance:48,focusMode:'target',aperture:4,
-    vignetteEnabled:true,vignette:24,chromaticEnabled:true,chromatic:18,
-    grainEnabled:true,grain:4,sharpnessEnabled:true,sharpness:14,
-    distortionEnabled:true,distortion:6,shadowLift:12,highlightCompression:18,
-    temperature:6500,tint:0,contrast:104,saturation:104,exposure:0,cameraFov:55,
-    toneMapping:'aces',quality:'balanced',sunIntensity:100,sunRotation:254,
+    enabled:true,bloomEnabled:false,bloom:0,bloomThreshold:0.78,flare:false,flareStrength:0,
+    dirtEnabled:false,dirt:0,bokeh:false,focusDistance:48,focusMode:'target',aperture:4,
+    vignetteEnabled:false,vignette:0,chromaticEnabled:false,chromatic:0,
+    grainEnabled:false,grain:0,sharpnessEnabled:false,sharpness:0,
+    distortionEnabled:false,distortion:0,shadowLift:0,highlightCompression:0,
+    temperature:6500,tint:0,contrast:100,saturation:100,exposure:0,cameraFov:55,
+    toneMapping:'linear',quality:'balanced',sunIntensity:100,sunRotation:254,
     ambientFill:100,sunEnabled:true,shadowQuality:1
   });
   applyOpticsSettings();
