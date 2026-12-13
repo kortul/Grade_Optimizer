@@ -7,7 +7,7 @@
  * in the normal depth test, allowing terrain and other scene geometry to hide it.
  */
 
-export const SLOPE_ANGLE_GLYPH_CHARACTERS = '0123456789.-°';
+export const SLOPE_ANGLE_GLYPH_CHARACTERS = '0123456789.-—°';
 
 export const SLOPE_ANGLE_LABEL_COLORS = Object.freeze({
   green: 0x009b3a,
@@ -230,6 +230,11 @@ export class SlopeAngleMeshLabelSystem {
     const layout = this.layouts.get(record);
     if (!layout) return 12;
 
+    const fixedWorldHeight = Number(record.worldHeightMeters);
+    if (Number.isFinite(fixedWorldHeight) && fixedWorldHeight > 0) {
+      const fixedScale = fixedWorldHeight / layout.height;
+      return Math.max(2.5, Math.hypot(layout.width, layout.height) * fixedScale * 0.5 + padding);
+    }
     const distance = Math.hypot(
       Number(record.x) - cameraPosition.x,
       Number(record.y) - cameraPosition.y,
@@ -327,13 +332,18 @@ export class SlopeAngleMeshLabelSystem {
         Number(record.y) - cameraPosition.y,
         Number(record.z) - cameraPosition.z
       );
-      const distanceScale = getSlopeAngleLabelDistanceScale(distance, maxDistance);
-      const worldPerPixel = getSlopeAngleWorldUnitsPerPixel(camera, distance, viewportHeight);
-      const worldScale = this.fontSizePx * distanceScale * worldPerPixel / layout.height;
+      const fixedWorldHeight = Number(record.worldHeightMeters);
+      const worldScale = Number.isFinite(fixedWorldHeight) && fixedWorldHeight > 0
+        ? fixedWorldHeight / layout.height
+        : this.fontSizePx * getSlopeAngleLabelDistanceScale(distance, maxDistance) *
+          getSlopeAngleWorldUnitsPerPixel(camera, distance, viewportHeight) / layout.height;
       if (!Number.isFinite(worldScale) || worldScale <= 0) continue;
 
-      const colorHex = SLOPE_ANGLE_LABEL_COLORS[String(record.difficulty || 'black').toLowerCase()]
-        ?? SLOPE_ANGLE_LABEL_COLORS.black;
+      const customColor = Number(record.colorHex);
+      const colorHex = Number.isFinite(customColor)
+        ? customColor
+        : (SLOPE_ANGLE_LABEL_COLORS[String(record.difficulty || 'black').toLowerCase()]
+          ?? SLOPE_ANGLE_LABEL_COLORS.black);
       this._anchor.set(Number(record.x), Number(record.y), Number(record.z));
       this._scale.setScalar(worldScale);
 
