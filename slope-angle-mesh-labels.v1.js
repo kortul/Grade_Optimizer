@@ -110,6 +110,7 @@ export class SlopeAngleMeshLabelSystem {
     this.font = null;
     this.material = null;
     this.materials = new Map();
+    this.opacity = 1;
     this.ready = false;
     this.loadPromise = null;
     this.records = [];
@@ -206,10 +207,13 @@ export class SlopeAngleMeshLabelSystem {
     if (!this.materials.size) return 1;
     const opacity = Math.max(0, Math.min(1, Number(value)));
     const safeOpacity = Number.isFinite(opacity) ? opacity : 1;
+    this.opacity = safeOpacity;
     const transparent = safeOpacity < 0.999;
     for (const material of this.materials.values()) {
-      if (material.transparent !== transparent) {
+      if (material.transparent !== transparent ||
+          material.blending !== (transparent ? this.THREE.NormalBlending : this.THREE.NoBlending)) {
         material.transparent = transparent;
+        material.blending = transparent ? this.THREE.NormalBlending : this.THREE.NoBlending;
         material.needsUpdate = true;
       }
       material.opacity = safeOpacity;
@@ -289,9 +293,12 @@ export class SlopeAngleMeshLabelSystem {
     const key = colorHex.toString(16);
     let material = this.materials.get(key);
     if (!material) {
+      const transparent = this.opacity < 0.999;
       material = new this.THREE.MeshBasicMaterial({
         color: colorHex,
-        transparent: false,
+        opacity: this.opacity,
+        transparent,
+        blending: transparent ? this.THREE.NormalBlending : this.THREE.NoBlending,
         depthTest: true,
         depthWrite: false,
         toneMapped: false,
