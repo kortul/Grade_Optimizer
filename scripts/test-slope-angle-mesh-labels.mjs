@@ -12,6 +12,9 @@ const moduleSource = readFileSync(new URL('../slope-angle-mesh-labels.v1.js', im
 test('instanced glyph material enables per-instance vertex colours', () => {
   assert.match(moduleSource, /vertexColors:\s*true/);
   assert.match(moduleSource, /mesh\.setColorAt\(instanceIndex, this\._color\.setHex\(colorHex\)\)/);
+  assert.match(moduleSource, /geometry\.setAttribute\('color'/);
+  assert.match(moduleSource, /SLOPE_ANGLE_LABEL_COLORS\[String\(record\.difficulty/);
+  assert.match(moduleSource, /if \(record\.terrainClearance\)/);
 });
 
 const metrics = new Map([
@@ -87,8 +90,8 @@ test('orthographic text world size is independent of camera distance', () => {
   assert.equal(near, far);
 });
 
-test('pixel-size scaling makes labels larger nearby and keeps a readable far size', () => {
-  assert.equal(getSlopeAngleLabelDistanceScale(0, 790), 1.8);
-  assert.equal(getSlopeAngleLabelDistanceScale(790, 790), 1);
-  assert.equal(getSlopeAngleLabelDistanceScale(1580, 790), 1);
+test('pixel-size scaling matches the former 15px CSS label scale', () => {
+  assert.equal(getSlopeAngleLabelDistanceScale(0, 790), 1.25);
+  assert.equal(getSlopeAngleLabelDistanceScale(790, 790), 0.75);
+  assert.equal(getSlopeAngleLabelDistanceScale(1580, 790), 0.75);
 });
