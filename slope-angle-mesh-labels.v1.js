@@ -109,6 +109,7 @@ export class SlopeAngleMeshLabelSystem {
     this.parent = null;
     this.font = null;
     this.material = null;
+    this.materials = new Map();
     this.ready = false;
     this.loadPromise = null;
     this.records = [];
@@ -149,18 +150,10 @@ export class SlopeAngleMeshLabelSystem {
     const resolution = Math.max(1, Number(fontData?.resolution) || 1000);
     if (!fontData?.glyphs) throw new Error('Slope angle font has no glyph table.');
 
-    this.material = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      // InstancedMesh.setColorAt writes per-instance vertex colors. Without
-      // vertexColors enabled, the shader ignores instanceColor and every
-      // slope-angle label is rendered with the shared white material color.
-      vertexColors: true,
-      transparent: false,
-      depthTest: true,
-      depthWrite: false,
-      toneMapped: false,
-      side: THREE.FrontSide
-    });
+    // WebGPU currently renders InstancedMesh.instanceColor as white in this
+    // label path on the target Safari/iOS renderer. Use one solid-color material
+    // per difficulty bucket instead; each glyph/color pair remains instanced.
+    this.material = null;
 
     for (const character of SLOPE_ANGLE_GLYPH_CHARACTERS) {
       const fontGlyph = fontData.glyphs[character];
@@ -173,15 +166,6 @@ export class SlopeAngleMeshLabelSystem {
         curveSegments: this.curveSegments,
         bevelEnabled: false
       });
-      // Provide an explicit white vertex-color attribute. InstancedMesh instanceColor
-      // is multiplied by this attribute by the WebGPU material path; without it some
-      // WebGPU builds render every glyph with the base white material color.
-      const positionAttribute = geometry.getAttribute('position');
-      if (positionAttribute && !geometry.getAttribute('color')) {
-        geometry.setAttribute('color', new THREE.Float32BufferAttribute(
-          new Float32Array(positionAttribute.count * 3).fill(1), 3
-        ));
-      }
       geometry.computeBoundingBox();
 
       const bounds = geometry.boundingBox;
@@ -223,11 +207,13 @@ export class SlopeAngleMeshLabelSystem {
     const opacity = Math.max(0, Math.min(1, Number(value)));
     const safeOpacity = Number.isFinite(opacity) ? opacity : 1;
     const transparent = safeOpacity < 0.999;
-    if (this.material.transparent !== transparent) {
-      this.material.transparent = transparent;
-      this.material.needsUpdate = true;
+    for (const material of this.materials.values()) {
+      if (material.transparent !== transparent) {
+        material.transparent = transparent;
+        material.needsUpdate = true;
+      }
+      material.opacity = safeOpacity;
     }
-    this.material.opacity = safeOpacity;
     return safeOpacity;
   }
 
@@ -280,14 +266,40 @@ export class SlopeAngleMeshLabelSystem {
       const layout = buildSlopeAngleGlyphLayout(record?.text, metrics);
       if (!layout) continue;
       layouts.set(record, layout);
+      const colorHex = this._getRecordColor(record);
       for (const glyph of layout.glyphs) {
-        capacities.set(glyph.character, (capacities.get(glyph.character) || 0) + 1);
+        const meshKey = glyph.character + '|' + colorHex.toString(16);
+        capacities.set(meshKey, (capacities.get(meshKey) || 0) + 1);
       }
     }
 
     this.layouts = layouts;
     this._rebuildInstancedMeshes(capacities);
     return layouts.size;
+  }
+
+  _getRecordColor(record) {
+    const customColor = Number(record?.colorHex);
+    if (Number.isFinite(customColor)) return customColor >>> 0;
+    return (SLOPE_ANGLE_LABEL_COLORS[String(record?.difficulty || 'black').toLowerCase()]
+      ?? SLOPE_ANGLE_LABEL_COLORS.black) >>> 0;
+  }
+
+  _getColorMaterial(colorHex) {
+    const key = colorHex.toString(16);
+    let material = this.materials.get(key);
+    if (!material) {
+      material = new this.THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: false,
+        depthTest: true,
+        depthWrite: false,
+        toneMapped: false,
+        side: this.THREE.FrontSide
+      });
+      this.materials.set(key, material);
+    }
+    return material;
   }
 
   _rebuildInstancedMeshes(capacities) {
@@ -297,15 +309,21 @@ export class SlopeAngleMeshLabelSystem {
     }
     this.meshes.clear();
 
-    for (const character of SLOPE_ANGLE_GLYPH_CHARACTERS) {
-      const capacity = Math.max(0, Number(capacities.get(character)) || 0);
-      if (!capacity) continue;
-
+    for (const [meshKey, rawCapacity] of capacities) {
+      const separator = meshKey.lastIndexOf('|');
+      const character = meshKey.slice(0, separator);
+      const colorHex = Number.parseInt(meshKey.slice(separator + 1), 16);
+      const capacity = Math.max(0, Number(rawCapacity) || 0);
       const glyph = this.glyphs.get(character);
-      if (!glyph) continue;
+      if (!capacity || !glyph || !Number.isFinite(colorHex)) continue;
 
-      const mesh = new this.THREE.InstancedMesh(glyph.geometry, this.material, capacity);
-      mesh.name = 'SlopeAngleGlyph_' + (character === '.' ? 'DecimalPoint' : character === '°' ? 'Degree' : character);
+      const mesh = new this.THREE.InstancedMesh(
+        glyph.geometry,
+        this._getColorMaterial(colorHex),
+        capacity
+      );
+      mesh.name = 'SlopeAngleGlyph_' + (character === '.' ? 'DecimalPoint' : character === '°' ? 'Degree' : character)
+        + '_' + colorHex.toString(16);
       mesh.count = 0;
       mesh.frustumCulled = false;
       mesh.renderOrder = 1200;
@@ -313,9 +331,10 @@ export class SlopeAngleMeshLabelSystem {
       mesh.receiveShadow = false;
       mesh.instanceMatrix.setUsage(this.THREE.DynamicDrawUsage);
       mesh.userData.slopeAngleGlyph = character;
+      mesh.userData.slopeAngleColor = colorHex;
       mesh.userData.slopeAngleCapacity = capacity;
       this.group.add(mesh);
-      this.meshes.set(character, mesh);
+      this.meshes.set(meshKey, mesh);
     }
 
     this.clear();
@@ -328,9 +347,9 @@ export class SlopeAngleMeshLabelSystem {
     }
 
     const counts = new Map();
-    for (const [character, mesh] of this.meshes) {
+    for (const [meshKey, mesh] of this.meshes) {
       mesh.count = 0;
-      counts.set(character, 0);
+      counts.set(meshKey, 0);
     }
 
     const THREE = this.THREE;
@@ -353,18 +372,15 @@ export class SlopeAngleMeshLabelSystem {
           getSlopeAngleWorldUnitsPerPixel(camera, distance, viewportHeight) / layout.height;
       if (!Number.isFinite(worldScale) || worldScale <= 0) continue;
 
-      const customColor = Number(record.colorHex);
-      const colorHex = Number.isFinite(customColor)
-        ? customColor
-        : (SLOPE_ANGLE_LABEL_COLORS[String(record.difficulty || 'black').toLowerCase()]
-          ?? SLOPE_ANGLE_LABEL_COLORS.black);
+      const colorHex = this._getRecordColor(record);
       this._anchor.set(Number(record.x), Number(record.y), Number(record.z));
       this._scale.setScalar(worldScale);
 
       for (const glyph of layout.glyphs) {
-        const mesh = this.meshes.get(glyph.character);
+        const meshKey = glyph.character + '|' + colorHex.toString(16);
+        const mesh = this.meshes.get(meshKey);
         if (!mesh) continue;
-        const instanceIndex = counts.get(glyph.character) || 0;
+        const instanceIndex = counts.get(meshKey) || 0;
         if (instanceIndex >= mesh.userData.slopeAngleCapacity) continue;
 
         this._offset.set(glyph.offsetX, layout.baselineY, 0)
@@ -379,23 +395,18 @@ export class SlopeAngleMeshLabelSystem {
         }
         this._matrix.compose(this._position, cameraQuaternion, this._scale);
         mesh.setMatrixAt(instanceIndex, this._matrix);
-        mesh.setColorAt(instanceIndex, this._color.setHex(colorHex));
-        counts.set(glyph.character, instanceIndex + 1);
+        counts.set(meshKey, instanceIndex + 1);
         glyphInstances++;
       }
       activeLabels++;
     }
 
     let glyphTypes = 0;
-    for (const [character, mesh] of this.meshes) {
-      const count = counts.get(character) || 0;
+    for (const [meshKey, mesh] of this.meshes) {
+      const count = counts.get(meshKey) || 0;
       mesh.count = count;
       if (count > 0) {
         mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) {
-          mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-          mesh.instanceColor.needsUpdate = true;
-        }
         glyphTypes++;
       }
     }
@@ -418,7 +429,8 @@ export class SlopeAngleMeshLabelSystem {
     this.meshes.clear();
     for (const glyph of this.glyphs.values()) glyph.geometry.dispose();
     this.glyphs.clear();
-    this.material?.dispose();
+    for (const material of this.materials.values()) material.dispose();
+    this.materials.clear();
     this.material = null;
     this.layouts.clear();
     this.records = [];
