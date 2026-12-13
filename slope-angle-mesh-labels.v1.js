@@ -21,7 +21,7 @@ export function getSlopeAngleLabelDistanceScale(distance, maxDistance) {
   const ratio = Math.max(0, Math.min(1, (Number(distance) || 0) / max));
   // Make labels grow noticeably as the camera approaches while retaining
   // a readable minimum size at the configured maximum distance.
-  return 1.8 - 0.8 * ratio;
+  return 1.25 - 0.5 * ratio;
 }
 
 export function getSlopeAngleWorldUnitsPerPixel(camera, distance, viewportHeight) {
@@ -173,6 +173,15 @@ export class SlopeAngleMeshLabelSystem {
         curveSegments: this.curveSegments,
         bevelEnabled: false
       });
+      // Provide an explicit white vertex-color attribute. InstancedMesh instanceColor
+      // is multiplied by this attribute by the WebGPU material path; without it some
+      // WebGPU builds render every glyph with the base white material color.
+      const positionAttribute = geometry.getAttribute('position');
+      if (positionAttribute && !geometry.getAttribute('color')) {
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(
+          new Float32Array(positionAttribute.count * 3).fill(1), 3
+        ));
+      }
       geometry.computeBoundingBox();
 
       const bounds = geometry.boundingBox;
@@ -362,6 +371,10 @@ export class SlopeAngleMeshLabelSystem {
           .applyQuaternion(cameraQuaternion)
           .multiplyScalar(worldScale);
         this._position.copy(this._anchor).add(this._offset);
+        // Keep the full billboard above the piste. At long camera distances a
+        // pixel-sized glyph occupies more world units, so a fixed 1.15 m anchor
+        // alone lets its lower half intersect the terrain.
+        this._position.y += worldScale * layout.height * 0.5 + 0.12;
         this._matrix.compose(this._position, cameraQuaternion, this._scale);
         mesh.setMatrixAt(instanceIndex, this._matrix);
         mesh.setColorAt(instanceIndex, this._color.setHex(colorHex));
