@@ -9,11 +9,12 @@ import {
 } from '../slope-angle-mesh-labels.v1.js';
 
 const moduleSource = readFileSync(new URL('../slope-angle-mesh-labels.v1.js', import.meta.url), 'utf8');
-test('instanced glyph material enables per-instance vertex colours', () => {
-  assert.match(moduleSource, /vertexColors:\s*true/);
-  assert.match(moduleSource, /mesh\.setColorAt\(instanceIndex, this\._color\.setHex\(colorHex\)\)/);
-  assert.match(moduleSource, /geometry\.setAttribute\('color'/);
-  assert.match(moduleSource, /SLOPE_ANGLE_LABEL_COLORS\[String\(record\.difficulty/);
+test('difficulty colors use solid WebGPU materials, not instanceColor', () => {
+  assert.match(moduleSource, /_getColorMaterial\(colorHex\)/);
+  assert.match(moduleSource, /color:\s*colorHex/);
+  assert.match(moduleSource, /SLOPE_ANGLE_LABEL_COLORS\[String\(record\?\.difficulty/);
+  assert.match(moduleSource, /glyph\.character \+ '\\|' \+ colorHex\.toString\(16\)/);
+  assert.doesNotMatch(moduleSource, /setColorAt|vertexColors:\s*true/);
   assert.match(moduleSource, /if \(record\.terrainClearance\)/);
 });
 
