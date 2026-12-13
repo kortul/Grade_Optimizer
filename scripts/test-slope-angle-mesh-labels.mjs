@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -6,6 +7,12 @@ import {
   getSlopeAngleLabelDistanceScale,
   getSlopeAngleWorldUnitsPerPixel
 } from '../slope-angle-mesh-labels.v1.js';
+
+const moduleSource = readFileSync(new URL('../slope-angle-mesh-labels.v1.js', import.meta.url), 'utf8');
+test('instanced glyph material enables per-instance vertex colours', () => {
+  assert.match(moduleSource, /vertexColors:\s*true/);
+  assert.match(moduleSource, /mesh\.setColorAt\(instanceIndex, this\._color\.setHex\(colorHex\)\)/);
+});
 
 const metrics = new Map([
   ['3', { advance: 0.8, minX: 0.05, minY: 0, maxY: 0.72 }],
