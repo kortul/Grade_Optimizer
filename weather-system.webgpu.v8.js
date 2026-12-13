@@ -697,7 +697,7 @@ export class WeatherSystem {
   }
 
   shouldRenderCloudVolume(){
-    // SkyMesh handles light / medium cover. Keep the wide TSL cloud slab
+    // Atlas sprites handle light / medium cover. Keep the wide TSL cloud slab
     // only for dense weather; it was washing out the zenith in the light preset.
     return this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&
       this.params.volumetrics!==false&&this.params.clouds>=0.52&&
@@ -791,7 +791,7 @@ export class WeatherSystem {
       visibility:this.THREE.MathUtils.clamp(Number(next.visibility??this.params.visibility??1),0.15,1),
       volumetrics:next.volumetrics===undefined?this.params.volumetrics!==false:!!next.volumetrics
     };
-    const coverage=this.params.clouds,volumetrics=this.params.volumetrics;
+    const coverage=this.params.clouds;
     this.cloudVolumeUniforms.coverage.value=coverage;
     this.cloudVolumeUniforms.wind.value=this.params.wind;
     this.syncCloudPresentation();
