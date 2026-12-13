@@ -714,6 +714,30 @@ slopeAngleMeshLabelSystem.load(
   console.error('[Grade Optimizer] Could not load polygon slope-angle font:',error);
 });
 
+// The separate cross-section optimizer also has 3D grade readouts. Keep them
+// polygonal as well, but retain their original fixed world-space label size.
+const optimizerAngleMeshLabelSystem = new SlopeAngleMeshLabelSystem(
+  THREE,
+  FontLoader,
+  TextGeometry,
+  { fontSizePx:11.5, extrusionDepth:0.004, curveSegments:4 }
+);
+let optimizerAngleLabelRecords = [];
+const optimizerAngleMeshLabelQuaternion = new THREE.Quaternion();
+const optimizerAngleMeshLabelCameraPosition = new THREE.Vector3();
+let optimizerAngleMeshLabelHasQuaternion = false;
+optimizerAngleMeshLabelSystem.load(new URL('./assets/fonts/helvetiker_bold.typeface.json?v=1',import.meta.url).href).then(()=>{
+  optimizerAngleMeshLabelSystem.setRecords(optimizerAngleLabelRecords);
+  optimizerAngleMeshLabelSystem.setOpacity(state.labelOpacity);
+  if(state.labelsGroup)optimizerAngleMeshLabelSystem.attach(state.labelsGroup);
+  console.info('[Grade Optimizer] Optimizer polygon angle labels ready:',{
+    labels:optimizerAngleLabelRecords.length,
+    glyphTypes:optimizerAngleMeshLabelSystem.glyphs.size
+  });
+}).catch(error=>{
+  console.error('[Grade Optimizer] Could not load optimizer polygon angle font:',error);
+});
+
 const skiLiftSystem = new SkiLiftSystem({
   scene,
   Line2Class:Line2,
@@ -2111,6 +2135,30 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
     };
   }
 }
+function updateOptimizerAngleMeshLabels(){
+  const enabled=!!state.labelsGroup?.visible&&optimizerAngleLabelRecords.length>0;
+  optimizerAngleMeshLabelSystem.setVisible(enabled);
+  if(!enabled||!optimizerAngleMeshLabelSystem.ready)return;
+  optimizerAngleMeshLabelSystem.setOpacity(state.labelOpacity);
+  camera.updateWorldMatrix(true,false);
+  camera.getWorldQuaternion(optimizerAngleMeshLabelQuaternion);
+  if(optimizerAngleMeshLabelHasQuaternion&&
+    optimizerAngleMeshLabelQuaternion.angleTo(optimizerAngleMeshLabelSystem._lastCameraQuaternion||optimizerAngleMeshLabelQuaternion)<0.002)return;
+  camera.getWorldPosition(optimizerAngleMeshLabelCameraPosition);
+  optimizerAngleMeshLabelSystem.update(
+    optimizerAngleLabelRecords,
+    camera,
+    optimizerAngleMeshLabelCameraPosition,
+    optimizerAngleMeshLabelQuaternion,
+    Infinity,
+    view.clientHeight
+  );
+  optimizerAngleMeshLabelSystem._lastCameraQuaternion=
+    optimizerAngleMeshLabelSystem._lastCameraQuaternion||new THREE.Quaternion();
+  optimizerAngleMeshLabelSystem._lastCameraQuaternion.copy(optimizerAngleMeshLabelQuaternion);
+  optimizerAngleMeshLabelHasQuaternion=true;
+}
+
 function syncSlopeLayersPanelPosition(){
   const panel=document.getElementById('slopeLayersPanel');
   const toolbar=document.getElementById('sceneBar');
@@ -5416,6 +5464,8 @@ renderer.domElement.addEventListener('pointercancel',event=>{
 function applyLabelOpacity(){
   const v=(state.labelOpacity===undefined)?1:state.labelOpacity;
   const hide=v<=0;
+  optimizerAngleMeshLabelSystem.setOpacity(v);
+  optimizerAngleMeshLabelSystem.setVisible(!hide);
   [state.labelsGroup,state.terrainLabelsGroup].forEach(g=>{
     if(!g)return;
     g.traverse(o=>{
@@ -6814,6 +6864,10 @@ async function rebuild(){
   const rebuildSequence=++optimizerRebuildSequence;
   if(!state.terrain||!state.curves) return;
   clearMeasure();
+  optimizerAngleMeshLabelSystem.detach();
+  optimizerAngleLabelRecords=[];
+  optimizerAngleMeshLabelSystem.setRecords(optimizerAngleLabelRecords);
+  optimizerAngleMeshLabelHasQuaternion=false;
   state.designGroup=clearGroup(state.designGroup);
   state.labelsGroup=clearGroup(state.labelsGroup);
   state.terrainLabelsGroup=clearGroup(state.terrainLabelsGroup);
@@ -7068,7 +7122,12 @@ async function rebuild(){
     const smpL=pl.clone().addScaledVector(inward,1.5);
     const smpR=pr.clone().addScaledVector(inward,-1.5);
     const tgl=terrainY(smpL.x,smpL.z),tgr=terrainY(smpR.x,smpR.z);
-    lg.add(makeSprite((r.slope===null?'—':slope.toFixed(1))+'°',new THREE.Vector3(cp.x,cp.y+10,cp.z),slopeColor(slope)));
+    optimizerAngleLabelRecords.push({
+      x:cp.x,y:cp.y+10,z:cp.z,
+      text:(r.slope===null?'—':slope.toFixed(1))+'°',
+      colorHex:new THREE.Color(slopeColor(slope)).getHex(),
+      worldHeightMeters:3.75
+    });
     lg.add(makeSprite((r.centerHeight).toFixed(1),new THREE.Vector3(cp.x,cp.y+5,cp.z),'#ffffff'));
     lg.add(makeSprite((r.leftHeight).toFixed(1),new THREE.Vector3(pl.x,pl.y+5,pl.z),'#7fd4ff'));
     lg.add(makeSprite((r.rightHeight).toFixed(1),new THREE.Vector3(pr.x,pr.y+5,pr.z),'#ffb0a0'));
@@ -7079,9 +7138,13 @@ async function rebuild(){
       lg.add(makeSprite('орг. уклон: '+slope.toFixed(1)+'°',new THREE.Vector3(cp.x,eng.groundC[i]+6.5,cp.z),'#7fd4ff',true));
     }
   });
+  optimizerAngleMeshLabelSystem.setRecords(optimizerAngleLabelRecords);
+  optimizerAngleMeshLabelSystem.setOpacity(state.labelOpacity);
+  optimizerAngleMeshLabelSystem.attach(lg);
+  optimizerAngleMeshLabelHasQuaternion=false;
   applyLabelOpacity();
 
-  dbg('3D-подписей создано: проект '+lg.children.length+', рельеф '+tg.children.length+'.');
+  dbg('3D-подписей создано: проект '+(lg.children.length+optimizerAngleLabelRecords.length)+', рельеф '+tg.children.length+'.');
   }
   if(idx.length<3)throw new Error('Проектная геометрия не содержит ни одного треугольника. Проверь координаты Left / Right и сэмплинг Original Terrain.');
 
@@ -13823,6 +13886,7 @@ const framePerformanceSamples=[];
   runtimePerformance.opticsMs=performance.now()-opticsStarted;
   const labelsStarted=performance.now();
   updateSlopeAnalysisAngleLabelVisibility();
+  updateOptimizerAngleMeshLabels();
   if(labelRenderer.domElement.style.display !== 'none') labelRenderer.render(scene,camera);
   runtimePerformance.labelsMs=performance.now()-labelsStarted;
   runtimePerformance.renderMs=performance.now()-renderStarted;
