@@ -203,7 +203,7 @@ export class SlopeAngleMeshLabelSystem {
   }
 
   setOpacity(value) {
-    if (!this.material) return 1;
+    if (!this.materials.size) return 1;
     const opacity = Math.max(0, Math.min(1, Number(value)));
     const safeOpacity = Number.isFinite(opacity) ? opacity : 1;
     const transparent = safeOpacity < 0.999;
