@@ -23,7 +23,7 @@ import { prioritizeStageOneAngledOverlappingSlopes, enforceStageOneSurfaceRender
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from './stage-one-shadow-proxies.v2.js';
 import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps, resolveRendererFrameStats } from './render-performance.v1.js';
-import { CameraOptics } from './camera-optics.webgpu.v4.js';
+import { CameraOptics } from './camera-optics.webgpu.v4.js?v=1';
 import { buildSlopeAngleSpatialIndex, forEachSlopeAngleSpatialCandidate } from './slope-label-index.v1.js';
 import { isSlopeLabelTerrainOccluded } from './slope-label-occlusion.v2.js?v=1';
 import {
@@ -2941,7 +2941,7 @@ try {
     opticsSettings.sunRotation=Number.isFinite(Number(savedOptics.northOffset))
       ?THREE.MathUtils.clamp(Number(savedOptics.northOffset),0,360)
       :RESORT_SOLAR.northOffsetDegrees;
-    // Preserve explicitly saved v3 Bokeh preferences; new effect switches use their live defaults.
+    // Persisted v5 settings are explicit user choices and override the neutral startup profile.
     const booleanKeys=['enabled','bloomEnabled','flare','dirtEnabled','bokeh','vignetteEnabled','chromaticEnabled','distortionEnabled','grainEnabled','sharpnessEnabled','sunEnabled'];
     booleanKeys.forEach(key=>{
       if(typeof savedOptics[key]==='boolean')opticsSettings[key]=savedOptics[key];
