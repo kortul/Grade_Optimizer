@@ -800,6 +800,7 @@ function persistSlopeAnalysisLayerSettings(){
 }
 
 function applySlopeAnalysisLayerVisibility(){
+  slopeAngleMeshLabelSystem.setOpacity(state.slopeAnalysisOpacity.angles);
   const overview=state.mode==='overview';
   const rideMode=state.mode==='skier'||state.mode==='drone';
   const root=state.slopeAnalysisGroup;
