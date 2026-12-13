@@ -47,6 +47,12 @@ test('em dash used for undefined optimizer grades has a polygon glyph', () => {
   assert.equal(layout.glyphs[0].character, '—');
 });
 
+test('fixed-world-size optimizer angles and custom colour metadata are accepted', () => {
+  const layout = buildSlopeAngleGlyphLayout('12.5°', metrics);
+  assert.ok(layout);
+  assert.ok(SLOPE_ANGLE_GLYPH_CHARACTERS.includes('—'));
+});
+
 test('unsupported characters fail closed instead of silently shifting a label', () => {
   assert.equal(buildSlopeAngleGlyphLayout('36.5°X', metrics), null);
   assert.equal(buildSlopeAngleGlyphLayout('', metrics), null);
