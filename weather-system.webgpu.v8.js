@@ -4,6 +4,7 @@ import {
   instancedBufferAttribute, positionLocal, texture, uv, sin, cos
 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
+import { calculateCloudSpriteCount } from './weather-cloud-visibility.v1.js';
 
 // TSL port of the original weather volume fields. The cloud plane integrates
 // six vertical density samples and preserves the original coverage / wind /
@@ -101,21 +102,6 @@ export const VOLUMETRIC_CLOUD_MIN_COVERAGE = 0.015;
 export function shouldRenderVolumetricClouds(coverage, enabled = true) {
   const value = Number(coverage);
   return !!enabled && Number.isFinite(value) && value > VOLUMETRIC_CLOUD_MIN_COVERAGE;
-}
-
-// The custom physical-sky gradient replaces SkyMesh's built-in cloud shader.
-// Keep the existing AI atlas sprites as the light-cloud layer, then hand off
-// gradually to the full volumetric slab for dense weather.
-export function calculateCloudSpriteCount(coverage, volumetricActive = false, spriteCount = 48) {
-  const value=Number(coverage),count=Number(spriteCount);
-  if(!Number.isFinite(value)||!Number.isFinite(count)||count<=0||
-     value<=VOLUMETRIC_CLOUD_MIN_COVERAGE)return 0;
-  const normalized=Math.max(0,Math.min(1,value/0.52));
-  const density=Math.pow(normalized,0.78);
-  const handoffT=Math.max(0,Math.min(1,(value-0.40)/(0.66-0.40)));
-  const handoffSmooth=handoffT*handoffT*(3-2*handoffT);
-  const spriteBlend=volumetricActive?1-handoffSmooth:1;
-  return Math.max(0,Math.min(Math.round(count),Math.round(count*density*spriteBlend)));
 }
 
 export function calculateSnowfallVisualIntensity(snowfall) {
