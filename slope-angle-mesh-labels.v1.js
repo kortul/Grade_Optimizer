@@ -149,7 +149,7 @@ export class SlopeAngleMeshLabelSystem {
 
     this.material = new THREE.MeshBasicMaterial({
       color: 0xffffff,
-      vertexColors: true,
+      vertexColors: false,
       transparent: false,
       depthTest: true,
       depthWrite: false,
