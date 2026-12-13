@@ -11,7 +11,7 @@ export const SLOPE_ANGLE_GLYPH_CHARACTERS = '0123456789.-—°';
 
 export const SLOPE_ANGLE_LABEL_COLORS = Object.freeze({
   green: 0x009b3a,
-  blue: 0x205fae,
+  blue: 0x007bff,
   red: 0xff242f,
   black: 0x171717
 });
@@ -19,7 +19,9 @@ export const SLOPE_ANGLE_LABEL_COLORS = Object.freeze({
 export function getSlopeAngleLabelDistanceScale(distance, maxDistance) {
   const max = Math.max(1, Number(maxDistance) || 1);
   const ratio = Math.max(0, Math.min(1, (Number(distance) || 0) / max));
-  return 1.25 - 0.5 * ratio;
+  // Make labels grow noticeably as the camera approaches while retaining
+  // a readable minimum size at the configured maximum distance.
+  return 1.8 - 0.8 * ratio;
 }
 
 export function getSlopeAngleWorldUnitsPerPixel(camera, distance, viewportHeight) {
@@ -96,7 +98,7 @@ export class SlopeAngleMeshLabelSystem {
     this.THREE = THREE;
     this.FontLoaderClass = FontLoaderClass;
     this.TextGeometryClass = TextGeometryClass;
-    this.fontSizePx = Math.max(6, Number(options.fontSizePx) || 11.5);
+    this.fontSizePx = Math.max(6, Number(options.fontSizePx) || 16);
     this.extrusionDepth = Math.max(0.0005, Number(options.extrusionDepth) || 0.004);
     this.curveSegments = Math.max(2, Math.floor(Number(options.curveSegments) || 4));
 
