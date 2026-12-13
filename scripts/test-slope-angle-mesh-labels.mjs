@@ -13,11 +13,12 @@ const metrics = new Map([
   ['.', { advance: 0.3, minX: 0, minY: 0, maxY: 0.12 }],
   ['5', { advance: 0.8, minX: 0.05, minY: 0, maxY: 0.72 }],
   ['-', { advance: 0.45, minX: 0.05, minY: 0.3, maxY: 0.4 }],
+  ['—', { advance: 1.0, minX: 0, minY: 0.3, maxY: 0.4 }],
   ['°', { advance: 0.46, minX: -0.001, minY: 0.55, maxY: 1.0 }]
 ]);
 
 test('angle glyph alphabet contains digits, decimal point and degree symbol', () => {
-  for (const character of '0123456789.-°') {
+  for (const character of '0123456789.-—°') {
     assert.ok(SLOPE_ANGLE_GLYPH_CHARACTERS.includes(character));
   }
 });
@@ -38,6 +39,12 @@ test('negative labels include the minus glyph', () => {
   assert.ok(layout);
   assert.equal(layout.glyphs.length, 5);
   assert.equal(layout.glyphs[0].character, '-');
+});
+
+test('em dash used for undefined optimizer grades has a polygon glyph', () => {
+  const layout = buildSlopeAngleGlyphLayout('—°', metrics);
+  assert.ok(layout);
+  assert.equal(layout.glyphs[0].character, '—');
 });
 
 test('unsupported characters fail closed instead of silently shifting a label', () => {
