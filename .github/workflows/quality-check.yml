@@ -73,6 +73,8 @@ jobs:
         run: node scripts/validate-maya-exporter.mjs
       - name: Check active WebGPU entrypoint syntax
         run: |
+          node --input-type=module --check < app.webgpu.v39.js
+          node --input-type=module --check < slope-angle-mesh-labels.v1.js
           node --input-type=module --check < app.webgpu.v28.js
           node --input-type=module --check < app.webgpu.v32.js
           node --input-type=module --check < weather-system.webgpu.v6.js
@@ -80,6 +82,8 @@ jobs:
           node --input-type=module --check < weather-system.webgpu.v8.js
           node --input-type=module --check < app.webgpu.v34.js
           node --input-type=module --check < weather-system.webgpu.v7.js
+      - name: Test instanced polygon slope-angle label layout
+        run: node --test scripts/test-slope-angle-mesh-labels.mjs
       - name: Test Queue 1 / Queue 2 / shared slope curve ownership
         run: node --test scripts/test-slope-queue-ownership.mjs
       - name: Test active production WebGPU app and Stage1 overlap wiring
