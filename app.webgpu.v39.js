@@ -1738,7 +1738,7 @@ function renderSlopeAnalysisOverlays(data){
         const y=Number(labelPosition[1])+1.15;
         const z=Number(labelPosition[2]);
         if([x,y,z].every(Number.isFinite)){
-          slopeAnalysisAngleLabelRecords.push({x,y,z,text:Number(section.angleDegrees).toFixed(1)+'°',difficulty,queue});
+          slopeAnalysisAngleLabelRecords.push({x,y,z,text:Number(section.angleDegrees).toFixed(1)+'°',difficulty,queue,terrainClearance:true});
         }
       }
     }
