@@ -149,7 +149,10 @@ export class SlopeAngleMeshLabelSystem {
 
     this.material = new THREE.MeshBasicMaterial({
       color: 0xffffff,
-      vertexColors: false,
+      // InstancedMesh.setColorAt writes per-instance vertex colors. Without
+      // vertexColors enabled, the shader ignores instanceColor and every
+      // slope-angle label is rendered with the shared white material color.
+      vertexColors: true,
       transparent: false,
       depthTest: true,
       depthWrite: false,
