@@ -37,6 +37,16 @@ test('each Camera Lens strength slider has its own ON/OFF switch',()=>{
   assert.match(html,/id="sceneOpticsEnabled"/);
 });
 
+test('Scene Look markup starts with optical effects off and Linear tone mapping selected',()=>{
+  for(const id of ['sceneBloomEnabled','sceneFlareEnabled','sceneDirtEnabled','sceneVignetteEnabled','sceneChromaticEnabled','sceneDistortionEnabled','sceneGrainEnabled','sceneSharpnessEnabled']){
+    const tag=html.match(new RegExp('<input id="'+id+'"[^>]*>'))?.[0]||'';
+    assert.ok(tag,'missing UI toggle '+id);
+    assert.ok(!tag.includes('checked'),'visual effect should start OFF: '+id);
+  }
+  assert.match(html,/value="linear" selected/);
+  assert.match(html,/id="sceneGrain"[^>]*value="0"/);
+});
+
 test('Camera Lens neutral engineering defaults are used on a fresh browser profile',()=>{
   assert.match(app,/grade_optimizer_optics_v5/);
   assert.match(app,/bloomEnabled:false, bloom:0/);
