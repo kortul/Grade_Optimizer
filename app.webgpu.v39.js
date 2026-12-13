@@ -2000,7 +2000,18 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
   const movedSquared=dx*dx+dy*dy+dz*dz,now=performance.now();
   const rotationChanged=!slopeAnalysisAngleLabelViewCache.quaternion||
     slopeAnalysisCameraQuaternion.angleTo(slopeAnalysisAngleLabelViewCache.quaternion)>0.012;
-  if(!force&&!slopeAnalysisLabelOcclusionNeedsRefresh&&!rotationChanged&&configKey===slopeAnalysisAngleLabelViewCache.key&&movedSquared<2.25&&now-slopeAnalysisAngleLabelViewCache.updatedAt<150)return;
+  const occlusionCameraDx=cameraX-slopeAnalysisLabelOcclusionCameraPosition.x;
+  const occlusionCameraDy=cameraY-slopeAnalysisLabelOcclusionCameraPosition.y;
+  const occlusionCameraDz=cameraZ-slopeAnalysisLabelOcclusionCameraPosition.z;
+  const occlusionCameraMovedSquared=occlusionCameraDx*occlusionCameraDx+
+    occlusionCameraDy*occlusionCameraDy+occlusionCameraDz*occlusionCameraDz;
+  // The mesh matrices do not need periodic uploads while the camera is static.
+  // Keep the 160 ms timer only for the remaining sparse CSS route-name labels.
+  const nameOcclusionRefreshDue=namesEnabled&&
+    now-slopeAnalysisLabelOcclusionLastUpdatedAt>=SLOPE_ANALYSIS_LABEL_OCCLUSION_INTERVAL_MS&&
+    occlusionCameraMovedSquared>=0.25;
+  if(!force&&!slopeAnalysisLabelOcclusionNeedsRefresh&&!rotationChanged&&
+    configKey===slopeAnalysisAngleLabelViewCache.key&&movedSquared<2.25&&!nameOcclusionRefreshDue)return;
 
   slopeAnalysisProjectionViewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   slopeAnalysisLabelFrustum.setFromProjectionMatrix(slopeAnalysisProjectionViewMatrix);
@@ -2009,17 +2020,9 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
     quaternion:slopeAnalysisCameraQuaternion.clone()
   };
 
-  const occlusionCameraDx=cameraX-slopeAnalysisLabelOcclusionCameraPosition.x;
-  const occlusionCameraDy=cameraY-slopeAnalysisLabelOcclusionCameraPosition.y;
-  const occlusionCameraDz=cameraZ-slopeAnalysisLabelOcclusionCameraPosition.z;
-  const occlusionCameraMovedSquared=occlusionCameraDx*occlusionCameraDx+
-    occlusionCameraDy*occlusionCameraDy+occlusionCameraDz*occlusionCameraDz;
   // Angle meshes now use the GPU depth buffer. The CPU height sampler remains
   // only for the small number of route-name CSS labels.
-  const occlusionDue=namesEnabled&&(force||slopeAnalysisLabelOcclusionNeedsRefresh||(
-    now-slopeAnalysisLabelOcclusionLastUpdatedAt>=SLOPE_ANALYSIS_LABEL_OCCLUSION_INTERVAL_MS&&
-    occlusionCameraMovedSquared>=0.25
-  ));
+  const occlusionDue=namesEnabled&&(force||slopeAnalysisLabelOcclusionNeedsRefresh||nameOcclusionRefreshDue);
   if(occlusionDue)slopeAnalysisLabelOcclusionNeedsRefresh=false;
   else if(!namesEnabled)slopeAnalysisLabelOcclusionNeedsRefresh=false;
   const occlusionState=occlusionDue?getSlopeAnalysisAngleOcclusionState():null;
