@@ -49,6 +49,13 @@ test('instanced polygon angle labels preserve queue ownership and hide on Origin
   assert.ok(app.includes('slopeAngleMeshLabelSystem.setOpacity(state.slopeAnalysisOpacity.angles);'),
     'the angle opacity slider must update the instanced mesh material');
 
+  assert.ok(app.includes('optimizerAngleLabelRecords.push({') &&
+            app.includes('worldHeightMeters:3.75') &&
+            app.includes('optimizerAngleMeshLabelSystem.update('),
+    'optimizer cross-section degree readouts must also use polygon glyph meshes');
+  assert.ok(!app.includes("lg.add(makeSprite((r.slope===null?'—':slope.toFixed(1))+'°'"),
+    'the primary optimizer angle marker must not fall back to a canvas sprite');
+
   assert.ok(app.includes("slope-label-occlusion.v2.js?v=1"), 'the height-field occlusion helper remains available for sparse route names');
   assert.ok(updater.includes('updateNameTerrainOcclusion(label.element,slopeAnalysisNameLabelWorldPosition)'),
     'sparse route-name CSS labels must retain terrain occlusion');
