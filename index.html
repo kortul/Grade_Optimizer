@@ -1639,10 +1639,10 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
         <select id="sunMonth" aria-label="Месяц солнечного положения">
           <option value="1">Январь</option><option value="2">Февраль</option>
           <option value="3" selected>Март</option><option value="4">Апрель</option>
-          <option value="5">Май</option><option value="0">Июнь</option>
+          <option value="5">Май</option><option value="6">Июнь</option>
           <option value="7">Июль</option><option value="8">Август</option>
           <option value="9">Сентябрь</option><option value="10">Октябрь</option>
-          <option value="11">Ноябрь</option><option value="0">Декабрь</option>
+          <option value="11">Ноябрь</option><option value="12">Декабрь</option>
         </select>
         <small id="sunDateValue">15 МАР 2026</small>
       </label></div>
@@ -1932,7 +1932,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
         <div class="scene-look-grid">
           <div class="scene-look-control wide">
             <label for="sceneClouds">Cloud coverage <strong id="sceneCloudsValue">18%</strong></label>
-            <input id="sceneClouds" type="range" min="0" max="100" step="1" value="0"/>
+            <input id="sceneClouds" type="range" min="0" max="100" step="1" value="18"/>
           </div>
           <div class="scene-look-control">
             <label for="sceneSnow">Snowfall <strong id="sceneSnowValue">0%</strong></label>
@@ -2011,16 +2011,16 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
           <div class="scene-look-subsection">
             <div class="scene-look-subhead"><strong>LENS CHARACTER</strong><span>EDGE RESPONSE · DISTORTION</span></div>
             <div class="scene-look-grid">
-              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneVignette">Vignette <strong id="sceneVignetteValue">24%</strong></label><label class="scene-effect-toggle" for="sceneVignetteEnabled"><input id="sceneVignetteEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneVignette" type="range" min="0" max="100" step="1" value="0"/></div>
-              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneChromatic">Chromatic aberration <strong id="sceneChromaticValue">18%</strong></label><label class="scene-effect-toggle" for="sceneChromaticEnabled"><input id="sceneChromaticEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneChromatic" type="range" min="0" max="100" step="1" value="0"/></div>
-              <div class="scene-look-control scene-effect-control wide"><div class="scene-effect-control-head"><label for="sceneDistortion">Lens distortion <strong id="sceneDistortionValue">6%</strong></label><label class="scene-effect-toggle" for="sceneDistortionEnabled"><input id="sceneDistortionEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneDistortion" type="range" min="0" max="100" step="1" value="0"/></div>
+              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneVignette">Vignette <strong id="sceneVignetteValue">0%</strong></label><label class="scene-effect-toggle" for="sceneVignetteEnabled"><input id="sceneVignetteEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneVignette" type="range" min="0" max="100" step="1" value="0"/></div>
+              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneChromatic">Chromatic aberration <strong id="sceneChromaticValue">0%</strong></label><label class="scene-effect-toggle" for="sceneChromaticEnabled"><input id="sceneChromaticEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneChromatic" type="range" min="0" max="100" step="1" value="0"/></div>
+              <div class="scene-look-control scene-effect-control wide"><div class="scene-effect-control-head"><label for="sceneDistortion">Lens distortion <strong id="sceneDistortionValue">0%</strong></label><label class="scene-effect-toggle" for="sceneDistortionEnabled"><input id="sceneDistortionEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneDistortion" type="range" min="0" max="100" step="1" value="0"/></div>
             </div>
           </div>
           <div class="scene-look-subsection">
             <div class="scene-look-subhead"><strong>IMAGE TEXTURE</strong><span>GRAIN · MICRO-CONTRAST</span></div>
             <div class="scene-look-grid">
-              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneGrain">Film grain <strong id="sceneGrainValue">4%</strong></label><label class="scene-effect-toggle" for="sceneGrainEnabled"><input id="sceneGrainEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneGrain" type="range" min="0" max="100" step="1" value="4"/></div>
-              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneSharpness">Sharpness <strong id="sceneSharpnessValue">14%</strong></label><label class="scene-effect-toggle" for="sceneSharpnessEnabled"><input id="sceneSharpnessEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneSharpness" type="range" min="0" max="100" step="1" value="0"/></div>
+              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneGrain">Film grain <strong id="sceneGrainValue">0%</strong></label><label class="scene-effect-toggle" for="sceneGrainEnabled"><input id="sceneGrainEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneGrain" type="range" min="0" max="100" step="1" value="4"/></div>
+              <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneSharpness">Sharpness <strong id="sceneSharpnessValue">0%</strong></label><label class="scene-effect-toggle" for="sceneSharpnessEnabled"><input id="sceneSharpnessEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneSharpness" type="range" min="0" max="100" step="1" value="0"/></div>
             </div>
           </div>
         </div>
@@ -2028,25 +2028,25 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
         <div class="scene-look-lens-groups scene-look-optics-groups">
           <div class="scene-look-subhead"><strong>OPTICAL PROCESSING</strong><span>BLOOM · FLARE · DEPTH OF FIELD</span></div>
           <div class="scene-look-switches">
-          <label for="sceneOpticsEnabled"><input id="sceneOpticsEnabled" type="checkbox" checked/> Post-processing enabled</label>
+          <label for="sceneOpticsEnabled"><input id="sceneOpticsEnabled" type="checkbox" checked/> Render pipeline enabled <small class="scene-look-switch-hint">Keep on for accurate 3D annotations</small></label>
           <label for="sceneBokeh"><input id="sceneBokeh" type="checkbox"/> Depth of field / Bokeh <small class="scene-look-switch-hint">Off by default · extra GPU cost</small></label>
           
         </div>
         <div class="scene-look-subsection">
           <div class="scene-look-subhead"><strong>HIGHLIGHTS & HALATION</strong><span>BLOOM · THRESHOLD</span></div>
           <div class="scene-look-grid">
-            <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneBloom">Bloom <strong id="sceneBloomValue">58%</strong></label><label class="scene-effect-toggle" for="sceneBloomEnabled"><input id="sceneBloomEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneBloom" type="range" min="0" max="100" step="1" value="0"/></div>
+            <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneBloom">Bloom <strong id="sceneBloomValue">0%</strong></label><label class="scene-effect-toggle" for="sceneBloomEnabled"><input id="sceneBloomEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneBloom" type="range" min="0" max="100" step="1" value="0"/></div>
             <div class="scene-look-control"><label for="sceneBloomThreshold">Bloom threshold <strong id="sceneBloomThresholdValue">0.78</strong></label><input id="sceneBloomThreshold" type="range" min="0.1" max="2" step="0.01" value="0.78"/></div>
           </div>
         </div>
         <div class="scene-look-subsection">
           <div class="scene-look-subhead"><strong>FLARE & LENS DIRT</strong><span>GHOSTS · SENSOR GLASS</span></div>
           <div class="scene-look-grid">
-            <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneFlare">Lens flare strength <strong id="sceneFlareValue">70%</strong></label><label class="scene-effect-toggle" for="sceneFlareEnabled"><input id="sceneFlareEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneFlare" type="range" min="0" max="100" step="1" value="0"/></div>
-            <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneDirt">Lens dirt <strong id="sceneDirtValue">38%</strong></label><label class="scene-effect-toggle" for="sceneDirtEnabled"><input id="sceneDirtEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneDirt" type="range" min="0" max="100" step="1" value="0"/></div>
+            <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneFlare">Lens flare strength <strong id="sceneFlareValue">0%</strong></label><label class="scene-effect-toggle" for="sceneFlareEnabled"><input id="sceneFlareEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneFlare" type="range" min="0" max="100" step="1" value="0"/></div>
+            <div class="scene-look-control scene-effect-control"><div class="scene-effect-control-head"><label for="sceneDirt">Lens dirt <strong id="sceneDirtValue">0%</strong></label><label class="scene-effect-toggle" for="sceneDirtEnabled"><input id="sceneDirtEnabled" type="checkbox"/><span class="scene-effect-toggle-state">ON</span></label></div><input id="sceneDirt" type="range" min="0" max="100" step="1" value="0"/></div>
           </div>
         </div>
-        <div class="scene-look-note">Depth of field is disabled on startup to preserve a sharp, responsive viewport. Enable it deliberately when a shallow-focus shot is required.</div>
+        <div class="scene-look-note">Neutral engineering profile: decorative lens effects and color grading start OFF. Enable individual effects for presentation shots. Keep the render pipeline enabled for color-accurate 3D annotations.</div>
         </div>
       
         </div>
@@ -2058,19 +2058,19 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
         
         <div class="scene-look-grid">
           <div class="scene-look-control">
-            <label for="sceneShadowLift">Shadow lift / local exposure <strong id="sceneShadowLiftValue">12%</strong></label>
+            <label for="sceneShadowLift">Shadow lift / local exposure <strong id="sceneShadowLiftValue">0%</strong></label>
             <input id="sceneShadowLift" type="range" min="0" max="100" step="1" value="0"/>
           </div>
           <div class="scene-look-control">
-            <label for="sceneHighlightCompression">Highlight compression <strong id="sceneHighlightCompressionValue">18%</strong></label>
+            <label for="sceneHighlightCompression">Highlight compression <strong id="sceneHighlightCompressionValue">0%</strong></label>
             <input id="sceneHighlightCompression" type="range" min="0" max="100" step="1" value="0"/>
           </div>
           <div class="scene-look-control">
-            <label for="sceneContrast">Contrast <strong id="sceneContrastValue">1.04</strong></label>
+            <label for="sceneContrast">Contrast <strong id="sceneContrastValue">1.00</strong></label>
             <input id="sceneContrast" type="range" min="60" max="160" step="1" value="100"/>
           </div>
           <div class="scene-look-control">
-            <label for="sceneSaturation">Saturation <strong id="sceneSaturationValue">1.04</strong></label>
+            <label for="sceneSaturation">Saturation <strong id="sceneSaturationValue">1.00</strong></label>
             <input id="sceneSaturation" type="range" min="0" max="160" step="1" value="100"/>
           </div>
         </div>
@@ -2269,13 +2269,13 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
           <div class="lift-row"><label for="liftVisible">Показать подъёмники</label><input id="liftVisible" type="checkbox" checked aria-label="Показать подъёмники"></div>
           <div class="lift-section">
             <div class="lift-section-title">СКОРОСТЬ КРЕСЕЛ</div>
-            <div class="lift-speed"><input id="liftSpeed" type="range" min="0" max="60" step="0.5" value="0"><strong id="liftSpeedValue">18 км/ч</strong></div>
+            <div class="lift-speed"><input id="liftSpeed" type="range" min="0" max="60" step="0.5" value="18"><strong id="liftSpeedValue">18 км/ч</strong></div>
           </div>
           <div class="lift-section">
             <div class="lift-section-title">РАСПРЕДЕЛЕНИЕ КРЕСЕЛ</div>
             <div class="lift-row"><label for="liftDistributionMode">Способ распределения</label><select id="liftDistributionMode"><option value="spacing">По интервалу</option><option value="count">По количеству</option></select></div>
             <div class="lift-row" data-mode="spacing"><label for="liftSpacing">Интервал между креслами, м</label><input id="liftSpacing" type="number" min="3" max="250" step="1" value="45"></div>
-            <div class="lift-row" data-mode="count"><label for="liftCountPerBranch">Кресел на ветвь</label><input id="liftCountPerBranch" type="number" min="1" max="500" step="1" value="0"></div>
+            <div class="lift-row" data-mode="count"><label for="liftCountPerBranch">Кресел на ветвь</label><input id="liftCountPerBranch" type="number" min="1" max="500" step="1" value="24"></div>
             <div class="lift-row"><label for="liftEndOffset">Отступ от станций, м</label><input id="liftEndOffset" type="number" min="0" max="250" step="1" value="15"></div>
             <div class="lift-row"><label for="liftPhase">Начальный сдвиг, м</label><input id="liftPhase" type="number" min="0" max="250" step="1" value="0"></div>
           </div>
@@ -2665,8 +2665,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v39.js?v=6">
-  const appUrl=new URL('./app.webgpu.v39.js?v=6',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v39.js?v=7">
+  const appUrl=new URL('./app.webgpu.v39.js?v=7',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
