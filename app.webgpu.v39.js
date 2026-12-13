@@ -9,6 +9,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { SlopeAngleMeshLabelSystem } from './slope-angle-mesh-labels.v1.js?v=8';
+import { isSkierRouteCurveAllowedForQueue } from './skier-route-queue.v1.js?v=1';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
@@ -254,6 +255,9 @@ function rebuildPisteCenterlineSpatialIndex(curves){
   // segments per slope. This keeps the per-frame resort-wide query inexpensive.
   const sampleSpacingMeters=2;
   for(const curve of (Array.isArray(curves)?curves:[])){
+    // Skier mode is Queue 1 only: exclude Queue 2 duplicates before building
+    // the resort-wide nearest-piste index used by tracking and physics assist.
+    if(!isSkierRouteCurveAllowedForQueue(curve,'queue1'))continue;
     const identity=extractPisteIdentity(curve);
     const points=Array.isArray(curve?.points)?curve.points:[];
     if(!identity||points.length<2)continue;
@@ -12918,6 +12922,7 @@ function getSkierRouteAssistOptions(group){
   if(!spawnEntries.length)return [];
   const options=[];
   for(const curve of curves){
+    if(!isSkierRouteCurveAllowedForQueue(curve,'queue1'))continue;
     const identity=extractPisteIdentity(curve);
     const points=Array.isArray(curve?.points)?curve.points:[];
     if(!identity||identity.group!==routeGroup||points.length<2)continue;
@@ -13154,6 +13159,12 @@ function sampleSkierCurveStartAfterDistance(points,distanceMeters=7.5){
 }
 
 async function startSkierMouseRoute(slot,option){
+  if(!isSkierRouteCurveAllowedForQueue(option?.curve,'queue1')){
+    const message='В режиме лыжника Queue 1 доступны только трассы первой очереди и общие трассы.';
+    if(skierRouteAssistStatusEl)skierRouteAssistStatusEl.textContent=message;
+    skierLockHintEl.textContent=message;
+    return false;
+  }
   const summit=String(slot);
   const savedSpawn=state.skierSpawns?.[summit];
   if(!savedSpawn||!option?.curve?.points?.length)return false;
