@@ -12,6 +12,8 @@ const moduleSource = readFileSync(new URL('../slope-angle-mesh-labels.v1.js', im
 test('difficulty colors use solid WebGPU materials, not instanceColor', () => {
   assert.match(moduleSource, /_getColorMaterial\(colorHex\)/);
   assert.match(moduleSource, /color:\s*colorHex/);
+  assert.match(moduleSource, /blending: transparent \? this\.THREE\.NormalBlending : this\.THREE\.NoBlending/);
+  assert.match(moduleSource, /opacity: this\.opacity/);
   assert.match(moduleSource, /SLOPE_ANGLE_LABEL_COLORS\[String\(record\?\.difficulty/);
   assert.match(moduleSource, /glyph\.character \+ '\\|' \+ colorHex\.toString\(16\)/);
   assert.doesNotMatch(moduleSource, /setColorAt|vertexColors:\s*true/);
