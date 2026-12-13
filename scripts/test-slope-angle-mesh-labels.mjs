@@ -87,8 +87,8 @@ test('orthographic text world size is independent of camera distance', () => {
   assert.equal(near, far);
 });
 
-test('pixel-size scaling preserves the current near-to-far label range', () => {
-  assert.equal(getSlopeAngleLabelDistanceScale(0, 790), 1.25);
-  assert.equal(getSlopeAngleLabelDistanceScale(790, 790), 0.75);
-  assert.equal(getSlopeAngleLabelDistanceScale(1580, 790), 0.75);
+test('pixel-size scaling makes labels larger nearby and keeps a readable far size', () => {
+  assert.equal(getSlopeAngleLabelDistanceScale(0, 790), 1.8);
+  assert.equal(getSlopeAngleLabelDistanceScale(790, 790), 1);
+  assert.equal(getSlopeAngleLabelDistanceScale(1580, 790), 1);
 });
