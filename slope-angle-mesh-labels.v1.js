@@ -7,7 +7,7 @@
  * in the normal depth test, allowing terrain and other scene geometry to hide it.
  */
 
-export const SLOPE_ANGLE_GLYPH_CHARACTERS = '0123456789.°';
+export const SLOPE_ANGLE_GLYPH_CHARACTERS = '0123456789.-°';
 
 export const SLOPE_ANGLE_LABEL_COLORS = Object.freeze({
   green: 0x009b3a,
