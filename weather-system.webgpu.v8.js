@@ -683,10 +683,10 @@ export class WeatherSystem {
   }
 
   shouldRenderCloudVolume(){
-    // Atlas sprites handle light / medium cover. Keep the wide TSL cloud slab
-    // only for dense weather; it was washing out the zenith in the light preset.
+    // Preserve the original weather presentation: the TSL cloud volume is
+    // active for light, medium and dense cover, once the scene is ready.
     return this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&
-      this.params.volumetrics!==false&&this.params.clouds>=0.52&&
+      this.params.volumetrics!==false&&
       shouldRenderVolumetricClouds(this.params.clouds,true);
   }
 
@@ -698,12 +698,11 @@ export class WeatherSystem {
       sprite.visible=index<visibleCount;
       if(sprite.visible)sprite.position.copy(this.cameraPosition).add(offset);
     });
-    // The sprites used to supplement SkyMesh's built-in clouds. Since our
-    // custom colorNode owns that sky shader now, they must carry light cover
-    // themselves rather than being left permanently hidden.
+    // Match the former layered setup: dim atlas sprites supplement the
+    // volumetric field; without volumetrics, sprites become the main cloud layer.
     const spriteOpacity=this.params.volumetrics===false
-      ?0.48+coverage*0.18
-      :0.40+coverage*0.16;
+      ?0.50+coverage*0.30
+      :0.12+coverage*0.12;
     this.cloudMaterials.forEach(material=>{
       material.opacity=coverage>VOLUMETRIC_CLOUD_MIN_COVERAGE?spriteOpacity:0;
     });
