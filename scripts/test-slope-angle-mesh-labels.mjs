@@ -12,11 +12,12 @@ const metrics = new Map([
   ['6', { advance: 0.8, minX: 0.04, minY: 0, maxY: 0.72 }],
   ['.', { advance: 0.3, minX: 0, minY: 0, maxY: 0.12 }],
   ['5', { advance: 0.8, minX: 0.05, minY: 0, maxY: 0.72 }],
+  ['-', { advance: 0.45, minX: 0.05, minY: 0.3, maxY: 0.4 }],
   ['°', { advance: 0.46, minX: -0.001, minY: 0.55, maxY: 1.0 }]
 ]);
 
 test('angle glyph alphabet contains digits, decimal point and degree symbol', () => {
-  for (const character of '0123456789.°') {
+  for (const character of '0123456789.-°') {
     assert.ok(SLOPE_ANGLE_GLYPH_CHARACTERS.includes(character));
   }
 });
@@ -27,9 +28,16 @@ test('glyph layout keeps the degree glyph and centers the full string', () => {
   assert.equal(layout.text, '36.5°');
   assert.equal(layout.glyphs.length, 5);
   assert.ok(Math.abs(layout.width - 3.16) < 1e-9);
-  assert.ok(Math.abs(layout.glyphs[0].offsetX + layout.width * 0.5) < 1e-9);
+  assert.ok(Math.abs(layout.glyphs[0].offsetX + layout.width * 0.5 + 0.05) < 1e-9);
   assert.ok(layout.glyphs[4].offsetX > layout.glyphs[3].offsetX);
   assert.ok(Math.abs(layout.baselineY + 0.5) < 1e-9);
+});
+
+test('negative labels include the minus glyph', () => {
+  const layout = buildSlopeAngleGlyphLayout('-3.5°', metrics);
+  assert.ok(layout);
+  assert.equal(layout.glyphs.length, 5);
+  assert.equal(layout.glyphs[0].character, '-');
 });
 
 test('unsupported characters fail closed instead of silently shifting a label', () => {
