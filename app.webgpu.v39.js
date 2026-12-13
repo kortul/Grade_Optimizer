@@ -2136,7 +2136,8 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
   }
 }
 function updateOptimizerAngleMeshLabels(){
-  const enabled=!!state.labelsGroup?.visible&&optimizerAngleLabelRecords.length>0;
+  const enabled=!!state.labelsGroup?.visible&&
+    Number(state.labelOpacity)>0&&optimizerAngleLabelRecords.length>0;
   optimizerAngleMeshLabelSystem.setVisible(enabled);
   if(!enabled||!optimizerAngleMeshLabelSystem.ready)return;
   optimizerAngleMeshLabelSystem.setOpacity(state.labelOpacity);
@@ -7135,7 +7136,14 @@ async function rebuild(){
     tg.add(makeSprite('орг.: '+(tgl!==null?(tgl).toFixed(1):'-'),new THREE.Vector3(pl.x,pl.y-2.8,pl.z),'#cfe3cf',true));
     tg.add(makeSprite('орг.: '+(tgr!==null?(tgr).toFixed(1):'-'),new THREE.Vector3(pr.x,pr.y-2.8,pr.z),'#cfe3cf',true));
     if(state.terrainSlopesVisible&&r.slope!==null){
-      lg.add(makeSprite('орг. уклон: '+slope.toFixed(1)+'°',new THREE.Vector3(cp.x,eng.groundC[i]+6.5,cp.z),'#7fd4ff',true));
+      const originalSlopeLabelY=eng.groundC[i]+6.5;
+      lg.add(makeSprite('орг. уклон:',new THREE.Vector3(cp.x-1.3,originalSlopeLabelY,cp.z),'#7fd4ff',true));
+      optimizerAngleLabelRecords.push({
+        x:cp.x+2.2,y:originalSlopeLabelY,z:cp.z,
+        text:slope.toFixed(1)+'°',
+        colorHex:new THREE.Color('#7fd4ff').getHex(),
+        worldHeightMeters:0.9
+      });
     }
   });
   optimizerAngleMeshLabelSystem.setRecords(optimizerAngleLabelRecords);
