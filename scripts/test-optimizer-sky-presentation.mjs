@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { calculateCloudSpriteCount } from '../weather-system.webgpu.v8.js';
+import { calculateCloudSpriteCount } from '../weather-cloud-visibility.v1.js';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
