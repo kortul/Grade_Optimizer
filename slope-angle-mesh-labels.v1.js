@@ -110,6 +110,9 @@ export class SlopeAngleMeshLabelSystem {
     this.font = null;
     this.material = null;
     this.materials = new Map();
+    // When supplied, mark these glyphs as post-processing annotations so the
+    // camera pipeline outputs their original color without global tone mapping.
+    this.annotationMrtNode = options.annotationMrtNode || null;
     this.opacity = 1;
     this.ready = false;
     this.loadPromise = null;
@@ -294,7 +297,13 @@ export class SlopeAngleMeshLabelSystem {
     let material = this.materials.get(key);
     if (!material) {
       const transparent = this.opacity < 0.999;
-      material = new this.THREE.MeshBasicMaterial({
+      const MaterialClass = this.annotationMrtNode
+        ? this.THREE.MeshBasicNodeMaterial
+        : this.THREE.MeshBasicMaterial;
+      if (typeof MaterialClass !== 'function') {
+        throw new Error('MeshBasicNodeMaterial is required for post-processing-safe slope labels.');
+      }
+      material = new MaterialClass({
         color: colorHex,
         opacity: this.opacity,
         transparent,
@@ -304,6 +313,10 @@ export class SlopeAngleMeshLabelSystem {
         toneMapped: false,
         side: this.THREE.FrontSide
       });
+      if (this.annotationMrtNode) {
+        // camera-optics writes ungraded beauty for pixels whose overlayMask is set.
+        material.mrtNode = this.annotationMrtNode;
+      }
       this.materials.set(key, material);
     }
     return material;
