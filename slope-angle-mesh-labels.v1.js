@@ -204,6 +204,19 @@ export class SlopeAngleMeshLabelSystem {
     this.group.visible = !!visible;
   }
 
+  setOpacity(value) {
+    if (!this.material) return 1;
+    const opacity = Math.max(0, Math.min(1, Number(value)));
+    const safeOpacity = Number.isFinite(opacity) ? opacity : 1;
+    const transparent = safeOpacity < 0.999;
+    if (this.material.transparent !== transparent) {
+      this.material.transparent = transparent;
+      this.material.needsUpdate = true;
+    }
+    this.material.opacity = safeOpacity;
+    return safeOpacity;
+  }
+
   clear() {
     for (const mesh of this.meshes.values()) mesh.count = 0;
     this.stats = { activeLabels: 0, glyphInstances: 0, glyphTypes: this.glyphs.size, drawCalls: 0 };
