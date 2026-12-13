@@ -703,6 +703,7 @@ slopeAngleMeshLabelSystem.load(
   new URL('./assets/fonts/helvetiker_bold.typeface.json?v=1',import.meta.url).href
 ).then(()=>{
   slopeAngleMeshLabelSystem.setRecords(slopeAnalysisAngleLabelRecords);
+  slopeAngleMeshLabelSystem.setOpacity(state.slopeAnalysisOpacity.angles);
   if(state.slopeAnalysisGroup)slopeAngleMeshLabelSystem.attach(state.slopeAnalysisGroup);
   console.info('[Grade Optimizer] Instanced polygon slope-angle labels ready:',{
     labels:slopeAnalysisAngleLabelRecords.length,
