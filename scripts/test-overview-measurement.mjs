@@ -7,7 +7,7 @@ const moduleMatch=html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimi
 assert.ok(moduleMatch,'index must declare the active WebGPU app module');
 const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
 const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
-const multiplayer = readFileSync(new URL('../multiplayer.v20.js', import.meta.url), 'utf8');
+const multiplayer = readFileSync(new URL('../multiplayer.v21.js', import.meta.url), 'utf8');
 
 test('local and shared ruler labels keep a fixed 95% opacity', () => {
   const opacityStart = app.indexOf('function applyLabelOpacity(){');
@@ -28,6 +28,9 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(app.includes("measureGroup.add(measureLabel([{text:'H '+p.y.toFixed(1),color:'#101820'"),
     'local ruler must display the sampled Y coordinate directly');
   assert.ok(app.includes('opacity:MEASURE_LABEL_OPACITY'));
+  assert.ok(app.includes("color:'#69bfff'"),'local ruler distance must be blue');
+  assert.ok(app.includes("color:'#ffd54a'"),'local ruler angle and grade must be yellow');
+  assert.ok(app.includes("color:'#101820',background:'rgba(255,230,150,0.96)'"),'local ruler heights must be black on a light backing');
   assert.ok(rulerBlock.includes('const gradePercent=dh>1e-6?Math.abs(dzv)/dh*100:(Math.abs(dzv)>1e-6?Infinity:0);'));
   assert.ok(rulerBlock.includes("gradePercent.toFixed(1)+'%'"));
   assert.ok(rulerBlock.includes("'° · '+gradePercentText+' (Δh '"));
@@ -37,10 +40,13 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(multiplayer.includes("addLabel([{text:'H '+point.y.toFixed(1),color:'#101820'"),
     'shared ruler must display the sampled Y coordinate directly');
   assert.ok(multiplayer.includes('opacity:SHARED_MEASUREMENT_LABEL_OPACITY'));
+  assert.ok(multiplayer.includes("color:'#69bfff'"),'shared ruler distance must be blue');
+  assert.ok(multiplayer.includes("color:'#ffd54a'"),'shared ruler angle and grade must be yellow');
+  assert.ok(multiplayer.includes("color:'#101820',background:'rgba(255,230,150,0.96)'"),'shared ruler heights must be black on a light backing');
   assert.ok(multiplayer.includes('const gradePercent=horizontal>1e-6?Math.abs(deltaY)/horizontal*100:(Math.abs(deltaY)>1e-6?Infinity:0);'));
   assert.ok(multiplayer.includes("gradePercent.toFixed(1)+'%'"));
   assert.ok(multiplayer.includes("'° · '+gradePercentText+' (Δh '"));
-  assert.ok(app.includes("from './multiplayer.v20.js'"),
+  assert.ok(app.includes("from './multiplayer.v21.js'"),
     'the active app must load the shared-label opacity fix');
 });
 
