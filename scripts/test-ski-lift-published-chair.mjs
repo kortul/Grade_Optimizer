@@ -75,10 +75,10 @@ test('published lift_chair.fbx is converted to a low-poly chair within 2,800 tri
     }
   }
 
-  let remainingTemplateMeshes = 0;
-  templateRoot.traverse(node => { if (node.isMesh) remainingTemplateMeshes++; });
-  assert.equal(remainingTemplateMeshes, 0,
-    'all imported/high-poly mesh nodes must be removed after successful conversion');
+  let remainingSourceMeshesInAsset = 0;
+  chairRoot.traverse(node => { if (node.isMesh || node.isSkinnedMesh) remainingSourceMeshesInAsset++; });
+  assert.equal(remainingSourceMeshesInAsset, 0,
+    'all imported/high-poly mesh nodes must be detached from the asset before runtime rendering');
   for (const record of system.routeRecords) {
     for (const batchRecord of record.chairBatches) {
       assert.ok(batchRecord.meshes.every(mesh => mesh.userData?.skiLiftLowPolyChair),
