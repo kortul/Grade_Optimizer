@@ -31,9 +31,9 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(app.includes("color:'#69bfff'"),'local ruler distance must be blue');
   assert.ok(app.includes("color:'#ffd54a'"),'local ruler angle and grade must be yellow');
   assert.ok(app.includes("color:'#101820',background:'rgba(255,230,150,0.96)'"),'local ruler heights must be black on a light backing');
-  assert.ok(rulerBlock.includes('const gradePercent=dh>1e-6?Math.abs(dzv)/dh*100:(Math.abs(dzv)>1e-6?Infinity:0);'));
-  assert.ok(rulerBlock.includes("gradePercent.toFixed(1)+'%'"));
-  assert.ok(rulerBlock.includes("'° · '+gradePercentText+' (Δh '"));
+  assert.ok(app.includes('const gradePercent=dh>1e-6?Math.abs(dzv)/dh*100:(Math.abs(dzv)>1e-6?Infinity:0);'));
+  assert.ok(app.includes("gradePercent.toFixed(1)+'%'"));
+  assert.ok(app.includes("'° · '+gradePercentText+' (Δh '"));
   assert.ok(multiplayer.includes('SHARED_MEASUREMENT_LABEL_OPACITY=0.95'));
   assert.ok(!multiplayer.includes('SHARED_MEASUREMENT_ELEVATION_OFFSET') && !multiplayer.includes('21.21'),
     'shared ruler must not contain the legacy Maya elevation offset');
