@@ -36,7 +36,7 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(!app.includes('new THREE.LineBasicMaterial')&&!app.includes('new THREE.LineDashedMaterial')&&!app.includes('new THREE.SpriteMaterial'),
     'active app must not create post-processed legacy line or sprite materials for annotation overlays');
 
-  assert.ok(app.includes('const MEASURE_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});'));
+  assert.ok(app.includes('const MEASURE_ANNOTATION_MRT=CAMERA_ANNOTATION_MRT;'));
   assert.ok(app.includes('createMeasureAnnotationMaterial(THREE.SpriteNodeMaterial'));
   assert.ok(app.includes('createMeasureAnnotationMaterial(THREE.MeshBasicNodeMaterial'));
   assert.ok(app.includes('createMeasureAnnotationMaterial(THREE.LineDashedNodeMaterial'));
