@@ -730,7 +730,10 @@ export class SkiLiftSystem {
   _removeChairTemplateSourceMeshes(chairRoot, template) {
     const templateRoot = this._findTemplateRoot(chairRoot, template);
     if (!templateRoot) return 0;
-    const sourceMeshes = meshNodes(templateRoot);
+    const sourceMeshes = [];
+    templateRoot.traverse(node => {
+      if (node.isMesh || node.isSkinnedMesh) sourceMeshes.push(node);
+    });
     for (const mesh of sourceMeshes) {
       mesh.parent?.remove(mesh);
     }
