@@ -5633,11 +5633,6 @@ measureBtn.addEventListener('click',()=>{
   }
   syncMeasureButton();
 });
-  measureMode=!measureMode;
-  measureBtn.classList.toggle('active',measureMode);
-  measureBtn.title=measureMode?'Выключить линейку':'Включить линейку';
-  if(!measureMode)clearMeasure();
-});
 
 const screenshotBtn=document.getElementById('screenshotBtn');
 let screenshotToastTimer=0;
