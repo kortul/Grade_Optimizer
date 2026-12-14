@@ -30,7 +30,7 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(app.includes("material.mrtNode=CAMERA_ANNOTATION_MRT;"),'cadastral and route lines use the shared annotation mask');
   assert.ok(app.includes('annotationMrtNode:CAMERA_ANNOTATION_MRT'));
   assert.ok(app.includes('new THREE.CSS2DRenderer')||app.includes('new CSS2DRenderer'),'CSS2D labels remain in their separate DOM overlay');
-  assert.ok(skiLifts.includes('this.annotationMrtNode=annotationMrtNode'));
+  assert.ok(skiLifts.includes('this.annotationMrtNode = annotationMrtNode'));
   assert.ok(skiLifts.includes('material.mrtNode=this.annotationMrtNode'),'ski-lift cable curves bypass CameraOptics');
   assert.ok(app.includes("from './ski-lifts.webgpu.v6.js?v=2'"),'active lift module must use its cache-busted annotated version');
   assert.ok(!app.includes('new THREE.LineBasicMaterial')&&!app.includes('new THREE.LineDashedMaterial')&&!app.includes('new THREE.SpriteMaterial'),
