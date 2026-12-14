@@ -52,6 +52,10 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(app.includes("measureGroup.add(measureLabel([{text:'H '+p.y.toFixed(1),color:'#101820'"),
     'local ruler must display the sampled Y coordinate directly');
   assert.ok(app.includes('opacity:MEASURE_LABEL_OPACITY'));
+  assert.ok(app.includes('function measurePathDistance(points=measurePts){'));
+  assert.ok(app.includes('function addMeasureSegment(a,b,index){'));
+  assert.ok(app.includes('function updateMeasureTotalLabel(){'));
+  assert.ok(app.includes("event.key==='Escape'||event.key==='Enter'"),'Enter and Escape finish a multi-point measurement');
   assert.ok(app.includes("color:'#69bfff'"),'local ruler distance must be blue');
   assert.ok(app.includes("color:'#ffd54a'"),'local ruler angle and grade must be yellow');
   assert.ok(app.includes("color:'#101820',background:'rgba(255,230,150,0.96)'"),'local ruler heights must be black on a light backing');
@@ -59,6 +63,9 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(app.includes("gradePercent.toFixed(1)+'%'"));
   assert.ok(app.includes("text:ang.toFixed(1)+'° · '+gradePercentText"));
   assert.ok(multiplayer.includes('SHARED_MEASUREMENT_LABEL_OPACITY=0.95'));
+  assert.ok(multiplayer.includes('for(let index=1;index<points.length;index++)'),'shared ruler renders every segment in the polyline');
+  assert.ok(multiplayer.includes('totalDistance+=distance;'),'shared ruler calculates cumulative segment length');
+  assert.ok(multiplayer.includes('points.length>64'),'shared ruler client enforces the bounded polyline size');
   assert.ok(multiplayer.includes('SHARED_MEASUREMENT_ANNOTATION_MRT'));
   assert.ok(multiplayer.includes('SpriteNodeMaterial'));
   assert.ok(multiplayer.includes('MeshBasicNodeMaterial'));
@@ -80,8 +87,8 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(multiplayer.includes('const gradePercent=horizontal>1e-6?Math.abs(deltaY)/horizontal*100:(Math.abs(deltaY)>1e-6?Infinity:0);'));
   assert.ok(multiplayer.includes("gradePercent.toFixed(1)+'%'"));
   assert.ok(multiplayer.includes("text:angle.toFixed(1)+'° · '+gradePercentText"));
-  assert.ok(app.includes("from './multiplayer.v22.js'"),
-    'the active app must load the shared-label opacity fix');
+  assert.ok(app.includes("from './multiplayer.v22.js?v=2'"),
+    'the active app must load the cache-busted multi-point shared ruler');
 });
 
 test('Overview ruler raycasts the complete visible geometry set, including imported Stage 1 assets', () => {
@@ -102,6 +109,10 @@ test('Overview ruler raycasts the complete visible geometry set, including impor
     'only actual mesh-surface hits should create ruler points');
   assert.ok(pointerHandler.includes('const p=hit.point.clone();'),
     'the nearest valid mesh hit must be used instead of the first unfiltered hit');
+  assert.ok(pointerHandler.includes('const previous=measurePts[measurePts.length-1]||null;'));
+  assert.ok(pointerHandler.includes('addMeasureSegment(previous,p,measurePts.length-2);'));
+  assert.ok(pointerHandler.includes('updateMeasureTotalLabel();'));
+  assert.ok(!pointerHandler.includes('if(measurePts.length===2)'), 'adding a second point must not end the measuring session');
   assert.ok(/^app\.webgpu\.v\d+\.js$/.test(modulePath)&&/app\.webgpu\.v\d+\.js\?v=\d+/.test(moduleMatch[1])&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'), 'index.html must activate the native WebGPU app through its cache-busted module bootstrap');
 });
 

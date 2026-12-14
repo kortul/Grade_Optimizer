@@ -6,6 +6,7 @@ export const MAX_MESSAGE_RATE = MAX_MESSAGES_PER_SECOND;
 export const JOINT_FLOATS = 72;
 export const MAX_MARKERS_PER_PLAYER = 10;
 export const MAX_SHARED_MARKERS = MAX_PLAYERS * MAX_MARKERS_PER_PLAYER;
+export const MAX_SHARED_MEASUREMENT_POINTS = 64;
 
 export function sanitizeClientId(value) {
   const id=String(value??'').trim().toLowerCase();
@@ -156,7 +157,7 @@ export function normalizeMeasurement(input, owner, ownerId) {
   if(!input||typeof input!=='object'||Array.isArray(input))return null;
   const id=sanitizeClientId(input.id);
   const cleanOwnerId=sanitizeClientId(ownerId);
-  if(!id||!cleanOwnerId||!Array.isArray(input.points)||![1,2].includes(input.points.length))return null;
+  if(!id||!cleanOwnerId||!Array.isArray(input.points)||input.points.length<1||input.points.length>MAX_SHARED_MEASUREMENT_POINTS)return null;
   const points=input.points.map(point=>finiteArray(point,3,50000));
   if(points.some(point=>!point))return null;
   return {id,owner:sanitizeName(owner),ownerId:cleanOwnerId,points,updatedAt:Number.isFinite(Number(input.updatedAt))?Math.max(0,Number(input.updatedAt)):Date.now()};

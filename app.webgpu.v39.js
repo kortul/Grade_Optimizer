@@ -42,7 +42,7 @@ import { evaluateSoilBalanceCandidate, getMinimumRetainedEarthwork, isEarthworkC
 import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
-import { ResortMultiplayer } from './multiplayer.v22.js';
+import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
 import { SkiLiftSystem } from './ski-lifts.webgpu.v6.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
@@ -5501,7 +5501,7 @@ function applyLabelOpacity(){
 }
 
 // ===== 3D-линейка =====
-let measureMode=false,measurePts=[],measureGroup=null,measureComplete=false,activeSharedMeasureId='';
+let measureMode=false,measurePts=[],measureGroup=null,measureComplete=false,activeSharedMeasureId='',measureTotalLabel=null;
 const measureBtn=document.getElementById('measureBtn');
 function clearMeasure(){
   if(activeSharedMeasureId){
@@ -5515,6 +5515,7 @@ function clearMeasure(){
   }
   measurePts=[];
   measureComplete=false;
+  measureTotalLabel=null;
 }
 // Ruler geometry and text are camera-optics annotations: the CameraOptics
 // overlayMask routes them around exposure, tone mapping, grading, bloom and lens FX.
@@ -5560,7 +5561,78 @@ function measureLabel(content,p,small){
   sp.scale.set(small?11:28,small?3.5:4.2,1);sp.position.copy(p);sp.renderOrder=11;
   return sp;
 }
+function measurePathDistance(points=measurePts){
+  let total=0;
+  for(let index=1;index<points.length;index++)total+=points[index-1].distanceTo(points[index]);
+  return total;
+}
+function disposeMeasureLabel(label){
+  if(!label)return;
+  measureGroup?.remove(label);
+  label.material?.map?.dispose?.();
+  label.material?.dispose?.();
+}
+function updateMeasureTotalLabel(){
+  if(measureTotalLabel){
+    disposeMeasureLabel(measureTotalLabel);
+    measureTotalLabel=null;
+  }
+  if(measurePts.length<2||!measureGroup)return;
+  const last=measurePts[measurePts.length-1];
+  measureTotalLabel=measureLabel(
+    [{text:'Σ '+measurePathDistance().toFixed(1)+' м',color:'#69bfff',background:'rgba(8,28,44,0.92)'}],
+    new THREE.Vector3(last.x,last.y+11,last.z),
+    false
+  );
+  measureGroup.add(measureTotalLabel);
+}
+function addMeasureSegment(a,b,index){
+  const geometry=new THREE.BufferGeometry().setFromPoints([a,b]);
+  const material=createMeasureAnnotationMaterial(THREE.LineDashedNodeMaterial,{
+    color:0xffd54a,dashSize:4,gapSize:2.5
+  });
+  const line=new THREE.Line(geometry,material);
+  line.computeLineDistances();
+  measureGroup.add(line);
+
+  const distance=a.distanceTo(b),horizontal=Math.hypot(b.x-a.x,b.z-a.z),deltaY=b.y-a.y;
+  const angle=Math.atan2(Math.abs(deltaY),Math.max(horizontal,1e-6))*180/Math.PI;
+  const gradePercent=horizontal>1e-6?Math.abs(deltaY)/horizontal*100:(Math.abs(deltaY)>1e-6?Infinity:0);
+  const gradePercentText=Number.isFinite(gradePercent)?gradePercent.toFixed(1)+'%':'∞%';
+  const midpoint=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
+  midpoint.y+=7;
+  measureGroup.add(measureLabel([
+    {text:(index+1)+' · ',color:'#e4edf5'},
+    {text:distance.toFixed(1)+' м',color:'#69bfff'},
+    {text:' · ',color:'#e4edf5'},
+    {text:angle.toFixed(1)+'° · '+gradePercentText,color:'#ffd54a'},
+    {text:' · Δh '+(deltaY>=0?'+':'')+deltaY.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}
+  ],midpoint,false));
+}
+function syncMeasureButton(){
+  if(!measureBtn)return;
+  measureBtn.classList.toggle('active',measureMode);
+  const title=measureMode
+    ?'Линейка: клик — следующая точка; Enter / Esc или кнопка — завершить'
+    :'Включить линейку';
+  measureBtn.title=title;
+  measureBtn.setAttribute('aria-label',title);
+}
+function finishMeasure(){
+  if(!measureMode)return;
+  measureMode=false;
+  if(measurePts.length>=2)measureComplete=true;
+  else clearMeasure();
+  syncMeasureButton();
+}
 measureBtn.addEventListener('click',()=>{
+  measureMode=!measureMode;
+  if(!measureMode){
+    if(measurePts.length>=2)measureComplete=true;
+    else clearMeasure();
+  }
+  syncMeasureButton();
+});
   measureMode=!measureMode;
   measureBtn.classList.toggle('active',measureMode);
   measureBtn.title=measureMode?'Выключить линейку':'Включить линейку';
@@ -5679,41 +5751,32 @@ renderer.domElement.addEventListener('pointerup',e=>{
   const hit=hits.find(item=>item.object?.isMesh&&item.face&&Number.isFinite(item.distance)&&item.distance>0.2&&item.distance<1800);
   if(!hit)return;
   const p=hit.point.clone();
-  if(measureComplete){clearMeasure();}
+  if(measureComplete)clearMeasure();
   if(!measureGroup){measureGroup=new THREE.Group();scene.add(measureGroup);}
   if(!activeSharedMeasureId)activeSharedMeasureId=crypto.randomUUID().toLowerCase();
+  const previous=measurePts[measurePts.length-1]||null;
   measurePts.push(p);
   const sharedPoints=measurePts.map(point=>point.toArray());
   const markerMaterial=createMeasureAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color:0xffd54a});
   const mk=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,12),markerMaterial);
   mk.position.copy(p);measureGroup.add(mk);
   measureGroup.add(measureLabel([{text:'H '+p.y.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}],new THREE.Vector3(p.x,p.y+5,p.z),true));
-  if(measurePts.length===2){
-    const a=measurePts[0],b=measurePts[1];
-    const g=new THREE.BufferGeometry().setFromPoints([a,b]);
-    const lineMaterial=createMeasureAnnotationMaterial(THREE.LineDashedNodeMaterial,{color:0xffd54a,dashSize:4,gapSize:2.5});
-    const ln=new THREE.Line(g,lineMaterial);
-    ln.computeLineDistances();
-    measureGroup.add(ln);
-    const d3=a.distanceTo(b),dh=Math.hypot(b.x-a.x,b.z-a.z),dzv=b.y-a.y;
-    const ang=Math.atan2(Math.abs(dzv),Math.max(dh,1e-6))*180/Math.PI;
-    const gradePercent=dh>1e-6?Math.abs(dzv)/dh*100:(Math.abs(dzv)>1e-6?Infinity:0);
-    const gradePercentText=Number.isFinite(gradePercent)?gradePercent.toFixed(1)+'%':'∞%';
-    const mid=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
-    mid.y+=7;
-    measureGroup.add(measureLabel(
-      [
-        {text:d3.toFixed(1)+' м',color:'#69bfff'},
-        {text:' · ',color:'#e4edf5'},
-        {text:ang.toFixed(1)+'° · '+gradePercentText,color:'#ffd54a'},
-        {text:' · Δh '+(dzv>=0?'+':'')+dzv.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}
-      ],mid,false));
+  if(previous){
+    addMeasureSegment(previous,p,measurePts.length-2);
+    updateMeasureTotalLabel();
     applyLabelOpacity();
-    measurePts=[];
-    measureComplete=true;
   }
   multiplayerClient.publishMeasurement(sharedPoints,activeSharedMeasureId);
 });
+document.addEventListener('keydown',event=>{
+  if(!measureMode||state.mode!=='overview')return;
+  const target=event.target;
+  if(target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName||''))return;
+  if(event.key==='Escape'||event.key==='Enter'){
+    event.preventDefault();event.stopPropagation();
+    finishMeasure();
+  }
+},true);
 
 function normalizeOverviewCameraMap(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return {};

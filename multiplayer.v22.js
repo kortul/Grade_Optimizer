@@ -282,25 +282,38 @@ function makeSharedMeasurementVisual(measurement) {
     addPoint(point);
     addLabel([{text:'H '+point.y.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}],new THREE.Vector3(point.x,point.y+5,point.z),{small:true});
   });
-  if(points.length===2){
-    const [a,b]=points;
-    const geometry=new THREE.BufferGeometry().setFromPoints([a,b]);
-    const material=createSharedMeasurementAnnotationMaterial(THREE.LineDashedNodeMaterial,{color:0xffd54a,dashSize:4,gapSize:2.5,depthTest:false,depthWrite:false});
-    geometries.push(geometry);materials.push(material);
-    const line=new THREE.Line(geometry,material);line.computeLineDistances();line.renderOrder=11;root.add(line);
-    const distance=a.distanceTo(b),horizontal=Math.hypot(b.x-a.x,b.z-a.z),deltaY=b.y-a.y;
-    const angle=Math.atan2(Math.abs(deltaY),Math.max(horizontal,1e-6))*180/Math.PI;
-    const gradePercent=horizontal>1e-6?Math.abs(deltaY)/horizontal*100:(Math.abs(deltaY)>1e-6?Infinity:0);
-    const gradePercentText=Number.isFinite(gradePercent)?gradePercent.toFixed(1)+'%':'∞%';
-    const midpoint=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
-    midpoint.y+=7;
+  if(points.length>1){
+    let totalDistance=0;
+    for(let index=1;index<points.length;index++){
+      const a=points[index-1],b=points[index];
+      const geometry=new THREE.BufferGeometry().setFromPoints([a,b]);
+      const material=createSharedMeasurementAnnotationMaterial(THREE.LineDashedNodeMaterial,{
+        color:0xffd54a,dashSize:4,gapSize:2.5,depthTest:false,depthWrite:false
+      });
+      geometries.push(geometry);materials.push(material);
+      const line=new THREE.Line(geometry,material);
+      line.computeLineDistances();line.renderOrder=11;root.add(line);
+
+      const distance=a.distanceTo(b),horizontal=Math.hypot(b.x-a.x,b.z-a.z),deltaY=b.y-a.y;
+      totalDistance+=distance;
+      const angle=Math.atan2(Math.abs(deltaY),Math.max(horizontal,1e-6))*180/Math.PI;
+      const gradePercent=horizontal>1e-6?Math.abs(deltaY)/horizontal*100:(Math.abs(deltaY)>1e-6?Infinity:0);
+      const gradePercentText=Number.isFinite(gradePercent)?gradePercent.toFixed(1)+'%':'∞%';
+      const midpoint=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
+      midpoint.y+=7;
+      addLabel([
+        {text:(index===1?measurement.owner+' · ':'')+index+' · ',color:'#e4edf5'},
+        {text:distance.toFixed(1)+' м',color:'#69bfff'},
+        {text:' · ',color:'#e4edf5'},
+        {text:angle.toFixed(1)+'° · '+gradePercentText,color:'#ffd54a'},
+        {text:' · Δh '+(deltaY>=0?'+':'')+deltaY.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}
+      ],midpoint);
+    }
+    const last=points[points.length-1];
     addLabel([
-      {text:measurement.owner+' · ',color:'#e4edf5'},
-      {text:distance.toFixed(1)+' м',color:'#69bfff'},
-      {text:' · ',color:'#e4edf5'},
-      {text:angle.toFixed(1)+'° · '+gradePercentText,color:'#ffd54a'},
-      {text:' · Δh '+(deltaY>=0?'+':'')+deltaY.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}
-    ],midpoint);
+      {text:measurement.owner+' · Σ ',color:'#e4edf5'},
+      {text:totalDistance.toFixed(1)+' м',color:'#69bfff'}
+    ],new THREE.Vector3(last.x,last.y+11,last.z));
   }else{
     const point=points[0];
     addLabel(measurement.owner+' · измерение…',new THREE.Vector3(point.x,point.y+10,point.z));
@@ -805,7 +818,7 @@ export class ResortMultiplayer {
   }
 
   publishMeasurement(points,id){
-    if(!Array.isArray(points)||![1,2].includes(points.length))return false;
+    if(!Array.isArray(points)||points.length<1||points.length>64)return false;
     const normalized=points.map(point=>this.finiteArray(point?.isVector3?point.toArray():point,3));
     if(normalized.some(point=>!point||point.some(v=>Math.abs(v)>50000)))return false;
     const measureId=String(id||'');
