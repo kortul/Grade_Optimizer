@@ -21,6 +21,8 @@ on:
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
       - "clients/alpine-resort/models/lift_*.fbx"
+      - "CHECKPOINT_LOW_POLY_LIFT_CHAIRS_2026-12-14.md"
+      - "QA_REPORT_LOW_POLY_LIFT_CHAIRS_2026-12-14.md"
       - "scripts/test-ski-lift-lod.mjs"
       - "scripts/test-ski-lift-published-chair.mjs"
       - "scripts/test-ski-lift-maya-export-pipeline.mjs"
