@@ -81,6 +81,10 @@ jobs:
           node --input-type=module --check < app.webgpu.v9.js
       - name: Test low-poly chair geometry budget and rollback
         run: node --test scripts/test-ski-lift-lod.mjs
+      - name: Test the published chair FBX low-poly replacement
+        run: node --test scripts/test-ski-lift-published-chair.mjs
+      - name: Restore Three.js 0.160 for legacy runtime and passenger contracts
+        run: npm install --no-save --no-package-lock three@0.160.0
       - name: Test moving lift chairs, cable branches and grounding
         run: node --test scripts/test-ski-lifts-runtime.mjs
       - name: Validate Maya exporter integration
