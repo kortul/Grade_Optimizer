@@ -31,8 +31,9 @@ test('cadastral ribbon is depth-tested and tagged for ungraded display', () => {
     'cadastral geometry must be hidden by nearer terrain and piste surfaces');
   assert.ok(!material.includes('depthTest:false'),
     'cadastral geometry must never draw through terrain');
-  assert.ok(renderer.includes('material.mrtNode=mrt({overlayMask:vec4(1,0,0,1)})'),
-    'cadastral ribbon must bypass global image grading');
+  assert.ok(app.includes('const CAMERA_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});'));
+  assert.ok(renderer.includes('material.mrtNode=CAMERA_ANNOTATION_MRT;'),
+    'cadastral ribbon must use the shared annotation mask to bypass all global camera effects');
 });
 
 test('parking curves remain rendered and load after the core workspace', () => {
@@ -41,6 +42,11 @@ test('parking curves remain rendered and load after the core workspace', () => {
   assert.ok(app.includes('scheduleDeferredParkingCurvesLoad(manifest,slug,parkingCurveLoadSequence)'));
   assert.ok(app.includes('const parkingHalfWidthMeters=0.25;'),
     'existing parking ribbon dimensions must remain unchanged');
+  const parkingStart=app.indexOf('function renderParkingCurveOverlays(data)');
+  const parkingEnd=app.indexOf('function disposeCadastralBoundaryOverlay()',parkingStart);
+  const parkingRenderer=app.slice(parkingStart,parkingEnd);
+  assert.ok(parkingRenderer.includes('createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial'),
+    'parking CAD ribbons must bypass global camera effects via the shared annotation material');
 });
 
 test('published scene reconnects the restored optimized parking sidecar', () => {
