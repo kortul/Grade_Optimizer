@@ -67,8 +67,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install Three.js for runtime geometry tests
-        run: npm install --no-save --no-package-lock three@0.160.0
+      - name: Install production Three.js r187 for runtime geometry and Meshopt LOD tests
+        run: npm install --no-save --no-package-lock three@0.187.0
       - name: Check exporter and WebGPU runtime syntax
         run: |
           python -m py_compile maya/grade_optimizer_exporter.py
