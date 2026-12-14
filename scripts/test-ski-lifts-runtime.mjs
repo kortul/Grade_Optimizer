@@ -951,7 +951,7 @@ test('Ski Lifts settings are mounted inside the Scene Editor tab, not a floating
 });
 
 
-test('active WebGPU lift runtime excludes stations, supports and chairs from shadow casting', () => {
+test('active WebGPU lift runtime excludes shadows and activates the 2,800-triangle chair made from the published FBX', async () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));
   const unitScale = id => Number(manifest.templates?.[id]?.assetUnitScaleToMeters) || 0.01;
   const assets = [
@@ -961,6 +961,16 @@ test('active WebGPU lift runtime excludes stations, supports and chairs from sha
   ];
   const system = new WebGpuSkiLiftSystem({ scene: new THREE.Scene() });
   system.load(manifest, { assets });
+  await system.waitForLods();
+  const chairLod = system.diagnostics().lod;
+  assert.equal(chairLod.chairLowPolyReady, true,
+    'the actual published chair FBX must be converted within its triangle budget');
+  assert.ok(chairLod.chairSourceTriangles > 2800,
+    'the original chair FBX should have enough geometry to exercise reduction');
+  assert.ok(chairLod.chairLowPolyTriangles <= 2800,
+    'all chair source meshes together must stay within 2,800 triangles');
+  assert.equal(chairLod.chairLowPolyOptimizedGeometryCount, 1,
+    'the published single-mesh chair should produce one optimized geometry');
   const counts = { stations: 0, supportBatches: 0, chairBatches: 0, allMeshes: 0 };
   for (const record of system.routeRecords) {
     counts.stations += record.stationPlacements;
@@ -979,6 +989,11 @@ test('active WebGPU lift runtime excludes stations, supports and chairs from sha
   assert.ok(counts.stations > 0 && counts.supportBatches > 0 && counts.chairBatches > 0,
     'station placements, support batches and moving-chair batches must all be checked');
   assert.ok(counts.allMeshes > 0, 'active WebGPU lift runtime must create mesh geometry');
+  const activeChairBatch = system.routeRecords[0].chairBatches[0];
+  assert.ok(activeChairBatch.legacyMesh, 'the original chair instancing batch must remain available');
+  assert.equal(activeChairBatch.legacyMesh.visible, false);
+  assert.ok(activeChairBatch.mesh.name.includes('__LOW_POLY_2800'),
+    'published moving chairs must use the low-poly batch by default');
 });
 
 
