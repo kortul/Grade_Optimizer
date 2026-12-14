@@ -273,6 +273,8 @@ test('moving chairs stay within 2,800 triangles and remove all source/high-poly 
     }]
   };
   system.load(manifest, { assets: [{ id: 'lift_chair', root: chairRoot }] });
+  assert.equal(system.getPassengerPose({ routeId: 'low-poly-test', chairIndex: 0 }), null,
+    'passenger positioning must remain disabled before verified low-poly chairs are ready');
   await system.waitForLods();
 
   const diagnostics = system.diagnostics().lod;
@@ -297,6 +299,8 @@ test('moving chairs stay within 2,800 triangles and remove all source/high-poly 
   assert.equal(originalGeometry.index.count / 3, originalTriangles,
     'low-poly generation must not mutate the source geometry');
   assert.equal(batchRecord.mesh.count, system.routeRecords[0].branchPlacements.length);
+  assert.ok(system.getPassengerPose({ routeId: 'low-poly-test', chairIndex: 0 }),
+    'passenger positioning should resume after the low-poly chair representation is ready');
   assert.equal(chairRoot.children.filter(node => node.isMesh).length, 0,
     'the original mesh nodes must be removed after the low-poly batch is activated');
   assert.ok(!system.routeRecords[0].group.children.some(node => node.name.includes('SourceHidden')),
