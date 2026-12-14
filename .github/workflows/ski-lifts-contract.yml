@@ -14,6 +14,7 @@ on:
       - "app.webgpu.v6.js"
       - "app.webgpu.v7.js"
       - "app.webgpu.v9.js"
+      - "app.webgpu.v45.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
@@ -37,6 +38,7 @@ on:
       - "app.webgpu.v6.js"
       - "app.webgpu.v7.js"
       - "app.webgpu.v9.js"
+      - "app.webgpu.v45.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
@@ -86,6 +88,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v6.js
           node --input-type=module --check < app.webgpu.v7.js
           node --input-type=module --check < app.webgpu.v9.js
+          node --input-type=module --check < app.webgpu.v45.js
       - name: Test low-poly chair geometry budget and rollback
         run: node --test scripts/test-ski-lift-lod.mjs
       - name: Test the published chair FBX low-poly replacement
