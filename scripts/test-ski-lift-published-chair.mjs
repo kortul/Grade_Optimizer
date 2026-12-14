@@ -75,11 +75,20 @@ test('published lift_chair.fbx is converted to a low-poly chair within 2,800 tri
     }
   }
 
-  assert.equal(templateRoot.children.filter(node => node.isMesh).length, 0,
+  let remainingTemplateMeshes = 0;
+  templateRoot.traverse(node => { if (node.isMesh) remainingTemplateMeshes++; });
+  assert.equal(remainingTemplateMeshes, 0,
     'all imported/high-poly mesh nodes must be removed after successful conversion');
-  assert.ok(system.routeRecords[0].group.children.every(node =>
-    !node.isMesh || node.userData?.skiLiftLowPolyChair
-  ), 'the lift route must render only verified low-poly chair instances');
+  for (const record of system.routeRecords) {
+    for (const batchRecord of record.chairBatches) {
+      assert.ok(batchRecord.meshes.every(mesh => mesh.userData?.skiLiftLowPolyChair),
+        'only verified low-poly batches may remain for moving chairs');
+    }
+    const names = [];
+    record.group.traverse(node => names.push(node.name));
+    assert.ok(!names.some(name => name.includes('SourceHidden')),
+      'the lift route must not retain hidden source/high-poly chair batches');
+  }
 
   sourceMeshes.forEach((item, index) => {
     assert.equal(triangleCount(item.geometry), item.triangles,
