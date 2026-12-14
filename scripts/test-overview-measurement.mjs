@@ -25,7 +25,7 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   const rulerBlock = app.slice(rulerStart, rulerEnd);
   assert.ok(!rulerBlock.includes('ELEV_OFF') && !rulerBlock.includes('21.21'),
     'local ruler must not contain the legacy Maya elevation offset');
-  assert.ok(app.includes("measureGroup.add(measureLabel('H '+p.y.toFixed(1)"),
+  assert.ok(app.includes("measureGroup.add(measureLabel([{text:'H '+p.y.toFixed(1),color:'#101820'"),
     'local ruler must display the sampled Y coordinate directly');
   assert.ok(app.includes('opacity:MEASURE_LABEL_OPACITY'));
   assert.ok(rulerBlock.includes('const gradePercent=dh>1e-6?Math.abs(dzv)/dh*100:(Math.abs(dzv)>1e-6?Infinity:0);'));
@@ -34,7 +34,7 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(multiplayer.includes('SHARED_MEASUREMENT_LABEL_OPACITY=0.95'));
   assert.ok(!multiplayer.includes('SHARED_MEASUREMENT_ELEVATION_OFFSET') && !multiplayer.includes('21.21'),
     'shared ruler must not contain the legacy Maya elevation offset');
-  assert.ok(multiplayer.includes("addLabel('H '+point.y.toFixed(1)"),
+  assert.ok(multiplayer.includes("addLabel([{text:'H '+point.y.toFixed(1),color:'#101820'"),
     'shared ruler must display the sampled Y coordinate directly');
   assert.ok(multiplayer.includes('opacity:SHARED_MEASUREMENT_LABEL_OPACITY'));
   assert.ok(multiplayer.includes('const gradePercent=horizontal>1e-6?Math.abs(deltaY)/horizontal*100:(Math.abs(deltaY)>1e-6?Infinity:0);'));

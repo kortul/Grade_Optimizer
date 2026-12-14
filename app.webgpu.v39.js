@@ -42,7 +42,7 @@ import { evaluateSoilBalanceCandidate, getMinimumRetainedEarthwork, isEarthworkC
 import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
-import { ResortMultiplayer } from './multiplayer.v20.js';
+import { ResortMultiplayer } from './multiplayer.v21.js';
 import { SkiLiftSystem } from './ski-lifts.webgpu.v6.js?v=1';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
@@ -5508,12 +5508,31 @@ function clearMeasure(){
 }
 // Ruler labels use a fixed 95% opacity and do not follow the general label slider.
 const MEASURE_LABEL_OPACITY=0.95;
-function measureLabel(text,p,small){
+function measureLabel(content,p,small){
   const cnv=document.createElement('canvas');cnv.width=small?300:640;cnv.height=96;
   const ctx=cnv.getContext('2d');
   ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(0,0,cnv.width,96);
-  ctx.fillStyle='#ffd54a';ctx.font=(small?'bold 40px':'bold 38px')+' sans-serif';ctx.textAlign='center';
-  ctx.fillText(text,cnv.width/2,62,cnv.width-32);
+  ctx.font=(small?'bold 40px':'bold 38px')+' sans-serif';
+  ctx.textAlign='left';ctx.textBaseline='middle';
+  const segments=(Array.isArray(content)?content:[{text:String(content??''),color:'#ffd54a'}])
+    .filter(segment=>segment&&String(segment.text??'').length)
+    .map(segment=>({...segment,text:String(segment.text),width:ctx.measureText(String(segment.text)).width}));
+  const totalWidth=segments.reduce((sum,segment)=>sum+segment.width,0);
+  const scale=totalWidth>0?Math.min(1,(cnv.width-40)/totalWidth):1;
+  ctx.save();
+  ctx.translate((cnv.width-totalWidth*scale)/2,0);
+  ctx.scale(scale,1);
+  let cursor=0;
+  for(const segment of segments){
+    if(segment.background){
+      ctx.fillStyle=segment.background;
+      ctx.fillRect(cursor-7,24,segment.width+14,68);
+    }
+    ctx.fillStyle=segment.color||'#e4edf5';
+    ctx.fillText(segment.text,cursor,60);
+    cursor+=segment.width;
+  }
+  ctx.restore();
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cnv),depthTest:false,transparent:true,opacity:MEASURE_LABEL_OPACITY}));
   sp.scale.set(small?11:28,small?3.5:4.2,1);sp.position.copy(p);sp.renderOrder=11;
   return sp;
@@ -5644,7 +5663,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
   const sharedPoints=measurePts.map(point=>point.toArray());
   const mk=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,12),new THREE.MeshBasicMaterial({color:0xffd54a}));
   mk.position.copy(p);measureGroup.add(mk);
-  measureGroup.add(measureLabel('H '+p.y.toFixed(1),new THREE.Vector3(p.x,p.y+5,p.z),true));
+  measureGroup.add(measureLabel([{text:'H '+p.y.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}],new THREE.Vector3(p.x,p.y+5,p.z),true));
   if(measurePts.length===2){
     const a=measurePts[0],b=measurePts[1];
     const g=new THREE.BufferGeometry().setFromPoints([a,b]);
@@ -5658,7 +5677,12 @@ renderer.domElement.addEventListener('pointerup',e=>{
     const mid=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
     mid.y+=7;
     measureGroup.add(measureLabel(
-      d3.toFixed(1)+' м · '+ang.toFixed(1)+'° · '+gradePercentText+' (Δh '+(dzv>=0?'+':'')+dzv.toFixed(1)+')',mid,false));
+      [
+        {text:d3.toFixed(1)+' м',color:'#69bfff'},
+        {text:' · ',color:'#e4edf5'},
+        {text:ang.toFixed(1)+'° · '+gradePercentText,color:'#ffd54a'},
+        {text:' · Δh '+(dzv>=0?'+':'')+dzv.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}
+      ],mid,false));
     applyLabelOpacity();
     measurePts=[];
     measureComplete=true;
