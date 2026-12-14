@@ -62,7 +62,9 @@ export async function buildSkiLiftGeometryLods(
     mediumRatio = MEDIUM_VERTEX_RATIO,
     farRatio = FAR_VERTEX_RATIO,
     mediumMaxError = 0.012,
-    farMaxError = 0.035
+    farMaxError = 0.035,
+    mediumTriangleTarget = null,
+    farTriangleTarget = null
   } = {}
 ) {
   const Meshopt = await getMeshoptSimplifier();
@@ -98,15 +100,21 @@ export async function buildSkiLiftGeometryLods(
   // This avoids letting a shading-attribute penalty silently disable LODs.
   const materialGroup = geometry.groups?.length === 1 ? geometry.groups[0] : null;
 
-  const simplifyToRatio = (ratio, maxError, suffix) => {
+  const simplifyToRatio = (ratio, maxError, suffix, triangleTarget = null) => {
     const removeCount = Math.max(
       1,
       Math.min(sourceVertexCount - 4, Math.round(sourceVertexCount * (1 - ratio)))
     );
-    const targetIndexCount = Math.max(
-      3,
-      Math.floor(index.count * (1 - removeCount / sourceVertexCount) / 3) * 3
-    );
+    const hasTriangleTarget = triangleTarget !== null &&
+      triangleTarget !== undefined && Number.isFinite(Number(triangleTarget));
+    const requestedIndexCount = hasTriangleTarget
+      ? Math.max(3, Math.floor(Number(triangleTarget)) * 3)
+      : Math.max(
+        3,
+        Math.floor(index.count * (1 - removeCount / sourceVertexCount) / 3) * 3
+      );
+    const targetIndexCount = Math.min(index.count, requestedIndexCount);
+    if (targetIndexCount >= index.count) return null;
     const [indices, achievedError] = Meshopt.simplify(
       index.array, positions, 3, targetIndexCount, maxError
     );
@@ -143,7 +151,9 @@ export async function buildSkiLiftGeometryLods(
   let medium = null;
   let far = null;
   try {
-    const mediumResult = simplifyToRatio(mediumRatio, mediumMaxError, 'MEDIUM');
+    const mediumResult = simplifyToRatio(
+      mediumRatio, mediumMaxError, 'MEDIUM', mediumTriangleTarget
+    );
     medium = mediumResult?.geometry || null;
     if (!medium || triangleCount(medium) >= sourceTriangleCount) {
       medium?.dispose?.();
@@ -151,7 +161,9 @@ export async function buildSkiLiftGeometryLods(
       return null;
     }
 
-    const farResult = simplifyToRatio(farRatio, farMaxError, 'FAR');
+    const farResult = simplifyToRatio(
+      farRatio, farMaxError, 'FAR', farTriangleTarget
+    );
     far = farResult?.geometry || null;
     if (far && triangleCount(far) >= triangleCount(medium)) {
       far.dispose();
