@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
-import { SkiLiftSystem } from '../ski-lifts.webgpu.v7.js';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v8.js';
 
 function triangleCount(geometry) {
   return geometry?.index
@@ -43,9 +43,14 @@ test('published lift_chair.fbx is converted to a low-poly chair within 2,800 tri
 
   const system = new SkiLiftSystem({ scene: new THREE.Scene() });
   system.load(manifest, { assets: [{ id: 'lift_chair', root: chairRoot }] });
+  const sourceStaging = system.routeRecords[0].chairBatches[0].mesh;
+  assert.equal(sourceStaging.visible, false,
+    'the imported high-poly FBX must never render while the low-poly variant is prepared');
   await system.waitForLods();
 
   const lod = system.diagnostics().lod;
+  assert.equal(lod.chairHighPolyFallbackUsed, false);
+  assert.equal(lod.chairLowPolyMode, 'low-poly-only');
   assert.equal(lod.chairLowPolyReady, true,
     'the published chair must successfully activate its low-poly representation');
   assert.equal(lod.chairSourceTriangles, originalTriangleCount,
@@ -59,14 +64,22 @@ test('published lift_chair.fbx is converted to a low-poly chair within 2,800 tri
 
   for (const record of system.routeRecords) {
     for (const batchRecord of record.chairBatches) {
-      assert.ok(batchRecord.legacyMesh, 'the original high-detail instancing batch must remain available');
-      assert.equal(batchRecord.legacyMesh.visible, false);
-      assert.equal(batchRecord.legacyMesh.count, 0);
-      assert.ok(batchRecord.mesh.name.includes('__LOW_POLY_2800'),
+      assert.equal(batchRecord.legacyMesh, undefined,
+        'the old/high-poly instancing batch must not be retained');
+      assert.equal(batchRecord.sourceGeometry, null,
+        'the source FBX geometry must not remain as a runtime fallback');
+      assert.ok(batchRecord.mesh.userData.skiLiftLowPolyChair);
+      assert.ok(batchRecord.mesh.name.includes('LOW_POLY_2800'),
         'the active chair batch must use the generated low-poly geometry');
       assert.equal(batchRecord.mesh.count, record.branchPlacements.length);
     }
   }
+
+  assert.equal(templateRoot.children.filter(node => node.isMesh).length, 0,
+    'all imported/high-poly mesh nodes must be removed after successful conversion');
+  assert.ok(system.routeRecords[0].group.children.every(node =>
+    !node.isMesh || node.userData?.skiLiftLowPolyChair
+  ), 'the lift route must render only verified low-poly chair instances');
 
   sourceMeshes.forEach((item, index) => {
     assert.equal(triangleCount(item.geometry), item.triangles,
