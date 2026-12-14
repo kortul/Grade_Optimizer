@@ -42,7 +42,7 @@ import { evaluateSoilBalanceCandidate, getMinimumRetainedEarthwork, isEarthworkC
 import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
-import { ResortMultiplayer } from './multiplayer.v21.js';
+import { ResortMultiplayer } from './multiplayer.v22.js';
 import { SkiLiftSystem } from './ski-lifts.webgpu.v6.js?v=1';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
@@ -5506,8 +5506,15 @@ function clearMeasure(){
   measurePts=[];
   measureComplete=false;
 }
-// Ruler labels use a fixed 95% opacity and do not follow the general label slider.
+// Ruler geometry and text are camera-optics annotations: the CameraOptics
+// overlayMask routes them around exposure, tone mapping, grading, bloom and lens FX.
 const MEASURE_LABEL_OPACITY=0.95;
+const MEASURE_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});
+function createMeasureAnnotationMaterial(MaterialClass,parameters={}){
+  const material=new MaterialClass({...parameters,toneMapped:false});
+  material.mrtNode=MEASURE_ANNOTATION_MRT;
+  return material;
+}
 function measureLabel(content,p,small){
   const cnv=document.createElement('canvas');cnv.width=small?300:640;cnv.height=96;
   const ctx=cnv.getContext('2d');
@@ -5533,7 +5540,13 @@ function measureLabel(content,p,small){
     cursor+=segment.width;
   }
   ctx.restore();
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cnv),depthTest:false,transparent:true,opacity:MEASURE_LABEL_OPACITY}));
+  const texture=new THREE.CanvasTexture(cnv);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.needsUpdate=true;
+  const material=createMeasureAnnotationMaterial(THREE.SpriteNodeMaterial,{
+    map:texture,depthTest:false,depthWrite:false,transparent:true,opacity:MEASURE_LABEL_OPACITY
+  });
+  const sp=new THREE.Sprite(material);
   sp.scale.set(small?11:28,small?3.5:4.2,1);sp.position.copy(p);sp.renderOrder=11;
   return sp;
 }
@@ -5661,13 +5674,15 @@ renderer.domElement.addEventListener('pointerup',e=>{
   if(!activeSharedMeasureId)activeSharedMeasureId=crypto.randomUUID().toLowerCase();
   measurePts.push(p);
   const sharedPoints=measurePts.map(point=>point.toArray());
-  const mk=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,12),new THREE.MeshBasicMaterial({color:0xffd54a}));
+  const markerMaterial=createMeasureAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color:0xffd54a});
+  const mk=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,12),markerMaterial);
   mk.position.copy(p);measureGroup.add(mk);
   measureGroup.add(measureLabel([{text:'H '+p.y.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}],new THREE.Vector3(p.x,p.y+5,p.z),true));
   if(measurePts.length===2){
     const a=measurePts[0],b=measurePts[1];
     const g=new THREE.BufferGeometry().setFromPoints([a,b]);
-    const ln=new THREE.Line(g,new THREE.LineDashedMaterial({color:0xffd54a,dashSize:4,gapSize:2.5}));
+    const lineMaterial=createMeasureAnnotationMaterial(THREE.LineDashedNodeMaterial,{color:0xffd54a,dashSize:4,gapSize:2.5});
+    const ln=new THREE.Line(g,lineMaterial);
     ln.computeLineDistances();
     measureGroup.add(ln);
     const d3=a.distanceTo(b),dh=Math.hypot(b.x-a.x,b.z-a.z),dzv=b.y-a.y;

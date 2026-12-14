@@ -7,7 +7,7 @@ const moduleMatch=html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimi
 assert.ok(moduleMatch,'index must declare the active WebGPU app module');
 const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
 const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
-const multiplayer = readFileSync(new URL('../multiplayer.v21.js', import.meta.url), 'utf8');
+const multiplayer = readFileSync(new URL('../multiplayer.v22.js', import.meta.url), 'utf8');
 
 test('local and shared ruler labels keep a fixed 95% opacity', () => {
   const opacityStart = app.indexOf('function applyLabelOpacity(){');
@@ -18,6 +18,12 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
     'the general label slider must not change ruler label opacity');
 
   assert.ok(app.includes('MEASURE_LABEL_OPACITY=0.95'));
+  assert.ok(app.includes('const MEASURE_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});'));
+  assert.ok(app.includes('createMeasureAnnotationMaterial(THREE.SpriteNodeMaterial'));
+  assert.ok(app.includes('createMeasureAnnotationMaterial(THREE.MeshBasicNodeMaterial'));
+  assert.ok(app.includes('createMeasureAnnotationMaterial(THREE.LineDashedNodeMaterial'));
+  assert.ok(app.includes('texture.colorSpace=THREE.SRGBColorSpace;'));
+  assert.ok(app.includes('material.mrtNode=MEASURE_ANNOTATION_MRT;'));
   assert.ok(!app.includes('ELEV_OFF') && !app.includes('21.21'),
     'active app must not contain the legacy Maya elevation offset in ruler or optimizer labels');
   const rulerStart = app.indexOf('// ===== 3D-линейка =====');
@@ -35,6 +41,12 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(app.includes("gradePercent.toFixed(1)+'%'"));
   assert.ok(app.includes("text:ang.toFixed(1)+'° · '+gradePercentText"));
   assert.ok(multiplayer.includes('SHARED_MEASUREMENT_LABEL_OPACITY=0.95'));
+  assert.ok(multiplayer.includes('const SHARED_MEASUREMENT_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});'));
+  assert.ok(multiplayer.includes('createSharedMeasurementAnnotationMaterial(THREE.SpriteNodeMaterial'));
+  assert.ok(multiplayer.includes('createSharedMeasurementAnnotationMaterial(THREE.MeshBasicNodeMaterial'));
+  assert.ok(multiplayer.includes('createSharedMeasurementAnnotationMaterial(THREE.LineDashedNodeMaterial'));
+  assert.ok(multiplayer.includes('texture.colorSpace=THREE.SRGBColorSpace;'));
+  assert.ok(multiplayer.includes('material.mrtNode=SHARED_MEASUREMENT_ANNOTATION_MRT;'));
   assert.ok(!multiplayer.includes('SHARED_MEASUREMENT_ELEVATION_OFFSET') && !multiplayer.includes('21.21'),
     'shared ruler must not contain the legacy Maya elevation offset');
   assert.ok(multiplayer.includes("addLabel([{text:'H '+point.y.toFixed(1),color:'#101820'"),
@@ -46,7 +58,7 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(multiplayer.includes('const gradePercent=horizontal>1e-6?Math.abs(deltaY)/horizontal*100:(Math.abs(deltaY)>1e-6?Infinity:0);'));
   assert.ok(multiplayer.includes("gradePercent.toFixed(1)+'%'"));
   assert.ok(multiplayer.includes("text:angle.toFixed(1)+'° · '+gradePercentText"));
-  assert.ok(app.includes("from './multiplayer.v21.js'"),
+  assert.ok(app.includes("from './multiplayer.v22.js'"),
     'the active app must load the shared-label opacity fix');
 });
 
