@@ -7,7 +7,7 @@ const moduleMatch=html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimi
 assert.ok(moduleMatch,'index must declare the active WebGPU app module');
 const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
 const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
-const multiplayer = readFileSync(new URL('../multiplayer.v19.js', import.meta.url), 'utf8');
+const multiplayer = readFileSync(new URL('../multiplayer.v20.js', import.meta.url), 'utf8');
 
 test('local and shared ruler labels keep a fixed 95% opacity', () => {
   const opacityStart = app.indexOf('function applyLabelOpacity(){');
@@ -28,13 +28,19 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(app.includes("measureGroup.add(measureLabel('H '+p.y.toFixed(1)"),
     'local ruler must display the sampled Y coordinate directly');
   assert.ok(app.includes('opacity:MEASURE_LABEL_OPACITY'));
+  assert.ok(rulerBlock.includes('const gradePercent=dh>1e-6?Math.abs(dzv)/dh*100:(Math.abs(dzv)>1e-6?Infinity:0);'));
+  assert.ok(rulerBlock.includes("gradePercent.toFixed(1)+'%'"));
+  assert.ok(rulerBlock.includes("'° · '+gradePercentText+' (Δh '"));
   assert.ok(multiplayer.includes('SHARED_MEASUREMENT_LABEL_OPACITY=0.95'));
   assert.ok(!multiplayer.includes('SHARED_MEASUREMENT_ELEVATION_OFFSET') && !multiplayer.includes('21.21'),
     'shared ruler must not contain the legacy Maya elevation offset');
   assert.ok(multiplayer.includes("addLabel('H '+point.y.toFixed(1)"),
     'shared ruler must display the sampled Y coordinate directly');
   assert.ok(multiplayer.includes('opacity:SHARED_MEASUREMENT_LABEL_OPACITY'));
-  assert.ok(app.includes("from './multiplayer.v19.js'"),
+  assert.ok(multiplayer.includes('const gradePercent=horizontal>1e-6?Math.abs(deltaY)/horizontal*100:(Math.abs(deltaY)>1e-6?Infinity:0);'));
+  assert.ok(multiplayer.includes("gradePercent.toFixed(1)+'%'"));
+  assert.ok(multiplayer.includes("'° · '+gradePercentText+' (Δh '"));
+  assert.ok(app.includes("from './multiplayer.v20.js'"),
     'the active app must load the shared-label opacity fix');
 });
 

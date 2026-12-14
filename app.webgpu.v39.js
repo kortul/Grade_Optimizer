@@ -42,7 +42,7 @@ import { evaluateSoilBalanceCandidate, getMinimumRetainedEarthwork, isEarthworkC
 import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
-import { ResortMultiplayer } from './multiplayer.v19.js';
+import { ResortMultiplayer } from './multiplayer.v20.js';
 import { SkiLiftSystem } from './ski-lifts.webgpu.v6.js?v=1';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
@@ -5513,7 +5513,7 @@ function measureLabel(text,p,small){
   const ctx=cnv.getContext('2d');
   ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(0,0,cnv.width,96);
   ctx.fillStyle='#ffd54a';ctx.font=(small?'bold 40px':'bold 38px')+' sans-serif';ctx.textAlign='center';
-  ctx.fillText(text,cnv.width/2,62);
+  ctx.fillText(text,cnv.width/2,62,cnv.width-32);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cnv),depthTest:false,transparent:true,opacity:MEASURE_LABEL_OPACITY}));
   sp.scale.set(small?11:28,small?3.5:4.2,1);sp.position.copy(p);sp.renderOrder=11;
   return sp;
@@ -5653,10 +5653,12 @@ renderer.domElement.addEventListener('pointerup',e=>{
     measureGroup.add(ln);
     const d3=a.distanceTo(b),dh=Math.hypot(b.x-a.x,b.z-a.z),dzv=b.y-a.y;
     const ang=Math.atan2(Math.abs(dzv),Math.max(dh,1e-6))*180/Math.PI;
+    const gradePercent=dh>1e-6?Math.abs(dzv)/dh*100:(Math.abs(dzv)>1e-6?Infinity:0);
+    const gradePercentText=Number.isFinite(gradePercent)?gradePercent.toFixed(1)+'%':'∞%';
     const mid=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
     mid.y+=7;
     measureGroup.add(measureLabel(
-      d3.toFixed(1)+' м · '+ang.toFixed(1)+'° (Δh '+(dzv>=0?'+':'')+dzv.toFixed(1)+')',mid,false));
+      d3.toFixed(1)+' м · '+ang.toFixed(1)+'° · '+gradePercentText+' (Δh '+(dzv>=0?'+':'')+dzv.toFixed(1)+')',mid,false));
     applyLabelOpacity();
     measurePts=[];
     measureComplete=true;
