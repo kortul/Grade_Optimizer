@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import * as THREE from 'three';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v7.js';
+
+function triangleCount(geometry) {
+  return geometry?.index
+    ? Math.floor(geometry.index.count / 3)
+    : Math.floor((geometry?.attributes?.position?.count || 0) / 3);
+}
+
+test('published lift_chair.fbx is converted to a low-poly chair within 2,800 triangles', async () => {
+  const manifest = JSON.parse(readFileSync(
+    new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'
+  ));
+  const template = manifest.templates?.chair;
+  assert.ok(template?.rootNodeName, 'published lift manifest must declare the chair template root');
+
+  const sourceBytes = readFileSync(new URL('../clients/alpine-resort/models/lift_chair.fbx', import.meta.url));
+  const arrayBuffer = sourceBytes.buffer.slice(
+    sourceBytes.byteOffset, sourceBytes.byteOffset + sourceBytes.byteLength
+  );
+  const chairRoot = new FBXLoader().parse(
+    arrayBuffer, '../clients/alpine-resort/models/'
+  );
+  chairRoot.scale.setScalar(Number(template.assetUnitScaleToMeters) || 0.01);
+  chairRoot.updateWorldMatrix(true, true);
+
+  const templateRoot = chairRoot.getObjectByName(template.rootNodeName);
+  assert.ok(templateRoot, 'the source FBX must contain its exported chair template root');
+  const sourceMeshes = [];
+  templateRoot.traverse(node => {
+    if (node.isMesh && node.geometry?.attributes?.position) {
+      sourceMeshes.push({ geometry: node.geometry, triangles: triangleCount(node.geometry) });
+    }
+  });
+  assert.ok(sourceMeshes.length > 0, 'the published chair FBX must contain renderable geometry');
+  const originalTriangleCount = sourceMeshes.reduce((sum, item) => sum + item.triangles, 0);
+  assert.ok(originalTriangleCount > 2800,
+    'the source chair must exceed the low-poly budget for this test to be meaningful');
+
+  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
+  system.load(manifest, { assets: [{ id: 'lift_chair', root: chairRoot }] });
+  await system.waitForLods();
+
+  const lod = system.diagnostics().lod;
+  assert.equal(lod.chairLowPolyReady, true,
+    'the published chair must successfully activate its low-poly representation');
+  assert.equal(lod.chairSourceTriangles, originalTriangleCount,
+    'diagnostics must report the original chair template triangle count');
+  assert.ok(lod.chairLowPolyTriangles <= 2800,
+    'the complete active chair template must not exceed 2,800 triangles');
+  assert.ok(lod.chairLowPolyTriangles < originalTriangleCount,
+    'the active chair must be lighter than the original FBX');
+  assert.equal(lod.chairLowPolyOptimizedGeometryCount, sourceMeshes.length,
+    'all meshes in the published chair template must be optimized');
+
+  for (const record of system.routeRecords) {
+    for (const batchRecord of record.chairBatches) {
+      assert.ok(batchRecord.legacyMesh, 'the original high-detail instancing batch must remain available');
+      assert.equal(batchRecord.legacyMesh.visible, false);
+      assert.equal(batchRecord.legacyMesh.count, 0);
+      assert.ok(batchRecord.mesh.name.includes('__LOW_POLY_2800'),
+        'the active chair batch must use the generated low-poly geometry');
+      assert.equal(batchRecord.mesh.count, record.branchPlacements.length);
+    }
+  }
+
+  sourceMeshes.forEach((item, index) => {
+    assert.equal(triangleCount(item.geometry), item.triangles,
+      'source FBX geometry ' + index + ' must not be modified by low-poly generation');
+  });
+});
