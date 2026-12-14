@@ -6,7 +6,7 @@ import {
   canBuildSkiLiftGeometryLods,
   installSkiLiftMeshLod,
   writeSkiLiftInstancedLods
-} from './ski-lift-lod.v1.js';
+} from './ski-lift-lod.v2.js';
 
 const DEFAULT_SETTINGS = {
   visible: true, speedKmh: 18, distributionMode: 'spacing',
