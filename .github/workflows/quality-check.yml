@@ -295,6 +295,7 @@ jobs:
           node --input-type=module --check < multiplayer.v1.js
           node --input-type=module --check < multiplayer.v12.js
           node --input-type=module --check < multiplayer.v13.js
+          node --input-type=module --check < multiplayer.v22.js
           node --input-type=module --check < server/src/protocol.v2.js
           node --input-type=module --check < server/src/worker.js
       - name: Test scene screenshot button and PNG save flow
