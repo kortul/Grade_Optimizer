@@ -391,13 +391,14 @@ function placementsForRoute(route, settings, useRouteDefaults = false) {
 }
 
 export class SkiLiftSystem {
-  constructor({ scene, onChange = null, Line2Class = null, Line2NodeMaterialClass = null } = {}) {
+  constructor({ scene, onChange = null, Line2Class = null, Line2NodeMaterialClass = null, annotationMrtNode = null } = {}) {
     this.scene = scene; this.onChange = onChange; this.manifest = null;
     // Rendering classes are injected by the active renderer. This keeps the
     // terrain-placement runtime testable with regular Three.js in Node while
     // the browser preview supplies the r187 WebGPU Line2 / NodeMaterial types.
     this.Line2Class = Line2Class;
     this.Line2NodeMaterialClass = Line2NodeMaterialClass;
+    this.annotationMrtNode = annotationMrtNode;
     this.settings = normalizedSettings(null); this.assetRoots = new Map(); this.displayEnabled = true;
     this.root = new THREE.Group(); this.root.name = 'GradeOptimizer_SkiLifts'; this.scene?.add(this.root);
     this.routeRecords = []; this.chairBatches = []; this.panel = null; this.panelStatus = null;
@@ -861,6 +862,10 @@ export class SkiLiftSystem {
       depthWrite:false,
       toneMapped:false
     });
+    if(this.annotationMrtNode){
+      material.mrtNode=this.annotationMrtNode;
+      material.needsUpdate=true;
+    }
     const mesh=new this.Line2Class(geometry,material);
     mesh.computeLineDistances();
     mesh.name='Lift_Cable_'+(record.data.name||record.data.id);

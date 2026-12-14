@@ -43,7 +43,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v22.js';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v6.js?v=1';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v6.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;
@@ -697,6 +697,15 @@ const scene = new THREE.Scene();
 scene.background = null;
 scene.fog = null; // No distance haze: keep the alpine scene crisp.
 
+// A shared MRT annotation channel keeps all drawing overlays out of CameraOptics.
+const CAMERA_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});
+function createCameraAnnotationMaterial(MaterialClass,parameters={}){
+  const material=new MaterialClass({...parameters,toneMapped:false});
+  material.mrtNode=CAMERA_ANNOTATION_MRT;
+  material.needsUpdate=true;
+  return material;
+}
+
 const slopeAngleMeshLabelSystem = new SlopeAngleMeshLabelSystem(
   THREE,
   FontLoader,
@@ -708,7 +717,7 @@ const slopeAngleMeshLabelSystem = new SlopeAngleMeshLabelSystem(
     // These glyphs bypass global camera tone mapping/color grading. The
     // scene pass exports overlayMask and camera-optics selects its ungraded
     // annotationOutput for these exact pixels.
-    annotationMrtNode:mrt({overlayMask:vec4(1,1,1,1)})
+    annotationMrtNode:CAMERA_ANNOTATION_MRT
   }
 );
 slopeAngleMeshLabelSystem.load(
@@ -732,7 +741,7 @@ const optimizerAngleMeshLabelSystem = new SlopeAngleMeshLabelSystem(
   THREE,
   FontLoader,
   TextGeometry,
-  { fontSizePx:11.5, extrusionDepth:0.004, curveSegments:4 }
+  { fontSizePx:11.5, extrusionDepth:0.004, curveSegments:4, annotationMrtNode:CAMERA_ANNOTATION_MRT }
 );
 let optimizerAngleLabelRecords = [];
 const optimizerAngleMeshLabelQuaternion = new THREE.Quaternion();
@@ -754,6 +763,7 @@ const skiLiftSystem = new SkiLiftSystem({
   scene,
   Line2Class:Line2,
   Line2NodeMaterialClass:THREE.Line2NodeMaterial,
+  annotationMrtNode:CAMERA_ANNOTATION_MRT,
   onChange: manifest => {
     state.skiLiftsData = manifest;
     if (typeof skierController !== 'undefined') {
@@ -1494,7 +1504,7 @@ function renderParkingCurveOverlays(data){
   geometry.setIndex(indices);
   geometry.computeBoundingSphere();
 
-  const material=new THREE.MeshBasicMaterial({
+  const material=createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{
     color:0xf2a63b,
     transparent:true,
     opacity:0.98,
@@ -1659,7 +1669,7 @@ function renderCadastralBoundaryOverlay(data){
     fog:false,
     toneMapped:false
   });
-  material.mrtNode=mrt({overlayMask:vec4(1,0,0,1)});
+  material.mrtNode=CAMERA_ANNOTATION_MRT;
   material.needsUpdate=true;
   const mesh=new THREE.Mesh(geometry,material);
   mesh.name='CadastralBoundary_CAD_Ribbon';
@@ -1782,7 +1792,7 @@ function renderSlopeAnalysisOverlays(data){
         fog:false,
         toneMapped:false
       });
-      material.mrtNode=mrt({overlayMask:vec4(1,0,0,1)});
+      material.mrtNode=CAMERA_ANNOTATION_MRT;
       material.needsUpdate=true;
       state.slopeAnalysisLineMaterials.push(material);
       const lines=new Line2(geometry,material);
@@ -5509,7 +5519,7 @@ function clearMeasure(){
 // Ruler geometry and text are camera-optics annotations: the CameraOptics
 // overlayMask routes them around exposure, tone mapping, grading, bloom and lens FX.
 const MEASURE_LABEL_OPACITY=0.95;
-const MEASURE_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});
+const MEASURE_ANNOTATION_MRT=CAMERA_ANNOTATION_MRT;
 function createMeasureAnnotationMaterial(MaterialClass,parameters={}){
   const material=new MaterialClass({...parameters,toneMapped:false});
   material.mrtNode=MEASURE_ANNOTATION_MRT;
@@ -5792,20 +5802,26 @@ function createSkierSpawnMarker(slot,position,headingYaw,{preview=false,selected
   const color=preview?0xffd36b:(selected?0x7de0b3:0x78c8f4);
   const pad=new THREE.Mesh(
     new THREE.CylinderGeometry(0.72,0.86,0.14,24),
-    new THREE.MeshBasicMaterial({color,transparent:true,opacity:preview?0.72:0.92,depthWrite:false,toneMapped:false})
+    createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color,transparent:true,opacity:preview?0.72:0.92,depthWrite:false})
   );
   pad.position.y=0.11;pad.renderOrder=28;group.add(pad);
   const ring=new THREE.Mesh(
     new THREE.TorusGeometry(1.0,0.055,8,28),
-    new THREE.MeshBasicMaterial({color,transparent:true,opacity:preview?0.82:1,depthTest:false,toneMapped:false})
+    createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color,transparent:true,opacity:preview?0.82:1,depthTest:false})
   );
   ring.rotation.x=Math.PI/2;ring.position.y=0.19;ring.renderOrder=29;group.add(ring);
   const arrow=new THREE.ArrowHelper(
     new THREE.Vector3(-Math.sin(headingYaw),0,-Math.cos(headingYaw)),
     new THREE.Vector3(0,0.3,0),3.8,color,1.15,0.62
   );
-  arrow.line.material.depthTest=false;arrow.cone.material.depthTest=false;
-  arrow.line.material.toneMapped=false;arrow.cone.material.toneMapped=false;
+  const oldArrowLineMaterial=arrow.line.material;
+  arrow.line.material=createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{
+    color:oldArrowLineMaterial.color,linewidth:oldArrowLineMaterial.linewidth,depthTest:false
+  });
+  oldArrowLineMaterial.dispose();
+  const oldArrowConeMaterial=arrow.cone.material;
+  arrow.cone.material=createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color:oldArrowConeMaterial.color,depthTest:false});
+  oldArrowConeMaterial.dispose();
   arrow.renderOrder=30;group.add(arrow);
   group.userData.directionArrow=arrow;
   const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
@@ -5819,7 +5835,8 @@ function createSkierSpawnMarker(slot,position,headingYaw,{preview=false,selected
     context.textAlign='center';context.textBaseline='middle';context.fillText(slot,64,67);
   }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const badge=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
+  const badgeMaterial=createCameraAnnotationMaterial(THREE.SpriteNodeMaterial,{map:texture,transparent:true,depthTest:false,depthWrite:false});
+  const badge=new THREE.Sprite(badgeMaterial);
   badge.position.set(0,2.25,0);badge.scale.set(2.3,2.3,1);badge.renderOrder=32;group.add(badge);
   group.position.fromArray(position);group.position.y+=0.12;
   group.userData.slot=slot;
@@ -6100,7 +6117,7 @@ function addTreeAreaOverlay(group,area,index,{draft=false}={}){
   }
   positions.needsUpdate=true;
   geometry.computeVertexNormals();
-  const fill=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
+  const fill=new THREE.Mesh(geometry,createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{
     color,transparent:true,opacity:draft?0.12:0.18,side:THREE.DoubleSide,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,toneMapped:false
   }));
@@ -6118,11 +6135,12 @@ function addTreeAreaOverlay(group,area,index,{draft=false}={}){
   }
   if(borderPoints.length){
     borderPoints.push(borderPoints[0].clone());
-    const border=new THREE.Line(new THREE.BufferGeometry().setFromPoints(borderPoints),new THREE.LineBasicMaterial({color,depthTest:false,toneMapped:false}));
+    const borderMaterial=createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{color,depthTest:false});
+    const border=new THREE.Line(new THREE.BufferGeometry().setFromPoints(borderPoints),borderMaterial);
     border.name='TreeArea_'+area.id+'_Border';border.renderOrder=25;group.add(border);
   }
   const markerGeometry=new THREE.SphereGeometry(1.15,8,6);
-  const markerMaterial=new THREE.MeshBasicMaterial({color,depthTest:false,toneMapped:false});
+  const markerMaterial=createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color,depthTest:false});
   points.forEach(point=>{
     const y=treeAreaSurfaceY(point[0],point[1],bounds);
     const marker=new THREE.Mesh(markerGeometry,markerMaterial);
@@ -6147,10 +6165,11 @@ function renderTreeAreaOverlays(){
     const bounds=treeAreaProjectionBounds();
     if(bounds){
       const points=treeAreaDraftPoints.map(point=>new THREE.Vector3(point[0],(treeAreaSurfaceY(point[0],point[1],bounds)??bounds.max.y)+1.5,point[1]));
-      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x75e2ae,depthTest:false,toneMapped:false}));
+      const draftLineMaterial=createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{color:0x75e2ae,depthTest:false});
+      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),draftLineMaterial);
       line.renderOrder=26;group.add(line);
       const markerGeometry=new THREE.SphereGeometry(1.2,8,6);
-      const markerMaterial=new THREE.MeshBasicMaterial({color:0x75e2ae,depthTest:false,toneMapped:false});
+      const markerMaterial=createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color:0x75e2ae,depthTest:false});
       points.forEach(point=>{const marker=new THREE.Mesh(markerGeometry,markerMaterial);marker.position.copy(point);group.add(marker);});
     }
   }
@@ -7134,9 +7153,10 @@ async function rebuild(){
     lgeo.setAttribute('position',new THREE.Float32BufferAttribute(linePos,3));
     // Grid lines must remain visible through the translucent Original Terrain,
     // including in cut zones where the soil surface sits above the designed mesh.
-    const lines=new THREE.LineSegments(lgeo,new THREE.LineBasicMaterial({
+    const gridMaterial=createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{
       color:0xffffff,transparent:true,opacity:0.85,depthTest:false,depthWrite:false
-    }));
+    });
+    const lines=new THREE.LineSegments(lgeo,gridMaterial);
     lines.renderOrder=1000;
     g.add(lines);
   }
@@ -7155,7 +7175,10 @@ async function rebuild(){
     ctx.fillStyle=color; ctx.font=(small?'33px':'bold 45px')+' sans-serif'; ctx.textAlign='center';
     ctx.fillText(text,192,small?60:66);
     const tex=new THREE.CanvasTexture(cnv);
-    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true, opacity:state.labelOpacity}));
+    tex.colorSpace=THREE.SRGBColorSpace;
+    tex.needsUpdate=true;
+    const spriteMaterial=createCameraAnnotationMaterial(THREE.SpriteNodeMaterial,{map:tex, depthTest:false, transparent:true, opacity:state.labelOpacity});
+    const sp=new THREE.Sprite(spriteMaterial);
     sp.scale.set(small?10.5:15, small?2.6:3.75, 1);
     sp.position.copy(p);
     sp.renderOrder=10;
@@ -7608,7 +7631,7 @@ function renderSlopeBoundaryPreview(slopeName, leftPoints, rightPoints) {
   const addLine = (points, color, label) => {
     const vertices = points.map(point => new THREE.Vector3(point[0], point[1] + 0.16, point[2]));
     const geometry = new THREE.BufferGeometry().setFromPoints(vertices);
-    const material = new THREE.LineBasicMaterial({
+    const material = createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{
       color, transparent: true, opacity: 0.98, depthTest: true, depthWrite: false
     });
     const line = new THREE.Line(geometry, material);

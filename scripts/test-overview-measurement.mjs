@@ -8,6 +8,7 @@ assert.ok(moduleMatch,'index must declare the active WebGPU app module');
 const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
 const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
 const multiplayer = readFileSync(new URL('../multiplayer.v22.js', import.meta.url), 'utf8');
+const skiLifts = readFileSync(new URL('../ski-lifts.webgpu.v6.js', import.meta.url), 'utf8');
 
 test('local and shared ruler labels keep a fixed 95% opacity', () => {
   const opacityStart = app.indexOf('function applyLabelOpacity(){');
@@ -18,6 +19,23 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
     'the general label slider must not change ruler label opacity');
 
   assert.ok(app.includes('MEASURE_LABEL_OPACITY=0.95'));
+  assert.ok(app.includes('const CAMERA_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});'));
+  assert.ok(app.includes('annotationMrtNode:CAMERA_ANNOTATION_MRT'));
+  assert.ok(app.includes('createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial'));
+  assert.ok(app.includes('createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial'));
+  assert.ok(app.includes('createCameraAnnotationMaterial(THREE.SpriteNodeMaterial'));
+  assert.ok(app.includes('material.mrtNode=CAMERA_ANNOTATION_MRT;'));
+  assert.ok(app.includes('annotationMrtNode:CAMERA_ANNOTATION_MRT,\n  onChange: manifest =>'));
+  assert.ok(app.includes("createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{\n    color:0xf2a63b"),'parking CAD ribbon bypasses CameraOptics');
+  assert.ok(app.includes("material.mrtNode=CAMERA_ANNOTATION_MRT;"),'cadastral and route lines use the shared annotation mask');
+  assert.ok(app.includes('annotationMrtNode:CAMERA_ANNOTATION_MRT'));
+  assert.ok(app.includes('new THREE.CSS2DRenderer')||app.includes('new CSS2DRenderer'),'CSS2D labels remain in their separate DOM overlay');
+  assert.ok(skiLifts.includes('this.annotationMrtNode=annotationMrtNode'));
+  assert.ok(skiLifts.includes('material.mrtNode=this.annotationMrtNode'),'ski-lift cable curves bypass CameraOptics');
+  assert.ok(app.includes("from './ski-lifts.webgpu.v6.js?v=2'"),'active lift module must use its cache-busted annotated version');
+  assert.ok(!app.includes('new THREE.LineBasicMaterial')&&!app.includes('new THREE.LineDashedMaterial')&&!app.includes('new THREE.SpriteMaterial'),
+    'active app must not create post-processed legacy line or sprite materials for annotation overlays');
+
   assert.ok(app.includes('const MEASURE_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});'));
   assert.ok(app.includes('createMeasureAnnotationMaterial(THREE.SpriteNodeMaterial'));
   assert.ok(app.includes('createMeasureAnnotationMaterial(THREE.MeshBasicNodeMaterial'));
@@ -41,6 +59,10 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(app.includes("gradePercent.toFixed(1)+'%'"));
   assert.ok(app.includes("text:ang.toFixed(1)+'° · '+gradePercentText"));
   assert.ok(multiplayer.includes('SHARED_MEASUREMENT_LABEL_OPACITY=0.95'));
+  assert.ok(multiplayer.includes('SHARED_MEASUREMENT_ANNOTATION_MRT'));
+  assert.ok(multiplayer.includes('SpriteNodeMaterial'));
+  assert.ok(multiplayer.includes('MeshBasicNodeMaterial'));
+  assert.ok(multiplayer.includes('LineDashedNodeMaterial'));
   assert.ok(multiplayer.includes('const SHARED_MEASUREMENT_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});'));
   assert.ok(multiplayer.includes('createSharedMeasurementAnnotationMaterial(THREE.SpriteNodeMaterial'));
   assert.ok(multiplayer.includes('createSharedMeasurementAnnotationMaterial(THREE.MeshBasicNodeMaterial'));
