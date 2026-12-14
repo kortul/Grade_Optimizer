@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
 import { SkiLiftSystem } from '../ski-lifts.v1.js';
-import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v6.js';
+import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v7.js';
 
 const identity = new THREE.Matrix4().identity().toArray();
 
