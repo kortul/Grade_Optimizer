@@ -6,7 +6,7 @@ import {
   installSkiLiftMeshLod,
   writeSkiLiftInstancedLods
 } from '../ski-lift-lod.v1.js';
-import { SkiLiftSystem } from '../ski-lifts.webgpu.v6.js';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v7.js';
 
 function matrixAt(x, y = 0, z = 0) {
   const matrix = new THREE.Matrix4();
@@ -133,7 +133,7 @@ test('WebGPU lift runtime enables LOD on stations, support towers and moving cha
   const chairAsset = new THREE.Group();
   const chairTemplate = new THREE.Group();
   chairTemplate.name = 'Lift_Chair_TEMPLATE_GRP';
-  chairTemplate.add(new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), material));
+  chairTemplate.add(new THREE.Mesh(new THREE.SphereGeometry(1, 80, 48), material));
   chairAsset.add(chairTemplate);
 
   const manifest = {
@@ -226,4 +226,69 @@ test('WebGPU lift runtime enables LOD on stations, support towers and moving cha
   assert.deepEqual(supportBatches.map(batch => batch.count), [1, 1, 1],
     'near, middle and far supports should be in separate LOD batches');
   assert.equal(system.stationLodNodes.length, 2);
+});
+
+test('moving chairs stay within 2,800 triangles and retain the original chair batch for rollback', async () => {
+  const scene = new THREE.Scene();
+  const chairRoot = new THREE.Group();
+  chairRoot.name = 'Lift_Chair_TEMPLATE_GRP';
+  const originalGeometry = new THREE.SphereGeometry(3, 80, 48);
+  const originalTriangles = originalGeometry.index.count / 3;
+  const material = new THREE.MeshStandardMaterial({ color: 0x777777 });
+  const sourceMesh = new THREE.Mesh(originalGeometry, material);
+  sourceMesh.position.set(0, 1.5, 0);
+  chairRoot.add(sourceMesh);
+  scene.add(chairRoot);
+
+  const system = new SkiLiftSystem({ scene });
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true, speedKmh: 18 },
+    templates: {
+      chair: {
+        assetId: 'lift_chair', rootNodeName: 'Lift_Chair_TEMPLATE_GRP',
+        transform: { worldMatrixMeters: matrixAt(0).toArray() },
+        anchors: {
+          attach: { localPositionMeters: [0, 2, 0] },
+          front: { localPositionMeters: [0, 1.5, 1] },
+          rear: { localPositionMeters: [0, 1.5, -1] }
+        }
+      }
+    },
+    routes: [{
+      id: 'low-poly-test', name: 'Low Poly Test',
+      cable: {
+        closed: true,
+        pointsMeters: [[0, 10, 0], [0, 10, 20], [20, 10, 20], [20, 10, 0], [0, 10, 0]],
+        branchRanges: [
+          { id: 'lower_to_upper', startDistanceMeters: 0, endDistanceMeters: 20 },
+          { id: 'upper_to_lower', startDistanceMeters: 40, endDistanceMeters: 60 }
+        ]
+      },
+      supports: { regular: [], stationLead: [] },
+      chairDistributionAtExport: {
+        mode: 'count', count: 6, end_offset_m: 1, phase_m: 0,
+        invert_front: false, direction: 'clockwise'
+      }
+    }]
+  };
+  system.load(manifest, { assets: [{ id: 'lift_chair', root: chairRoot }] });
+  await system.waitForLods();
+
+  const diagnostics = system.diagnostics().lod;
+  assert.equal(diagnostics.chairLowPolyReady, true);
+  assert.ok(diagnostics.chairLowPolyTriangles <= 2800,
+    'the complete chair template must remain within 2,800 triangles');
+  assert.ok(diagnostics.chairSourceTriangles > 2800);
+
+  const batchRecord = system.routeRecords[0].chairBatches[0];
+  assert.ok(batchRecord.legacyMesh, 'the original high-detail chair batch remains available');
+  assert.equal(batchRecord.legacyMesh.visible, false);
+  assert.equal(batchRecord.legacyMesh.count, 0);
+  assert.ok(batchRecord.mesh.geometry !== originalGeometry);
+  assert.ok(batchRecord.mesh.geometry.userData.skiLiftLodGenerated);
+  assert.ok(batchRecord.mesh.geometry.index.count / 3 <= 2800);
+  assert.equal(originalGeometry.index.count / 3, originalTriangles,
+    'the imported source geometry must remain unchanged');
+  assert.equal(batchRecord.mesh.count, system.routeRecords[0].branchPlacements.length);
 });
