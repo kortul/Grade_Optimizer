@@ -415,7 +415,6 @@ test('an over-budget unsupported Maya chair is disabled instead of falling back 
   assert.equal(system.routeRecords[0].chairBatches.length, 0,
     'passenger boarding must not use a chair without a verified low-poly mesh');
   assert.equal(chairRoot.children.filter(node => node.isMesh).length, 0);
-  assert.ok(diagnostics.warnings?.length === undefined || true);
   assert.ok(system.loadWarnings.some(message => message.includes('без high-poly fallback')));
   assert.ok(!system.routeRecords[0].group.children.some(node =>
     node.isMesh && node.name.includes('SourceHidden')
