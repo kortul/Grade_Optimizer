@@ -38,3 +38,36 @@ export function isSkierRouteCurveAllowedForQueue(curve,selectedQueue='queue1'){
   const owner=getSkierRouteCurveQueue(curve);
   return owner===targetQueue||owner==='shared';
 }
+
+
+// Match an optimizer boundary record only to a Queue 1 or explicitly shared
+// centerline. IDs take precedence; display names are a safe fallback for older
+// boundary exports whose IDs were reassigned when Queue 2 was split out.
+export function findQueueOneSlopeOptimizationCenterline(record,curves){
+  const declaredQueue=normalizeQueueToken(record?.queue);
+  if(declaredQueue==='queue2'||declaredQueue==='2'||declaredQueue==='очередь2')return null;
+
+  const eligible=(Array.isArray(curves)?curves:[])
+    .filter(curve=>isSkierRouteCurveAllowedForQueue(curve,'queue1'));
+  if(!eligible.length)return null;
+
+  const requestedIds=[record?.centerlineId,record?.id]
+    .map(value=>normalizeQueueToken(value))
+    .filter(Boolean);
+  if(requestedIds.length){
+    const idMatches=eligible.filter(curve=>
+      requestedIds.includes(normalizeQueueToken(curve?.id))
+    );
+    if(idMatches.length===1)return idMatches[0];
+    if(idMatches.length>1)return null;
+  }
+
+  const requestedName=normalizeQueueToken(record?.centerlineName??record?.name);
+  if(!requestedName)return null;
+  const nameMatches=eligible.filter(curve=>
+    [curve?.name,curve?.displayName].some(value=>
+      normalizeQueueToken(value)===requestedName
+    )
+  );
+  return nameMatches.length===1?nameMatches[0]:null;
+}
