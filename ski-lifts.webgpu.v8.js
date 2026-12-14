@@ -1744,6 +1744,7 @@ export class SkiLiftSystem {
     return boxes;
   }
   getPassengerPose(ride) {
+    if (!this.lodStats.chairLowPolyReady) return null;
     const routeId = String(ride?.routeId || '');
     const chairIndex = Math.floor(Number(ride?.chairIndex));
     const record = this.routeRecords.find(item => String(item.data.id) === routeId);
@@ -1778,7 +1779,7 @@ export class SkiLiftSystem {
     stationRadiusMeters = 10,
     maxChairDistanceMeters = 70
   } = {}) {
-    if (!this.root.visible || !worldPosition?.isVector3) return null;
+    if (!this.lodStats.chairLowPolyReady || !this.root.visible || !worldPosition?.isVector3) return null;
     const candidates = [];
     for (const record of this.routeRecords) {
       if (!record.visible || !record.group.visible || !record.chairBatches?.length ||
