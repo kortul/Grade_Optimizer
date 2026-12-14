@@ -6,7 +6,7 @@ import {
   installSkiLiftMeshLod,
   writeSkiLiftInstancedLods
 } from '../ski-lift-lod.v1.js';
-import { SkiLiftSystem } from '../ski-lifts.webgpu.v7.js';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v8.js';
 
 function matrixAt(x, y = 0, z = 0) {
   const matrix = new THREE.Matrix4();
