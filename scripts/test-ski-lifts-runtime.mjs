@@ -387,7 +387,7 @@ test('published WebGPU app cache-busts the ski-lift runtime module', () => {
   assert.ok(moduleMatch,'index must declare the production WebGPU module bootstrap');
   const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
   const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
-  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v6\.js\?v=2'/,
+  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v7\.js\?v=1'/,
     'active WebGPU app must load the versioned WebGPU ski-lift runtime');
   assert.ok(/^app\.webgpu\.v\d+\.js$/.test(modulePath)&&/app\.webgpu\.v\d+\.js\?v=\d+/.test(moduleMatch[1]),
     'index must cache-bust and activate the production WebGPU app through its module bootstrap');
