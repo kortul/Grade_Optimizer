@@ -73,7 +73,7 @@ jobs:
         run: node scripts/validate-maya-exporter.mjs
       - name: Check active WebGPU entrypoint syntax
         run: |
-          node --input-type=module --check < app.webgpu.v39.js
+          node --input-type=module --check < app.webgpu.v41.js
           node --input-type=module --check < slope-angle-mesh-labels.v1.js
           node --input-type=module --check < app.webgpu.v28.js
           node --input-type=module --check < app.webgpu.v32.js
@@ -295,6 +295,7 @@ jobs:
           node --input-type=module --check < multiplayer.v1.js
           node --input-type=module --check < multiplayer.v12.js
           node --input-type=module --check < multiplayer.v13.js
+          node --input-type=module --check < multiplayer.v22.js
           node --input-type=module --check < server/src/protocol.v2.js
           node --input-type=module --check < server/src/worker.js
       - name: Test scene screenshot button and PNG save flow

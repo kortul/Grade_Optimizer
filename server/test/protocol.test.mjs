@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MAX_PLAYERS,MAX_IDLE_MS,MAX_MESSAGE_CHARS,MAX_MESSAGES_PER_SECOND,MAX_MARKERS_PER_PLAYER,MAX_SHARED_MARKERS,appendSharedMarker,normalizeMarker,normalizeMeasurement,normalizeState,pruneOrphanedSharedMarkers,pruneSharedMarkers,renumberSharedMarkers,sanitizeClientId,sanitizeName,syncSharedMarkers} from '../src/protocol.v2.js';
+import {MAX_PLAYERS,MAX_IDLE_MS,MAX_MESSAGE_CHARS,MAX_MESSAGES_PER_SECOND,MAX_MARKERS_PER_PLAYER,MAX_SHARED_MARKERS,MAX_SHARED_MEASUREMENT_POINTS,appendSharedMarker,normalizeMarker,normalizeMeasurement,normalizeState,pruneOrphanedSharedMarkers,pruneSharedMarkers,renumberSharedMarkers,sanitizeClientId,sanitizeName,syncSharedMarkers} from '../src/protocol.v2.js';
 
 test('the shared resort is a single four-person session',()=>{
   assert.equal(MAX_PLAYERS,4);
@@ -146,23 +146,25 @@ test('shared flags receive sequential numbers independently per participant and 
   assert.deepEqual(compacted.map(marker=>marker.number),[1,1,2,2]);
 });
 
-test('shared ruler measurements validate one or two world-space points',()=>{
+test('shared ruler measurements validate world-space polylines up to the safe point limit',()=>{
   const ownerId='4dd69fea-b96d-42c4-9c4b-2ca5e8a50d90';
-  const measurement=normalizeMeasurement({
-    id:'550e8400-e29b-41d4-a716-446655440000',
-    points:[[125.5,42,-810],[140,51,-822]]
-  },'  Pavel  ',ownerId);
+  const id='550e8400-e29b-41d4-a716-446655440000';
+  const points=[[125.5,42,-810],[140,51,-822],[155.25,47,-835]];
+  const measurement=normalizeMeasurement({id,points},'  Pavel  ',ownerId);
   assert.ok(measurement);
-  assert.equal(measurement.id,'550e8400-e29b-41d4-a716-446655440000');
+  assert.equal(measurement.id,id);
   assert.equal(measurement.owner,'Pavel');
   assert.equal(measurement.ownerId,ownerId);
-  assert.deepEqual(measurement.points,[[125.5,42,-810],[140,51,-822]]);
+  assert.deepEqual(measurement.points,points);
+  assert.equal(MAX_SHARED_MEASUREMENT_POINTS,64);
+  const maxPoints=Array.from({length:MAX_SHARED_MEASUREMENT_POINTS},(_,index)=>[index,0,-index]);
+  assert.equal(normalizeMeasurement({id,points:maxPoints},'Pavel',ownerId)?.points.length,MAX_SHARED_MEASUREMENT_POINTS);
+  assert.equal(normalizeMeasurement({id,points:[...maxPoints,[64,0,-64]]},'Pavel',ownerId),null);
   assert.equal(normalizeMeasurement({id:'bad-id',points:[[0,0,0]]},'Pavel',ownerId),null);
-  assert.equal(normalizeMeasurement({id:'550e8400-e29b-41d4-a716-446655440000',points:[]},'Pavel',ownerId),null);
-  assert.equal(normalizeMeasurement({id:'550e8400-e29b-41d4-a716-446655440000',points:[[0,0,0],[1,1,1],[2,2,2]]},'Pavel',ownerId),null);
-  assert.equal(normalizeMeasurement({id:'550e8400-e29b-41d4-a716-446655440000',points:[[Infinity,0,0]]},'Pavel',ownerId),null);
-  assert.equal(normalizeMeasurement({id:'550e8400-e29b-41d4-a716-446655440000',points:[[50001,0,0]]},'Pavel',ownerId),null);
-  assert.equal(normalizeMeasurement({id:'550e8400-e29b-41d4-a716-446655440000',points:[[0,0,0]]},'Pavel','invalid-owner'),null);
+  assert.equal(normalizeMeasurement({id,points:[]},'Pavel',ownerId),null);
+  assert.equal(normalizeMeasurement({id,points:[[Infinity,0,0]]},'Pavel',ownerId),null);
+  assert.equal(normalizeMeasurement({id,points:[[50001,0,0]]},'Pavel',ownerId),null);
+  assert.equal(normalizeMeasurement({id,points:[[0,0,0]]},'Pavel','invalid-owner'),null);
 });
 
 test('display names are bounded and sanitized',()=>{

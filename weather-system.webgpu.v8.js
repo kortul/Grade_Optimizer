@@ -4,6 +4,7 @@ import {
   instancedBufferAttribute, positionLocal, texture, uv, sin, cos
 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
+import { calculateCloudSpriteCount } from './weather-cloud-visibility.v1.js';
 
 // TSL port of the original weather volume fields. The cloud plane integrates
 // six vertical density samples and preserves the original coverage / wind /
@@ -682,11 +683,30 @@ export class WeatherSystem {
   }
 
   shouldRenderCloudVolume(){
-    // SkyMesh handles light / medium cover. Keep the wide TSL cloud slab
-    // only for dense weather; it was washing out the zenith in the light preset.
+    // Preserve the original weather presentation: the TSL cloud volume is
+    // active for light, medium and dense cover, once the scene is ready.
     return this.cloudsVisible&&this.volumetricsVisible&&this.sceneReady&&
-      this.params.volumetrics!==false&&this.params.clouds>=0.52&&
+      this.params.volumetrics!==false&&
       shouldRenderVolumetricClouds(this.params.clouds,true);
+  }
+
+  syncCloudPresentation(){
+    const coverage=this.cloudsVisible?this.params.clouds:0;
+    const volumetricActive=this.shouldRenderCloudVolume();
+    const visibleCount=calculateCloudSpriteCount(coverage,volumetricActive,this.clouds.length);
+    this.clouds.forEach(({sprite,offset},index)=>{
+      sprite.visible=index<visibleCount;
+      if(sprite.visible)sprite.position.copy(this.cameraPosition).add(offset);
+    });
+    // Match the former layered setup: dim atlas sprites supplement the
+    // volumetric field; without volumetrics, sprites become the main cloud layer.
+    const spriteOpacity=this.params.volumetrics===false
+      ?0.50+coverage*0.30
+      :0.12+coverage*0.12;
+    this.cloudMaterials.forEach(material=>{
+      material.opacity=coverage>VOLUMETRIC_CLOUD_MIN_COVERAGE?spriteOpacity:0;
+    });
+    this.cloudVolume.visible=volumetricActive;
   }
 
   drawSky({top,horizon,bottom,sunColor,sunStrength=1,sunPower=1,sunDirection,sunVisible=true,twilight=0,atmosphereStrength=1}) {
@@ -756,12 +776,10 @@ export class WeatherSystem {
       visibility:this.THREE.MathUtils.clamp(Number(next.visibility??this.params.visibility??1),0.15,1),
       volumetrics:next.volumetrics===undefined?this.params.volumetrics!==false:!!next.volumetrics
     };
-    const coverage=this.params.clouds,volumetrics=this.params.volumetrics;
-    this.clouds.forEach(({sprite})=>{sprite.visible=false;});
-    this.cloudMaterials.forEach(material=>{material.opacity=volumetrics?0.12+coverage*0.12:0.50+coverage*0.30;});
+    const coverage=this.params.clouds;
     this.cloudVolumeUniforms.coverage.value=coverage;
     this.cloudVolumeUniforms.wind.value=this.params.wind;
-    this.cloudVolume.visible=this.shouldRenderCloudVolume();
+    this.syncCloudPresentation();
     this.syncSkyMeshWeather();
 
     const snowfallIntensity=calculateSnowfallVisualIntensity(this.params.snowfall);
@@ -794,21 +812,19 @@ export class WeatherSystem {
 
   setSceneReady(ready) {
     this.sceneReady = !!ready;
-    const volumetrics=this.params.volumetrics!==false;
-    this.cloudVolume.visible=this.shouldRenderCloudVolume();
+    this.syncCloudPresentation();
   }
 
   setCloudsVisible(visible) {
     this.cloudsVisible = !!visible;
-    this.clouds.forEach(({sprite})=>{sprite.visible=false;});
-    this.cloudVolume.visible=this.shouldRenderCloudVolume();
+    this.syncCloudPresentation();
     this.syncSkyMeshWeather();
     return this.cloudsVisible;
   }
 
   setVolumetricsVisible(visible) {
     this.volumetricsVisible = !!visible;
-    this.cloudVolume.visible = this.volumetricsVisible && this.shouldRenderCloudVolume();
+    this.syncCloudPresentation();
     return this.volumetricsVisible;
   }
 

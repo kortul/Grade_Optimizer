@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.1"
+VERSION = "0.13.2"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -5184,6 +5184,8 @@ def _stage_client_scene_data_sidecars(manifest, client_dir):
 
 
 
+LIFT_CHAIR_LOW_POLY_TRIANGLE_BUDGET = 2800
+
 LIFT_TEMPLATE_ASSETS = (
     ("station", "lift_station", "Lift Station Template"),
     ("support", "lift_support", "Lift Support Template"),
@@ -5654,14 +5656,42 @@ def _build_ski_lifts_manifest(report):
 
     templates = {}
     for key, asset_id, label in LIFT_TEMPLATE_ASSETS:
-        source = source_templates[key]
+        source = source_templates.get(key)
+        if not isinstance(source, dict):
+            raise RuntimeError("В Lift Builder Diagnostics отсутствует шаблон %s." % label)
+        root_node_name = str(source.get("path") or "").rsplit("|", 1)[-1].strip()
+        if not root_node_name:
+            raise RuntimeError(
+                "%s: Lift Builder не передал DAG path шаблона. Повтори ANALYZE LIFTS · SAVE JSON REPORT."
+                % label
+            )
+        anchors = dict(source.get("anchors") or {})
+        if key == "chair":
+            # The WebGPU chair system needs these two template-local coordinates
+            # to orient seats and preserve passenger boarding / ride positioning
+            # after it replaces every imported chair mesh with low-poly geometry.
+            for anchor_name in ("attach", "front"):
+                anchor = anchors.get(anchor_name) or {}
+                values = anchor.get("localPositionMeters")
+                valid = isinstance(values, (list, tuple)) and len(values) == 3
+                if valid:
+                    try:
+                        valid = all(math.isfinite(float(value)) for value in values)
+                    except (TypeError, ValueError):
+                        valid = False
+                if not valid:
+                    raise RuntimeError(
+                        "Lift Chair Template: отсутствует корректный %s anchor "
+                        "(localPositionMeters, 3 finite values). Исправь anchors в Lift Station Builder и сохрани новый JSON."
+                        % anchor_name
+                    )
         templates[key] = {
             "assetId": asset_id,
             "displayName": label,
-            "rootNodeName": str(source.get("path") or "").rsplit("|", 1)[-1],
+            "rootNodeName": root_node_name,
             "assetUnitScaleToMeters": float((report.get("scene") or {}).get("unitScaleToMeters") or 0.01),
             "transform": dict(source.get("transform") or {}),
-            "anchors": dict(source.get("anchors") or {})
+            "anchors": anchors
         }
     templates["station"]["houseScaleX"] = float(settings_source.get("stationHouseTemplateScaleX", 1.0) or 1.0)
 
@@ -5888,7 +5918,9 @@ def export_ski_lifts(*_):
         message = (
             "Подъёмники экспортированы в clients/%s.\n\n"
             "Маршрутов: %d · кресел по диагностике: %d · обычных опор: %d · станционных опор: %d\n\n"
-            "%s\n\nscene.json и sidecar-файлы обновлены атомарно вместе с тремя FBX.\n\nПРОВЕРКА GIT:\n%s"
+            "%s\n\nscene.json и sidecar-файлы обновлены атомарно вместе с тремя FBX.\n"
+            "Кресло: сайт автоматически использует только low-poly геометрию ≤ %d треугольников; high-poly fallback отключён.\n\n"
+            "ПРОВЕРКА GIT:\n%s"
         ) % (
             client_slug,
             lift_payload["diagnostics"]["pairCount"],
@@ -5896,6 +5928,7 @@ def export_ski_lifts(*_):
             lift_payload["diagnostics"]["regularSupportCount"],
             lift_payload["diagnostics"]["stationLeadSupportCount"],
             size_summary,
+            LIFT_CHAIR_LOW_POLY_TRIANGLE_BUDGET,
             git_report
         )
         if cmds.control(WINDOW + "_lift_status", exists=True):

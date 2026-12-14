@@ -6,7 +6,7 @@ import {
   installSkiLiftMeshLod,
   writeSkiLiftInstancedLods
 } from '../ski-lift-lod.v1.js';
-import { SkiLiftSystem } from '../ski-lifts.webgpu.v6.js';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v8.js';
 
 function matrixAt(x, y = 0, z = 0) {
   const matrix = new THREE.Matrix4();
@@ -133,7 +133,7 @@ test('WebGPU lift runtime enables LOD on stations, support towers and moving cha
   const chairAsset = new THREE.Group();
   const chairTemplate = new THREE.Group();
   chairTemplate.name = 'Lift_Chair_TEMPLATE_GRP';
-  chairTemplate.add(new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), material));
+  chairTemplate.add(new THREE.Mesh(new THREE.SphereGeometry(1, 80, 48), material));
   chairAsset.add(chairTemplate);
 
   const manifest = {
@@ -226,4 +226,201 @@ test('WebGPU lift runtime enables LOD on stations, support towers and moving cha
   assert.deepEqual(supportBatches.map(batch => batch.count), [1, 1, 1],
     'near, middle and far supports should be in separate LOD batches');
   assert.equal(system.stationLodNodes.length, 2);
+});
+
+test('moving chairs stay within 2,800 triangles and remove all source/high-poly chair meshes after activation', async () => {
+  const scene = new THREE.Scene();
+  const chairRoot = new THREE.Group();
+  chairRoot.name = 'Lift_Chair_TEMPLATE_GRP';
+  const originalGeometry = new THREE.SphereGeometry(3, 80, 48);
+  const originalTriangles = originalGeometry.index.count / 3;
+  const material = new THREE.MeshStandardMaterial({ color: 0x777777 });
+  const sourceMesh = new THREE.Mesh(originalGeometry, material);
+  sourceMesh.position.set(0, 1.5, 0);
+  chairRoot.add(sourceMesh);
+  scene.add(chairRoot);
+
+  const system = new SkiLiftSystem({ scene });
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true, speedKmh: 18 },
+    templates: {
+      chair: {
+        assetId: 'lift_chair', rootNodeName: 'Lift_Chair_TEMPLATE_GRP',
+        transform: { worldMatrixMeters: matrixAt(0).toArray() },
+        anchors: {
+          attach: { localPositionMeters: [0, 2, 0] },
+          front: { localPositionMeters: [0, 1.5, 1] },
+          rear: { localPositionMeters: [0, 1.5, -1] }
+        }
+      }
+    },
+    routes: [{
+      id: 'low-poly-test', name: 'Low Poly Test',
+      cable: {
+        closed: true,
+        pointsMeters: [[0, 10, 0], [0, 10, 20], [20, 10, 20], [20, 10, 0], [0, 10, 0]],
+        branchRanges: [
+          { id: 'lower_to_upper', startDistanceMeters: 0, endDistanceMeters: 20 },
+          { id: 'upper_to_lower', startDistanceMeters: 40, endDistanceMeters: 60 }
+        ]
+      },
+      supports: { regular: [], stationLead: [] },
+      chairDistributionAtExport: {
+        mode: 'count', count: 6, end_offset_m: 1, phase_m: 0,
+        invert_front: false, direction: 'clockwise'
+      }
+    }]
+  };
+  system.load(manifest, { assets: [{ id: 'lift_chair', root: chairRoot }] });
+  assert.equal(system.getPassengerPose({ routeId: 'low-poly-test', chairIndex: 0 }), null,
+    'passenger positioning must remain disabled before verified low-poly chairs are ready');
+  await system.waitForLods();
+
+  const diagnostics = system.diagnostics().lod;
+  assert.equal(diagnostics.chairLowPolyReady, true);
+  assert.ok(diagnostics.chairLowPolyTriangles <= 2800,
+    'the complete chair template must remain within 2,800 triangles');
+  assert.ok(diagnostics.chairSourceTriangles > 2800);
+
+  assert.equal(diagnostics.chairHighPolyFallbackUsed, false);
+  assert.equal(diagnostics.chairLowPolyMode, 'low-poly-only');
+  assert.equal(diagnostics.chairSourceMeshesRemoved, 1);
+
+  const batchRecord = system.routeRecords[0].chairBatches[0];
+  assert.equal(batchRecord.legacyMesh, undefined,
+    'no original/high-poly chair instancing batch may be retained');
+  assert.equal(batchRecord.sourceGeometry, null,
+    'the imported source geometry must not be held as an active runtime fallback');
+  assert.ok(batchRecord.mesh.userData.skiLiftLowPolyChair);
+  assert.ok(batchRecord.mesh.geometry !== originalGeometry);
+  assert.ok(batchRecord.mesh.geometry.userData.skiLiftLodGenerated);
+  assert.ok(batchRecord.mesh.geometry.index.count / 3 <= 2800);
+  assert.equal(originalGeometry.index.count / 3, originalTriangles,
+    'low-poly generation must not mutate the source geometry');
+  assert.equal(batchRecord.mesh.count, system.routeRecords[0].branchPlacements.length);
+  assert.ok(system.getPassengerPose({ routeId: 'low-poly-test', chairIndex: 0 }),
+    'passenger positioning should resume after the low-poly chair representation is ready');
+  assert.equal(chairRoot.children.filter(node => node.isMesh).length, 0,
+    'the original mesh nodes must be removed after the low-poly batch is activated');
+  assert.ok(!system.routeRecords[0].group.children.some(node => node.name.includes('SourceHidden')),
+    'no high-poly chair staging mesh may remain in the lift route');
+});
+
+
+test('an already-under-budget Maya chair template is activated directly as the only chair geometry', async () => {
+  const scene = new THREE.Scene();
+  const chairRoot = new THREE.Group();
+  chairRoot.name = 'Lift_Chair_TEMPLATE_GRP';
+  const geometry = new THREE.SphereGeometry(1, 24, 16);
+  const sourceTriangles = geometry.index.count / 3;
+  const material = new THREE.MeshStandardMaterial({ color: 0x777777 });
+  chairRoot.add(new THREE.Mesh(geometry, material));
+  scene.add(chairRoot);
+  const system = new SkiLiftSystem({ scene });
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true, speedKmh: 18 },
+    templates: {
+      chair: {
+        assetId: 'lift_chair', rootNodeName: 'Lift_Chair_TEMPLATE_GRP',
+        transform: { worldMatrixMeters: matrixAt(0).toArray() },
+        anchors: {
+          attach: { localPositionMeters: [0, 2, 0] },
+          front: { localPositionMeters: [0, 1.5, 1] },
+          rear: { localPositionMeters: [0, 1.5, -1] }
+        }
+      }
+    },
+    routes: [{
+      id: 'under-budget-chair', name: 'Under Budget Chair',
+      cable: {
+        closed: true,
+        pointsMeters: [[0, 10, 0], [0, 10, 20], [20, 10, 20], [20, 10, 0], [0, 10, 0]],
+        branchRanges: [
+          { id: 'lower_to_upper', startDistanceMeters: 0, endDistanceMeters: 20 },
+          { id: 'upper_to_lower', startDistanceMeters: 40, endDistanceMeters: 60 }
+        ]
+      },
+      supports: { regular: [], stationLead: [] }
+    }]
+  };
+  system.load(manifest, { assets: [{ id: 'lift_chair', root: chairRoot }] });
+  const beforeReady = system.routeRecords[0].chairBatches[0].mesh;
+  assert.equal(beforeReady.visible, false,
+    'the imported source mesh must never be shown while low-poly checks are pending');
+  await system.waitForLods();
+
+  const diagnostics = system.diagnostics().lod;
+  assert.equal(diagnostics.chairLowPolyReady, true);
+  assert.equal(diagnostics.chairLowPolyTriangles, sourceTriangles);
+  assert.ok(sourceTriangles < 2800);
+  const active = system.routeRecords[0].chairBatches[0].mesh;
+  assert.equal(active.geometry, geometry,
+    'an updated Maya chair already under budget should not be needlessly simplified');
+  assert.ok(active.userData.skiLiftLowPolyChair);
+  assert.ok(active.name.includes('LOW_POLY_2800'));
+  assert.equal(system.routeRecords[0].chairBatches[0].legacyMesh, undefined);
+  assert.equal(chairRoot.children.filter(node => node.isMesh).length, 0);
+});
+
+test('an over-budget unsupported Maya chair is disabled instead of falling back to high-poly geometry', async () => {
+  const scene = new THREE.Scene();
+  const chairRoot = new THREE.Group();
+  chairRoot.name = 'Lift_Chair_TEMPLATE_GRP';
+  const geometry = new THREE.SphereGeometry(3, 80, 48);
+  const indexCount = geometry.index.count;
+  geometry.clearGroups();
+  geometry.addGroup(0, Math.floor(indexCount / 2 / 3) * 3, 0);
+  geometry.addGroup(Math.floor(indexCount / 2 / 3) * 3, indexCount - Math.floor(indexCount / 2 / 3) * 3, 1);
+  const material = [
+    new THREE.MeshStandardMaterial({ color: 0x777777 }),
+    new THREE.MeshStandardMaterial({ color: 0x999999 })
+  ];
+  chairRoot.add(new THREE.Mesh(geometry, material));
+  scene.add(chairRoot);
+  const system = new SkiLiftSystem({ scene });
+  const manifest = {
+    schemaVersion: '1.0',
+    settings: { visible: true, speedKmh: 18 },
+    templates: {
+      chair: {
+        assetId: 'lift_chair', rootNodeName: 'Lift_Chair_TEMPLATE_GRP',
+        transform: { worldMatrixMeters: matrixAt(0).toArray() },
+        anchors: {
+          attach: { localPositionMeters: [0, 2, 0] },
+          front: { localPositionMeters: [0, 1.5, 1] },
+          rear: { localPositionMeters: [0, 1.5, -1] }
+        }
+      }
+    },
+    routes: [{
+      id: 'unsupported-chair', name: 'Unsupported Chair',
+      cable: {
+        closed: true,
+        pointsMeters: [[0, 10, 0], [0, 10, 20], [20, 10, 20], [20, 10, 0], [0, 10, 0]],
+        branchRanges: [
+          { id: 'lower_to_upper', startDistanceMeters: 0, endDistanceMeters: 20 },
+          { id: 'upper_to_lower', startDistanceMeters: 40, endDistanceMeters: 60 }
+        ]
+      },
+      supports: { regular: [], stationLead: [] }
+    }]
+  };
+  system.load(manifest, { assets: [{ id: 'lift_chair', root: chairRoot }] });
+  const beforeReady = system.routeRecords[0].chairBatches[0].mesh;
+  assert.equal(beforeReady.visible, false);
+  await system.waitForLods();
+
+  const diagnostics = system.diagnostics().lod;
+  assert.equal(diagnostics.chairLowPolyReady, false);
+  assert.equal(diagnostics.chairHighPolyFallbackUsed, false);
+  assert.equal(diagnostics.chairLowPolyMode, 'disabled-no-high-poly-fallback');
+  assert.equal(system.routeRecords[0].chairBatches.length, 0,
+    'passenger boarding must not use a chair without a verified low-poly mesh');
+  assert.equal(chairRoot.children.filter(node => node.isMesh).length, 0);
+  assert.ok(system.loadWarnings.some(message => message.includes('без high-poly fallback')));
+  assert.ok(!system.routeRecords[0].group.children.some(node =>
+    node.isMesh && node.name.includes('SourceHidden')
+  ));
 });

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { calculateCloudSpriteCount } from '../weather-cloud-visibility.v1.js';
 import { readFileSync } from 'node:fs';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
@@ -70,10 +71,25 @@ assert.ok(weather.includes('this.nightSkyStrength.value=nightStrength'));
 assert.ok(weather.includes('this.moonDirection.copy(this.sunDirection).negate()'));
 assert.ok(weather.includes('this.moonMaterial.opacity=nightStrength*moonFade*0.95'));
 assert.ok(weather.includes('this.moonGlowMaterial.opacity=nightStrength*moonFade*0.62'));
-assert.ok(weather.includes('this.params.clouds>=0.52'));
+assert.ok(weather.includes('shouldRenderVolumetricClouds(this.params.clouds,true)'));
+assert.ok(!weather.includes('this.params.clouds>=0.52'),'volumetric clouds must not be restricted to dense coverage');
+assert.ok(weather.includes('?0.50+coverage*0.30'));
+assert.ok(weather.includes(':0.12+coverage*0.12'));
+assert.ok(weather.includes('this.skyMesh.material.colorNode = Fn(() => {'));
+assert.ok(weather.includes('this.clouds.forEach(({sprite,offset},index)=>{'));
+assert.ok(weather.includes('this.syncCloudPresentation();'));
+assert.ok(!/this\.clouds\.forEach\(\(\{sprite\}\)=>\{sprite\.visible=false;\}\)/.test(weather),
+  'the light-cloud sprite layer must not be forced off after every weather update');
+
+assert.equal(calculateCloudSpriteCount(0),0,'clear weather must show no cloud sprites');
+assert.equal(calculateCloudSpriteCount(0.18),9,'the default 18% light-cloud preset must use the original 9 of 48 atlas sprites');
+assert.equal(calculateCloudSpriteCount(0.52,true),25,'atlas sprites must remain as a subtle companion to the volumetric field');
+assert.equal(calculateCloudSpriteCount(0.66,true),32,'sprite density must continue to track cloud coverage above 52%');
+assert.equal(calculateCloudSpriteCount(0.18,false),9,
+  'sprite population must remain stable when volumetrics are temporarily unavailable');
 assert.ok(weather.includes('function buildCloudVolumeNode(u){'));
 assert.ok(weather.includes("this.params = { ...WeatherSystem.PRESETS.light, preset: 'light', volumetrics: true }"));
 assert.ok(!/groundFog|GroundFog|ground fog/i.test(weather+app+html));
 assert.ok(workflow.includes('node scripts/test-optimizer-sky-presentation.mjs'));
 
-console.log('Active WebGPU sky gradient, 13:00 default, localized twilight and procedural TSL night stars passed.');
+console.log('Active WebGPU sky, night stars and layered volumetric clouds passed.');

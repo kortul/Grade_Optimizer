@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
 import { SkiLiftSystem } from '../ski-lifts.v1.js';
-import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v6.js';
+import { SkiLiftSystem as WebGpuSkiLiftSystem } from '../ski-lifts.webgpu.v7.js';
 
 const identity = new THREE.Matrix4().identity().toArray();
 
@@ -387,7 +387,7 @@ test('published WebGPU app cache-busts the ski-lift runtime module', () => {
   assert.ok(moduleMatch,'index must declare the production WebGPU module bootstrap');
   const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
   const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
-  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v6\.js\?v=1'/,
+  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v8\.js\?v=1'/,
     'active WebGPU app must load the versioned WebGPU ski-lift runtime');
   assert.ok(/^app\.webgpu\.v\d+\.js$/.test(modulePath)&&/app\.webgpu\.v\d+\.js\?v=\d+/.test(moduleMatch[1]),
     'index must cache-bust and activate the production WebGPU app through its module bootstrap');

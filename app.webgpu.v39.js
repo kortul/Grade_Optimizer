@@ -16,7 +16,7 @@ import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_
 import { SkierController } from './skier-controller.v123.js?v=130';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
 import { DroneController } from './drone-controller.v79.js?v=79';
-import { WeatherSystem } from './weather-system.webgpu.v8.js?v=1';
+import { WeatherSystem } from './weather-system.webgpu.v8.js?v=4';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind, enforceStageOneAngledBlackMaterial } from './stage-one-materials.v1.js?v=3';
 import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=3';
@@ -42,8 +42,8 @@ import { evaluateSoilBalanceCandidate, getMinimumRetainedEarthwork, isEarthworkC
 import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
-import { ResortMultiplayer } from './multiplayer.v19.js';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v6.js?v=1';
+import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v6.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 
 let saved=null;
@@ -697,6 +697,15 @@ const scene = new THREE.Scene();
 scene.background = null;
 scene.fog = null; // No distance haze: keep the alpine scene crisp.
 
+// A shared MRT annotation channel keeps all drawing overlays out of CameraOptics.
+const CAMERA_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});
+function createCameraAnnotationMaterial(MaterialClass,parameters={}){
+  const material=new MaterialClass({...parameters,toneMapped:false});
+  material.mrtNode=CAMERA_ANNOTATION_MRT;
+  material.needsUpdate=true;
+  return material;
+}
+
 const slopeAngleMeshLabelSystem = new SlopeAngleMeshLabelSystem(
   THREE,
   FontLoader,
@@ -708,7 +717,7 @@ const slopeAngleMeshLabelSystem = new SlopeAngleMeshLabelSystem(
     // These glyphs bypass global camera tone mapping/color grading. The
     // scene pass exports overlayMask and camera-optics selects its ungraded
     // annotationOutput for these exact pixels.
-    annotationMrtNode:mrt({overlayMask:vec4(1,1,1,1)})
+    annotationMrtNode:CAMERA_ANNOTATION_MRT
   }
 );
 slopeAngleMeshLabelSystem.load(
@@ -732,7 +741,7 @@ const optimizerAngleMeshLabelSystem = new SlopeAngleMeshLabelSystem(
   THREE,
   FontLoader,
   TextGeometry,
-  { fontSizePx:11.5, extrusionDepth:0.004, curveSegments:4 }
+  { fontSizePx:11.5, extrusionDepth:0.004, curveSegments:4, annotationMrtNode:CAMERA_ANNOTATION_MRT }
 );
 let optimizerAngleLabelRecords = [];
 const optimizerAngleMeshLabelQuaternion = new THREE.Quaternion();
@@ -754,6 +763,7 @@ const skiLiftSystem = new SkiLiftSystem({
   scene,
   Line2Class:Line2,
   Line2NodeMaterialClass:THREE.Line2NodeMaterial,
+  annotationMrtNode:CAMERA_ANNOTATION_MRT,
   onChange: manifest => {
     state.skiLiftsData = manifest;
     if (typeof skierController !== 'undefined') {
@@ -1494,7 +1504,7 @@ function renderParkingCurveOverlays(data){
   geometry.setIndex(indices);
   geometry.computeBoundingSphere();
 
-  const material=new THREE.MeshBasicMaterial({
+  const material=createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{
     color:0xf2a63b,
     transparent:true,
     opacity:0.98,
@@ -1659,7 +1669,7 @@ function renderCadastralBoundaryOverlay(data){
     fog:false,
     toneMapped:false
   });
-  material.mrtNode=mrt({overlayMask:vec4(1,0,0,1)});
+  material.mrtNode=CAMERA_ANNOTATION_MRT;
   material.needsUpdate=true;
   const mesh=new THREE.Mesh(geometry,material);
   mesh.name='CadastralBoundary_CAD_Ribbon';
@@ -1782,7 +1792,7 @@ function renderSlopeAnalysisOverlays(data){
         fog:false,
         toneMapped:false
       });
-      material.mrtNode=mrt({overlayMask:vec4(1,0,0,1)});
+      material.mrtNode=CAMERA_ANNOTATION_MRT;
       material.needsUpdate=true;
       state.slopeAnalysisLineMaterials.push(material);
       const lines=new Line2(geometry,material);
@@ -5491,7 +5501,7 @@ function applyLabelOpacity(){
 }
 
 // ===== 3D-линейка =====
-let measureMode=false,measurePts=[],measureGroup=null,measureComplete=false,activeSharedMeasureId='';
+let measureMode=false,measurePts=[],measureGroup=null,measureComplete=false,activeSharedMeasureId='',measureTotalLabel=null;
 const measureBtn=document.getElementById('measureBtn');
 function clearMeasure(){
   if(activeSharedMeasureId){
@@ -5505,24 +5515,123 @@ function clearMeasure(){
   }
   measurePts=[];
   measureComplete=false;
+  measureTotalLabel=null;
 }
-// Ruler labels use a fixed 95% opacity and do not follow the general label slider.
+// Ruler geometry and text are camera-optics annotations: the CameraOptics
+// overlayMask routes them around exposure, tone mapping, grading, bloom and lens FX.
 const MEASURE_LABEL_OPACITY=0.95;
-function measureLabel(text,p,small){
+const MEASURE_ANNOTATION_MRT=CAMERA_ANNOTATION_MRT;
+function createMeasureAnnotationMaterial(MaterialClass,parameters={}){
+  const material=new MaterialClass({...parameters,toneMapped:false});
+  material.mrtNode=MEASURE_ANNOTATION_MRT;
+  return material;
+}
+function measureLabel(content,p,small){
   const cnv=document.createElement('canvas');cnv.width=small?300:640;cnv.height=96;
   const ctx=cnv.getContext('2d');
   ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(0,0,cnv.width,96);
-  ctx.fillStyle='#ffd54a';ctx.font=(small?'bold 40px':'bold 38px')+' sans-serif';ctx.textAlign='center';
-  ctx.fillText(text,cnv.width/2,62);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cnv),depthTest:false,transparent:true,opacity:MEASURE_LABEL_OPACITY}));
+  ctx.font=(small?'bold 40px':'bold 38px')+' sans-serif';
+  ctx.textAlign='left';ctx.textBaseline='middle';
+  const segments=(Array.isArray(content)?content:[{text:String(content??''),color:'#ffd54a'}])
+    .filter(segment=>segment&&String(segment.text??'').length)
+    .map(segment=>({...segment,text:String(segment.text),width:ctx.measureText(String(segment.text)).width}));
+  const totalWidth=segments.reduce((sum,segment)=>sum+segment.width,0);
+  const scale=totalWidth>0?Math.min(1,(cnv.width-40)/totalWidth):1;
+  ctx.save();
+  ctx.translate((cnv.width-totalWidth*scale)/2,0);
+  ctx.scale(scale,1);
+  let cursor=0;
+  for(const segment of segments){
+    if(segment.background){
+      ctx.fillStyle=segment.background;
+      ctx.fillRect(cursor-7,24,segment.width+14,68);
+    }
+    ctx.fillStyle=segment.color||'#e4edf5';
+    ctx.fillText(segment.text,cursor,60);
+    cursor+=segment.width;
+  }
+  ctx.restore();
+  const texture=new THREE.CanvasTexture(cnv);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.needsUpdate=true;
+  const material=createMeasureAnnotationMaterial(THREE.SpriteNodeMaterial,{
+    map:texture,depthTest:false,depthWrite:false,transparent:true,opacity:MEASURE_LABEL_OPACITY
+  });
+  const sp=new THREE.Sprite(material);
   sp.scale.set(small?11:28,small?3.5:4.2,1);sp.position.copy(p);sp.renderOrder=11;
   return sp;
 }
+function measurePathDistance(points=measurePts){
+  let total=0;
+  for(let index=1;index<points.length;index++)total+=points[index-1].distanceTo(points[index]);
+  return total;
+}
+function disposeMeasureLabel(label){
+  if(!label)return;
+  measureGroup?.remove(label);
+  label.material?.map?.dispose?.();
+  label.material?.dispose?.();
+}
+function updateMeasureTotalLabel(){
+  if(measureTotalLabel){
+    disposeMeasureLabel(measureTotalLabel);
+    measureTotalLabel=null;
+  }
+  if(measurePts.length<2||!measureGroup)return;
+  const last=measurePts[measurePts.length-1];
+  measureTotalLabel=measureLabel(
+    [{text:'Σ '+measurePathDistance().toFixed(1)+' м',color:'#69bfff',background:'rgba(8,28,44,0.92)'}],
+    new THREE.Vector3(last.x,last.y+11,last.z),
+    false
+  );
+  measureGroup.add(measureTotalLabel);
+}
+function addMeasureSegment(a,b,index){
+  const geometry=new THREE.BufferGeometry().setFromPoints([a,b]);
+  const material=createMeasureAnnotationMaterial(THREE.LineDashedNodeMaterial,{
+    color:0xffd54a,dashSize:4,gapSize:2.5
+  });
+  const line=new THREE.Line(geometry,material);
+  line.computeLineDistances();
+  measureGroup.add(line);
+
+  const distance=a.distanceTo(b),dh=Math.hypot(b.x-a.x,b.z-a.z),dzv=b.y-a.y;
+  const ang=Math.atan2(Math.abs(dzv),Math.max(dh,1e-6))*180/Math.PI;
+  const gradePercent=dh>1e-6?Math.abs(dzv)/dh*100:(Math.abs(dzv)>1e-6?Infinity:0);
+  const gradePercentText=Number.isFinite(gradePercent)?gradePercent.toFixed(1)+'%':'∞%';
+  const midpoint=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
+  midpoint.y+=7;
+  measureGroup.add(measureLabel([
+    {text:(index+1)+' · ',color:'#e4edf5'},
+    {text:distance.toFixed(1)+' м',color:'#69bfff'},
+    {text:' · ',color:'#e4edf5'},
+    {text:ang.toFixed(1)+'° · '+gradePercentText,color:'#ffd54a'},
+    {text:' · Δh '+(dzv>=0?'+':'')+dzv.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}
+  ],midpoint,false));
+}
+function syncMeasureButton(){
+  if(!measureBtn)return;
+  measureBtn.classList.toggle('active',measureMode);
+  const title=measureMode
+    ?'Линейка: клик — следующая точка; Enter / Esc или кнопка — завершить'
+    :'Включить линейку';
+  measureBtn.title=title;
+  measureBtn.setAttribute('aria-label',title);
+}
+function finishMeasure(){
+  if(!measureMode)return;
+  measureMode=false;
+  if(measurePts.length>=2)measureComplete=true;
+  else clearMeasure();
+  syncMeasureButton();
+}
 measureBtn.addEventListener('click',()=>{
   measureMode=!measureMode;
-  measureBtn.classList.toggle('active',measureMode);
-  measureBtn.title=measureMode?'Выключить линейку':'Включить линейку';
-  if(!measureMode)clearMeasure();
+  if(!measureMode){
+    if(measurePts.length>=2)measureComplete=true;
+    else clearMeasure();
+  }
+  syncMeasureButton();
 });
 
 const screenshotBtn=document.getElementById('screenshotBtn');
@@ -5637,32 +5746,32 @@ renderer.domElement.addEventListener('pointerup',e=>{
   const hit=hits.find(item=>item.object?.isMesh&&item.face&&Number.isFinite(item.distance)&&item.distance>0.2&&item.distance<1800);
   if(!hit)return;
   const p=hit.point.clone();
-  if(measureComplete){clearMeasure();}
+  if(measureComplete)clearMeasure();
   if(!measureGroup){measureGroup=new THREE.Group();scene.add(measureGroup);}
   if(!activeSharedMeasureId)activeSharedMeasureId=crypto.randomUUID().toLowerCase();
+  const previous=measurePts[measurePts.length-1]||null;
   measurePts.push(p);
   const sharedPoints=measurePts.map(point=>point.toArray());
-  const mk=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,12),new THREE.MeshBasicMaterial({color:0xffd54a}));
+  const markerMaterial=createMeasureAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color:0xffd54a});
+  const mk=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,12),markerMaterial);
   mk.position.copy(p);measureGroup.add(mk);
-  measureGroup.add(measureLabel('H '+p.y.toFixed(1),new THREE.Vector3(p.x,p.y+5,p.z),true));
-  if(measurePts.length===2){
-    const a=measurePts[0],b=measurePts[1];
-    const g=new THREE.BufferGeometry().setFromPoints([a,b]);
-    const ln=new THREE.Line(g,new THREE.LineDashedMaterial({color:0xffd54a,dashSize:4,gapSize:2.5}));
-    ln.computeLineDistances();
-    measureGroup.add(ln);
-    const d3=a.distanceTo(b),dh=Math.hypot(b.x-a.x,b.z-a.z),dzv=b.y-a.y;
-    const ang=Math.atan2(Math.abs(dzv),Math.max(dh,1e-6))*180/Math.PI;
-    const mid=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
-    mid.y+=7;
-    measureGroup.add(measureLabel(
-      d3.toFixed(1)+' м · '+ang.toFixed(1)+'° (Δh '+(dzv>=0?'+':'')+dzv.toFixed(1)+')',mid,false));
+  measureGroup.add(measureLabel([{text:'H '+p.y.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}],new THREE.Vector3(p.x,p.y+5,p.z),true));
+  if(previous){
+    addMeasureSegment(previous,p,measurePts.length-2);
+    updateMeasureTotalLabel();
     applyLabelOpacity();
-    measurePts=[];
-    measureComplete=true;
   }
   multiplayerClient.publishMeasurement(sharedPoints,activeSharedMeasureId);
 });
+document.addEventListener('keydown',event=>{
+  if(!measureMode||state.mode!=='overview')return;
+  const target=event.target;
+  if(target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName||''))return;
+  if(event.key==='Escape'||event.key==='Enter'){
+    event.preventDefault();event.stopPropagation();
+    finishMeasure();
+  }
+},true);
 
 function normalizeOverviewCameraMap(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return {};
@@ -5751,20 +5860,26 @@ function createSkierSpawnMarker(slot,position,headingYaw,{preview=false,selected
   const color=preview?0xffd36b:(selected?0x7de0b3:0x78c8f4);
   const pad=new THREE.Mesh(
     new THREE.CylinderGeometry(0.72,0.86,0.14,24),
-    new THREE.MeshBasicMaterial({color,transparent:true,opacity:preview?0.72:0.92,depthWrite:false,toneMapped:false})
+    createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color,transparent:true,opacity:preview?0.72:0.92,depthWrite:false})
   );
   pad.position.y=0.11;pad.renderOrder=28;group.add(pad);
   const ring=new THREE.Mesh(
     new THREE.TorusGeometry(1.0,0.055,8,28),
-    new THREE.MeshBasicMaterial({color,transparent:true,opacity:preview?0.82:1,depthTest:false,toneMapped:false})
+    createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color,transparent:true,opacity:preview?0.82:1,depthTest:false})
   );
   ring.rotation.x=Math.PI/2;ring.position.y=0.19;ring.renderOrder=29;group.add(ring);
   const arrow=new THREE.ArrowHelper(
     new THREE.Vector3(-Math.sin(headingYaw),0,-Math.cos(headingYaw)),
     new THREE.Vector3(0,0.3,0),3.8,color,1.15,0.62
   );
-  arrow.line.material.depthTest=false;arrow.cone.material.depthTest=false;
-  arrow.line.material.toneMapped=false;arrow.cone.material.toneMapped=false;
+  const oldArrowLineMaterial=arrow.line.material;
+  arrow.line.material=createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{
+    color:oldArrowLineMaterial.color,linewidth:oldArrowLineMaterial.linewidth,depthTest:false
+  });
+  oldArrowLineMaterial.dispose();
+  const oldArrowConeMaterial=arrow.cone.material;
+  arrow.cone.material=createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color:oldArrowConeMaterial.color,depthTest:false});
+  oldArrowConeMaterial.dispose();
   arrow.renderOrder=30;group.add(arrow);
   group.userData.directionArrow=arrow;
   const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
@@ -5778,7 +5893,8 @@ function createSkierSpawnMarker(slot,position,headingYaw,{preview=false,selected
     context.textAlign='center';context.textBaseline='middle';context.fillText(slot,64,67);
   }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const badge=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
+  const badgeMaterial=createCameraAnnotationMaterial(THREE.SpriteNodeMaterial,{map:texture,transparent:true,depthTest:false,depthWrite:false});
+  const badge=new THREE.Sprite(badgeMaterial);
   badge.position.set(0,2.25,0);badge.scale.set(2.3,2.3,1);badge.renderOrder=32;group.add(badge);
   group.position.fromArray(position);group.position.y+=0.12;
   group.userData.slot=slot;
@@ -6059,7 +6175,7 @@ function addTreeAreaOverlay(group,area,index,{draft=false}={}){
   }
   positions.needsUpdate=true;
   geometry.computeVertexNormals();
-  const fill=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
+  const fill=new THREE.Mesh(geometry,createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{
     color,transparent:true,opacity:draft?0.12:0.18,side:THREE.DoubleSide,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,toneMapped:false
   }));
@@ -6077,11 +6193,12 @@ function addTreeAreaOverlay(group,area,index,{draft=false}={}){
   }
   if(borderPoints.length){
     borderPoints.push(borderPoints[0].clone());
-    const border=new THREE.Line(new THREE.BufferGeometry().setFromPoints(borderPoints),new THREE.LineBasicMaterial({color,depthTest:false,toneMapped:false}));
+    const borderMaterial=createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{color,depthTest:false});
+    const border=new THREE.Line(new THREE.BufferGeometry().setFromPoints(borderPoints),borderMaterial);
     border.name='TreeArea_'+area.id+'_Border';border.renderOrder=25;group.add(border);
   }
   const markerGeometry=new THREE.SphereGeometry(1.15,8,6);
-  const markerMaterial=new THREE.MeshBasicMaterial({color,depthTest:false,toneMapped:false});
+  const markerMaterial=createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color,depthTest:false});
   points.forEach(point=>{
     const y=treeAreaSurfaceY(point[0],point[1],bounds);
     const marker=new THREE.Mesh(markerGeometry,markerMaterial);
@@ -6106,10 +6223,11 @@ function renderTreeAreaOverlays(){
     const bounds=treeAreaProjectionBounds();
     if(bounds){
       const points=treeAreaDraftPoints.map(point=>new THREE.Vector3(point[0],(treeAreaSurfaceY(point[0],point[1],bounds)??bounds.max.y)+1.5,point[1]));
-      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x75e2ae,depthTest:false,toneMapped:false}));
+      const draftLineMaterial=createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{color:0x75e2ae,depthTest:false});
+      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),draftLineMaterial);
       line.renderOrder=26;group.add(line);
       const markerGeometry=new THREE.SphereGeometry(1.2,8,6);
-      const markerMaterial=new THREE.MeshBasicMaterial({color:0x75e2ae,depthTest:false,toneMapped:false});
+      const markerMaterial=createCameraAnnotationMaterial(THREE.MeshBasicNodeMaterial,{color:0x75e2ae,depthTest:false});
       points.forEach(point=>{const marker=new THREE.Mesh(markerGeometry,markerMaterial);marker.position.copy(point);group.add(marker);});
     }
   }
@@ -7093,9 +7211,10 @@ async function rebuild(){
     lgeo.setAttribute('position',new THREE.Float32BufferAttribute(linePos,3));
     // Grid lines must remain visible through the translucent Original Terrain,
     // including in cut zones where the soil surface sits above the designed mesh.
-    const lines=new THREE.LineSegments(lgeo,new THREE.LineBasicMaterial({
+    const gridMaterial=createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{
       color:0xffffff,transparent:true,opacity:0.85,depthTest:false,depthWrite:false
-    }));
+    });
+    const lines=new THREE.LineSegments(lgeo,gridMaterial);
     lines.renderOrder=1000;
     g.add(lines);
   }
@@ -7114,7 +7233,10 @@ async function rebuild(){
     ctx.fillStyle=color; ctx.font=(small?'33px':'bold 45px')+' sans-serif'; ctx.textAlign='center';
     ctx.fillText(text,192,small?60:66);
     const tex=new THREE.CanvasTexture(cnv);
-    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true, opacity:state.labelOpacity}));
+    tex.colorSpace=THREE.SRGBColorSpace;
+    tex.needsUpdate=true;
+    const spriteMaterial=createCameraAnnotationMaterial(THREE.SpriteNodeMaterial,{map:tex, depthTest:false, transparent:true, opacity:state.labelOpacity});
+    const sp=new THREE.Sprite(spriteMaterial);
     sp.scale.set(small?10.5:15, small?2.6:3.75, 1);
     sp.position.copy(p);
     sp.renderOrder=10;
@@ -7567,7 +7689,7 @@ function renderSlopeBoundaryPreview(slopeName, leftPoints, rightPoints) {
   const addLine = (points, color, label) => {
     const vertices = points.map(point => new THREE.Vector3(point[0], point[1] + 0.16, point[2]));
     const geometry = new THREE.BufferGeometry().setFromPoints(vertices);
-    const material = new THREE.LineBasicMaterial({
+    const material = createCameraAnnotationMaterial(THREE.LineBasicNodeMaterial,{
       color, transparent: true, opacity: 0.98, depthTest: true, depthWrite: false
     });
     const line = new THREE.Line(geometry, material);
