@@ -5595,9 +5595,9 @@ function addMeasureSegment(a,b,index){
   line.computeLineDistances();
   measureGroup.add(line);
 
-  const distance=a.distanceTo(b),horizontal=Math.hypot(b.x-a.x,b.z-a.z),deltaY=b.y-a.y;
-  const angle=Math.atan2(Math.abs(deltaY),Math.max(horizontal,1e-6))*180/Math.PI;
-  const gradePercent=horizontal>1e-6?Math.abs(deltaY)/horizontal*100:(Math.abs(deltaY)>1e-6?Infinity:0);
+  const distance=a.distanceTo(b),dh=Math.hypot(b.x-a.x,b.z-a.z),dzv=b.y-a.y;
+  const ang=Math.atan2(Math.abs(dzv),Math.max(dh,1e-6))*180/Math.PI;
+  const gradePercent=dh>1e-6?Math.abs(dzv)/dh*100:(Math.abs(dzv)>1e-6?Infinity:0);
   const gradePercentText=Number.isFinite(gradePercent)?gradePercent.toFixed(1)+'%':'∞%';
   const midpoint=new THREE.Vector3().addVectors(a,b).multiplyScalar(0.5);
   midpoint.y+=7;
@@ -5605,8 +5605,8 @@ function addMeasureSegment(a,b,index){
     {text:(index+1)+' · ',color:'#e4edf5'},
     {text:distance.toFixed(1)+' м',color:'#69bfff'},
     {text:' · ',color:'#e4edf5'},
-    {text:angle.toFixed(1)+'° · '+gradePercentText,color:'#ffd54a'},
-    {text:' · Δh '+(deltaY>=0?'+':'')+deltaY.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}
+    {text:ang.toFixed(1)+'° · '+gradePercentText,color:'#ffd54a'},
+    {text:' · Δh '+(dzv>=0?'+':'')+dzv.toFixed(1),color:'#101820',background:'rgba(255,230,150,0.96)'}
   ],midpoint,false));
 }
 function syncMeasureButton(){
