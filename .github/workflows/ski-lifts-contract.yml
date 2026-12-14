@@ -10,6 +10,7 @@ on:
       - "ski-lifts.webgpu.v5.js"
       - "ski-lifts.webgpu.v6.js"
       - "ski-lifts.webgpu.v7.js"
+      - "ski-lift-lod.v2.js"
       - "app.webgpu.v6.js"
       - "app.webgpu.v7.js"
       - "app.webgpu.v9.js"
@@ -17,6 +18,8 @@ on:
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
       - "clients/alpine-resort/models/lift_*.fbx"
+      - "scripts/test-ski-lift-lod.mjs"
+      - "scripts/test-ski-lift-published-chair.mjs"
       - "scripts/test-ski-lifts-runtime.mjs"
       - "scripts/test-ski-lift-passenger.mjs"
       - "scripts/test-ski-lift-passenger-wiring.mjs"
@@ -30,6 +33,7 @@ on:
       - "ski-lifts.webgpu.v5.js"
       - "ski-lifts.webgpu.v6.js"
       - "ski-lifts.webgpu.v7.js"
+      - "ski-lift-lod.v2.js"
       - "app.webgpu.v6.js"
       - "app.webgpu.v7.js"
       - "app.webgpu.v9.js"
@@ -37,6 +41,8 @@ on:
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
       - "clients/alpine-resort/models/lift_*.fbx"
+      - "scripts/test-ski-lift-lod.mjs"
+      - "scripts/test-ski-lift-published-chair.mjs"
       - "scripts/test-ski-lifts-runtime.mjs"
       - "scripts/test-ski-lift-passenger.mjs"
       - "scripts/test-ski-lift-passenger-wiring.mjs"
@@ -76,6 +82,7 @@ jobs:
           node --input-type=module --check < ski-lifts.webgpu.v5.js
           node --input-type=module --check < ski-lifts.webgpu.v6.js
           node --input-type=module --check < ski-lifts.webgpu.v7.js
+          node --input-type=module --check < ski-lift-lod.v2.js
           node --input-type=module --check < app.webgpu.v6.js
           node --input-type=module --check < app.webgpu.v7.js
           node --input-type=module --check < app.webgpu.v9.js
