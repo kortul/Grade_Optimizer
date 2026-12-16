@@ -1,6 +1,9 @@
-const CONFIG_VERSION=1;
-const STORAGE_PREFIX='grade_optimizer_project_annotations_v1:';
-const ANALYTICS_PREFIX='grade_optimizer_project_analytics_v2:';
+import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
+
+const CONFIG_VERSION=2;
+const STORAGE_PREFIX='grade_optimizer_project_annotations_v2:';
+const LEGACY_STORAGE_PREFIX='grade_optimizer_project_annotations_v1:';
+const ANALYTICS_PREFIX='grade_optimizer_project_analytics_v3:';
 
 export const RESORT_REFERENCE_ANALYTICS=Object.freeze({
   source:'Показатели, переданные заказчиком 16.12.2026; контрольная база до проверки автоматическим расчётом.',
@@ -30,12 +33,21 @@ export const RESORT_REFERENCE_ANALYTICS=Object.freeze({
 });
 
 const DEFAULT_ANNOTATIONS=[
-  {id:'slopes',number:'1',title:'Площади склонов',body:'Площади Queue 1 и Queue 2. Контрольные проектные значения и отдельная проверка площади поверхностей импортированной геометрии.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
-  {id:'embankments',number:'2',title:'Земляные работы и насыпи',body:'Искусственные насыпи Queue 1 и Queue 2, основания и заднее озеро. Контрольная кубатура не считается подтверждённым автоматическим результатом до сверки с исходным рельефом.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
-  {id:'lifts',number:'3',title:'Канатные дороги',body:'Характеристики четырёх ППКД. Контрольные показатели из проектной сводки сопоставляются с текущим экспортом Lift Builder.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true}
+  {id:'slopes',scope:'shared',number:'1',title:'Площади склонов',body:'Площади Queue 1 и Queue 2. Контрольные проектные значения и отдельная проверка площадей импортированной геометрии.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
+  {id:'embankments',scope:'shared',number:'2',title:'Земляные работы и насыпи',body:'Сводная оценка земляных работ по двум очередям. Для каждой очереди доступна отдельная аннотация и расчёт.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
+  {id:'lifts',scope:'shared',number:'3',title:'Канатные дороги',body:'Характеристики четырёх ППКД. Контрольные показатели сопоставляются с текущим экспортом Lift Builder.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
+  {id:'queue1-overview',scope:'queue1',number:'1',title:'Queue 1 · Центральная насыпь',body:'Первая очередь строительства. Здесь собраны собственные аннотации Queue 1 и расчёт объёма относительно Original Terrain.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
+  {id:'queue2-overview',scope:'queue2',number:'1',title:'Queue 2 · Дополнительные насыпи',body:'Вторая очередь строительства. Расчёт учитывает уже существующую насыпь Queue 1, чтобы не задваивать объём в зоне перекрытия.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true}
 ];
 
-export function renumberProjectAnnotations(items){return (Array.isArray(items)?items:[]).map((item,index)=>({...item,number:String(index+1)}));}
+export function renumberProjectAnnotations(items){
+  const counters=new Map();
+  return (Array.isArray(items)?items:[]).map(item=>{
+    const scope=['queue1','queue2'].includes(item?.scope)?item.scope:'shared';
+    const number=(counters.get(scope)||0)+1;counters.set(scope,number);
+    return {...item,scope,number:String(number)};
+  });
+}
 function clone(v){return JSON.parse(JSON.stringify(v));}
 function finite(v,fallback=0){const n=Number(v);return Number.isFinite(n)?n:fallback;}
 function vec3(v,f=[0,0,0]){return Array.isArray(v)&&v.length>=3?[finite(v[0]),finite(v[1]),finite(v[2])]:f.slice();}
@@ -47,18 +59,31 @@ export function calculateAnnotationMarkerSurfaceOffset(size,surfaceNormal,viewDi
   return Math.max(0,finite(gap,0.5))+halfExtent;
 }
 function fmt(v,d=0){return Number.isFinite(Number(v))?Number(v).toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';}
+const DEFAULT_ANNOTATION_BY_ID=new Map(DEFAULT_ANNOTATIONS.map(item=>[item.id,item]));
 function normalizeAnnotation(item,i){
-  const f=DEFAULT_ANNOTATIONS[i]||{};
-  return {id:String(item?.id||f.id||('custom-'+(i+1))),number:String(item?.number||f.number||String(i+1)),
+  const f=DEFAULT_ANNOTATION_BY_ID.get(String(item?.id||''))||DEFAULT_ANNOTATIONS[i]||{};
+  const scope=['shared','queue1','queue2'].includes(item?.scope)?item.scope:
+    (['queue1','queue2'].includes(item?.queue)?item.queue:(f.scope||'shared'));
+  return {id:String(item?.id||f.id||('custom-'+(i+1))),scope,number:String(item?.number||f.number||String(i+1)),
     title:String(item?.title||f.title||'Новая аннотация'),body:String(item?.body??f.body??''),
     anchor:vec3(item?.anchor,f.anchor||[0,0,0]),anchorNormal:Array.isArray(item?.anchorNormal)?vec3(item.anchorNormal,[0,1,0]):null,eye:vec3(item?.eye,f.eye||[0,0,0]),target:vec3(item?.target,f.target||[0,0,0]),
     autoAnchor:item?.autoAnchor!==false,autoCamera:item?.autoCamera!==false,visible:item?.visible!==false};
 }
-function normalizeConfig(value){
-  const list=Array.isArray(value?.annotations)&&value.annotations.length?value.annotations:DEFAULT_ANNOTATIONS;
-  return {version:CONFIG_VERSION,savedAt:String(value?.savedAt||''),annotations:list.map(normalizeAnnotation)};
+export function normalizeProjectAnnotationConfig(value){
+  const hasSavedList=Array.isArray(value?.annotations);
+  const savedVersion=Math.max(1,finite(value?.version,1));
+  let list=hasSavedList?value.annotations:clone(DEFAULT_ANNOTATIONS);
+  if(hasSavedList&&savedVersion<CONFIG_VERSION){
+    list=list.map(item=>({...item,scope:'shared'}));
+    const ids=new Set(list.map(item=>String(item?.id||'')));
+    for(const item of DEFAULT_ANNOTATIONS.filter(entry=>entry.scope==='queue1'||entry.scope==='queue2')){
+      if(!ids.has(item.id))list.push(clone(item));
+    }
+  }
+  const activeScope=['shared','queue1','queue2'].includes(value?.activeScope)?value.activeScope:'queue1';
+  return {version:CONFIG_VERSION,savedAt:String(value?.savedAt||''),activeScope,annotations:list.map(normalizeAnnotation)};
 }
-function phaseOf(asset){
+function phaseOf(asset){function phaseOf(asset){
   const phase=String(asset?.meta?.phase||asset?.root?.userData?.resortAsset?.phase||'').trim().toLowerCase().replace(/[\s-]+/g,'_');
   if(phase)return phase;
   const id=String(asset?.id||asset?.meta?.id||'').toLowerCase();
@@ -255,11 +280,11 @@ function addTable(root,headers,rows){
   const body=el('tbody');rows.forEach(row=>{const tr=el('tr');row.forEach(v=>tr.appendChild(el('td','',v)));body.appendChild(tr);});table.appendChild(body);root.appendChild(table);
 }
 
-export function createProjectAnnotationSystem({THREE,scene,camera,controls,renderer,view,getAssets=()=>[],getLifts=()=>null,getClientSlug=()=>'',getMode=()=> 'overview',onChange=()=>{}}={}){
+export function createProjectAnnotationSystem({THREE,scene,camera,controls,renderer,view,getAssets=()=>[],getLifts=()=>null,getClientSlug=()=>'',getMode=()=> 'overview',getOriginalTerrainRoot=()=>null,getEarthworkContext=async()=>null,onChange=()=>{}}={}){
   if(!THREE||!scene||!camera||!controls||!renderer||!view)throw new Error('ProjectAnnotationSystem: missing Three.js scene dependencies.');
   const annotationsRoot=new THREE.Group();annotationsRoot.name='GradeOptimizerProjectAnnotations';scene.add(annotationsRoot);
   const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),sprites=new Map();
-  let config=normalizeConfig(null),stats=null,analyticsState='idle',tween=null,selectedId='slopes',card=null,cardTitle=null,cardBody=null,cardMetrics=null,editorRoot=null;
+  let config=normalizeProjectAnnotationConfig(null),activeScope='queue1',stats=null,analyticsState='idle',tween=null,selectedId='queue1-overview',card=null,cardTitle=null,cardBody=null,cardMetrics=null,editorRoot=null;
   let placingPoint=false,draggingMarkerId=null,dragPointerId=null,draggingRowId=null;
   let lastGeometryRevisionSignature=null,lastGeometryContentFingerprint=null;
   const projectKey=()=>String(getClientSlug()||'default').trim()||'default';
