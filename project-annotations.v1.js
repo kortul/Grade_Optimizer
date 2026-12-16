@@ -370,7 +370,8 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const ctx=canvas.getContext('2d');
     ctx.clearRect(0,0,128,128);ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=15;ctx.beginPath();ctx.arc(64,64,49,0,Math.PI*2);ctx.fillStyle='rgba(9,24,34,.97)';ctx.fill();
     const palette=annotation.scope==='queue1'?{stroke:'#9bd2ff',fill:'#245d83'}:annotation.scope==='queue2'?{stroke:'#ffc27c',fill:'#87501c'}:{stroke:'#8fe0c0',fill:'#1c7960'};ctx.shadowBlur=0;ctx.lineWidth=7;ctx.strokeStyle=palette.stroke;ctx.stroke();ctx.beginPath();ctx.arc(64,64,39,0,Math.PI*2);ctx.fillStyle=palette.fill;ctx.fill();
-    ctx.fillStyle='#fff';ctx.font='800 52px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(annotation.number||'?').slice(0,3),64,66);
+    const markerText=String(annotation.number||'?').slice(0,4);
+    ctx.fillStyle='#fff';ctx.font='800 '+(markerText.length>2?34:52)+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(markerText,64,66);
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
     const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,toneMapped:false}));
     sprite.name='ProjectAnnotation_'+annotation.id;sprite.renderOrder=9999;sprite.scale.set(24,24,1);sprite.userData.projectAnnotationId=annotation.id;annotationsRoot.add(sprite);sprites.set(annotation.id,sprite);
