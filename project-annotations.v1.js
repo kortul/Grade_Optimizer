@@ -617,14 +617,15 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   }
   function renderEditor(){
     if(!editorRoot)return;
-    const canonicalOnly=hasCanonicalQueue1Annotations(config.annotations);\n    const scopedAnnotations=getProjectAnnotationsForScope(config.annotations,activeScope);
+    const canonicalOnly=hasCanonicalQueue1Annotations(config.annotations);
+    const scopedAnnotations=getProjectAnnotationsForScope(config.annotations,activeScope);
     const a=scopedAnnotations.find(item=>item.id===selectedId)||scopedAnnotations[0]||null;
     selectedId=a?.id||null;editorRoot.replaceChildren();
     const scopeLabel=activeScope==='queue2'?'QUEUE 2':'QUEUE 1';
     const head=el('div','go-pa-editor-head');
     head.append(el('strong','go-pa-editor-title','ANNOTATIONS · '+scopeLabel),el('span','editor-chip',scopedAnnotations.length+' HOTSPOTS'));
     editorRoot.appendChild(head);
-    editorRoot.appendChild(el('p','go-pa-editor-subtitle','Нажми QUEUE 1 или QUEUE 2, чтобы открыть список нужной очереди. Чтобы перенести уже созданный маркер, выбери его и измени поле «Группа» ниже.'));
+    editorRoot.appendChild(el('p','go-pa-editor-subtitle',canonicalOnly?'В этом проекте ровно три фиксированные аннотации, все находятся в Queue 1.':'Нажми QUEUE 1 или QUEUE 2, чтобы открыть список нужной очереди. Чтобы перенести маркер, выбери его и измени поле «Группа» ниже.'));
     const tabs=el('div','go-pa-scope-tabs');
     for(const [scope,label] of [['queue1','QUEUE 1'],['queue2','QUEUE 2']]){
       const button=el('button','go-pa-scope-tab'+(scope===activeScope?' is-active':''),label);
