@@ -89,10 +89,12 @@ test('instanced polygon angle labels preserve queue ownership and hide on Origin
   assert.ok(updater.includes('namesGroup.updateWorldMatrix(true,true)'),
     'name label world positions must include their parent transforms');
 
-  const switchStart = app.indexOf('async function setGlobalSceneLayer(layer){');
+  const switchStart = app.search(/async function setGlobalSceneLayer\\(layer(?:,\\s*\\{preserveEditor=false\\}\\s*=\\s*\\{\\})?\\)\\{/);
   const switchEnd = app.indexOf('\nfunction applyModeWeatherDefault()', switchStart);
   assert.ok(switchStart >= 0 && switchEnd > switchStart, 'global scene-layer switcher must exist');
   const switcher = app.slice(switchStart, switchEnd);
+  assert.match(switcher,/if\\(!preserveEditor&&appRoot\\.classList\\.contains\\('editor-open'\\)\\)/,
+    'annotation queue selection must be able to preserve the open Scene Editor');
   assert.match(
     switcher,
     /syncGlobalSceneLayerVisibility\(\);\s*updateSlopeAnalysisAngleLabelVisibility\(true\);/,
