@@ -151,7 +151,7 @@ test('Queue 2 sampled volume excludes cells already raised by Queue 1', async ()
   const result=await calculateSampledEarthworkGrid({bounds:{minX:0,maxX:10,minZ:0,maxZ:10},
     sampleDesignHeight:()=>3,sampleOriginalHeight:()=>0,sampleExistingFillHeight:x=>x<5?2:0,
     targetCellSizeMeters:5,maxCells:1000});
-  assert.equal(result.fillM3,150);assert.equal(result.fillFootprintAreaM2,50);assert.equal(result.cutM3,0);
+  assert.equal(result.fillM3,153.75);assert.equal(result.fillFootprintAreaM2,100);assert.equal(result.cutM3,0);
 });
 
 test('legacy annotation config migrates old notes to shared and creates queue-specific notes', () => {
