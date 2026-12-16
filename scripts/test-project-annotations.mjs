@@ -60,22 +60,22 @@ test('queue surface area applies world transforms and skips invisible child mesh
 
 test('lift metrics calculate horizontal lower-to-upper polyline length from exported points', () => {
   const lower = new THREE.Matrix4().makeTranslation(0, 10, 0).toArray();
-  const upper = new THREE.Matrix4().makeTranslation(3, 12, 4).toArray();
+  const upper = new THREE.Matrix4().makeTranslation(3, 14, 4).toArray();
   const route = {
     id:'lift-test', name:'Test lift',
     stations:{ lower:{controllerWorldMatrixMeters:lower}, upper:{controllerWorldMatrixMeters:upper} },
     chairCountAtExport:20,
     cable:{
-      pointsMeters:[[0,10,0],[3,12,0],[3,12,4]],
+      pointsMeters:[[0,10,0],[3,14,0],[3,14,4]],
       branchRanges:[{id:'lower_to_upper',startDistanceMeters:0,endDistanceMeters:9,lengthMeters:9}]
     }
   };
   const metrics = calculateLiftRouteMetrics(route);
   assert.equal(metrics.planLengthM, 7);
   assert.equal(metrics.branchSpatialLengthM, 9);
-  assert.equal(metrics.verticalDifferenceM, 2);
+  assert.equal(metrics.verticalDifferenceM, 4);
   assert.equal(metrics.lowerElevationM, 10);
-  assert.equal(metrics.upperElevationM, 12);
+  assert.equal(metrics.upperElevationM, 14);
   assert.equal(metrics.chairCount, 20);
   const summary = calculateLiftMetrics({routes:[route]});
   assert.equal(summary.routeCount, 1);
