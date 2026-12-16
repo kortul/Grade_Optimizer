@@ -1,4 +1,4 @@
-import { integrateEarthworkQuad, calculateSampledEarthworkGrid } from './optimizer-earthwork-volumes.v2.js';
+import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 
 const CONFIG_VERSION=2;
 const STORAGE_PREFIX='grade_optimizer_project_annotations_v2:';
