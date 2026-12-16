@@ -10,6 +10,7 @@ import {
   calculateQueueGeometryMetrics,
   calculateGeometryRevisionSignature,
   calculateAnnotationMarkerSurfaceOffset,
+  filterProjectAnnotationsForActiveQueue,
   calculateLiftRouteMetrics,
   calculateLiftMetrics,
   renumberProjectAnnotations
@@ -133,7 +134,7 @@ test('surface-placed annotation markers keep a 50 cm clear gap beyond their visi
 test('annotation list order automatically determines the displayed marker numbers', () => {
   const items = [{id:'second',number:'9'},{id:'first',number:'4'},{id:'third',number:'20'}];
   const ordered = renumberProjectAnnotations(items);
-  assert.deepEqual(ordered.map(item=>item.number), ['1','2','3']);
+  assert.deepEqual(ordered.map(item=>item.number), ['SH1','SH2','SH3']);
   assert.deepEqual(ordered.map(item=>item.id), ['second','first','third']);
   assert.deepEqual(items.map(item=>item.number), ['9','4','20']);
 });
@@ -163,7 +164,20 @@ test('legacy annotation config migrates old notes to shared and creates queue-sp
 
 test('annotation marker numbering restarts within Queue 1, Queue 2 and shared scope', () => {
   const result=renumberProjectAnnotations([{id:'q1a',scope:'queue1'},{id:'q2a',scope:'queue2'},{id:'q1b',scope:'queue1'},{id:'sa',scope:'shared'}]);
-  assert.deepEqual(result.map(item=>item.number),['1','1','2','1']);
+  assert.deepEqual(result.map(item=>item.number),['1','1','2','SH1']);
+});
+
+
+test('3D annotation visibility follows the active scene queue and shared markers remain common', () => {
+  const items=[
+    {id:'q1a',scope:'queue1',visible:true},
+    {id:'q2a',scope:'queue2',visible:true},
+    {id:'shared-a',scope:'shared',visible:true},
+    {id:'hidden-q1',scope:'queue1',visible:false}
+  ];
+  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'queue1').map(item=>item.id),['q1a','shared-a']);
+  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'queue2').map(item=>item.id),['q2a','shared-a']);
+  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'original').map(item=>item.id),['shared-a']);
 });
 
 test('height lookup includes a hidden Queue 2 root when explicitly requested', async () => {
@@ -179,6 +193,9 @@ test('height lookup includes a hidden Queue 2 root when explicitly requested', a
 test('annotation manifest is written by LOCAL SYNC autosave into the connected repository folder', () => {
   const source=readFileSync(new URL('../app.webgpu.v46.js',import.meta.url),'utf8');
   assert.match(source,/projectAnnotations:projectAnnotationSystem\.exportConfig\(\)/);
+  assert.match(source,/getActiveQueue:\(\)=>state\.sceneLayer/);
+  assert.match(source,/setActiveQueue:queue=>setGlobalSceneLayer\(queue,\{preserveEditor:true\}\)/);
+  assert.match(source,/async function setGlobalSceneLayer\(layer,\{preserveEditor=false\}=\{\}\)/);
   assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
   assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
