@@ -1,6 +1,6 @@
 const CONFIG_VERSION=1;
 const STORAGE_PREFIX='grade_optimizer_project_annotations_v1:';
-const ANALYTICS_PREFIX='grade_optimizer_project_analytics_v1:';
+const ANALYTICS_PREFIX='grade_optimizer_project_analytics_v2:';
 
 export const RESORT_REFERENCE_ANALYTICS=Object.freeze({
   source:'Показатели, переданные заказчиком 16.12.2026; контрольная база до проверки автоматическим расчётом.',
