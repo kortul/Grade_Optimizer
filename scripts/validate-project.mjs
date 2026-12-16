@@ -710,7 +710,7 @@ assert.ok(skierSource.includes('turnLean*(0.055+speedBlend*0.035)'), 'hip / knee
 assert.ok(skierSource.includes('const fullyVisible=blend>=0.995'), 'skier materials must switch to opaque rendering when fully visible');
 assert.ok(skierSource.includes('mat.depthWrite=fullyVisible') && skierSource.includes('mat.needsUpdate=true'), 'fully visible skier materials must write depth to prevent distance-dependent part loss');
 assert.ok(skierSource.includes('object.frustumCulled=false'), 'skier avatar parts must not be culled independently');
-assert.ok(entrySource.includes('dayTime:13'), 'default scene time must start at 13:00');
+assert.ok(productionWebGpuSource.includes('dayTime:13'), 'active WebGPU default scene time must start at 13:00');
 assert.match(html, /id="timeOfDay"[^>]*value="13"/, 'default time slider must start at 13:00');
 assert.ok(html.includes('id="timeValue">13:00') && html.includes('id="timeCompactValue">13:00'), 'both default time labels must show 13:00');
 assert.ok(html.indexOf('id="weatherToggle"') < html.indexOf('id="editorToggle"'), 'cloud weather button must be placed immediately before the gear');
