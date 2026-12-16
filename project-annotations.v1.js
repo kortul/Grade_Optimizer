@@ -274,20 +274,16 @@ function fingerprint(THREE,assets,lifts){
   }
   return (hash>>>0).toString(16);
 }
-export function calculateGeometryRevisionSignature(THREE,assets,lifts,projectId=''){
+export function calculateGeometryRevisionSignature(THREE,assets,lifts,projectId='',originalTerrainRoot=null){
   let hash=2166136261;
   const feed=value=>{
     const text=String(value??'');
     for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619);}
     hash^=255;hash=Math.imul(hash,16777619);
   };
-  const relevant=(assets||[]).filter(asset=>asset?.root?.isObject3D&&!asset.meta?.templateOnly&&
-    ['stage_1','stage_2'].includes(phaseOf(asset)));
-  feed('project-analytics-revision-v1');feed(projectId);
-  for(const asset of relevant){
-    const root=asset.root;root.updateWorldMatrix(true,true);
-    feed(asset.id||asset.name||'');feed(phaseOf(asset));feed(asset.sourcePath||'');
-    feed(asset.meta?.sourceDigest||asset.meta?.sha256||asset.meta?.updatedAt||'');
+  const feedRoot=(root,label)=>{
+    if(!root?.isObject3D){feed(label+':missing');return;}
+    root.updateWorldMatrix(true,true);feed(label);feed(root.uuid||root.name||'terrain-root');
     root.traverse(object=>{
       if(!object.isMesh||!object.geometry?.attributes?.position)return;
       const geometry=object.geometry,position=geometry.attributes.position,index=geometry.index;
@@ -296,7 +292,17 @@ export function calculateGeometryRevisionSignature(THREE,assets,lifts,projectId=
       feed(index?.version||0);feed(index?.count||0);feed(index?.array?.byteLength||0);
       for(const value of object.matrixWorld.elements)feed(Number(value).toPrecision(12));
     });
+  };
+  const relevant=(assets||[]).filter(asset=>asset?.root?.isObject3D&&!asset.meta?.templateOnly&&
+    ['stage_1','stage_2'].includes(phaseOf(asset)));
+  feed('project-analytics-revision-v2');feed(projectId);
+  for(const asset of relevant){
+    const root=asset.root;root.updateWorldMatrix(true,true);
+    feed(asset.id||asset.name||'');feed(phaseOf(asset));feed(asset.sourcePath||'');
+    feed(asset.meta?.sourceDigest||asset.meta?.sha256||asset.meta?.updatedAt||'');
+    feedRoot(root,'queue-'+phaseOf(asset));
   }
+  feedRoot(originalTerrainRoot,'original-terrain');
   feed(lifts?.generatedAtUtc||'');
   for(const route of lifts?.routes||[]){
     feed(route.id||'');feed(route.name||'');feed(route.chairCountAtExport??'');
@@ -310,7 +316,7 @@ export function calculateGeometryRevisionSignature(THREE,assets,lifts,projectId=
   }
   return (hash>>>0).toString(16);
 }
-function getAssetBounds(THREE,assets){
+function getAssetBounds(THREE,assets){function getAssetBounds(THREE,assets){
   const box=new THREE.Box3();let found=false;
   for(const asset of assets||[]){if(!asset?.root?.isObject3D||asset.meta?.templateOnly)continue;asset.root.updateWorldMatrix(true,true);const b=new THREE.Box3().setFromObject(asset.root);if(!b.isEmpty()){box.union(b);found=true;}}
   return found?box:null;
@@ -367,21 +373,29 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   head.append(titleWrap,close);cardBody=el('div','go-pa-body');cardMetrics=el('div','go-pa-metrics');card.append(head,cardBody,cardMetrics);layer.appendChild(card);
 
   function persist(notify=true){
-    config.version=CONFIG_VERSION;config.savedAt=new Date().toISOString();
+    config.version=CONFIG_VERSION;config.activeScope=activeScope;config.savedAt=new Date().toISOString();
     try{localStorage.setItem(STORAGE_PREFIX+projectKey(),JSON.stringify(config));}catch(error){console.warn('[Grade Optimizer] Could not store annotation settings:',error);}
     if(notify){try{onChange(config);}catch(error){console.warn('[Grade Optimizer] Annotation change callback failed:',error);}}
   }
   function restore(value){
-    const remote=normalizeConfig(value);let local=null;
-    try{const raw=localStorage.getItem(STORAGE_PREFIX+projectKey());if(raw)local=normalizeConfig(JSON.parse(raw));}catch{}
-    config=local&&(Date.parse(local.savedAt)||0)>(Date.parse(remote.savedAt)||0)?local:remote;renumberAnnotations();
+    const remote=normalizeProjectAnnotationConfig(value);let local=null;
+    try{
+      let raw=localStorage.getItem(STORAGE_PREFIX+projectKey());
+      if(!raw)raw=localStorage.getItem(LEGACY_STORAGE_PREFIX+projectKey());
+      if(raw)local=normalizeProjectAnnotationConfig(JSON.parse(raw));
+    }catch{}
+    config=local&&(Date.parse(local.savedAt)||0)>(Date.parse(remote.savedAt)||0)?local:remote;
+    activeScope=config.activeScope||'queue1';config.activeScope=activeScope;
+    renumberAnnotations();
+    const scoped=config.annotations.filter(item=>item.scope===activeScope);
+    if(!scoped.some(item=>item.id===selectedId))selectedId=scoped[0]?.id||config.annotations[0]?.id||null;
   }
-  const getAnnotation=id=>config.annotations.find(a=>a.id===id)||config.annotations[0];
-  function destroySprites(){for(const sprite of sprites.values()){annotationsRoot.remove(sprite);sprite.material?.map?.dispose();sprite.material?.dispose();}sprites.clear();}
+  const getAnnotation=id=>config.annotations.find(a=>a.id===id)||config.annotations.find(a=>a.scope===activeScope)||config.annotations[0]||null;
+  function destroySprites(){  function destroySprites(){for(const sprite of sprites.values()){annotationsRoot.remove(sprite);sprite.material?.map?.dispose();sprite.material?.dispose();}sprites.clear();}
   function makeSprite(annotation){
     const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const ctx=canvas.getContext('2d');
     ctx.clearRect(0,0,128,128);ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=15;ctx.beginPath();ctx.arc(64,64,49,0,Math.PI*2);ctx.fillStyle='rgba(9,24,34,.97)';ctx.fill();
-    ctx.shadowBlur=0;ctx.lineWidth=7;ctx.strokeStyle='#8fe0c0';ctx.stroke();ctx.beginPath();ctx.arc(64,64,39,0,Math.PI*2);ctx.fillStyle='#1c7960';ctx.fill();
+    const palette=annotation.scope==='queue1'?{stroke:'#9bd2ff',fill:'#245d83'}:annotation.scope==='queue2'?{stroke:'#ffc27c',fill:'#87501c'}:{stroke:'#8fe0c0',fill:'#1c7960'};ctx.shadowBlur=0;ctx.lineWidth=7;ctx.strokeStyle=palette.stroke;ctx.stroke();ctx.beginPath();ctx.arc(64,64,39,0,Math.PI*2);ctx.fillStyle=palette.fill;ctx.fill();
     ctx.fillStyle='#fff';ctx.font='800 52px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(annotation.number||'?').slice(0,3),64,66);
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
     const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,toneMapped:false}));
@@ -718,7 +732,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
 
   function buildStatsFingerprint(){
     const assets=getAssets()||[],lifts=getLifts()||null;
-    const revision=calculateGeometryRevisionSignature(THREE,assets,lifts,projectKey());
+    const revision=calculateGeometryRevisionSignature(THREE,assets,lifts,projectKey(),getOriginalTerrainRoot());
     if(revision===lastGeometryRevisionSignature&&lastGeometryContentFingerprint)return lastGeometryContentFingerprint;
     lastGeometryRevisionSignature=revision;
     lastGeometryContentFingerprint=fingerprint(THREE,assets,lifts);
