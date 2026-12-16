@@ -209,7 +209,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     ctx.shadowBlur=0;ctx.lineWidth=7;ctx.strokeStyle='#8fe0c0';ctx.stroke();ctx.beginPath();ctx.arc(64,64,39,0,Math.PI*2);ctx.fillStyle='#1c7960';ctx.fill();
     ctx.fillStyle='#fff';ctx.font='800 52px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(annotation.number||'?').slice(0,3),64,66);
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
-    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,toneMapped:false}));
     sprite.name='ProjectAnnotation_'+annotation.id;sprite.renderOrder=9999;sprite.scale.set(24,24,1);sprite.userData.projectAnnotationId=annotation.id;annotationsRoot.add(sprite);sprites.set(annotation.id,sprite);
   }
   function syncSprites(){
@@ -254,7 +254,9 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     tween={fromPosition:camera.position.clone(),toPosition:eye,fromTarget:controls.target.clone(),toTarget:target,elapsed:0,duration:1.15};return true;
   }
   function openAnnotation(id,{focus=true}={}){
-    const a=getAnnotation(id);if(!a)return;selectedId=a.id;cardTitle.textContent=a.title;cardBody.textContent=a.body;updateCardMetrics(a);card.hidden=false;if(focus)focusAnnotation(a);renderEditor();
+    const a=getAnnotation(id);if(!a)return;
+    try{const current=buildStatsFingerprint();if(!stats||stats.fingerprint!==current)refreshAnalytics({force:false});}catch{}
+    selectedId=a.id;cardTitle.textContent=a.title;cardBody.textContent=a.body;updateCardMetrics(a);card.hidden=false;if(focus)focusAnnotation(a);renderEditor();
   }
   function statusText(){if(analyticsState==='running')return 'Считаю площади треугольников и параметры кабельных линий…';if(analyticsState==='ready')return stats?.cached?'Расчёт загружен из кэша геометрии.':'Расчёт обновлён по текущей геометрии.';if(analyticsState==='error')return 'Ошибка расчёта. См. консоль браузера.';return 'Ожидание геометрии и данных подъёмников.';}
   function renderSummary(root){
@@ -326,7 +328,9 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const assets=getAssets()||[],lifts=getLifts()||null;if(!assets.some(a=>a?.root?.isObject3D)){analyticsState='idle';refreshUi();return Promise.resolve(null);}
     let key;try{key=buildStatsFingerprint();}catch(error){analyticsState='error';console.error('[Grade Optimizer] Analytics fingerprint failed:',error);refreshUi();return Promise.resolve(null);}
     const cacheKey=ANALYTICS_PREFIX+projectKey();
+    if(!force&&stats?.fingerprint===key){analyticsState='ready';refreshUi();return Promise.resolve(stats);}
     if(!force){try{const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');if(cached?.fingerprint===key&&cached.stats){stats={...cached.stats,cached:true,fingerprint:key};analyticsState='ready';refreshUi();return Promise.resolve(stats);}}catch{}}
+    if(!stats||stats.fingerprint!==key)updateAutoPositions();
     analyticsState='running';refreshUi();
     return new Promise(resolve=>requestAnimationFrame(()=>{
       try{
@@ -349,7 +353,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       const size=THREE.MathUtils.clamp(camera.position.distanceTo(controls.target)*.035,12,48);for(const sprite of sprites.values())sprite.scale.set(size,size,1);
     },
     openAnnotation,
-    onTabActivated(){if(!stats)refreshAnalytics({force:false});renderEditor();},
+    onTabActivated(){refreshAnalytics({force:false});renderEditor();},
     refreshAnalytics,
     refreshAutoPositions(){updateAutoPositions();persist();renderEditor();},
     diagnostics(){return {annotationCount:config.annotations.length,selectedId,analyticsState,fingerprint:stats?.fingerprint||null,cached:!!stats?.cached,geometry:stats?.geometry||null,liftRouteCount:stats?.lifts?.routeCount||0};}
