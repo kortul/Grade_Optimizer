@@ -349,7 +349,10 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       }
       cardMetrics.appendChild(el('div','go-pa-note','Объёмы и площади оснований — контрольные значения заказчика. Средняя высота здесь только расчёт V / A. Автоматическая кубатура над исходным грунтом, max/mean/min высота относительно естественной поверхности и раздельная левая/правая Queue 2 требуют проверенной поверхности основания и расчётных границ.'));
     }else if(a.id==='lifts'){
-      addTable(cardMetrics,['ППКД','Длина в плане','Δ высот','Отметки н./в.'],r.lifts.map(i=>[i.id+' · '+i.name,fmt(i.planLengthM)+' м',fmt(i.heightDifferenceM,1)+' м',fmt(i.lowerElevationM,1)+' / '+fmt(i.upperElevationM,1)+' м']));
+      addTable(cardMetrics,['ППКД','Длина в плане','Δ высот','Отметки н./в.','Сторона подъёма'],r.lifts.map(i=>[
+        i.id+' · '+i.name,fmt(i.planLengthM)+' м',fmt(i.heightDifferenceM,1)+' м',
+        fmt(i.lowerElevationM,1)+' / '+fmt(i.upperElevationM,1)+' м',i.side
+      ]));
       addMetricToCard('Суммарная длина в плане',fmt(r.lifts.reduce((s,i)=>s+i.planLengthM,0))+' м');
       if(stats?.lifts?.items?.length){
         cardMetrics.appendChild(el('div','go-pa-note','ТЕКУЩИЙ ЭКСПОРТ LIFT BUILDER'));
