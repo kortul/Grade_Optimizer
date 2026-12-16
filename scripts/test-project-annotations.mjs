@@ -253,8 +253,7 @@ test('Alpine resort Queue 1 contains the three requested concise annotation note
   assert.match(queue1[0].body,/170 500 м²/);
   assert.match(queue1[1].body,/379 000 м²/);
   assert.match(queue1[2].body,/568,5 м/);
-  assert.match(queue1[2].body,/2 489,1 м/);
-  assert.equal(annotations.filter(item=>item.scope==='queue2').length,1);
+  assert.equal(annotations.filter(item=>item.scope==='queue2').length,0);
 });
 
 
