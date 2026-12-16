@@ -45,7 +45,7 @@ import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
 import { SkiLiftSystem } from './ski-lifts.webgpu.v8.js?v=1';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
-import { createProjectAnnotationSystem } from './project-annotations.v1.js?v=2';
+import { createProjectAnnotationSystem } from './project-annotations.v1.js?v=3';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
@@ -2320,6 +2320,37 @@ const projectAnnotationSystem=createProjectAnnotationSystem({
   getLifts:()=>state.skiLiftsData,
   getClientSlug:()=>currentClientSlug,
   getMode:()=>state.mode,
+  getOriginalTerrainRoot:()=>state.baseTerrain?.isObject3D?state.baseTerrain:state.terrain,
+  getEarthworkContext:async()=>{
+    const originalRoot=state.baseTerrain?.isObject3D?state.baseTerrain:state.terrain;
+    if(!originalRoot?.isObject3D)throw new Error('Original Terrain ещё не загружен.');
+    const originalLookup=await buildTerrainHeightLookup(THREE,originalRoot,{cellSize:8,yieldEveryVertices:14000,yieldEveryTriangles:8000,includeHiddenRoot:true});
+    if(!originalLookup?.triangleCount)throw new Error('Не удалось построить индекс Original Terrain.');
+    const assetsForPhase=phase=>state.importedAssets.filter(asset=>{
+      if(!asset?.root?.isObject3D||asset.meta?.templateOnly)return false;
+      const current=String(asset.meta?.phase||asset.root.userData?.resortAsset?.phase||'').toLowerCase().replace(/[\\s-]+/g,'_');
+      return current===phase;
+    });
+    const buildQueue=async phase=>{
+      const queueAssets=assetsForPhase(phase),lookups=[],bounds=new THREE.Box3();let hasBounds=false;
+      for(const asset of queueAssets){
+        asset.root.updateWorldMatrix(true,true);const assetBounds=new THREE.Box3().setFromObject(asset.root);
+        if(!assetBounds.isEmpty()){bounds.union(assetBounds);hasBounds=true;}
+        const lookup=await buildTerrainHeightLookup(THREE,asset.root,{cellSize:4,yieldEveryVertices:12000,yieldEveryTriangles:7000,includeHiddenRoot:true});
+        if(lookup?.triangleCount)lookups.push(lookup);
+      }
+      if(!lookups.length||!hasBounds)return null;
+      const sample=(x,z)=>{let highest=null;for(const lookup of lookups){const y=sampleTerrainHeight(lookup,x,z);if(Number.isFinite(y)&&(highest===null||y>highest))highest=y;}return highest;};
+      return {bounds:{minX:bounds.min.x,maxX:bounds.max.x,minZ:bounds.min.z,maxZ:bounds.max.z},sample};
+    };
+    const [queue1,queue2]=await Promise.all([buildQueue('stage_1'),buildQueue('stage_2')]);
+    const sampleOriginalHeight=(x,z)=>sampleTerrainHeight(originalLookup,x,z);
+    const sampleQueueOneHeight=(x,z)=>normalizeStageOneHeightForEarthwork(queue1?.sample(x,z));
+    const contexts={};
+    if(queue1)contexts.queue1={bounds:queue1.bounds,sampleDesignHeight:sampleQueueOneHeight,sampleOriginalHeight,targetCellSizeMeters:4,maxCells:160000,tolerance:0.05};
+    if(queue1&&queue2)contexts.queue2={bounds:queue2.bounds,sampleDesignHeight:queue2.sample,sampleOriginalHeight,sampleExistingFillHeight:sampleQueueOneHeight,targetCellSizeMeters:4,maxCells:160000,tolerance:0.05};
+    return contexts;
+  },
   onChange:()=>{if(currentClientSlug&&clientWorkspaceReady)markClientProjectDirty('настройки 3D-аннотаций');}
 });
 controls.enableDamping = true;
