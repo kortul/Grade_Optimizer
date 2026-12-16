@@ -232,13 +232,14 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     syncSprites();
   }
   function renderInlineMarkdown(parent,text){
-    const pattern=/(**[^*]+**|`[^`]+`|*[^*]+*|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;
+    const pattern=/(\x2a\x2a[^*]+\x2a\x2a|\x60[^\x60]+\x60|\x2a[^*]+\x2a|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;
     const tokens=String(text||'').split(pattern);
+    const backtick=String.fromCharCode(96);
     for(const token of tokens){
       if(!token)continue;
       let node=null;
       if(token.startsWith('**')&&token.endsWith('**')){node=document.createElement('strong');node.textContent=token.slice(2,-2);}
-      else if(token.startsWith('`')&&token.endsWith('`')){node=document.createElement('code');node.textContent=token.slice(1,-1);}
+      else if(token.startsWith(backtick)&&token.endsWith(backtick)){node=document.createElement('code');node.textContent=token.slice(1,-1);}
       else if(token.startsWith('*')&&token.endsWith('*')){node=document.createElement('em');node.textContent=token.slice(1,-1);}
       else if(token.startsWith('[')){
         const match=token.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
