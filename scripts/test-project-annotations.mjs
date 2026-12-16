@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {
+  RESORT_REFERENCE_ANALYTICS,
+  calculateQueueGeometryMetrics,
+  calculateLiftRouteMetrics,
+  calculateLiftMetrics
+} from '../project-annotations.v1.js';
+
+function triangleAsset(id, phase, points, visible=true) {
+  const root = new THREE.Group();
+  root.visible = visible;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+  root.add(mesh);
+  root.updateMatrixWorld(true);
+  return { id, name:id, root, meta:{ phase } };
+}
+
+test('resort reference totals reconcile and derived mean embankment heights are explicit', () => {
+  const e = RESORT_REFERENCE_ANALYTICS.embankments;
+  assert.equal(e.items.reduce((sum, item) => sum + item.volumeM3, 0), e.totalVolumeM3);
+  assert.equal(e.items.reduce((sum, item) => sum + item.footprintM2, 0), e.totalFootprintM2);
+  assert.equal(RESORT_REFERENCE_ANALYTICS.slopes.queue1AreaM2 +
+    RESORT_REFERENCE_ANALYTICS.slopes.queue2AreaM2, RESORT_REFERENCE_ANALYTICS.slopes.totalAreaM2);
+  assert.equal(RESORT_REFERENCE_ANALYTICS.lifts.reduce((sum, item) => sum + item.planLengthM, 0), 2543);
+  assert.ok(Math.abs(e.totalVolumeM3 / e.totalFootprintM2 - 21.3346627566) < 1e-8);
+});
+
+test('queue surface metrics sum actual world-space triangle areas, including hidden Queue 2 assets', () => {
+  const queue1 = triangleAsset('q1', 'stage_1', [
+    0,0,0, 3,0,0, 0,4,0
+  ]);
+  const queue2 = triangleAsset('q2', 'stage_2', [
+    0,0,0, 3,0,0, 0,4,0
+  ], false);
+  const metrics = calculateQueueGeometryMetrics(THREE, [queue1, queue2]);
+  assert.equal(metrics.queue1.surfaceAreaM2, 6);
+  assert.equal(metrics.queue1.projectedAreaM2, 6);
+  assert.equal(metrics.queue1.triangleCount, 1);
+  assert.equal(metrics.queue2.surfaceAreaM2, 6);
+  assert.equal(metrics.queue2.projectedAreaM2, 6);
+  assert.equal(metrics.queue2.triangleCount, 1);
+});
+
+test('queue surface area applies world transforms and skips invisible child meshes', () => {
+  const asset = triangleAsset('q1-transformed', 'stage_1', [
+    0,0,0, 3,0,0, 0,4,0
+  ]);
+  asset.root.scale.set(2, 1, 1);
+  asset.root.updateMatrixWorld(true);
+  const metrics = calculateQueueGeometryMetrics(THREE, [asset]);
+  assert.equal(metrics.queue1.surfaceAreaM2, 12);
+  asset.root.children[0].visible = false;
+  const empty = calculateQueueGeometryMetrics(THREE, [asset]);
+  assert.equal(empty.queue1.triangleCount, 0);
+});
+
+test('lift metrics calculate horizontal lower-to-upper polyline length from exported points', () => {
+  const lower = new THREE.Matrix4().makeTranslation(0, 10, 0).toArray();
+  const upper = new THREE.Matrix4().makeTranslation(3, 12, 4).toArray();
+  const route = {
+    id:'lift-test', name:'Test lift',
+    stations:{ lower:{controllerWorldMatrixMeters:lower}, upper:{controllerWorldMatrixMeters:upper} },
+    chairCountAtExport:20,
+    cable:{
+      pointsMeters:[[0,10,0],[3,12,0],[3,12,4]],
+      branchRanges:[{id:'lower_to_upper',startDistanceMeters:0,endDistanceMeters:9,lengthMeters:9}]
+    }
+  };
+  const metrics = calculateLiftRouteMetrics(route);
+  assert.equal(metrics.planLengthM, 7);
+  assert.equal(metrics.branchSpatialLengthM, 9);
+  assert.equal(metrics.verticalDifferenceM, 2);
+  assert.equal(metrics.lowerElevationM, 10);
+  assert.equal(metrics.upperElevationM, 12);
+  assert.equal(metrics.chairCount, 20);
+  const summary = calculateLiftMetrics({routes:[route]});
+  assert.equal(summary.routeCount, 1);
+  assert.equal(summary.totalPlanLengthM, 7);
+});
+
+test('lift metrics preserve an explicit unknown instead of guessing when no upper branch is exported', () => {
+  const route = { id:'missing-path', stations:{}, cable:{pointsMeters:[],branchRanges:[]} };
+  const metrics = calculateLiftRouteMetrics(route);
+  assert.equal(metrics.planLengthM, null);
+  assert.equal(metrics.verticalDifferenceM, null);
+});
