@@ -2328,7 +2328,7 @@ const projectAnnotationSystem=createProjectAnnotationSystem({
     if(!originalLookup?.triangleCount)throw new Error('Не удалось построить индекс Original Terrain.');
     const assetsForPhase=phase=>state.importedAssets.filter(asset=>{
       if(!asset?.root?.isObject3D||asset.meta?.templateOnly)return false;
-      const current=String(asset.meta?.phase||asset.root.userData?.resortAsset?.phase||'').toLowerCase().replace(/[\\s-]+/g,'_');
+      const current=String(asset.meta?.phase||asset.root.userData?.resortAsset?.phase||'').toLowerCase().replace(/[\s-]+/g,'_');
       return current===phase;
     });
     const buildQueue=async phase=>{
