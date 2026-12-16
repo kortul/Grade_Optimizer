@@ -219,8 +219,9 @@ test('annotation manifest is written by LOCAL SYNC autosave into the connected r
   assert.match(source,/getActiveQueue:\(\)=>state\.sceneLayer/);
   assert.match(source,/setActiveQueue:queue=>setGlobalSceneLayer\(queue,\{preserveEditor:true\}\)/);
   assert.match(source,/async function setGlobalSceneLayer\(layer,\{preserveEditor=false\}=\{\}\)/);
-  assert.match(source,/data-annotation-field='scope'/);
+  assert.match(source,/group\.dataset\.annotationField='scope'/);
   assert.match(source,/moveProjectAnnotationToQueue\(config\.annotations,a\.id,nextScope\)/);
+  assert.match(source,/async function editorChange\(event\)/);
   assert.match(source,/project-annotations\.v1\.js\?v=5/);
   assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
