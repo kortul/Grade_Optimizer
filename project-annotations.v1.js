@@ -43,7 +43,7 @@ function normalizeAnnotation(item,i){
   const f=DEFAULT_ANNOTATIONS[i]||{};
   return {id:String(item?.id||f.id||('custom-'+(i+1))),number:String(item?.number||f.number||String(i+1)),
     title:String(item?.title||f.title||'Новая аннотация'),body:String(item?.body??f.body??''),
-    anchor:vec3(item?.anchor,f.anchor),eye:vec3(item?.eye,f.eye),target:vec3(item?.target,f.target),
+    anchor:vec3(item?.anchor,f.anchor||[0,0,0]),eye:vec3(item?.eye,f.eye||[0,0,0]),target:vec3(item?.target,f.target||[0,0,0]),
     autoAnchor:item?.autoAnchor!==false,autoCamera:item?.autoCamera!==false,visible:item?.visible!==false};
 }
 function normalizeConfig(value){
