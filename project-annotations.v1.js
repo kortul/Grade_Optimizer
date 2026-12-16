@@ -389,6 +389,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     if(path==='title'||path==='body'||path==='number')a[path]=target.value;
     else if(path==='autoAnchor'||path==='autoCamera'||path==='visible')a[path]=!!target.checked;
     else{const [key,indexText]=path.split('.'),index=Number(indexText),value=Number(target.value);if(!Number.isFinite(value))return;a[key][index]=value;if(key==='anchor')a.autoAnchor=false;if(key==='eye'||key==='target')a.autoCamera=false;}
+    if((path==='autoAnchor'||path==='autoCamera')&&target.checked)updateAutoPositions();
     if(path==='title'||path==='body'){if(!card.hidden){cardTitle.textContent=a.title;renderAnnotationBody(a.body);}}
     syncSprites();persist(false);
   }
