@@ -194,13 +194,13 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   let config=normalizeConfig(null),stats=null,analyticsState='idle',tween=null,selectedId='slopes',card=null,cardTitle=null,cardBody=null,cardMetrics=null,editorRoot=null;
   const projectKey=()=>String(getClientSlug()||'default').trim()||'default';
   const style=el('style');
-  style.textContent='#goProjectAnnotationCard{position:absolute;z-index:18;top:82px;right:18px;width:min(410px,calc(100% - 36px));max-height:calc(100% - 110px);overflow:auto;padding:16px 17px;border:1px solid rgba(164,205,230,.25);border-radius:13px;background:rgba(13,23,33,.95);color:#eaf3f9;box-shadow:0 16px 42px rgba(0,0,0,.38);backdrop-filter:blur(16px);pointer-events:auto;font:12px/1.5 system-ui,sans-serif}#goProjectAnnotationCard[hidden]{display:none}#goProjectAnnotationCard .go-pa-card-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}#goProjectAnnotationCard h3{margin:0;color:#f5fbff;font-size:17px;font-weight:800}#goProjectAnnotationCard .go-pa-kicker{display:block;color:#8fb6cd;font-size:9px;font-weight:850;letter-spacing:1.1px}#goProjectAnnotationCard .go-pa-close{width:30px;height:30px;border:1px solid rgba(190,220,238,.18);border-radius:7px;background:#243545;color:#eaf4fb;font-size:19px;cursor:pointer}#goProjectAnnotationCard .go-pa-body{margin:0 0 12px;color:#c5d6e2;white-space:pre-line}#goProjectAnnotationCard .go-pa-metrics{border-top:1px solid rgba(167,199,219,.15);padding-top:9px}.go-pa-metric{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid rgba(167,199,219,.08)}.go-pa-metric span{color:#a9bfce}.go-pa-metric strong{color:#f4f8fb;text-align:right;font-variant-numeric:tabular-nums}.go-pa-table{width:100%;margin:8px 0;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}.go-pa-table th,.go-pa-table td{padding:6px 5px;text-align:left;border-bottom:1px solid rgba(165,195,214,.12);vertical-align:top}.go-pa-table th{color:#90b3c9}.go-pa-table td{color:#d8e6ee}.go-pa-note{margin-top:9px;padding:8px 9px;border-left:2px solid #d5aa62;background:rgba(213,170,98,.08);color:#d7c6a9;font-size:10px;line-height:1.45}#projectAnnotationEditor{color:#d5e2eb}#projectAnnotationEditor .go-pa-editor-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 8px}#projectAnnotationEditor .go-pa-section{padding:10px;margin:9px 0;border:1px solid rgba(155,191,213,.13);border-radius:9px;background:rgba(255,255,255,.025)}#projectAnnotationEditor .go-pa-section h4{margin:0 0 8px;color:#a8c9dd;font-size:10px;letter-spacing:.8px}#projectAnnotationEditor label{display:block;margin:6px 0 3px;color:#abc0ce;font-size:10px}#projectAnnotationEditor input,#projectAnnotationEditor textarea,#projectAnnotationEditor select{box-sizing:border-box;width:100%;min-width:0;padding:7px 8px;border:1px solid #435666;border-radius:6px;background:#14212c;color:#edf5fa;font:11px system-ui,sans-serif}#projectAnnotationEditor textarea{min-height:64px;resize:vertical;line-height:1.4}#projectAnnotationEditor .go-pa-coords{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#projectAnnotationEditor .go-pa-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#projectAnnotationEditor button{min-height:31px;padding:6px 8px;border:1px solid rgba(145,192,218,.17);border-radius:6px;background:#285c4b;color:#effaf4;font-size:9px;font-weight:800;cursor:pointer}#projectAnnotationEditor button.secondary{background:#293b4a;color:#d9e8f0}#projectAnnotationEditor button.danger{background:#633c3c}#projectAnnotationEditor .go-pa-help{color:#8fa4b3;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-status{padding:8px;border-radius:6px;background:rgba(86,145,179,.09);color:#a9cfe5;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-check{display:flex;align-items:center;gap:7px}#projectAnnotationEditor .go-pa-check input{width:auto}#projectAnnotationEditor .go-pa-stats{padding:8px;border-radius:7px;background:rgba(11,19,27,.28)}@media(max-width:700px){#goProjectAnnotationCard{top:68px;right:9px;width:min(370px,calc(100% - 18px));padding:12px;max-height:55%}}';
+  style.textContent='#goProjectAnnotationCard{position:absolute;z-index:18;top:82px;right:18px;width:min(410px,calc(100% - 36px));max-height:calc(100% - 110px);overflow:auto;padding:16px 17px;border:1px solid rgba(164,205,230,.25);border-radius:13px;background:rgba(13,23,33,.95);color:#eaf3f9;box-shadow:0 16px 42px rgba(0,0,0,.38);backdrop-filter:blur(16px);pointer-events:auto;font:12px/1.5 system-ui,sans-serif}#goProjectAnnotationCard[hidden]{display:none}#goProjectAnnotationCard .go-pa-card-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}#goProjectAnnotationCard h3{margin:0;color:#f5fbff;font-size:17px;font-weight:800}#goProjectAnnotationCard .go-pa-kicker{display:block;color:#8fb6cd;font-size:9px;font-weight:850;letter-spacing:1.1px}#goProjectAnnotationCard .go-pa-close{width:30px;height:30px;border:1px solid rgba(190,220,238,.18);border-radius:7px;background:#243545;color:#eaf4fb;font-size:19px;cursor:pointer}#goProjectAnnotationCard .go-pa-body{margin:0 0 12px;color:#c5d6e2;white-space:normal}#goProjectAnnotationCard .go-pa-body p{margin:0 0 7px}#goProjectAnnotationCard .go-pa-body ul,#goProjectAnnotationCard .go-pa-body ol{margin:4px 0 8px;padding-left:22px}#goProjectAnnotationCard .go-pa-body a{color:#8fdbca;text-decoration:underline}#goProjectAnnotationCard .go-pa-body code{padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.1)}#goProjectAnnotationCard .go-pa-metrics{border-top:1px solid rgba(167,199,219,.15);padding-top:9px}.go-pa-metric{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid rgba(167,199,219,.08)}.go-pa-metric span{color:#a9bfce}.go-pa-metric strong{color:#f4f8fb;text-align:right;font-variant-numeric:tabular-nums}.go-pa-table{width:100%;margin:8px 0;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}.go-pa-table th,.go-pa-table td{padding:6px 5px;text-align:left;border-bottom:1px solid rgba(165,195,214,.12);vertical-align:top}.go-pa-table th{color:#90b3c9}.go-pa-table td{color:#d8e6ee}.go-pa-note{margin-top:9px;padding:8px 9px;border-left:2px solid #d5aa62;background:rgba(213,170,98,.08);color:#d7c6a9;font-size:10px;line-height:1.45}#projectAnnotationEditor{color:#d5e2eb}#projectAnnotationEditor .go-pa-editor-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 8px}#projectAnnotationEditor .go-pa-section{padding:10px;margin:9px 0;border:1px solid rgba(155,191,213,.13);border-radius:9px;background:rgba(255,255,255,.025)}#projectAnnotationEditor .go-pa-section h4{margin:0 0 8px;color:#a8c9dd;font-size:10px;letter-spacing:.8px}#projectAnnotationEditor label{display:block;margin:6px 0 3px;color:#abc0ce;font-size:10px}#projectAnnotationEditor input,#projectAnnotationEditor textarea,#projectAnnotationEditor select{box-sizing:border-box;width:100%;min-width:0;padding:7px 8px;border:1px solid #435666;border-radius:6px;background:#14212c;color:#edf5fa;font:11px system-ui,sans-serif}#projectAnnotationEditor textarea{min-height:64px;resize:vertical;line-height:1.4}#projectAnnotationEditor .go-pa-coords{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#projectAnnotationEditor .go-pa-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#projectAnnotationEditor button{min-height:31px;padding:6px 8px;border:1px solid rgba(145,192,218,.17);border-radius:6px;background:#285c4b;color:#effaf4;font-size:9px;font-weight:800;cursor:pointer}#projectAnnotationEditor button.secondary{background:#293b4a;color:#d9e8f0}#projectAnnotationEditor button.danger{background:#633c3c}#projectAnnotationEditor .go-pa-help{color:#8fa4b3;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-status{padding:8px;border-radius:6px;background:rgba(86,145,179,.09);color:#a9cfe5;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-check{display:flex;align-items:center;gap:7px}#projectAnnotationEditor .go-pa-check input{width:auto}#projectAnnotationEditor .go-pa-stats{padding:8px;border-radius:7px;background:rgba(11,19,27,.28)}@media(max-width:700px){#goProjectAnnotationCard{top:68px;right:9px;width:min(370px,calc(100% - 18px));padding:12px;max-height:55%}}';
   document.head.appendChild(style);
   const layer=el('div');layer.id='goProjectAnnotationCardLayer';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:17;';view.appendChild(layer);
   card=el('section');card.id='goProjectAnnotationCard';card.hidden=true;
   const head=el('div','go-pa-card-head'),titleWrap=el('div');titleWrap.append(el('span','go-pa-kicker','PROJECT NOTE'));
   cardTitle=el('h3');titleWrap.appendChild(cardTitle);const close=el('button','go-pa-close','×');close.type='button';close.addEventListener('click',()=>card.hidden=true);
-  head.append(titleWrap,close);cardBody=el('p','go-pa-body');cardMetrics=el('div','go-pa-metrics');card.append(head,cardBody,cardMetrics);layer.appendChild(card);
+  head.append(titleWrap,close);cardBody=el('div','go-pa-body');cardMetrics=el('div','go-pa-metrics');card.append(head,cardBody,cardMetrics);layer.appendChild(card);
 
   function persist(notify=true){
     config.version=CONFIG_VERSION;config.savedAt=new Date().toISOString();
@@ -230,6 +230,39 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const defaults=autoPositions(THREE,getAssets()||[],getLifts()||null);
     for(const a of config.annotations){const d=defaults[a.id];if(!d)continue;if(a.autoAnchor)a.anchor=d.anchor.slice();if(a.autoCamera){a.target=d.target.slice();a.eye=d.eye.slice();}}
     syncSprites();
+  }
+  function renderInlineMarkdown(parent,text){
+    const pattern=/(**[^*]+**|`[^`]+`|*[^*]+*|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;
+    const tokens=String(text||'').split(pattern);
+    for(const token of tokens){
+      if(!token)continue;
+      let node=null;
+      if(token.startsWith('**')&&token.endsWith('**')){node=document.createElement('strong');node.textContent=token.slice(2,-2);}
+      else if(token.startsWith('`')&&token.endsWith('`')){node=document.createElement('code');node.textContent=token.slice(1,-1);}
+      else if(token.startsWith('*')&&token.endsWith('*')){node=document.createElement('em');node.textContent=token.slice(1,-1);}
+      else if(token.startsWith('[')){
+        const match=token.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+        if(match){node=document.createElement('a');node.textContent=match[1];node.href=match[2];node.target='_blank';node.rel='noopener noreferrer';}
+      }
+      parent.appendChild(node||document.createTextNode(token));
+    }
+  }
+  function renderAnnotationBody(text){
+    cardBody.replaceChildren();
+    let list=null;
+    for(const line of String(text||'').split(/\r?\n/)){
+      if(!line.trim()){list=null;continue;}
+      const heading=line.match(/^#{1,3}\s+(.+)$/);
+      const bullet=line.match(/^\s*[-*]\s+(.+)$/);
+      const ordered=line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if(heading){list=null;const h=document.createElement('h4');renderInlineMarkdown(h,heading[1]);cardBody.appendChild(h);continue;}
+      if(bullet||ordered){
+        const type=bullet?'ul':'ol';
+        if(!list||list.tagName.toLowerCase()!==type){list=document.createElement(type);cardBody.appendChild(list);}
+        const item=document.createElement('li');renderInlineMarkdown(item,(bullet||ordered)[1]);list.appendChild(item);continue;
+      }
+      list=null;const paragraph=document.createElement('p');renderInlineMarkdown(paragraph,line);cardBody.appendChild(paragraph);
+    }
   }
   function addMetricToCard(label,value){addMetric(cardMetrics,label,value);}
   function updateCardMetrics(a){
@@ -280,7 +313,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   function openAnnotation(id,{focus=true}={}){
     const a=getAnnotation(id);if(!a)return;
     try{const current=buildStatsFingerprint();if(!stats||stats.fingerprint!==current)refreshAnalytics({force:false});}catch{}
-    selectedId=a.id;cardTitle.textContent=a.title;cardBody.textContent=a.body;updateCardMetrics(a);card.hidden=false;if(focus)focusAnnotation(a);renderEditor();
+    selectedId=a.id;cardTitle.textContent=a.title;renderAnnotationBody(a.body);updateCardMetrics(a);card.hidden=false;if(focus)focusAnnotation(a);renderEditor();
   }
   function statusText(){if(analyticsState==='running')return 'Считаю площади треугольников и параметры кабельных линий…';if(analyticsState==='ready')return stats?.cached?'Расчёт загружен из кэша геометрии.':'Расчёт обновлён по текущей геометрии.';if(analyticsState==='error')return 'Ошибка расчёта. См. консоль браузера.';return 'Ожидание геометрии и данных подъёмников.';}
   function renderSummary(root){
@@ -306,8 +339,14 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     editorRoot.appendChild(el('p','go-pa-help','Маркер находится в 3D-мире. Для каждой аннотации сохраняются координаты маркера, положение камеры Eye и точка фокуса Target.'));
     const select=el('select');select.dataset.annotationSelect='true';config.annotations.forEach(item=>{const op=el('option','',item.number+' — '+item.title);op.value=item.id;op.selected=item.id===selectedId;select.appendChild(op);});
     const selectWrap=el('div');selectWrap.append(el('label','','Аннотация'),select);editorRoot.appendChild(selectWrap);
-    const text=el('div','go-pa-section');text.appendChild(el('h4','','СОДЕРЖАНИЕ'));const title=el('input');title.type='text';title.value=a.title;title.dataset.annotationField='title';const body=el('textarea');body.value=a.body;body.dataset.annotationField='body';
-    text.append(el('label','','Заголовок'),title,el('label','','Текст карточки'),body);editorRoot.appendChild(text);
+    const text=el('div','go-pa-section');text.appendChild(el('h4','','СОДЕРЖАНИЕ'));
+    const number=el('input');number.type='text';number.value=a.number;number.dataset.annotationField='number';
+    const title=el('input');title.type='text';title.value=a.title;title.dataset.annotationField='title';
+    const body=el('textarea');body.value=a.body;body.dataset.annotationField='body';
+    text.append(el('label','','Цифра на маркере'),number,el('label','','Заголовок'),title,el('label','','Текст карточки · Markdown'),body);
+    text.appendChild(el('p','go-pa-help','Поддерживаются **жирный**, *курсив*, заголовки ##, списки и ссылки [текст](https://…).'));
+    const visible=el('label','go-pa-check'),visibleInput=el('input');visibleInput.type='checkbox';visibleInput.checked=a.visible;visibleInput.dataset.annotationField='visible';visible.append(visibleInput,el('span','','Показывать маркер в viewport'));text.appendChild(visible);
+    editorRoot.appendChild(text);
     const anchor=el('div','go-pa-section');anchor.appendChild(el('h4','','3D-КООРДИНАТЫ МАРКЕРА · WORLD X / Y / Z'));const ag=el('div','go-pa-coords');['X','Y','Z'].forEach((axis,i)=>ag.appendChild(coordField(axis,'anchor.'+i,a.anchor[i])));anchor.appendChild(ag);
     const ac=el('label','go-pa-check'),aci=el('input');aci.type='checkbox';aci.checked=a.autoAnchor;aci.dataset.annotationField='autoAnchor';ac.append(aci,el('span','','Автоматически размещать маркер в геометрии'));anchor.appendChild(ac);editorRoot.appendChild(anchor);
     const cam=el('div','go-pa-section');cam.appendChild(el('h4','','КАМЕРА · EYE'));const eg=el('div','go-pa-coords');['X','Y','Z'].forEach((axis,i)=>eg.appendChild(coordField(axis,'eye.'+i,a.eye[i])));cam.appendChild(eg);
@@ -322,10 +361,10 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const target=event.target;
     if(target.matches('[data-annotation-select]')){selectedId=target.value;renderEditor();return;}
     const path=target.dataset?.annotationField;if(!path)return;const a=getAnnotation(selectedId);if(!a)return;
-    if(path==='title'||path==='body')a[path]=target.value;
-    else if(path==='autoAnchor'||path==='autoCamera')a[path]=!!target.checked;
+    if(path==='title'||path==='body'||path==='number')a[path]=target.value;
+    else if(path==='autoAnchor'||path==='autoCamera'||path==='visible')a[path]=!!target.checked;
     else{const [key,indexText]=path.split('.'),index=Number(indexText),value=Number(target.value);if(!Number.isFinite(value))return;a[key][index]=value;if(key==='anchor')a.autoAnchor=false;if(key==='eye'||key==='target')a.autoCamera=false;}
-    if(path==='title'||path==='body'){if(!card.hidden){cardTitle.textContent=a.title;cardBody.textContent=a.body;}}
+    if(path==='title'||path==='body'){if(!card.hidden){cardTitle.textContent=a.title;renderAnnotationBody(a.body);}}
     syncSprites();persist(false);
   }
   function editorClick(event){
