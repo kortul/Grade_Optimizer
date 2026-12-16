@@ -177,6 +177,42 @@ function fingerprint(THREE,assets,lifts){
   }
   return (hash>>>0).toString(16);
 }
+function geometryRevisionSignature(THREE,assets,lifts,projectId=''){
+  let hash=2166136261;
+  const feed=value=>{
+    const text=String(value??'');
+    for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    hash^=255;hash=Math.imul(hash,16777619);
+  };
+  const relevant=(assets||[]).filter(asset=>asset?.root?.isObject3D&&!asset.meta?.templateOnly&&
+    ['stage_1','stage_2'].includes(phaseOf(asset)));
+  feed('project-analytics-revision-v1');feed(projectId);
+  for(const asset of relevant){
+    const root=asset.root;root.updateWorldMatrix(true,true);
+    feed(asset.id||asset.name||'');feed(phaseOf(asset));feed(asset.sourcePath||'');
+    feed(asset.meta?.sourceDigest||asset.meta?.sha256||asset.meta?.updatedAt||'');
+    root.traverse(object=>{
+      if(!object.isMesh||!object.geometry?.attributes?.position)return;
+      const geometry=object.geometry,position=geometry.attributes.position,index=geometry.index;
+      feed(object.name||'mesh');feed(object.visible?'visible':'hidden');
+      feed(geometry.uuid||'');feed(position.version||0);feed(position.count);feed(position.itemSize);feed(position.array?.byteLength||0);
+      feed(index?.version||0);feed(index?.count||0);feed(index?.array?.byteLength||0);
+      for(const value of object.matrixWorld.elements)feed(Number(value).toPrecision(12));
+    });
+  }
+  feed(lifts?.generatedAtUtc||'');
+  for(const route of lifts?.routes||[]){
+    feed(route.id||'');feed(route.name||'');feed(route.chairCountAtExport??'');
+    for(const value of route.stations?.lower?.controllerWorldMatrixMeters||[])feed(Number(value).toPrecision(12));
+    for(const value of route.stations?.upper?.controllerWorldMatrixMeters||[])feed(Number(value).toPrecision(12));
+    for(const branch of route.cable?.branchRanges||[]){
+      feed(branch.id||'');feed(branch.startDistanceMeters??'');feed(branch.endDistanceMeters??'');feed(branch.lengthMeters??'');
+    }
+    const points=route.cable?.pointsMeters||[];feed(points.length);
+    for(const point of points)for(const value of point)feed(Number(value).toPrecision(12));
+  }
+  return (hash>>>0).toString(16);
+}
 function getAssetBounds(THREE,assets){
   const box=new THREE.Box3();let found=false;
   for(const asset of assets||[]){if(!asset?.root?.isObject3D||asset.meta?.templateOnly)continue;asset.root.updateWorldMatrix(true,true);const b=new THREE.Box3().setFromObject(asset.root);if(!b.isEmpty()){box.union(b);found=true;}}
@@ -216,6 +252,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   const annotationsRoot=new THREE.Group();annotationsRoot.name='GradeOptimizerProjectAnnotations';scene.add(annotationsRoot);
   const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),sprites=new Map();
   let config=normalizeConfig(null),stats=null,analyticsState='idle',tween=null,selectedId='slopes',card=null,cardTitle=null,cardBody=null,cardMetrics=null,editorRoot=null;
+  let lastGeometryRevisionSignature=null,lastGeometryContentFingerprint=null;
   const projectKey=()=>String(getClientSlug()||'default').trim()||'default';
   const style=el('style');
   style.textContent='#goProjectAnnotationCard{position:absolute;z-index:18;top:82px;right:18px;width:min(410px,calc(100% - 36px));max-height:calc(100% - 110px);overflow:auto;padding:16px 17px;border:1px solid rgba(164,205,230,.25);border-radius:13px;background:rgba(13,23,33,.95);color:#eaf3f9;box-shadow:0 16px 42px rgba(0,0,0,.38);backdrop-filter:blur(16px);pointer-events:auto;font:12px/1.5 system-ui,sans-serif}#goProjectAnnotationCard[hidden]{display:none}#goProjectAnnotationCard .go-pa-card-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}#goProjectAnnotationCard h3{margin:0;color:#f5fbff;font-size:17px;font-weight:800}#goProjectAnnotationCard .go-pa-kicker{display:block;color:#8fb6cd;font-size:9px;font-weight:850;letter-spacing:1.1px}#goProjectAnnotationCard .go-pa-close{width:30px;height:30px;border:1px solid rgba(190,220,238,.18);border-radius:7px;background:#243545;color:#eaf4fb;font-size:19px;cursor:pointer}#goProjectAnnotationCard .go-pa-body{margin:0 0 12px;color:#c5d6e2;white-space:normal}#goProjectAnnotationCard .go-pa-body p{margin:0 0 7px}#goProjectAnnotationCard .go-pa-body ul,#goProjectAnnotationCard .go-pa-body ol{margin:4px 0 8px;padding-left:22px}#goProjectAnnotationCard .go-pa-body a{color:#8fdbca;text-decoration:underline}#goProjectAnnotationCard .go-pa-body code{padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.1)}#goProjectAnnotationCard .go-pa-metrics{border-top:1px solid rgba(167,199,219,.15);padding-top:9px}.go-pa-metric{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid rgba(167,199,219,.08)}.go-pa-metric span{color:#a9bfce}.go-pa-metric strong{color:#f4f8fb;text-align:right;font-variant-numeric:tabular-nums}.go-pa-table{width:100%;margin:8px 0;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}.go-pa-table th,.go-pa-table td{padding:6px 5px;text-align:left;border-bottom:1px solid rgba(165,195,214,.12);vertical-align:top}.go-pa-table th{color:#90b3c9}.go-pa-table td{color:#d8e6ee}.go-pa-note{margin-top:9px;padding:8px 9px;border-left:2px solid #d5aa62;background:rgba(213,170,98,.08);color:#d7c6a9;font-size:10px;line-height:1.45}#projectAnnotationEditor{color:#d5e2eb}#projectAnnotationEditor .go-pa-editor-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 8px}#projectAnnotationEditor .go-pa-section{padding:10px;margin:9px 0;border:1px solid rgba(155,191,213,.13);border-radius:9px;background:rgba(255,255,255,.025)}#projectAnnotationEditor .go-pa-section h4{margin:0 0 8px;color:#a8c9dd;font-size:10px;letter-spacing:.8px}#projectAnnotationEditor label{display:block;margin:6px 0 3px;color:#abc0ce;font-size:10px}#projectAnnotationEditor input,#projectAnnotationEditor textarea,#projectAnnotationEditor select{box-sizing:border-box;width:100%;min-width:0;padding:7px 8px;border:1px solid #435666;border-radius:6px;background:#14212c;color:#edf5fa;font:11px system-ui,sans-serif}#projectAnnotationEditor textarea{min-height:64px;resize:vertical;line-height:1.4}#projectAnnotationEditor .go-pa-coords{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#projectAnnotationEditor .go-pa-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#projectAnnotationEditor button{min-height:31px;padding:6px 8px;border:1px solid rgba(145,192,218,.17);border-radius:6px;background:#285c4b;color:#effaf4;font-size:9px;font-weight:800;cursor:pointer}#projectAnnotationEditor button.secondary{background:#293b4a;color:#d9e8f0}#projectAnnotationEditor button.danger{background:#633c3c}#projectAnnotationEditor .go-pa-help{color:#8fa4b3;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-status{padding:8px;border-radius:6px;background:rgba(86,145,179,.09);color:#a9cfe5;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-check{display:flex;align-items:center;gap:7px}#projectAnnotationEditor .go-pa-check input{width:auto}#projectAnnotationEditor .go-pa-stats{padding:8px;border-radius:7px;background:rgba(11,19,27,.28)}@media(max-width:700px){#goProjectAnnotationCard{top:68px;right:9px;width:min(370px,calc(100% - 18px));padding:12px;max-height:55%}}';
@@ -413,7 +450,14 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const hits=raycaster.intersectObjects([...sprites.values()],false);if(!hits.length)return;const id=hits[0].object.userData.projectAnnotationId;if(!id)return;
     event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openAnnotation(id,{focus:true});
   }
-  function buildStatsFingerprint(){return fingerprint(THREE,getAssets()||[],getLifts()||null);}
+  function buildStatsFingerprint(){
+    const assets=getAssets()||[],lifts=getLifts()||null;
+    const revision=geometryRevisionSignature(THREE,assets,lifts,projectKey());
+    if(revision===lastGeometryRevisionSignature&&lastGeometryContentFingerprint)return lastGeometryContentFingerprint;
+    lastGeometryRevisionSignature=revision;
+    lastGeometryContentFingerprint=fingerprint(THREE,assets,lifts);
+    return lastGeometryContentFingerprint;
+  }
   function refreshAnalytics({force=false}={}){
     const assets=getAssets()||[],lifts=getLifts()||null;if(!assets.some(a=>a?.root?.isObject3D)){analyticsState='idle';refreshUi();return Promise.resolve(null);}
     let key;try{key=buildStatsFingerprint();}catch(error){analyticsState='error';console.error('[Grade Optimizer] Analytics fingerprint failed:',error);refreshUi();return Promise.resolve(null);}
@@ -434,7 +478,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
 
   restore(null);mountEditor();updateAutoPositions();syncSprites();renderer.domElement.addEventListener('pointerdown',markerPointerDown,true);
   return {
-    setProjectConfig(value){stats=null;analyticsState='idle';card.hidden=true;restore(value);updateAutoPositions();syncSprites();renderEditor();},
+    setProjectConfig(value){stats=null;analyticsState='idle';lastGeometryRevisionSignature=null;lastGeometryContentFingerprint=null;card.hidden=true;restore(value);updateAutoPositions();syncSprites();renderEditor();},
     exportConfig(){return clone(config);},
     update(dt=0){
       const overview=getMode()==='overview';annotationsRoot.visible=overview;
