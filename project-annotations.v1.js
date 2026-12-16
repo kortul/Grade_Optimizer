@@ -243,15 +243,28 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       r.embankments.items.forEach(item=>addMetricToCard(item.name,fmt(item.volumeM3)+' м³ · '+fmt(item.footprintM2)+' м²'));
       addMetricToCard('Объём всех насыпей',fmt(r.embankments.totalVolumeM3)+' м³');addMetricToCard('Площадь оснований',fmt(r.embankments.totalFootprintM2)+' м²');addMetricToCard('Вырубка под заднее озеро',fmt(r.embankments.lakeClearingM2)+' м²');
       r.embankments.items.forEach(item=>addMetricToCard('Средняя высота V / A · '+item.name,fmt(item.volumeM3/item.footprintM2,2)+' м'));
-      if(stats?.geometry){for(const [k,l] of [['queue1','Queue 1 — поверхность модели'],['queue2','Queue 2 — поверхность модели']])if(stats.geometry[k])addMetricToCard(l,fmt(stats.geometry[k].surfaceAreaM2,1)+' м²');}
-      cardMetrics.appendChild(el('div','go-pa-note','Объёмы и площади оснований — контрольные значения заказчика. Средняя высота здесь только расчёт V / A. Автоматическая кубатура над исходным грунтом, max/mean/min высота и раздельная левая/правая Queue 2 требуют проверенной поверхности основания и расчётных границ.'));
+      if(stats?.geometry){
+        for(const [k,l] of [['queue1','Queue 1 — площадь треугольной поверхности'],['queue2','Queue 2 — площадь треугольной поверхности']]){
+          const item=stats.geometry[k];if(!item)continue;
+          addMetricToCard(l,fmt(item.surfaceAreaM2,1)+' м²');
+          addMetricToCard(l.replace('поверхности','проекции XZ'),fmt(item.projectedAreaM2,1)+' м²');
+          if(Number.isFinite(item.minY)&&Number.isFinite(item.maxY))addMetricToCard(l.replace('площадь треугольной','отметки вершин mesh'),fmt(item.minY,1)+' / '+fmt(item.maxY,1)+' м');
+        }
+      }
+      cardMetrics.appendChild(el('div','go-pa-note','Объёмы и площади оснований — контрольные значения заказчика. Средняя высота здесь только расчёт V / A. Автоматическая кубатура над исходным грунтом, max/mean/min высота относительно естественной поверхности и раздельная левая/правая Queue 2 требуют проверенной поверхности основания и расчётных границ.'));
     }else if(a.id==='lifts'){
       addTable(cardMetrics,['ППКД','Длина в плане','Δ высот','Отметки н./в.'],r.lifts.map(i=>[i.id+' · '+i.name,fmt(i.planLengthM)+' м',fmt(i.heightDifferenceM,1)+' м',fmt(i.lowerElevationM,1)+' / '+fmt(i.upperElevationM,1)+' м']));
       addMetricToCard('Суммарная длина в плане',fmt(r.lifts.reduce((s,i)=>s+i.planLengthM,0))+' м');
       if(stats?.lifts?.items?.length){
         cardMetrics.appendChild(el('div','go-pa-note','ТЕКУЩИЙ ЭКСПОРТ LIFT BUILDER'));
-        addTable(cardMetrics,['Route из JSON','Горизонтальная длина','Δ высот','Точек'],stats.lifts.items.map(i=>[i.name,Number.isFinite(i.planLengthM)?fmt(i.planLengthM,1)+' м':'—',Number.isFinite(i.verticalDifferenceM)?fmt(i.verticalDifferenceM,1)+' м':'—',fmt(i.pointsCount)]));
+        addTable(cardMetrics,['Route из JSON','Длина в плане','Δ высот','Нижняя / верхняя','Кресла'],stats.lifts.items.map(i=>[
+          i.name,Number.isFinite(i.planLengthM)?fmt(i.planLengthM,1)+' м':'—',
+          Number.isFinite(i.verticalDifferenceM)?fmt(i.verticalDifferenceM,1)+' м':'—',
+          Number.isFinite(i.lowerElevationM)&&Number.isFinite(i.upperElevationM)?fmt(i.lowerElevationM,1)+' / '+fmt(i.upperElevationM,1)+' м':'—',
+          Number.isFinite(i.chairCount)?fmt(i.chairCount):'—'
+        ]));
         addMetricToCard('Сумма длин ветвей lower → upper',Number.isFinite(stats.lifts.totalPlanLengthM)?fmt(stats.lifts.totalPlanLengthM,1)+' м':'—');
+        if(stats.lifts.sourceGeneratedAtUtc)addMetricToCard('Дата экспорта Lift Builder',stats.lifts.sourceGeneratedAtUtc.slice(0,10));
       }
       cardMetrics.appendChild(el('div','go-pa-note','Сторона вращения не экспортируется в текущий JSON — она показана только в контрольной сводке. Автоматическая длина рассчитывается по горизонтальной проекции ветви lower_to_upper кабельной полилинии.'));
     }else if(stats?.geometry){
