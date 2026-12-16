@@ -134,7 +134,7 @@ test('surface-placed annotation markers keep a 50 cm clear gap beyond their visi
 test('annotation list order automatically determines the displayed marker numbers', () => {
   const items = [{id:'second',number:'9'},{id:'first',number:'4'},{id:'third',number:'20'}];
   const ordered = renumberProjectAnnotations(items);
-  assert.deepEqual(ordered.map(item=>item.number), ['1','2','3']);
+  assert.deepEqual(ordered.map(item=>item.number), ['G1','G2','G3']);
   assert.deepEqual(ordered.map(item=>item.id), ['second','first','third']);
   assert.deepEqual(items.map(item=>item.number), ['9','4','20']);
 });
