@@ -34,7 +34,7 @@ import {
   SLOPE_DIFFICULTY_ROUTE_UPGRADE_LIMIT_PERCENT,
   SLOPE_DIFFICULTY_THRESHOLDS_DEGREES
 } from './slope-difficulty.v1.js';
-import { buildTerrainHeightLookup, sampleTerrainHeight } from './safety-fences.v1.js?v=8';
+import { buildTerrainHeightLookup, sampleTerrainHeight } from './safety-fences.v1.js?v=9';
 import { sampleTerrainHeightsGpu } from './terrain-height-compute.webgpu.v1.js';
 import { buildStageOneSlopeSurfaceLookup, sampleStageOneSurfaceHeight, findCenterlineSafetyFencePlacements, selectPisteSafetyFenceCurves, buildSafetyFenceGroup, dedupeSafetyFencePlacements } from './safety-fences.v9.js?v=12';
 import { activeEarthworkFraction, findFirstExistingFillStation, resolveExistingFillScanDirection, normalizeStageOneHeightForEarthwork, resolveOptimizerGroundHeight, sampleStageOneLookupHeight, STAGE_ONE_WEB_RENDER_LIFT_METERS } from './optimizer-existing-fill-mask.v1.js';
@@ -45,6 +45,7 @@ import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
 import { SkiLiftSystem } from './ski-lifts.webgpu.v8.js?v=1';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
+import { createProjectAnnotationSystem } from './project-annotations.v1.js?v=3';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
@@ -2313,6 +2314,45 @@ function bindSlopeAnalysisLayerControls(){
 
 const camera = new THREE.PerspectiveCamera(55, view.clientWidth/view.clientHeight, 0.5, 20000);
 const controls = new OrbitControls(camera, renderer.domElement);
+const projectAnnotationSystem=createProjectAnnotationSystem({
+  THREE,scene,camera,controls,renderer,view,
+  getAssets:()=>state.importedAssets,
+  getLifts:()=>state.skiLiftsData,
+  getClientSlug:()=>currentClientSlug,
+  getMode:()=>state.mode,
+  getOriginalTerrainRoot:()=>state.baseTerrain?.isObject3D?state.baseTerrain:state.terrain,
+  getEarthworkContext:async()=>{
+    const originalRoot=state.baseTerrain?.isObject3D?state.baseTerrain:state.terrain;
+    if(!originalRoot?.isObject3D)throw new Error('Original Terrain ещё не загружен.');
+    const originalLookup=await buildTerrainHeightLookup(THREE,originalRoot,{cellSize:8,yieldEveryVertices:14000,yieldEveryTriangles:8000,includeHiddenRoot:true});
+    if(!originalLookup?.triangleCount)throw new Error('Не удалось построить индекс Original Terrain.');
+    const assetsForPhase=phase=>state.importedAssets.filter(asset=>{
+      if(!asset?.root?.isObject3D||asset.meta?.templateOnly)return false;
+      const current=String(asset.meta?.phase||asset.root.userData?.resortAsset?.phase||'').toLowerCase().replace(/[\s-]+/g,'_');
+      return current===phase;
+    });
+    const buildQueue=async phase=>{
+      const queueAssets=assetsForPhase(phase),lookups=[],bounds=new THREE.Box3();let hasBounds=false;
+      for(const asset of queueAssets){
+        asset.root.updateWorldMatrix(true,true);const assetBounds=new THREE.Box3().setFromObject(asset.root);
+        if(!assetBounds.isEmpty()){bounds.union(assetBounds);hasBounds=true;}
+        const lookup=await buildTerrainHeightLookup(THREE,asset.root,{cellSize:4,yieldEveryVertices:12000,yieldEveryTriangles:7000,includeHiddenRoot:true});
+        if(lookup?.triangleCount)lookups.push(lookup);
+      }
+      if(!lookups.length||!hasBounds)return null;
+      const sample=(x,z)=>{let highest=null;for(const lookup of lookups){const y=sampleTerrainHeight(lookup,x,z);if(Number.isFinite(y)&&(highest===null||y>highest))highest=y;}return highest;};
+      return {bounds:{minX:bounds.min.x,maxX:bounds.max.x,minZ:bounds.min.z,maxZ:bounds.max.z},sample};
+    };
+    const [queue1,queue2]=await Promise.all([buildQueue('stage_1'),buildQueue('stage_2')]);
+    const sampleOriginalHeight=(x,z)=>sampleTerrainHeight(originalLookup,x,z);
+    const sampleQueueOneHeight=(x,z)=>normalizeStageOneHeightForEarthwork(queue1?.sample(x,z));
+    const contexts={};
+    if(queue1)contexts.queue1={bounds:queue1.bounds,sampleDesignHeight:sampleQueueOneHeight,sampleOriginalHeight,targetCellSizeMeters:4,maxCells:160000,tolerance:0.05};
+    if(queue1&&queue2)contexts.queue2={bounds:queue2.bounds,sampleDesignHeight:queue2.sample,sampleOriginalHeight,sampleExistingFillHeight:sampleQueueOneHeight,targetCellSizeMeters:4,maxCells:160000,tolerance:0.05};
+    return contexts;
+  },
+  onChange:()=>{if(currentClientSlug&&clientWorkspaceReady)markClientProjectDirty('настройки 3D-аннотаций');}
+});
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.screenSpacePanning = true;
@@ -3161,14 +3201,16 @@ function bindSceneLookTabs(){
       layers:['РЕДАКТОР СЛОЁВ','ОЧЕРЕДЬ 1 · ОЧЕРЕДЬ 2 · СЛОИ АНАЛИЗА'],
       trees:['TREE PLACEMENT AREAS','FOREST DISTRIBUTION · WORLD X/Z'],
       spawn:['SKIER SPAWN POINTS','10 START SLOTS · POSITION & DIRECTION'],
-      'ski-lifts':['SKI LIFTS','CHAIRLIFT VISIBILITY · SPEED · CHAIR DISTRIBUTION · ROUTES']
+      'ski-lifts':['SKI LIFTS','CHAIRLIFT VISIBILITY · SPEED · CHAIR DISTRIBUTION · ROUTES'],
+      annotations:['PROJECT ANNOTATIONS & ANALYTICS','3D HOTSPOTS · CAMERA EYE / TARGET · GEOMETRY METRICS']
     };
     const copy=labels[name]||['SCENE EDITOR','OBJECTS · MATERIALS · VISUAL SETTINGS'];
     if(title)title.textContent=copy[0];
     if(subtitle)subtitle.textContent=copy[1];
     const resetButton=document.getElementById('sceneLookReset');
-    if(resetButton)resetButton.hidden=name==='general'||name==='materials'||name==='trees'||name==='spawn'||name==='layers'||name==='ski-lifts';
+    if(resetButton)resetButton.hidden=name==='general'||name==='materials'||name==='trees'||name==='spawn'||name==='layers'||name==='ski-lifts'||name==='annotations';
     if(name==='trees')updateTreeAreaPanel();
+    if(name==='annotations')projectAnnotationSystem.onTabActivated();
     if(previousTab==='spawn'&&name!=='spawn'&&skierSpawnPlacementStep)cancelSkierSpawnPlacement();
     updateTreeAreaOverlayVisibility();
   };
@@ -10580,6 +10622,8 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       droneController.setTerrain(state.terrain);
     }
     state.skiLiftsData=manifest.skiLifts||null;
+    projectAnnotationSystem.setProjectConfig(manifest.projectAnnotations||null);
+    projectAnnotationSystem.refreshAnalytics();
     // Lift bases may be authored against either the visible Stage 1 piste
     // mesh or the canonical Original Terrain. Sample the combined visible
     // skiing surface so a tower on Stage 1 is not snapped ~20 m down to the
@@ -10769,7 +10813,7 @@ async function collectClientManifest(slug){
     };
   });
   const editorSettings=await collectProjectEditorSettings();
-  return {schemaVersion:'1.0',clientId:slug,updatedAt:new Date().toISOString(),assets,editorSettings,overviewCameras:normalizeOverviewCameraMap(state.savedOverviewCameras),treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeDensity:normalizeForestEdgeDensity(state.forestEdgeDensity),skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),slopeAnalysis:state.slopeAnalysisData||undefined,slopeCurves:state.slopeCurvesData||undefined,slopeOptimization:state.slopeOptimizationData||undefined,skiLifts:state.skiLiftsData||undefined,parkingCurves:state.parkingCurvesData||undefined,cadastralBoundary:state.cadastralBoundaryData||undefined};
+  return {schemaVersion:'1.0',clientId:slug,updatedAt:new Date().toISOString(),assets,editorSettings,overviewCameras:normalizeOverviewCameraMap(state.savedOverviewCameras),projectAnnotations:projectAnnotationSystem.exportConfig(),treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeDensity:normalizeForestEdgeDensity(state.forestEdgeDensity),skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),slopeAnalysis:state.slopeAnalysisData||undefined,slopeCurves:state.slopeCurvesData||undefined,slopeOptimization:state.slopeOptimizationData||undefined,skiLifts:state.skiLiftsData||undefined,parkingCurves:state.parkingCurvesData||undefined,cadastralBoundary:state.cadastralBoundaryData||undefined};
 }
 
 async function exportAssetForClientPublish(asset){
@@ -14020,6 +14064,7 @@ const framePerformanceSamples=[];
     camera.position.copy(controls.target).addScaledVector(dir.normalize(),nd);
   }
   if(controls.enabled) controls.update();
+  projectAnnotationSystem.update(dt);
   syncSunShadowCoverage(now);
   if(editorSelectionHelper&&editorSelectionHelper.visible)editorSelectionHelper.update();
   updateEditorSelectionPulses(now);

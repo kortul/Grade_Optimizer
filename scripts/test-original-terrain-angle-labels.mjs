@@ -98,7 +98,8 @@ test('instanced polygon angle labels preserve queue ownership and hide on Origin
     /syncGlobalSceneLayerVisibility\(\);\s*updateSlopeAnalysisAngleLabelVisibility\(true\);/,
     'switching scene layers must immediately refresh and remove stale angle labels'
   );
-  assert.ok(html.includes('id="gradeOptimizerAppModuleBootstrap"')&&/app\.webgpu\.v\d+\.js\?v=\d+/.test(html)&&html.includes('app.webgpu.v39.js?v=1')&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'),
+  const activeBootstrap=html.match(/<script\s+type=["']module["']\s+id=["']gradeOptimizerAppModuleBootstrap["']\s+data-module-url=["'](\.\/app\.webgpu\.v\d+\.js\?v=\d+)["']/i);
+  assert.ok(activeBootstrap&&!html.includes('renderer-bootstrap.v1.js')&&!html.includes('app.v295.js'),
     'index.html must activate the native WebGPU app through its cache-busted module bootstrap');
 });
 

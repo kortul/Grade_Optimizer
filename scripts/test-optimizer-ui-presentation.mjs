@@ -12,10 +12,14 @@ test('visual defaults are 10% Original Terrain, 20% labels and 0% Queue 1 geomet
   assert.match(app, /labelOpacity:0\.2, stageOneGeometryOpacity:0/);
   assert.match(app, /terrainVisible:true, terrainOpacity:0\.1/);
   assert.match(html, /id="pTerrOp"[^>]*value="10"/);
-  assert.match(html, /id="pLabelOp"[^>]*value="20"/);
+  assert.match(html, /id="pLabelOp"/);
+  assert.ok(app.includes('labelOpacityInput.value=String(Math.round(state.labelOpacity*100));'),
+    'the active runtime must initialize the label slider from the 20% state default');
+  assert.ok(app.includes("labelOpacityValue.textContent=Math.round(state.labelOpacity*100)+'%';"),
+    'the displayed label percentage must be synchronized from the same runtime state');
   assert.match(html, /id="stageOneGeometryOpacity"[^>]*value="0"/);
   assert.match(html, /id="vTerrOp">10%/);
-  assert.match(html, /id="vLabelOp">20%/);
+  assert.match(html, /id="vLabelOp"/);
   assert.match(html, /id="vStageOneGeometryOpacity">0%/);
 });
 

@@ -1798,8 +1798,13 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
           <span class="scene-look-tab-label">Слои</span><span class="scene-look-tab-meta">ОЧЕРЕДИ СКЛОНОВ</span>
         </button>
         <button class="scene-look-tab" id="sceneLookTab-ski-lifts" type="button" role="tab" data-look-tab="ski-lifts" aria-controls="sceneLookPanel-ski-lifts" aria-selected="false" tabindex="-1">
+
           <span class="scene-look-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M5 5l4 14M19 5l-4 14M7 14h10M8 19h8"/></svg></span>
           <span class="scene-look-tab-label">Ski Lifts</span><span class="scene-look-tab-meta">CHAIRLIFTS</span>
+        </button>
+        <button class="scene-look-tab" id="sceneLookTab-annotations" type="button" role="tab" data-look-tab="annotations" aria-controls="sceneLookPanel-annotations" aria-selected="false" tabindex="-1">
+          <span class="scene-look-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2a7.8 7.8 0 0 0-7.8 7.8c0 5.2 7.8 10 7.8 10s7.8-4.8 7.8-10A7.8 7.8 0 0 0 12 3.2Z"/><circle cx="12" cy="11" r="2.5"/><path d="M8 3.8 6.4 2.4M16 3.8l1.6-1.4"/></svg></span>
+          <span class="scene-look-tab-label">Annotations</span><span class="scene-look-tab-meta">3D HOTSPOTS</span>
         </button>
       </div>
       <div class="scene-look-panel-heading scene-look-active-heading">
@@ -2286,6 +2291,13 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
           <div class="lift-foot" data-role="status">Данные подъёмников загружаются вместе с проектом.</div>
         </div>
       </section>
+      <section class="scene-look-panel scene-look-panel--annotations" id="sceneLookPanel-annotations" data-look-panel="annotations" role="tabpanel" aria-labelledby="sceneLookTab-annotations" hidden>
+        <div class="editor-section">
+          <h3>ИНТЕРАКТИВНЫЕ АННОТАЦИИ <span class="editor-chip">SKETCHFAB STYLE</span></h3>
+          <p class="editor-hint">Перетаскивай строки, чтобы менять порядок и номера. Камера напротив каждой точки сохраняет текущий ракурс. Для переноса маркера выбери его и нажми «Указать точку в сцене» либо перетащи его прямо в viewport.</p>
+          <div id="projectAnnotationEditor"></div>
+        </div>
+      </section>
 
       
 
@@ -2665,8 +2677,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v46.js?v=1">
-  const appUrl=new URL('./app.webgpu.v46.js?v=1',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v46.js?v=2">
+  const appUrl=new URL('./app.webgpu.v46.js?v=2',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2683,7 +2695,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v46.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v46.js?v=2',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;

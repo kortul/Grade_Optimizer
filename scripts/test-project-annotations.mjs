@@ -1,0 +1,185 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
+import { buildTerrainHeightLookup, sampleTerrainHeight } from '../safety-fences.v1.js';
+import {
+  RESORT_REFERENCE_ANALYTICS,
+  calculateSampledEarthworkGrid,
+  normalizeProjectAnnotationConfig,
+  calculateQueueGeometryMetrics,
+  calculateGeometryRevisionSignature,
+  calculateAnnotationMarkerSurfaceOffset,
+  calculateLiftRouteMetrics,
+  calculateLiftMetrics,
+  renumberProjectAnnotations
+} from '../project-annotations.v1.js';
+
+function triangleAsset(id, phase, points, visible=true) {
+  const root = new THREE.Group();
+  root.visible = visible;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+  root.add(mesh);
+  root.updateMatrixWorld(true);
+  return { id, name:id, root, meta:{ phase } };
+}
+
+test('resort reference totals reconcile and derived mean embankment heights are explicit', () => {
+  const e = RESORT_REFERENCE_ANALYTICS.embankments;
+  assert.equal(e.items.reduce((sum, item) => sum + item.volumeM3, 0), e.totalVolumeM3);
+  assert.equal(e.items.reduce((sum, item) => sum + item.footprintM2, 0), e.totalFootprintM2);
+  assert.equal(RESORT_REFERENCE_ANALYTICS.slopes.queue1AreaM2 +
+    RESORT_REFERENCE_ANALYTICS.slopes.queue2AreaM2, RESORT_REFERENCE_ANALYTICS.slopes.totalAreaM2);
+  assert.equal(RESORT_REFERENCE_ANALYTICS.lifts.reduce((sum, item) => sum + item.planLengthM, 0), 2543);
+  assert.ok(Math.abs(e.totalVolumeM3 / e.totalFootprintM2 - 21.333196480938415) < 1e-8);
+});
+
+test('queue surface metrics sum actual world-space triangle areas, including hidden Queue 2 assets', () => {
+  const queue1 = triangleAsset('q1', 'stage_1', [
+    0,0,0, 3,0,0, 0,0,4
+  ]);
+  const queue2 = triangleAsset('q2', 'stage_2', [
+    0,0,0, 3,0,0, 0,0,4
+  ], false);
+  const metrics = calculateQueueGeometryMetrics(THREE, [queue1, queue2]);
+  assert.equal(metrics.queue1.surfaceAreaM2, 6);
+  assert.equal(metrics.queue1.projectedAreaM2, 6);
+  assert.equal(metrics.queue1.triangleCount, 1);
+  assert.equal(metrics.queue2.surfaceAreaM2, 6);
+  assert.equal(metrics.queue2.projectedAreaM2, 6);
+  assert.equal(metrics.queue2.triangleCount, 1);
+});
+
+test('queue surface area applies world transforms and skips invisible child meshes', () => {
+  const asset = triangleAsset('q1-transformed', 'stage_1', [
+    0,0,0, 3,0,0, 0,4,0
+  ]);
+  asset.root.scale.set(2, 1, 1);
+  asset.root.updateMatrixWorld(true);
+  const metrics = calculateQueueGeometryMetrics(THREE, [asset]);
+  assert.equal(metrics.queue1.surfaceAreaM2, 12);
+  asset.root.children[0].visible = false;
+  const empty = calculateQueueGeometryMetrics(THREE, [asset]);
+  assert.equal(empty.queue1.triangleCount, 0);
+});
+
+test('lift metrics calculate horizontal lower-to-upper polyline length from exported points', () => {
+  const lower = new THREE.Matrix4().makeTranslation(0, 10, 0).toArray();
+  const upper = new THREE.Matrix4().makeTranslation(3, 14, 4).toArray();
+  const route = {
+    id:'lift-test', name:'Test lift',
+    stations:{ lower:{controllerWorldMatrixMeters:lower}, upper:{controllerWorldMatrixMeters:upper} },
+    chairCountAtExport:20,
+    cable:{
+      pointsMeters:[[0,10,0],[3,14,0],[3,14,4]],
+      branchRanges:[{id:'lower_to_upper',startDistanceMeters:0,endDistanceMeters:9,lengthMeters:9}]
+    }
+  };
+  const metrics = calculateLiftRouteMetrics(route);
+  assert.equal(metrics.planLengthM, 7);
+  assert.equal(metrics.branchSpatialLengthM, 9);
+  assert.equal(metrics.verticalDifferenceM, 4);
+  assert.equal(metrics.lowerElevationM, 10);
+  assert.equal(metrics.upperElevationM, 14);
+  assert.equal(metrics.chairCount, 20);
+  const summary = calculateLiftMetrics({routes:[route]});
+  assert.equal(summary.routeCount, 1);
+  assert.equal(summary.totalPlanLengthM, 7);
+});
+
+test('lift metrics preserve an explicit unknown instead of guessing when no upper branch is exported', () => {
+  const route = { id:'missing-path', stations:{}, cable:{pointsMeters:[],branchRanges:[]} };
+  const metrics = calculateLiftRouteMetrics(route);
+  assert.equal(metrics.planLengthM, null);
+  assert.equal(metrics.verticalDifferenceM, null);
+});
+
+test('geometry digest is memoizable by cheap asset revisions and changes on transforms or buffer updates', () => {
+  const asset = triangleAsset('revision-q1', 'stage_1', [
+    0,0,0, 3,0,0, 0,0,4
+  ]);
+  const first = calculateGeometryRevisionSignature(THREE, [asset], null, 'alpine-resort');
+  const unchanged = calculateGeometryRevisionSignature(THREE, [asset], null, 'alpine-resort');
+  assert.equal(first, unchanged);
+
+  asset.root.position.x = 12;
+  const transformed = calculateGeometryRevisionSignature(THREE, [asset], null, 'alpine-resort');
+  assert.notEqual(transformed, first);
+
+  const position = asset.root.children[0].geometry.attributes.position;
+  position.array[0] = 2;
+  position.needsUpdate = true;
+  const edited = calculateGeometryRevisionSignature(THREE, [asset], null, 'alpine-resort');
+  assert.notEqual(edited, transformed);
+
+  const liftManifest = {generatedAtUtc:'2026-12-16T00:00:00Z',routes:[{
+    id:'lift-1',cable:{pointsMeters:[[0,0,0],[1,1,1]]}
+  }]};
+  const liftBefore = calculateGeometryRevisionSignature(THREE, [asset], liftManifest, 'alpine-resort');
+  liftManifest.routes[0].cable.pointsMeters[1][0] = 9;
+  const liftAfter = calculateGeometryRevisionSignature(THREE, [asset], liftManifest, 'alpine-resort');
+  assert.notEqual(liftAfter, liftBefore);
+});
+
+
+test('surface-placed annotation markers keep a 50 cm clear gap beyond their visible edge', () => {
+  assert.equal(calculateAnnotationMarkerSurfaceOffset(10,[0,1,0],[0,1,0]),0.5);
+  assert.equal(calculateAnnotationMarkerSurfaceOffset(10,[0,1,0],[1,0,0]),5.5);
+  assert.equal(calculateAnnotationMarkerSurfaceOffset(10,[0,1,0],[0,0.6,0.8]),4.5);
+});
+
+test('annotation list order automatically determines the displayed marker numbers', () => {
+  const items = [{id:'second',number:'9'},{id:'first',number:'4'},{id:'third',number:'20'}];
+  const ordered = renumberProjectAnnotations(items);
+  assert.deepEqual(ordered.map(item=>item.number), ['1','2','3']);
+  assert.deepEqual(ordered.map(item=>item.id), ['second','first','third']);
+  assert.deepEqual(items.map(item=>item.number), ['9','4','20']);
+});
+
+
+test('sampled XZ earthwork grid integrates a flat embankment and tracks exact cell areas', async () => {
+  const result=await calculateSampledEarthworkGrid({bounds:{minX:0,maxX:10,minZ:0,maxZ:10},
+    sampleDesignHeight:()=>2,sampleOriginalHeight:()=>0,targetCellSizeMeters:5,maxCells:1000});
+  assert.equal(result.fillM3,200);assert.equal(result.cutM3,0);
+  assert.equal(result.fillFootprintAreaM2,100);assert.equal(result.sampledAreaM2,100);
+  assert.equal(result.coverageRatio,1);assert.equal(result.cellSizeMeters,5);
+});
+
+test('Queue 2 sampled volume excludes cells already raised by Queue 1', async () => {
+  const result=await calculateSampledEarthworkGrid({bounds:{minX:0,maxX:10,minZ:0,maxZ:10},
+    sampleDesignHeight:()=>3,sampleOriginalHeight:()=>0,sampleExistingFillHeight:x=>x<5?2:0,
+    targetCellSizeMeters:5,maxCells:1000});
+  assert.equal(result.fillM3,153.75);assert.equal(result.fillFootprintAreaM2,100);assert.equal(result.cutM3,0);
+});
+
+test('legacy annotation config migrates old notes to shared and creates queue-specific notes', () => {
+  const config=normalizeProjectAnnotationConfig({version:1,activeScope:'queue2',annotations:[{id:'slopes',title:'Old note',body:'Legacy'}]});
+  assert.equal(config.activeScope,'queue2');assert.equal(config.annotations.find(item=>item.id==='slopes').scope,'shared');
+  assert.ok(config.annotations.some(item=>item.id==='queue1-overview'&&item.scope==='queue1'));
+  assert.ok(config.annotations.some(item=>item.id==='queue2-overview'&&item.scope==='queue2'));
+});
+
+test('annotation marker numbering restarts within Queue 1, Queue 2 and shared scope', () => {
+  const result=renumberProjectAnnotations([{id:'q1a',scope:'queue1'},{id:'q2a',scope:'queue2'},{id:'q1b',scope:'queue1'},{id:'sa',scope:'shared'}]);
+  assert.deepEqual(result.map(item=>item.number),['1','1','2','1']);
+});
+
+test('height lookup includes a hidden Queue 2 root when explicitly requested', async () => {
+  const root=new THREE.Group();root.visible=false;
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,2,0,10,2,0,0,2,10],3));
+  root.add(new THREE.Mesh(geometry,new THREE.MeshBasicMaterial()));
+  const lookup=await buildTerrainHeightLookup(THREE,root,{cellSize:2,includeHiddenRoot:true,yieldControl:()=>Promise.resolve()});
+  assert.equal(lookup.triangleCount,1);assert.equal(sampleTerrainHeight(lookup,1,1),2);
+  const hidden=await buildTerrainHeightLookup(THREE,root,{cellSize:2,yieldControl:()=>Promise.resolve()});
+  assert.equal(hidden,null);
+});
+
+test('annotation manifest is written by LOCAL SYNC autosave into the connected repository folder', () => {
+  const source=readFileSync(new URL('../app.webgpu.v46.js',import.meta.url),'utf8');
+  assert.match(source,/projectAnnotations:projectAnnotationSystem\.exportConfig\(\)/);
+  assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
+  assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
+  assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
+});

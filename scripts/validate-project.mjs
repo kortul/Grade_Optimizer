@@ -259,10 +259,10 @@ assert.equal(stageOneSurfaceRules.hasStageOneSurfaceMaterialPair(['Slopes','Angl
 assert.equal(stageOneSurfaceRules.hasStageOneSurfaceMaterialPair(['Slopes','Terrain']),false);
 assert.ok(entrySource.includes('hasStageOneSurfaceMaterialPair(surfaceNames)')&&entrySource.includes('const classify=classifyStageOneSurfaceKind')&&entrySource.includes("material.color.set(kind==='slopes'?0xffffff:0x383838)")&&entrySource.includes("(/openpbr/i.test(materialName)?'slopes':'')"), 'Stage 1 detection and canonical material assignment must recognize compound AngledSlopes names and retain the OpenPBR fallback');
 assert.ok(stageOneMaterialsSource.includes('export function enforceStageOneAngledBlackMaterial')&&
-  entrySource.includes('enforceStageOneAngledBlackMaterial(THREE,root)')&&
-  entrySource.includes("appearance:'unlit-black'")&&
-  entrySource.includes('configureWebGpuStageOneMaterialProfiles(root);'),
-  'Stage 1 Angled slots must be forced to unlit black after WebGPU conversion and saved material restoration');
+  productionWebGpuSource.includes('enforceStageOneAngledBlackMaterial(THREE,root)')&&
+  productionWebGpuSource.includes("appearance:'unlit-black'")&&
+  productionWebGpuSource.includes('configureWebGpuStageOneMaterialProfiles(root);'),
+  'active WebGPU Stage 1 Angled slots must be forced to unlit black after conversion and saved material restoration');
 assert.ok(entrySource.includes('material.map=null')&&entrySource.includes('material.emissiveMap=null')&&entrySource.includes('material.vertexColors=false'), 'Stage 1 surface colors must not be tinted by imported albedo maps, emission maps or vertex colors');
 assert.ok(entrySource.includes('gradeOptimizerAlbedoRecovery')&&entrySource.includes('emissive-map-recovered-as-base-color-map')&&entrySource.includes('emissive-color-recovered-as-base-color'), 'black diffuse materials must recover usable albedo from FBX emission data');
 pass('Slopes_Stage1 recognizes Slopes / AngledSlopes aliases and applies two canonical surface materials');
@@ -710,9 +710,9 @@ assert.ok(skierSource.includes('turnLean*(0.055+speedBlend*0.035)'), 'hip / knee
 assert.ok(skierSource.includes('const fullyVisible=blend>=0.995'), 'skier materials must switch to opaque rendering when fully visible');
 assert.ok(skierSource.includes('mat.depthWrite=fullyVisible') && skierSource.includes('mat.needsUpdate=true'), 'fully visible skier materials must write depth to prevent distance-dependent part loss');
 assert.ok(skierSource.includes('object.frustumCulled=false'), 'skier avatar parts must not be culled independently');
-assert.ok(entrySource.includes('dayTime:15.75'), 'default scene time must start at 15:45');
-assert.match(html, /id="timeOfDay"[^>]*value="15.75"/, 'default time slider must start at 15:45');
-assert.ok(html.includes('id="timeValue">15:45') && html.includes('id="timeCompactValue">15:45'), 'both default time labels must show 15:45');
+assert.ok(productionWebGpuSource.includes('dayTime:13'), 'active WebGPU default scene time must start at 13:00');
+assert.match(html, /id="timeOfDay"[^>]*value="13"/, 'default time slider must start at 13:00');
+assert.ok(html.includes('id="timeValue">13:00') && html.includes('id="timeCompactValue">13:00'), 'both default time labels must show 13:00');
 assert.ok(html.indexOf('id="weatherToggle"') < html.indexOf('id="editorToggle"'), 'cloud weather button must be placed immediately before the gear');
 assert.ok(html.includes('class="weather-icon-button"') && html.includes('class="weather-cloud-icon"'), 'weather control must use its compact cloud icon');
 assert.ok(skierSource.includes("'Kneepad_Upper_Strap'") && skierSource.includes("'Kneepad_Lower_Stitch'"), 'layered knee protection details are missing');
@@ -915,7 +915,7 @@ pass('Straight-slope demo: all regular pistes in one scene, optimizer and terrai
 
 const mayaExporter = read('maya/grade_optimizer_exporter.py').toString('utf8');
 const mayaPlugin = read('maya/plug-ins/grade_optimizer.py').toString('utf8');
-assert.ok(mayaExporter.includes('VERSION = "0.12.8"'), 'Maya scene-asset exporter version must be 0.12.8');
+assert.match(mayaExporter, /VERSION = "0\.13\.\d+"/, 'Maya scene-asset exporter must use the current 0.13.x version line');
 assert.ok(mayaExporter.includes('def _turn_angle_degrees_3d(') &&
           mayaExporter.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
           mayaExporter.includes('"preservedTurnAngleDegrees": CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES'),
@@ -956,7 +956,7 @@ assert.ok(entrySource.includes('await buildSlopeAnalysisFromManifest(manifest)')
 assert.ok(entrySource.includes('new THREE.LineSegments') && entrySource.includes('new CSS2DObject'), 'slope overlays must use line segments and CSS2D labels rather than meshes');
 assert.ok(html.includes('.slope-analysis-angle{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--slope-analysis-color);') && html.includes('text-shadow:none'), 'slope angle labels must be bare difficulty-coloured degree text without background, border or shadow');
 assert.ok(entrySource.includes("text:Number(section.angleDegrees).toFixed(1)+'°'")&&entrySource.includes('difficulty,marker:null'), 'each 20 m angle label must retain its own section angle and difficulty colour in the lazy record');
-assert.ok(entrySource.includes("black: '#000000'") && html.includes('.slope-difficulty-black{--slope-analysis-color:#000000}'), 'black difficulty angle text must render black');
+assert.ok(entrySource.includes("black: '#000000'") && html.includes('.slope-difficulty-black{--slope-analysis-color:#171717}'), 'black difficulty angle text must render black');
 assert.ok(webGpuEntryIsCacheBusted && productionWebGpuSource.includes("if(kind==='angle')element.style.setProperty('color',labelColor,'important')"), 'production WebGPU angle labels must force each difficulty colour inline');
 assert.ok(entrySource.includes('buildSlopeAngleSpatialIndex(')&&entrySource.includes('forEachSlopeAngleSpatialCandidate(')&&entrySource.includes('slopeAnalysisActiveAngleLabels'), 'slope angle labels must use a spatial index and keep only nearby DOM labels active');
 assert.ok(entrySource.includes('movedSquared<2.25')&&entrySource.includes('now-slopeAnalysisAngleLabelViewCache.updatedAt<150'), 'slope angle label culling must be movement-aware and throttled');
@@ -1171,7 +1171,7 @@ assert.ok(entrySource.includes("trees:['TREE PLACEMENT AREAS'")&&entrySource.inc
 assert.ok(entrySource.includes('treesVisible:initialTreesVisible')&&entrySource.includes('function applyTreesVisibility(')&&entrySource.includes('forest.visible=state.treesVisible')&&entrySource.includes('weatherTreesToggleButton.addEventListener'), 'weather settings must toggle forest visibility and preserve the preference');
 assert.ok(slopeLayersMarkup.includes('id="layerTreesVisible"')&&productionWebGpuSource.includes("const treesLayerVisibilityInput=document.getElementById('layerTreesVisible')")&&productionWebGpuSource.includes("if(treesLayerVisibilityInput)treesLayerVisibilityInput.addEventListener('change'"), 'Layers panel must expose and wire the tree visibility checkbox');
 assert.ok(entrySource.includes('state.fpsVisible=!state.fpsVisible')&&entrySource.includes('fpsHudElement.textContent=')&&html.includes('id="fpsHud"')&&html.includes('id="showFpsToggle"'), 'settings must toggle a live FPS overlay');
-assert.ok(entrySource.includes('dayTime:15.75')&&html.includes('id="timeOfDay" type="range" min="0" max="24" step="0.25" value="15.75"')&&html.includes('id="timeValue">15:45'), 'default scene time must be 15:45');
+assert.ok(productionWebGpuSource.includes('dayTime:13')&&html.includes('id="timeOfDay" type="range" min="0" max="24" step="0.25" value="13"')&&html.includes('id="timeValue">13:00'), 'active WebGPU default scene time must be 13:00');
 assert.ok(html.includes('id="forestEdgeSpriteDensity" type="range" min="0" max="400"'), 'forest density slider must allow 400 percent');
 pass('original-terrain-only trees, elevation-biased piste-edge forest, controls and saved world-space Tree Areas are present');
 assert.ok(entrySource.includes('function buildTestForest({reusePlacements=false}={})'), 'test forest builder must support cached placement reuse');

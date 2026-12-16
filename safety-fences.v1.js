@@ -126,10 +126,16 @@ export async function collectSafetyFenceBoundaryEdges(THREE,assets,{yieldEveryTr
  return {edges:output,stats,totalTriangles};
 }
 
-export async function buildTerrainHeightLookup(THREE,root,{cellSize:requestedCellSize=0,yieldEveryVertices=20000,yieldEveryTriangles=10000,yieldControl=yieldOneFrame}={}){
+export async function buildTerrainHeightLookup(THREE,root,{cellSize:requestedCellSize=0,yieldEveryVertices=20000,yieldEveryTriangles=10000,yieldControl=yieldOneFrame,includeHiddenRoot=false}={}){
  if(!root)return null;
  root.updateWorldMatrix(true,true);
- const meshes=[];root.traverseVisible(object=>{if(object.isMesh&&object.geometry?.attributes?.position)meshes.push(object);});
+ const meshes=[];
+ const collectMesh=object=>{
+  if(!object.isMesh||!object.geometry?.attributes?.position)return;
+  for(let parent=object;parent&&parent!==root;parent=parent.parent)if(parent.visible===false)return;
+  meshes.push(object);
+ };
+ if(includeHiddenRoot)root.traverse(collectMesh);else root.traverseVisible(collectMesh);
  if(!meshes.length)return null;
  const point=new THREE.Vector3();let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity,vertexCount=0;
  for(const mesh of meshes){

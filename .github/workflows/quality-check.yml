@@ -69,6 +69,11 @@ jobs:
         run: python scripts/test-cadastral-corner-preservation.py
       - name: Test Maya FBX and GLB replacement inventory
         run: python scripts/test-maya-asset-replacement.py
+      - name: Validate Project Annotations and Resort Analytics
+        run: |
+          node --input-type=module --check < project-annotations.v1.js
+          node --input-type=module --check < app.webgpu.v46.js
+          node --test scripts/test-project-annotations.mjs
       - name: Validate Maya exporter integration
         run: node scripts/validate-maya-exporter.mjs
       - name: Check active WebGPU entrypoint syntax
