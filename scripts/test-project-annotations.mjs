@@ -158,12 +158,17 @@ test('Queue 2 sampled volume excludes cells already raised by Queue 1', async ()
 
 test('legacy shared annotations migrate to Queue 1 and Queue 2 assignments are preserved', () => {
   const config=normalizeProjectAnnotationConfig({version:2,activeScope:'queue2',annotations:[
-    {id:'old-shared',scope:'shared',title:'Old note',body:'Legacy'},
+    {id:'old-shared',scope:'shared',title:'Old note',body:'Legacy',anchor:[1,2,3],eye:[4,5,6],target:[7,8,9]},
     {id:'q2-existing',scope:'queue2',title:'Queue 2 note'}
   ]});
   assert.equal(config.version,3);
   assert.equal(config.activeScope,'queue2');
   assert.equal(config.annotations.find(item=>item.id==='old-shared').scope,'queue1');
+  assert.equal(config.annotations.find(item=>item.id==='old-shared').title,'Old note');
+  assert.equal(config.annotations.find(item=>item.id==='old-shared').body,'Legacy');
+  assert.deepEqual(config.annotations.find(item=>item.id==='old-shared').anchor,[1,2,3]);
+  assert.deepEqual(config.annotations.find(item=>item.id==='old-shared').eye,[4,5,6]);
+  assert.deepEqual(config.annotations.find(item=>item.id==='old-shared').target,[7,8,9]);
   assert.equal(config.annotations.find(item=>item.id==='q2-existing').scope,'queue2');
   assert.ok(config.annotations.some(item=>item.id==='queue1-overview'&&item.scope==='queue1'));
   assert.ok(config.annotations.some(item=>item.id==='queue2-overview'&&item.scope==='queue2'));
@@ -227,4 +232,7 @@ test('annotation manifest is written by LOCAL SYNC autosave into the connected r
   assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
   assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(html,/app\.webgpu\.v46\.js\?v=4/,
+    'index.html must load the refreshed WebGPU app entrypoint');
 });
