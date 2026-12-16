@@ -215,13 +215,14 @@ test('height lookup includes a hidden Queue 2 root when explicitly requested', a
 
 test('annotation manifest is written by LOCAL SYNC autosave into the connected repository folder', () => {
   const source=readFileSync(new URL('../app.webgpu.v46.js',import.meta.url),'utf8');
+  const annotationModuleSource=readFileSync(new URL('../project-annotations.v1.js',import.meta.url),'utf8');
   assert.match(source,/projectAnnotations:projectAnnotationSystem\.exportConfig\(\)/);
   assert.match(source,/getActiveQueue:\(\)=>state\.sceneLayer/);
   assert.match(source,/setActiveQueue:queue=>setGlobalSceneLayer\(queue,\{preserveEditor:true\}\)/);
   assert.match(source,/async function setGlobalSceneLayer\(layer,\{preserveEditor=false\}=\{\}\)/);
-  assert.match(source,/group\.dataset\.annotationField='scope'/);
-  assert.match(source,/moveProjectAnnotationToQueue\(config\.annotations,a\.id,nextScope\)/);
-  assert.match(source,/async function editorChange\(event\)/);
+  assert.match(annotationModuleSource,/group\.dataset\.annotationField='scope'/);
+  assert.match(annotationModuleSource,/moveProjectAnnotationToQueue\(config\.annotations,a\.id,nextScope\)/);
+  assert.match(annotationModuleSource,/async function editorChange\(event\)/);
   assert.match(source,/project-annotations\.v1\.js\?v=5/);
   assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
