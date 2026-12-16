@@ -115,3 +115,10 @@ The model and report should be accompanied by:
 - Construction staging, temporary loads, equipment routes, and the sequence in which Queue 1 / Queue 2 are built.
 
 Grade Optimizer prepares geometry and quantity take-offs; it does **not** calculate a geotechnical factor of safety or certify slope stability.
+
+
+## Queue-specific annotations and Local Sync
+
+Annotations are stored with a `scope` of `queue1`, `queue2`, or `shared`. The Scene Editor shows separate Queue 1 / Queue 2 tabs; each queue keeps independent marker positions, text, numbering, visibility, and camera Eye / Target. Shared notes (for example, lift-wide information) remain in the **Общие** tab. Older annotation records are migrated as shared notes, and queue-specific starter notes are added.
+
+`projectAnnotationSystem.exportConfig()` is included in `collectClientManifest()` as `projectAnnotations`, then written into `clients/<project>/scene.json`. The existing LOCAL SYNC / CONNECT FOLDER workflow writes that manifest directly to the selected repository root after model/data files; GitHub Desktop detects the working-tree change. Browser IndexedDB/localStorage remain recovery fallbacks. Initial folder selection and renewed write permission still require Chrome/Edge interaction; GitHub Desktop still performs the user's commit and push.
