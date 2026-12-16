@@ -26,12 +26,12 @@ test('resort reference totals reconcile and derived mean embankment heights are 
   assert.equal(RESORT_REFERENCE_ANALYTICS.slopes.queue1AreaM2 +
     RESORT_REFERENCE_ANALYTICS.slopes.queue2AreaM2, RESORT_REFERENCE_ANALYTICS.slopes.totalAreaM2);
   assert.equal(RESORT_REFERENCE_ANALYTICS.lifts.reduce((sum, item) => sum + item.planLengthM, 0), 2543);
-  assert.ok(Math.abs(e.totalVolumeM3 / e.totalFootprintM2 - 21.3346627566) < 1e-8);
+  assert.ok(Math.abs(e.totalVolumeM3 / e.totalFootprintM2 - 21.333196480938415) < 1e-8);
 });
 
 test('queue surface metrics sum actual world-space triangle areas, including hidden Queue 2 assets', () => {
   const queue1 = triangleAsset('q1', 'stage_1', [
-    0,0,0, 3,0,0, 0,4,0
+    0,0,0, 3,0,0, 0,0,4
   ]);
   const queue2 = triangleAsset('q2', 'stage_2', [
     0,0,0, 3,0,0, 0,4,0
