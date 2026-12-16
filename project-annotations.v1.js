@@ -1,0 +1,357 @@
+const CONFIG_VERSION=1;
+const STORAGE_PREFIX='grade_optimizer_project_annotations_v1:';
+const ANALYTICS_PREFIX='grade_optimizer_project_analytics_v1:';
+
+export const RESORT_REFERENCE_ANALYTICS=Object.freeze({
+  source:'Показатели, переданные заказчиком 16.12.2026; контрольная база до проверки автоматическим расчётом.',
+  slopes:{queue1AreaM2:169000,queue2AreaM2:210000,totalAreaM2:379000,note:'Без вершины и baseline.'},
+  embankments:{
+    items:[
+      {id:'q1-central',name:'Центральная насыпь Queue 1',volumeM3:1818900,footprintM2:104000},
+      {id:'q2-left',name:'Левая насыпь Queue 2',volumeM3:1056225,footprintM2:39500},
+      {id:'q2-right',name:'Правая насыпь Queue 2',volumeM3:762185,footprintM2:27000}
+    ],
+    totalVolumeM3:3637310,totalFootprintM2:170500,lakeClearingM2:149000
+  },
+  lifts:[
+    {id:'ППКД 1',name:'Центральный левый',planLengthM:587,heightDifferenceM:134.9,lowerElevationM:25.8,upperElevationM:160.7,side:'Правая, против часовой стрелки'},
+    {id:'ППКД 2',name:'Центральный правый',planLengthM:614,heightDifferenceM:133.8,lowerElevationM:28.0,upperElevationM:161.8,side:'Правая, против часовой стрелки'},
+    {id:'ППКД 3',name:'Дальний левый',planLengthM:645,heightDifferenceM:127.6,lowerElevationM:25.1,upperElevationM:152.7,side:'Правая, против часовой стрелки'},
+    {id:'ППКД 4',name:'Дальний правый',planLengthM:697,heightDifferenceM:131.1,lowerElevationM:31.0,upperElevationM:162.1,side:'Левая, по часовой стрелке'}
+  ],
+  engineeringInputs:[
+    'Инженерно-геологические слои и границы слабых прослоев под каждым основанием.',
+    'Расчётный и фактический уровни грунтовых вод; сезонные колебания и фильтрационные условия.',
+    'Для каждого грунта и материала насыпи: удельный вес γ, угол внутреннего трения φ, сцепление c.',
+    'Модуль деформации E, коэффициент Пуассона и параметры консолидации — по заданию геотехника.',
+    'Гранулометрический состав, влажность, плотность и критерии уплотнения карьерного материала.',
+    'Поперечные профили, контуры подошвы, этапность отсыпки и временные строительные нагрузки.'
+  ]
+});
+
+const DEFAULT_ANNOTATIONS=[
+  {id:'slopes',number:'1',title:'Площади склонов',body:'Площади Queue 1 и Queue 2. Контрольные проектные значения и отдельная проверка площади поверхностей импортированной геометрии.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
+  {id:'embankments',number:'2',title:'Земляные работы и насыпи',body:'Искусственные насыпи Queue 1 и Queue 2, основания и заднее озеро. Контрольная кубатура не считается подтверждённым автоматическим результатом до сверки с исходным рельефом.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
+  {id:'lifts',number:'3',title:'Канатные дороги',body:'Характеристики четырёх ППКД. Контрольные показатели из проектной сводки сопоставляются с текущим экспортом Lift Builder.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true}
+];
+
+function clone(v){return JSON.parse(JSON.stringify(v));}
+function finite(v,fallback=0){const n=Number(v);return Number.isFinite(n)?n:fallback;}
+function vec3(v,f=[0,0,0]){return Array.isArray(v)&&v.length>=3?[finite(v[0]),finite(v[1]),finite(v[2])]:f.slice();}
+function fmt(v,d=0){return Number.isFinite(Number(v))?Number(v).toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';}
+function normalizeAnnotation(item,i){
+  const f=DEFAULT_ANNOTATIONS[i]||{};
+  return {id:String(item?.id||f.id||('custom-'+(i+1))),number:String(item?.number||f.number||String(i+1)),
+    title:String(item?.title||f.title||'Новая аннотация'),body:String(item?.body??f.body??''),
+    anchor:vec3(item?.anchor,f.anchor),eye:vec3(item?.eye,f.eye),target:vec3(item?.target,f.target),
+    autoAnchor:item?.autoAnchor!==false,autoCamera:item?.autoCamera!==false,visible:item?.visible!==false};
+}
+function normalizeConfig(value){
+  const list=Array.isArray(value?.annotations)&&value.annotations.length?value.annotations:DEFAULT_ANNOTATIONS;
+  return {version:CONFIG_VERSION,savedAt:String(value?.savedAt||''),annotations:list.map(normalizeAnnotation)};
+}
+function phaseOf(asset){
+  const phase=String(asset?.meta?.phase||asset?.root?.userData?.resortAsset?.phase||'').trim().toLowerCase().replace(/[\s-]+/g,'_');
+  if(phase)return phase;
+  const id=String(asset?.id||asset?.meta?.id||'').toLowerCase();
+  if(id.includes('stage1')||id.includes('stage_1'))return 'stage_1';
+  if(id.includes('stage2')||id.includes('stage_2'))return 'stage_2';
+  return '';
+}
+function visibleInsideAsset(object,root){for(let n=object;n&&n!==root;n=n.parent)if(n.visible===false)return false;return true;}
+function phaseAssets(assets,phase){return (assets||[]).filter(a=>a?.root?.isObject3D&&!a.meta?.templateOnly&&phaseOf(a)===phase);}
+function pointWorld(x,y,z,e){return [e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]];}
+
+function calculateRootGeometry(THREE,asset){
+  const root=asset.root;root.updateWorldMatrix(true,true);
+  let surfaceAreaM2=0,projectedAreaM2=0,triangleCount=0,vertexCount=0,meshCount=0,minY=Infinity,maxY=-Infinity;
+  root.traverse(object=>{
+    if(!object.isMesh||!object.geometry?.attributes?.position||!visibleInsideAsset(object,root))return;
+    const geometry=object.geometry,p=geometry.attributes.position,index=geometry.index,e=object.matrixWorld.elements,count=index?index.count:p.count;
+    if(count<3)return;meshCount++;vertexCount+=p.count;
+    for(let i=0;i<p.count;i++){const w=pointWorld(p.getX(i),p.getY(i),p.getZ(i),e);minY=Math.min(minY,w[1]);maxY=Math.max(maxY,w[1]);}
+    const at=i=>index?index.getX(i):i;
+    for(let i=0;i+2<count;i+=3){
+      const a=pointWorld(p.getX(at(i)),p.getY(at(i)),p.getZ(at(i)),e);
+      const b=pointWorld(p.getX(at(i+1)),p.getY(at(i+1)),p.getZ(at(i+1)),e);
+      const c=pointWorld(p.getX(at(i+2)),p.getY(at(i+2)),p.getZ(at(i+2)),e);
+      const abx=b[0]-a[0],aby=b[1]-a[1],abz=b[2]-a[2],acx=c[0]-a[0],acy=c[1]-a[1],acz=c[2]-a[2];
+      const nx=aby*acz-abz*acy,ny=abz*acx-abx*acz,nz=abx*acy-aby*acx;
+      surfaceAreaM2+=0.5*Math.sqrt(nx*nx+ny*ny+nz*nz);
+      projectedAreaM2+=0.5*Math.abs(abx*acz-abz*acx);triangleCount++;
+    }
+  });
+  return {assetId:String(asset.id||asset.name||''),name:String(asset.name||asset.id||''),surfaceAreaM2,projectedAreaM2,triangleCount,vertexCount,meshCount,minY:Number.isFinite(minY)?minY:null,maxY:Number.isFinite(maxY)?maxY:null};
+}
+export function calculateQueueGeometryMetrics(THREE,assets){
+  const result={queue1:null,queue2:null};
+  for(const [key,phase] of [['queue1','stage_1'],['queue2','stage_2']]){
+    const rows=phaseAssets(assets,phase).map(a=>calculateRootGeometry(THREE,a));
+    if(!rows.length)continue;
+    const ys=rows.filter(r=>Number.isFinite(r.minY)&&Number.isFinite(r.maxY));
+    result[key]={assets:rows,surfaceAreaM2:rows.reduce((s,r)=>s+r.surfaceAreaM2,0),projectedAreaM2:rows.reduce((s,r)=>s+r.projectedAreaM2,0),
+      triangleCount:rows.reduce((s,r)=>s+r.triangleCount,0),vertexCount:rows.reduce((s,r)=>s+r.vertexCount,0),meshCount:rows.reduce((s,r)=>s+r.meshCount,0),
+      minY:ys.length?Math.min(...ys.map(r=>r.minY)):null,maxY:ys.length?Math.max(...ys.map(r=>r.maxY)):null};
+  }
+  return result;
+}
+function dist3(a,b){return Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);}
+function pointAt(points,cumulative,d){
+  if(d<=0)return points[0].slice();const last=cumulative.length-1;if(d>=cumulative[last])return points[last].slice();
+  let lo=0,hi=last;while(lo+1<hi){const mid=(lo+hi)>>1;if(cumulative[mid]<d)lo=mid;else hi=mid;}
+  const span=cumulative[hi]-cumulative[lo],t=span>1e-9?(d-cumulative[lo])/span:0;
+  return points[lo].map((v,i)=>v+(points[hi][i]-v)*t);
+}
+function horizontalLength(points,cumulative,start,end){
+  if(points.length<2||end<=start)return null;
+  const clipped=[pointAt(points,cumulative,start)];
+  for(let i=1;i<points.length-1;i++)if(cumulative[i]>start&&cumulative[i]<end)clipped.push(points[i]);
+  clipped.push(pointAt(points,cumulative,end));
+  let sum=0;for(let i=0;i+1<clipped.length;i++)sum+=Math.hypot(clipped[i+1][0]-clipped[i][0],clipped[i+1][2]-clipped[i][2]);return sum;
+}
+export function calculateLiftRouteMetrics(route){
+  const points=(route?.cable?.pointsMeters||[]).filter(p=>Array.isArray(p)&&p.length>=3&&p.every(v=>Number.isFinite(Number(v)))).map(p=>p.slice(0,3).map(Number));
+  const cumulative=[0];for(let i=1;i<points.length;i++)cumulative.push(cumulative[i-1]+dist3(points[i-1],points[i]));
+  const branch=(route?.cable?.branchRanges||[]).find(b=>String(b.id||'').toLowerCase()==='lower_to_upper')||(route?.cable?.branchRanges||[])[0]||null;
+  const start=finite(branch?.startDistanceMeters,0),end=finite(branch?.endDistanceMeters,0);
+  const plan=branch&&points.length>1?horizontalLength(points,cumulative,start,end):null;
+  const lower=route?.stations?.lower?.controllerWorldMatrixMeters||route?.stations?.lower?.worldMatrixMeters;
+  const upper=route?.stations?.upper?.controllerWorldMatrixMeters||route?.stations?.upper?.worldMatrixMeters;
+  const lowerY=Array.isArray(lower)&&lower.length>13?finite(lower[13],NaN):NaN;
+  const upperY=Array.isArray(upper)&&upper.length>13?finite(upper[13],NaN):NaN;
+  return {id:String(route?.id||''),name:String(route?.name||route?.id||'Подъёмник'),planLengthM:Number.isFinite(plan)?plan:null,
+    branchSpatialLengthM:branch&&Number.isFinite(Number(branch.lengthMeters))?Number(branch.lengthMeters):null,
+    verticalDifferenceM:Number.isFinite(lowerY)&&Number.isFinite(upperY)?upperY-lowerY:null,
+    lowerElevationM:lowerY,upperElevationM:upperY,
+    straightPlanLengthM:Array.isArray(lower)&&Array.isArray(upper)?Math.hypot(upper[12]-lower[12],upper[14]-lower[14]):null,
+    pointsCount:points.length,chairCount:Number.isFinite(Number(route?.chairCountAtExport))?Number(route.chairCountAtExport):null,sideExported:false};
+}
+export function calculateLiftMetrics(manifest){
+  const items=(manifest?.routes||[]).map(calculateLiftRouteMetrics);
+  return {items,totalPlanLengthM:items.length&&items.every(i=>Number.isFinite(i.planLengthM))?items.reduce((s,i)=>s+i.planLengthM,0):null,
+    routeCount:items.length,sourceGeneratedAtUtc:String(manifest?.generatedAtUtc||'')};
+}
+function fingerprint(THREE,assets,lifts){
+  const parts=[];
+  for(const asset of assets||[]){
+    if(!asset?.root?.isObject3D||asset.meta?.templateOnly)continue;
+    const root=asset.root;root.updateWorldMatrix(true,true);const box=new THREE.Box3().setFromObject(root);
+    parts.push(String(asset.id||''),phaseOf(asset),String(asset.sourcePath||''));
+    if(!box.isEmpty())parts.push(...box.min.toArray().map(v=>v.toFixed(3)),...box.max.toArray().map(v=>v.toFixed(3)));
+    root.traverse(o=>{
+      if(!o.isMesh||!o.geometry?.attributes?.position||!visibleInsideAsset(o,root))return;
+      const p=o.geometry.attributes.position,index=o.geometry.index;
+      parts.push(String(p.count),String(index?.count||0),...o.matrixWorld.elements.map(v=>Number(v).toFixed(4)));
+      const n=Math.min(12,p.count);for(let i=0;i<n;i++){const k=n===1?0:Math.floor(i*(p.count-1)/(n-1));parts.push(p.getX(k).toFixed(3),p.getY(k).toFixed(3),p.getZ(k).toFixed(3));}
+    });
+  }
+  parts.push(String(lifts?.generatedAtUtc||''));
+  for(const route of lifts?.routes||[]){
+    parts.push(String(route.id||''),String(route.cable?.pointsMeters?.length||0),String(route.cable?.lengthMeters||''));
+    const p=route.cable?.pointsMeters||[];for(const i of [0,Math.floor(p.length/2),Math.max(0,p.length-1)])if(Array.isArray(p[i]))parts.push(...p[i].map(v=>Number(v).toFixed(2)));
+  }
+  let hash=2166136261;const input=parts.join('|');for(let i=0;i<input.length;i++){hash^=input.charCodeAt(i);hash=Math.imul(hash,16777619);}return (hash>>>0).toString(16);
+}
+function getAssetBounds(THREE,assets){
+  const box=new THREE.Box3();let found=false;
+  for(const asset of assets||[]){if(!asset?.root?.isObject3D||asset.meta?.templateOnly)continue;asset.root.updateWorldMatrix(true,true);const b=new THREE.Box3().setFromObject(asset.root);if(!b.isEmpty()){box.union(b);found=true;}}
+  return found?box:null;
+}
+function autoPositions(THREE,assets,lifts){
+  const q=[...phaseAssets(assets,'stage_1'),...phaseAssets(assets,'stage_2')],box=getAssetBounds(THREE,q);
+  const center=box?.getCenter(new THREE.Vector3())||new THREE.Vector3(),size=box?.getSize(new THREE.Vector3())||new THREE.Vector3(500,100,500);
+  const span=Math.max(150,size.x,size.z),slope=center.clone(),earth=center.clone();
+  slope.y+=Math.max(8,size.y*.22);earth.y+=Math.max(12,size.y*.5);
+  let lift=center.clone();const points=[];
+  for(const r of lifts?.routes||[])for(const p of r.cable?.pointsMeters||[])if(Array.isArray(p)&&p.length>=3)points.push(p);
+  if(points.length){const bounds=new THREE.Box3();for(const p of points)bounds.expandByPoint(new THREE.Vector3(finite(p[0]),finite(p[1]),finite(p[2])));lift=bounds.getCenter(new THREE.Vector3());}
+  lift.y+=Math.max(12,size.y*.35);
+  const make=(a,m)=>({anchor:a.toArray(),target:a.toArray(),eye:[a.x+span*.72*m,a.y+span*.38*m,a.z+span*.86*m]});
+  return {slopes:make(slope,1.05),embankments:make(earth,.82),lifts:make(lift,.95)};
+}
+function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=String(text);return node;}
+function addMetric(root,label,value){const row=el('div','go-pa-metric');row.append(el('span','',label),el('strong','',value));root.appendChild(row);}
+function addTable(root,headers,rows){
+  const table=el('table','go-pa-table'),thead=el('thead'),head=el('tr');headers.forEach(v=>head.appendChild(el('th','',v)));thead.appendChild(head);table.appendChild(thead);
+  const body=el('tbody');rows.forEach(row=>{const tr=el('tr');row.forEach(v=>tr.appendChild(el('td','',v)));body.appendChild(tr);});table.appendChild(body);root.appendChild(table);
+}
+
+export function createProjectAnnotationSystem({THREE,scene,camera,controls,renderer,view,getAssets=()=>[],getLifts=()=>null,getClientSlug=()=>'',getMode=()=> 'overview',onChange=()=>{}}={}){
+  if(!THREE||!scene||!camera||!controls||!renderer||!view)throw new Error('ProjectAnnotationSystem: missing Three.js scene dependencies.');
+  const annotationsRoot=new THREE.Group();annotationsRoot.name='GradeOptimizerProjectAnnotations';scene.add(annotationsRoot);
+  const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),sprites=new Map();
+  let config=normalizeConfig(null),stats=null,analyticsState='idle',tween=null,selectedId='slopes',card=null,cardTitle=null,cardBody=null,cardMetrics=null,editorRoot=null;
+  const projectKey=()=>String(getClientSlug()||'default').trim()||'default';
+  const style=el('style');
+  style.textContent='#goProjectAnnotationCard{position:absolute;z-index:18;top:82px;right:18px;width:min(410px,calc(100% - 36px));max-height:calc(100% - 110px);overflow:auto;padding:16px 17px;border:1px solid rgba(164,205,230,.25);border-radius:13px;background:rgba(13,23,33,.95);color:#eaf3f9;box-shadow:0 16px 42px rgba(0,0,0,.38);backdrop-filter:blur(16px);pointer-events:auto;font:12px/1.5 system-ui,sans-serif}#goProjectAnnotationCard[hidden]{display:none}#goProjectAnnotationCard .go-pa-card-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}#goProjectAnnotationCard h3{margin:0;color:#f5fbff;font-size:17px;font-weight:800}#goProjectAnnotationCard .go-pa-kicker{display:block;color:#8fb6cd;font-size:9px;font-weight:850;letter-spacing:1.1px}#goProjectAnnotationCard .go-pa-close{width:30px;height:30px;border:1px solid rgba(190,220,238,.18);border-radius:7px;background:#243545;color:#eaf4fb;font-size:19px;cursor:pointer}#goProjectAnnotationCard .go-pa-body{margin:0 0 12px;color:#c5d6e2;white-space:pre-line}#goProjectAnnotationCard .go-pa-metrics{border-top:1px solid rgba(167,199,219,.15);padding-top:9px}.go-pa-metric{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid rgba(167,199,219,.08)}.go-pa-metric span{color:#a9bfce}.go-pa-metric strong{color:#f4f8fb;text-align:right;font-variant-numeric:tabular-nums}.go-pa-table{width:100%;margin:8px 0;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}.go-pa-table th,.go-pa-table td{padding:6px 5px;text-align:left;border-bottom:1px solid rgba(165,195,214,.12);vertical-align:top}.go-pa-table th{color:#90b3c9}.go-pa-table td{color:#d8e6ee}.go-pa-note{margin-top:9px;padding:8px 9px;border-left:2px solid #d5aa62;background:rgba(213,170,98,.08);color:#d7c6a9;font-size:10px;line-height:1.45}#projectAnnotationEditor{color:#d5e2eb}#projectAnnotationEditor .go-pa-editor-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 8px}#projectAnnotationEditor .go-pa-section{padding:10px;margin:9px 0;border:1px solid rgba(155,191,213,.13);border-radius:9px;background:rgba(255,255,255,.025)}#projectAnnotationEditor .go-pa-section h4{margin:0 0 8px;color:#a8c9dd;font-size:10px;letter-spacing:.8px}#projectAnnotationEditor label{display:block;margin:6px 0 3px;color:#abc0ce;font-size:10px}#projectAnnotationEditor input,#projectAnnotationEditor textarea,#projectAnnotationEditor select{box-sizing:border-box;width:100%;min-width:0;padding:7px 8px;border:1px solid #435666;border-radius:6px;background:#14212c;color:#edf5fa;font:11px system-ui,sans-serif}#projectAnnotationEditor textarea{min-height:64px;resize:vertical;line-height:1.4}#projectAnnotationEditor .go-pa-coords{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#projectAnnotationEditor .go-pa-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#projectAnnotationEditor button{min-height:31px;padding:6px 8px;border:1px solid rgba(145,192,218,.17);border-radius:6px;background:#285c4b;color:#effaf4;font-size:9px;font-weight:800;cursor:pointer}#projectAnnotationEditor button.secondary{background:#293b4a;color:#d9e8f0}#projectAnnotationEditor button.danger{background:#633c3c}#projectAnnotationEditor .go-pa-help{color:#8fa4b3;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-status{padding:8px;border-radius:6px;background:rgba(86,145,179,.09);color:#a9cfe5;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-check{display:flex;align-items:center;gap:7px}#projectAnnotationEditor .go-pa-check input{width:auto}#projectAnnotationEditor .go-pa-stats{padding:8px;border-radius:7px;background:rgba(11,19,27,.28)}@media(max-width:700px){#goProjectAnnotationCard{top:68px;right:9px;width:min(370px,calc(100% - 18px));padding:12px;max-height:55%}}';
+  document.head.appendChild(style);
+  const layer=el('div');layer.id='goProjectAnnotationCardLayer';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:17;';view.appendChild(layer);
+  card=el('section');card.id='goProjectAnnotationCard';card.hidden=true;
+  const head=el('div','go-pa-card-head'),titleWrap=el('div');titleWrap.append(el('span','go-pa-kicker','PROJECT NOTE'));
+  cardTitle=el('h3');titleWrap.appendChild(cardTitle);const close=el('button','go-pa-close','×');close.type='button';close.addEventListener('click',()=>card.hidden=true);
+  head.append(titleWrap,close);cardBody=el('p','go-pa-body');cardMetrics=el('div','go-pa-metrics');card.append(head,cardBody,cardMetrics);layer.appendChild(card);
+
+  function persist(notify=true){
+    config.version=CONFIG_VERSION;config.savedAt=new Date().toISOString();
+    try{localStorage.setItem(STORAGE_PREFIX+projectKey(),JSON.stringify(config));}catch(error){console.warn('[Grade Optimizer] Could not store annotation settings:',error);}
+    if(notify){try{onChange(config);}catch(error){console.warn('[Grade Optimizer] Annotation change callback failed:',error);}}
+  }
+  function restore(value){
+    const remote=normalizeConfig(value);let local=null;
+    try{const raw=localStorage.getItem(STORAGE_PREFIX+projectKey());if(raw)local=normalizeConfig(JSON.parse(raw));}catch{}
+    config=local&&(Date.parse(local.savedAt)||0)>(Date.parse(remote.savedAt)||0)?local:remote;
+  }
+  const getAnnotation=id=>config.annotations.find(a=>a.id===id)||config.annotations[0];
+  function destroySprites(){for(const sprite of sprites.values()){annotationsRoot.remove(sprite);sprite.material?.map?.dispose();sprite.material?.dispose();}sprites.clear();}
+  function makeSprite(annotation){
+    const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;const ctx=canvas.getContext('2d');
+    ctx.clearRect(0,0,128,128);ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=15;ctx.beginPath();ctx.arc(64,64,49,0,Math.PI*2);ctx.fillStyle='rgba(9,24,34,.97)';ctx.fill();
+    ctx.shadowBlur=0;ctx.lineWidth=7;ctx.strokeStyle='#8fe0c0';ctx.stroke();ctx.beginPath();ctx.arc(64,64,39,0,Math.PI*2);ctx.fillStyle='#1c7960';ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='800 52px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(annotation.number||'?').slice(0,3),64,66);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));
+    sprite.name='ProjectAnnotation_'+annotation.id;sprite.renderOrder=9999;sprite.scale.set(24,24,1);sprite.userData.projectAnnotationId=annotation.id;annotationsRoot.add(sprite);sprites.set(annotation.id,sprite);
+  }
+  function syncSprites(){
+    destroySprites();for(const a of config.annotations){if(!a.visible)continue;makeSprite(a);sprites.get(a.id).position.fromArray(a.anchor);}
+  }
+  function updateAutoPositions(){
+    const defaults=autoPositions(THREE,getAssets()||[],getLifts()||null);
+    for(const a of config.annotations){const d=defaults[a.id];if(!d)continue;if(a.autoAnchor)a.anchor=d.anchor.slice();if(a.autoCamera){a.target=d.target.slice();a.eye=d.eye.slice();}}
+    syncSprites();
+  }
+  function addMetricToCard(label,value){addMetric(cardMetrics,label,value);}
+  function updateCardMetrics(a){
+    cardMetrics.replaceChildren();const r=RESORT_REFERENCE_ANALYTICS;
+    if(a.id==='slopes'){
+      addMetricToCard('Queue 1 — контрольная площадь',fmt(r.slopes.queue1AreaM2)+' м²');addMetricToCard('Queue 2 — контрольная площадь',fmt(r.slopes.queue2AreaM2)+' м²');addMetricToCard('Всего склонов',fmt(r.slopes.totalAreaM2)+' м²');
+      if(stats?.geometry){for(const [k,l] of [['queue1','Queue 1 — поверхность треугольников'],['queue2','Queue 2 — поверхность треугольников']])if(stats.geometry[k])addMetricToCard(l,fmt(stats.geometry[k].surfaceAreaM2,1)+' м²');}
+      else addMetricToCard('Автоматическая площадь модели','ожидает геометрию');
+      cardMetrics.appendChild(el('div','go-pa-note','Контрольные площади исключают вершину и baseline. Автоматическая площадь — точная сумма площадей треугольников импортированной сетки; это отдельный показатель.'));
+    }else if(a.id==='embankments'){
+      r.embankments.items.forEach(item=>addMetricToCard(item.name,fmt(item.volumeM3)+' м³ · '+fmt(item.footprintM2)+' м²'));
+      addMetricToCard('Объём всех насыпей',fmt(r.embankments.totalVolumeM3)+' м³');addMetricToCard('Площадь оснований',fmt(r.embankments.totalFootprintM2)+' м²');addMetricToCard('Вырубка под заднее озеро',fmt(r.embankments.lakeClearingM2)+' м²');
+      r.embankments.items.forEach(item=>addMetricToCard('Средняя высота V / A · '+item.name,fmt(item.volumeM3/item.footprintM2,2)+' м'));
+      if(stats?.geometry){for(const [k,l] of [['queue1','Queue 1 — поверхность модели'],['queue2','Queue 2 — поверхность модели']])if(stats.geometry[k])addMetricToCard(l,fmt(stats.geometry[k].surfaceAreaM2,1)+' м²');}
+      cardMetrics.appendChild(el('div','go-pa-note','Объёмы и площади оснований — контрольные значения заказчика. Средняя высота здесь только расчёт V / A. Автоматическая кубатура над исходным грунтом, max/mean/min высота и раздельная левая/правая Queue 2 требуют проверенной поверхности основания и расчётных границ.'));
+    }else if(a.id==='lifts'){
+      addTable(cardMetrics,['ППКД','Длина в плане','Δ высот','Отметки н./в.'],r.lifts.map(i=>[i.id+' · '+i.name,fmt(i.planLengthM)+' м',fmt(i.heightDifferenceM,1)+' м',fmt(i.lowerElevationM,1)+' / '+fmt(i.upperElevationM,1)+' м']));
+      addMetricToCard('Суммарная длина в плане',fmt(r.lifts.reduce((s,i)=>s+i.planLengthM,0))+' м');
+      if(stats?.lifts?.items?.length){
+        cardMetrics.appendChild(el('div','go-pa-note','ТЕКУЩИЙ ЭКСПОРТ LIFT BUILDER'));
+        addTable(cardMetrics,['Route из JSON','Горизонтальная длина','Δ высот','Точек'],stats.lifts.items.map(i=>[i.name,Number.isFinite(i.planLengthM)?fmt(i.planLengthM,1)+' м':'—',Number.isFinite(i.verticalDifferenceM)?fmt(i.verticalDifferenceM,1)+' м':'—',fmt(i.pointsCount)]));
+        addMetricToCard('Сумма длин ветвей lower → upper',Number.isFinite(stats.lifts.totalPlanLengthM)?fmt(stats.lifts.totalPlanLengthM,1)+' м':'—');
+      }
+      cardMetrics.appendChild(el('div','go-pa-note','Сторона вращения не экспортируется в текущий JSON — она показана только в контрольной сводке. Автоматическая длина рассчитывается по горизонтальной проекции ветви lower_to_upper кабельной полилинии.'));
+    }else if(stats?.geometry){
+      for(const [k,l] of [['queue1','Queue 1 — площадь поверхности'],['queue2','Queue 2 — площадь поверхности']])if(stats.geometry[k])addMetricToCard(l,fmt(stats.geometry[k].surfaceAreaM2,1)+' м²');
+    }
+  }
+  function focusAnnotation(a){
+    if(getMode()!=='overview')return false;
+    const eye=new THREE.Vector3(...vec3(a.eye)),target=new THREE.Vector3(...vec3(a.target));
+    if(eye.distanceTo(target)<1)return false;
+    tween={fromPosition:camera.position.clone(),toPosition:eye,fromTarget:controls.target.clone(),toTarget:target,elapsed:0,duration:1.15};return true;
+  }
+  function openAnnotation(id,{focus=true}={}){
+    const a=getAnnotation(id);if(!a)return;selectedId=a.id;cardTitle.textContent=a.title;cardBody.textContent=a.body;updateCardMetrics(a);card.hidden=false;if(focus)focusAnnotation(a);renderEditor();
+  }
+  function statusText(){if(analyticsState==='running')return 'Считаю площади треугольников и параметры кабельных линий…';if(analyticsState==='ready')return stats?.cached?'Расчёт загружен из кэша геометрии.':'Расчёт обновлён по текущей геометрии.';if(analyticsState==='error')return 'Ошибка расчёта. См. консоль браузера.';return 'Ожидание геометрии и данных подъёмников.';}
+  function renderSummary(root){
+    root.replaceChildren();const r=RESORT_REFERENCE_ANALYTICS;
+    addMetric(root,'Площади склонов — контрольные',fmt(r.slopes.totalAreaM2)+' м²');addMetric(root,'Объём насыпей — контрольный',fmt(r.embankments.totalVolumeM3)+' м³');
+    addMetric(root,'Основания — контрольные',fmt(r.embankments.totalFootprintM2)+' м²');addMetric(root,'Озеро — контрольная вырубка',fmt(r.embankments.lakeClearingM2)+' м²');
+    if(stats?.geometry){for(const [k,l] of [['queue1','Queue 1: площадь треугольников'],['queue2','Queue 2: площадь треугольников']])if(stats.geometry[k])addMetric(root,l,fmt(stats.geometry[k].surfaceAreaM2,1)+' м²');}
+    if(stats?.lifts?.items?.length){addMetric(root,'Маршрутов в экспортном JSON',fmt(stats.lifts.routeCount));addMetric(root,'Длина ветвей lower → upper',Number.isFinite(stats.lifts.totalPlanLengthM)?fmt(stats.lifts.totalPlanLengthM,1)+' м':'—');}
+    root.appendChild(el('div','go-pa-note','Автоматически пока рассчитываются площадь треугольной сетки Queue 1/2 и длина по кабельной полилинии. Кубатура насыпей, площадь подошвы, относительные высоты и разделение Queue 2 на левую/правую зоны остаются контрольными — их нельзя подтверждать без сверки с исходным рельефом и точными границами основания.'));
+    root.appendChild(el('h4','','ДАННЫЕ ДЛЯ ФИЛИППА НИКОЛАЕВИЧА'));RESORT_REFERENCE_ANALYTICS.engineeringInputs.forEach(item=>root.appendChild(el('div','go-pa-help','• '+item)));
+  }
+  function refreshUi(){
+    const s=document.getElementById('projectAnnotationStatus');if(s)s.textContent=statusText();
+    const box=document.getElementById('projectAnnotationStats');if(box)renderSummary(box);
+    if(card&&!card.hidden){const a=getAnnotation(selectedId);if(a)updateCardMetrics(a);}
+  }
+  function coordField(label,path,value){
+    const wrap=el('div');wrap.appendChild(el('label','',label));const input=el('input');input.type='number';input.step='0.1';input.value=String(finite(value));input.dataset.annotationField=path;wrap.appendChild(input);return wrap;
+  }
+  function renderEditor(){
+    if(!editorRoot)return;const a=getAnnotation(selectedId);if(!a)return;editorRoot.replaceChildren();
+    const h=el('div','go-pa-editor-head');h.append(el('strong','','РЕДАКТОР 3D-АННОТАЦИЙ'),el('span','editor-chip','PROJECT'));editorRoot.appendChild(h);
+    editorRoot.appendChild(el('p','go-pa-help','Маркер находится в 3D-мире. Для каждой аннотации сохраняются координаты маркера, положение камеры Eye и точка фокуса Target.'));
+    const select=el('select');select.dataset.annotationSelect='true';config.annotations.forEach(item=>{const op=el('option','',item.number+' — '+item.title);op.value=item.id;op.selected=item.id===selectedId;select.appendChild(op);});
+    const selectWrap=el('div');selectWrap.append(el('label','','Аннотация'),select);editorRoot.appendChild(selectWrap);
+    const text=el('div','go-pa-section');text.appendChild(el('h4','','СОДЕРЖАНИЕ'));const title=el('input');title.type='text';title.value=a.title;title.dataset.annotationField='title';const body=el('textarea');body.value=a.body;body.dataset.annotationField='body';
+    text.append(el('label','','Заголовок'),title,el('label','','Текст карточки'),body);editorRoot.appendChild(text);
+    const anchor=el('div','go-pa-section');anchor.appendChild(el('h4','','3D-КООРДИНАТЫ МАРКЕРА · WORLD X / Y / Z'));const ag=el('div','go-pa-coords');['X','Y','Z'].forEach((axis,i)=>ag.appendChild(coordField(axis,'anchor.'+i,a.anchor[i])));anchor.appendChild(ag);
+    const ac=el('label','go-pa-check'),aci=el('input');aci.type='checkbox';aci.checked=a.autoAnchor;aci.dataset.annotationField='autoAnchor';ac.append(aci,el('span','','Автоматически размещать маркер в геометрии'));anchor.appendChild(ac);editorRoot.appendChild(anchor);
+    const cam=el('div','go-pa-section');cam.appendChild(el('h4','','КАМЕРА · EYE'));const eg=el('div','go-pa-coords');['X','Y','Z'].forEach((axis,i)=>eg.appendChild(coordField(axis,'eye.'+i,a.eye[i])));cam.appendChild(eg);
+    cam.appendChild(el('h4','','ТОЧКА ФОКУСА · TARGET'));const tg=el('div','go-pa-coords');['X','Y','Z'].forEach((axis,i)=>tg.appendChild(coordField(axis,'target.'+i,a.target[i])));cam.appendChild(tg);
+    const cc=el('label','go-pa-check'),cci=el('input');cci.type='checkbox';cci.checked=a.autoCamera;cci.dataset.annotationField='autoCamera';cc.append(cci,el('span','','Автоматически подбирать ракурс'));cam.appendChild(cc);
+    const ca=el('div','go-pa-actions'),capture=el('button','secondary','ЗАПОМНИТЬ ТЕКУЩУЮ КАМЕРУ'),focus=el('button','secondary','ПОКАЗАТЬ В VIEWPORT');capture.type=focus.type='button';capture.dataset.annotationAction='capture';focus.dataset.annotationAction='focus';ca.append(capture,focus);cam.appendChild(ca);editorRoot.appendChild(cam);
+    const actions=el('div','go-pa-actions');for(const [action,label,cls] of [['add','+ ДОБАВИТЬ','secondary'],['remove','УДАЛИТЬ','danger'],['recalculate','ОБНОВИТЬ РАСЧЁТЫ','secondary']]){const b=el('button',cls,label);b.type='button';b.dataset.annotationAction=action;if(action==='remove')b.disabled=config.annotations.length<=1;actions.appendChild(b);}editorRoot.appendChild(actions);
+    const save=el('div','go-pa-actions'),saveButton=el('button','','СОХРАНИТЬ НАСТРОЙКИ В ПРОЕКТ');saveButton.type='button';saveButton.dataset.annotationAction='save';save.appendChild(saveButton);editorRoot.appendChild(save);
+    editorRoot.appendChild(el('div','go-pa-status',statusText()));const metrics=el('div','go-pa-section');metrics.appendChild(el('h4','','РАСЧЁТНЫЕ ДАННЫЕ'));const summary=el('div','go-pa-stats');summary.id='projectAnnotationStats';metrics.appendChild(summary);editorRoot.appendChild(metrics);renderSummary(summary);
+  }
+  function editorChange(event){
+    const target=event.target;
+    if(target.matches('[data-annotation-select]')){selectedId=target.value;renderEditor();return;}
+    const path=target.dataset?.annotationField;if(!path)return;const a=getAnnotation(selectedId);if(!a)return;
+    if(path==='title'||path==='body')a[path]=target.value;
+    else if(path==='autoAnchor'||path==='autoCamera')a[path]=!!target.checked;
+    else{const [key,indexText]=path.split('.'),index=Number(indexText),value=Number(target.value);if(!Number.isFinite(value))return;a[key][index]=value;if(key==='anchor')a.autoAnchor=false;if(key==='eye'||key==='target')a.autoCamera=false;}
+    if(path==='title'||path==='body'){if(!card.hidden){cardTitle.textContent=a.title;cardBody.textContent=a.body;}}
+    syncSprites();persist(false);
+  }
+  function editorClick(event){
+    const button=event.target.closest('[data-annotation-action]');if(!button)return;const action=button.dataset.annotationAction,a=getAnnotation(selectedId);
+    if(action==='capture'&&a){a.eye=camera.position.toArray();a.target=controls.target.toArray();a.autoCamera=false;persist();renderEditor();}
+    else if(action==='focus'&&a){focusAnnotation(a);openAnnotation(a.id,{focus:false});}
+    else if(action==='add'){const id='custom-'+Date.now().toString(36),number=String(Math.max(0,...config.annotations.map(i=>Number(i.number)||0))+1),target=controls.target.toArray();config.annotations.push({id,number,title:'Новая аннотация',body:'Добавьте описание точки проекта.',anchor:target.slice(),eye:camera.position.toArray(),target:target.slice(),autoAnchor:false,autoCamera:false,visible:true});selectedId=id;syncSprites();persist();renderEditor();}
+    else if(action==='remove'&&a&&config.annotations.length>1){config.annotations=config.annotations.filter(i=>i.id!==a.id);selectedId=config.annotations[0].id;card.hidden=true;syncSprites();persist();renderEditor();}
+    else if(action==='recalculate')refreshAnalytics({force:false});
+    else if(action==='save'){persist();renderEditor();const s=document.getElementById('projectAnnotationStatus');if(s)s.textContent='Настройки аннотаций сохранены в проекте и браузере.';}
+  }
+  function mountEditor(){
+    const host=document.getElementById('projectAnnotationEditor');if(!host)return;editorRoot=host;editorRoot.addEventListener('change',editorChange);editorRoot.addEventListener('click',editorClick);renderEditor();
+  }
+  function markerPointerDown(event){
+    if(event.button!==0||getMode()!=='overview'||!annotationsRoot.visible||!sprites.size)return;
+    const rect=renderer.domElement.getBoundingClientRect();if(!rect.width||!rect.height)return;
+    ndc.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(ndc,camera);
+    const hits=raycaster.intersectObjects([...sprites.values()],false);if(!hits.length)return;const id=hits[0].object.userData.projectAnnotationId;if(!id)return;
+    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openAnnotation(id,{focus:true});
+  }
+  function buildStatsFingerprint(){return fingerprint(THREE,getAssets()||[],getLifts()||null);}
+  function refreshAnalytics({force=false}={}){
+    const assets=getAssets()||[],lifts=getLifts()||null;if(!assets.some(a=>a?.root?.isObject3D)){analyticsState='idle';refreshUi();return Promise.resolve(null);}
+    let key;try{key=buildStatsFingerprint();}catch(error){analyticsState='error';console.error('[Grade Optimizer] Analytics fingerprint failed:',error);refreshUi();return Promise.resolve(null);}
+    const cacheKey=ANALYTICS_PREFIX+projectKey();
+    if(!force){try{const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');if(cached?.fingerprint===key&&cached.stats){stats={...cached.stats,cached:true,fingerprint:key};analyticsState='ready';refreshUi();return Promise.resolve(stats);}}catch{}}
+    analyticsState='running';refreshUi();
+    return new Promise(resolve=>requestAnimationFrame(()=>{
+      try{
+        stats={fingerprint:key,geometry:calculateQueueGeometryMetrics(THREE,assets),lifts:calculateLiftMetrics(lifts),calculatedAt:new Date().toISOString(),cached:false,
+          method:'Точная площадь треугольной сетки; горизонтальная длина кабельной ветви lower_to_upper.'};
+        analyticsState='ready';try{localStorage.setItem(cacheKey,JSON.stringify({fingerprint:key,stats}));}catch(error){console.warn('[Grade Optimizer] Analytics cache storage failed:',error);}
+        refreshUi();resolve(stats);
+      }catch(error){analyticsState='error';console.error('[Grade Optimizer] Project analytics failed:',error);refreshUi();resolve(null);}
+    }));
+  }
+
+  restore(null);mountEditor();updateAutoPositions();syncSprites();renderer.domElement.addEventListener('pointerdown',markerPointerDown,true);
+  return {
+    setProjectConfig(value){restore(value);updateAutoPositions();syncSprites();renderEditor();},
+    exportConfig(){return clone(config);},
+    update(dt=0){
+      const overview=getMode()==='overview';annotationsRoot.visible=overview;
+      if(tween){tween.elapsed+=Math.max(0,finite(dt));const raw=Math.min(1,tween.elapsed/tween.duration),t=raw*raw*(3-2*raw);
+        camera.position.lerpVectors(tween.fromPosition,tween.toPosition,t);controls.target.lerpVectors(tween.fromTarget,tween.toTarget,t);camera.lookAt(controls.target);camera.updateMatrixWorld(true);if(raw>=1)tween=null;}
+      const size=THREE.MathUtils.clamp(camera.position.distanceTo(controls.target)*.035,12,48);for(const sprite of sprites.values())sprite.scale.set(size,size,1);
+    },
+    openAnnotation,
+    onTabActivated(){if(!stats)refreshAnalytics({force:false});renderEditor();},
+    refreshAnalytics,
+    refreshAutoPositions(){updateAutoPositions();persist();renderEditor();},
+    diagnostics(){return {annotationCount:config.annotations.length,selectedId,analyticsState,fingerprint:stats?.fingerprint||null,cached:!!stats?.cached,geometry:stats?.geometry||null,liftRouteCount:stats?.lifts?.routeCount||0};}
+  };
+}
