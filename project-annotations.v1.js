@@ -39,12 +39,19 @@ export function renumberProjectAnnotations(items){return (Array.isArray(items)?i
 function clone(v){return JSON.parse(JSON.stringify(v));}
 function finite(v,fallback=0){const n=Number(v);return Number.isFinite(n)?n:fallback;}
 function vec3(v,f=[0,0,0]){return Array.isArray(v)&&v.length>=3?[finite(v[0]),finite(v[1]),finite(v[2])]:f.slice();}
+export function calculateAnnotationMarkerSurfaceOffset(size,surfaceNormal,viewDirection,gap=0.5){
+  const n=vec3(surfaceNormal,[0,1,0]),v=vec3(viewDirection,[0,1,0]);
+  const nl=Math.hypot(...n),vl=Math.hypot(...v);
+  const facing=nl>1e-8&&vl>1e-8?Math.min(1,Math.abs((n[0]*v[0]+n[1]*v[1]+n[2]*v[2])/(nl*vl))):1;
+  const halfExtent=Math.max(0,finite(size))*0.5*Math.sqrt(Math.max(0,1-facing*facing));
+  return Math.max(0,finite(gap,0.5))+halfExtent;
+}
 function fmt(v,d=0){return Number.isFinite(Number(v))?Number(v).toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';}
 function normalizeAnnotation(item,i){
   const f=DEFAULT_ANNOTATIONS[i]||{};
   return {id:String(item?.id||f.id||('custom-'+(i+1))),number:String(item?.number||f.number||String(i+1)),
     title:String(item?.title||f.title||'Новая аннотация'),body:String(item?.body??f.body??''),
-    anchor:vec3(item?.anchor,f.anchor||[0,0,0]),eye:vec3(item?.eye,f.eye||[0,0,0]),target:vec3(item?.target,f.target||[0,0,0]),
+    anchor:vec3(item?.anchor,f.anchor||[0,0,0]),anchorNormal:Array.isArray(item?.anchorNormal)?vec3(item.anchorNormal,[0,1,0]):null,eye:vec3(item?.eye,f.eye||[0,0,0]),target:vec3(item?.target,f.target||[0,0,0]),
     autoAnchor:item?.autoAnchor!==false,autoCamera:item?.autoCamera!==false,visible:item?.visible!==false};
 }
 function normalizeConfig(value){
@@ -287,7 +294,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     sprite.name='ProjectAnnotation_'+annotation.id;sprite.renderOrder=9999;sprite.scale.set(24,24,1);sprite.userData.projectAnnotationId=annotation.id;annotationsRoot.add(sprite);sprites.set(annotation.id,sprite);
   }
   function syncSprites(){
-    destroySprites();for(const a of config.annotations){if(!a.visible)continue;makeSprite(a);const sprite=sprites.get(a.id);sprite.position.fromArray(a.anchor);sprite.position.y+=0.9;}
+    destroySprites();for(const a of config.annotations){if(!a.visible)continue;makeSprite(a);const sprite=sprites.get(a.id);sprite.position.fromArray(a.anchor);if(!a.anchorNormal)sprite.position.y+=0.9;}
   }
   function updateAutoPositions(){
     const defaults=autoPositions(THREE,getAssets()||[],getLifts()||null);
@@ -572,9 +579,20 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const hits=raycaster.intersectObjects(roots,true);
     return hits.find(hit=>hit.object?.isMesh&&hit.object.visible!==false)||null;
   }
-  function commitAnchor(a,point){
-    a.anchor=point.toArray();a.autoAnchor=false;const sprite=sprites.get(a.id);
-    if(sprite){sprite.position.copy(point);sprite.position.y+=0.9;}updateEditorPositionText();persist();
+  function setSurfaceAnchor(a,hit){
+    a.anchor=hit.point.toArray();
+    const normal=hit.face?.normal?new THREE.Vector3().copy(hit.face.normal):new THREE.Vector3(0,1,0);
+    if(hit.object?.matrixWorld)normal.applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld));
+    if(normal.lengthSq()<1e-8)normal.set(0,1,0);
+    normal.normalize();
+    const towardCamera=camera.position.clone().sub(hit.point);
+    if(towardCamera.lengthSq()>1e-8&&normal.dot(towardCamera)<0)normal.negate();
+    a.anchorNormal=normal.toArray();a.autoAnchor=false;
+  }
+  function commitAnchor(a,hit){
+    setSurfaceAnchor(a,hit);const sprite=sprites.get(a.id);
+    if(sprite)sprite.position.copy(hit.point).addScaledVector(new THREE.Vector3().fromArray(a.anchorNormal),0.5);
+    updateEditorPositionText();persist();
   }
   function markerPointerDown(event){
     if(event.button!==0||getMode()!=='overview'||!annotationsRoot.visible)return;
@@ -596,8 +614,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     if(!draggingMarkerId||event.pointerId!==dragPointerId)return;
     event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
     const hit=sceneSurfaceHit(event);if(!hit)return;const a=getAnnotation(draggingMarkerId);if(!a)return;
-    a.anchor=hit.point.toArray();a.autoAnchor=false;const sprite=sprites.get(a.id);
-    if(sprite){sprite.position.copy(hit.point);sprite.position.y+=0.9;}updateEditorPositionText();
+    setSurfaceAnchor(a,hit);updateEditorPositionText();
   }
   function markerPointerUp(event){
     if(!draggingMarkerId||event.pointerId!==dragPointerId)return;
@@ -640,7 +657,22 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       if(!overview&&card&&!card.hidden)card.hidden=true;
       if(tween){tween.elapsed+=Math.max(0,finite(dt));const raw=Math.min(1,tween.elapsed/tween.duration),t=raw*raw*(3-2*raw);
         camera.position.lerpVectors(tween.fromPosition,tween.toPosition,t);controls.target.lerpVectors(tween.fromTarget,tween.toTarget,t);camera.lookAt(controls.target);camera.updateMatrixWorld(true);if(raw>=1)tween=null;}
-      const viewportHeight=Math.max(1,renderer.domElement.clientHeight||720);for(const sprite of sprites.values()){const distance=camera.position.distanceTo(sprite.position);const size=2*distance*Math.tan(camera.fov*Math.PI/360)*44/viewportHeight;sprite.scale.set(size,size,1);}
+      const viewportHeight=Math.max(1,renderer.domElement.clientHeight||720);
+      for(const sprite of sprites.values()){
+        const a=getAnnotation(sprite.userData.projectAnnotationId);if(!a)continue;
+        const anchor=new THREE.Vector3().fromArray(a.anchor);
+        const distance=camera.position.distanceTo(anchor),size=2*distance*Math.tan(camera.fov*Math.PI/360)*44/viewportHeight;
+        sprite.scale.set(size,size,1);
+        if(Array.isArray(a.anchorNormal)){
+          const normal=new THREE.Vector3().fromArray(a.anchorNormal);
+          if(normal.lengthSq()<1e-8)normal.set(0,1,0);normal.normalize();
+          const viewDirection=camera.position.clone().sub(anchor);
+          if(viewDirection.lengthSq()<1e-8)viewDirection.set(0,1,0);else viewDirection.normalize();
+          if(normal.dot(viewDirection)<0)normal.negate();
+          const offset=calculateAnnotationMarkerSurfaceOffset(size,normal.toArray(),viewDirection.toArray(),0.5);
+          sprite.position.copy(anchor).addScaledVector(normal,offset);
+        }
+      }
     },
     openAnnotation,
     onTabActivated(){refreshAnalytics({force:false});renderEditor();},
