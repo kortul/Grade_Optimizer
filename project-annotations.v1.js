@@ -73,15 +73,27 @@ export function reconcileCanonicalQueue1Annotations(currentItems,projectItems){
       visible:saved.visible!==false
     };
   });
-  const queue2=current.filter(item=>item?.scope==='queue2');
-  return renumberProjectAnnotations([...merged,...queue2]);
+  // This Alpine Resort project currently has exactly three annotations,
+  // all in Queue 1. Do not retain stale Queue 1 or Queue 2 placeholders.
+  return renumberProjectAnnotations(merged);
 }
 
+export function hasCanonicalQueue1Annotations(items){
+  const source=Array.isArray(items)?items:[];
+  return CANONICAL_QUEUE1_ANNOTATION_IDS.every(id=>source.some(item=>item?.id===id));
+}
+export function getProjectAnnotationsForScope(items,scope){
+  if(!['queue1','queue2'].includes(scope))return [];
+  const source=Array.isArray(items)?items:[];
+  if(hasCanonicalQueue1Annotations(source)){
+    return scope==='queue1'
+      ?CANONICAL_QUEUE1_ANNOTATION_IDS.map(id=>source.find(item=>item?.id===id)).filter(Boolean)
+      :[];
+  }
+  return source.filter(item=>item?.scope===scope);
+}
 export function filterProjectAnnotationsForActiveQueue(items,activeQueue){
-  if(!['queue1','queue2'].includes(activeQueue))return [];
-  return (Array.isArray(items)?items:[]).filter(item=>
-    item&&item.visible!==false&&item.scope===activeQueue
-  );
+  return getProjectAnnotationsForScope(items,activeQueue).filter(item=>item?.visible!==false);
 }
 function clone(v){return JSON.parse(JSON.stringify(v));}
 function finite(v,fallback=0){const n=Number(v);return Number.isFinite(n)?n:fallback;}
@@ -576,7 +588,11 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   function coordField(label,path,value){
     const wrap=el('div');wrap.appendChild(el('label','',label));const input=el('input');input.type='number';input.step='0.1';input.value=String(finite(value));input.dataset.annotationField=path;wrap.appendChild(input);return wrap;
   }
-  function renumberAnnotations(){config.annotations=renumberProjectAnnotations(config.annotations);}
+  function renumberAnnotations(){
+    config.annotations=hasCanonicalQueue1Annotations(config.annotations)
+      ?reconcileCanonicalQueue1Annotations(config.annotations,config.annotations)
+      :renumberProjectAnnotations(config.annotations);
+  }
   function editorIsActive(){
     const app=document.getElementById('app'),panel=document.getElementById('sceneLookPanel-annotations');
     return !!(app?.classList.contains('editor-open')&&panel&&!panel.hidden);
@@ -601,7 +617,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   }
   function renderEditor(){
     if(!editorRoot)return;
-    const scopedAnnotations=config.annotations.filter(item=>item.scope===activeScope);
+    const canonicalOnly=hasCanonicalQueue1Annotations(config.annotations);\n    const scopedAnnotations=getProjectAnnotationsForScope(config.annotations,activeScope);
     const a=scopedAnnotations.find(item=>item.id===selectedId)||scopedAnnotations[0]||null;
     selectedId=a?.id||null;editorRoot.replaceChildren();
     const scopeLabel=activeScope==='queue2'?'QUEUE 2':'QUEUE 1';
@@ -618,25 +634,31 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const list=el('div','go-pa-list');
     if(!scopedAnnotations.length)list.appendChild(el('div','go-pa-empty','В этой группе пока нет аннотаций. Нажми «Добавить», затем укажи место на 3D-сцене.'));
     for(const item of scopedAnnotations){
-      const row=el('div','go-pa-row'+(item.id===selectedId?' is-selected':''));row.draggable=true;row.dataset.annotationRow=item.id;
+      const row=el('div','go-pa-row'+(item.id===selectedId?' is-selected':''));row.draggable=!canonicalOnly;row.dataset.annotationRow=item.id;
       row.append(el('span','go-pa-drag','⠿'),el('span','go-pa-index',item.number));
       const label=el('div','go-pa-row-copy');label.appendChild(el('div','go-pa-row-title',item.title||'Без названия'));
       label.appendChild(el('small','go-pa-row-meta',item.visible?'Видима в сцене':'Скрыта в сцене'));
       row.append(label,cameraButton(item.id));list.appendChild(row);
     }
     editorRoot.appendChild(list);
-    const actions=el('div','go-pa-actions'),add=el('button','','＋ ДОБАВИТЬ АННОТАЦИЮ');
-    add.type='button';add.dataset.annotationAction='add';actions.appendChild(add);editorRoot.appendChild(actions);
+    if(!canonicalOnly){
+      const actions=el('div','go-pa-actions'),add=el('button','','＋ ДОБАВИТЬ АННОТАЦИЮ');
+      add.type='button';add.dataset.annotationAction='add';actions.appendChild(add);editorRoot.appendChild(actions);
+    }else{
+      editorRoot.appendChild(el('p','go-pa-help','В этом проекте закреплены ровно три аннотации Queue 1.'));
+    }
     if(a){
       const edit=el('div','go-pa-edit'),editHead=el('div','go-pa-edit-head');
       editHead.append(el('strong','','РЕДАКТИРОВАТЬ · №'+a.number),el('span','go-pa-position',''));
       editHead.lastChild.dataset.role='annotation-position';edit.appendChild(editHead);
-      edit.appendChild(el('label','','Группа'));
-      const group=el('select');group.dataset.annotationField='scope';
-      for(const [value,label] of [['queue1','Queue 1'],['queue2','Queue 2']]){
-        const option=el('option');option.value=value;option.textContent=label;option.selected=a.scope===value;group.appendChild(option);
+      if(!canonicalOnly){
+        edit.appendChild(el('label','','Группа'));
+        const group=el('select');group.dataset.annotationField='scope';
+        for(const [value,label] of [['queue1','Queue 1'],['queue2','Queue 2']]){
+          const option=el('option');option.value=value;option.textContent=label;option.selected=a.scope===value;group.appendChild(option);
+        }
+        edit.appendChild(group);
       }
-      edit.appendChild(group);
       edit.appendChild(el('label','','Заголовок'));
       const title=el('input');title.type='text';title.maxLength=100;title.value=a.title;title.dataset.annotationField='title';edit.appendChild(title);
       edit.appendChild(el('label','','Текст аннотации'));
@@ -646,7 +668,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       visibleLabel.append(visible,el('span','','Показывать точку'));flags.appendChild(visibleLabel);edit.appendChild(flags);
       const actions2=el('div','go-pa-actions');
       const place=el('button','secondary go-pa-place',placingPoint?'ОТМЕНА':'УКАЗАТЬ ТОЧКУ В СЦЕНЕ');place.type='button';place.dataset.annotationAction='place';
-      const remove=el('button','danger','УДАЛИТЬ');remove.type='button';remove.dataset.annotationAction='remove';remove.disabled=scopedAnnotations.length<=1;
+      const remove=el('button','danger','УДАЛИТЬ');remove.type='button';remove.dataset.annotationAction='remove';remove.disabled=canonicalOnly||scopedAnnotations.length<=1;
       actions2.append(place,remove);edit.appendChild(actions2);
       const hint=el('div','go-pa-status','Перетаскивай маркер в 3D-сцене, чтобы изменить его положение.');
       hint.id='projectAnnotationPlacementHint';edit.appendChild(hint);editorRoot.appendChild(edit);
@@ -736,11 +758,13 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       if(action==='focus'&&a){openAnnotation(a.id,{focus:true});return;}
       if(action==='place'&&a){setPlacementMode(!placingPoint);return;}
       if(action==='add'){
+        if(hasCanonicalQueue1Annotations(config.annotations))return;
         const id='custom-'+Date.now().toString(36),target=controls.target.toArray(),count=config.annotations.filter(item=>item.scope===activeScope).length;
         config.annotations.push({id,scope:activeScope,number:String(count+1),title:'Новая аннотация',body:'Добавьте описание точки проекта.',anchor:target.slice(),eye:camera.position.toArray(),target:target.slice(),autoAnchor:false,autoCamera:false,visible:true});
         renumberAnnotations();selectedId=id;card.hidden=true;syncSprites();persist();setPlacementMode(true);renderEditor();return;
       }
       if(action==='remove'&&a){
+        if(hasCanonicalQueue1Annotations(config.annotations))return;
         const scoped=config.annotations.filter(item=>item.scope===activeScope);if(scoped.length<=1)return;
         config.annotations=config.annotations.filter(item=>item.id!==a.id);renumberAnnotations();
         selectedId=config.annotations.find(item=>item.scope===activeScope)?.id||null;
@@ -766,6 +790,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const row=event.target.closest('[data-annotation-row]');if(row&&!row.contains(event.relatedTarget))row.classList.remove('is-drag-over');
   }
   function editorDrop(event){
+    if(hasCanonicalQueue1Annotations(config.annotations)){draggingRowId=null;return;}
     const row=event.target.closest('[data-annotation-row]');if(!row||!draggingRowId)return;
     event.preventDefault();const toId=row.dataset.annotationRow,scoped=config.annotations.filter(item=>item.scope===activeScope);
     const from=scoped.findIndex(item=>item.id===draggingRowId),to=scoped.findIndex(item=>item.id===toId);
