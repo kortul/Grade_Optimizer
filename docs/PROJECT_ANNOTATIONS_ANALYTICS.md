@@ -2,11 +2,7 @@
 
 ## Purpose
 
-The WebGPU scene editor has a project-specific **Annotations** tab. Three default 3D hotspots are provided:
-
-1. **Slope areas**
-2. **Earthworks and embankments**
-3. **Ski lifts**
+The WebGPU scene editor has a project-specific **Annotations** tab with two default queue markers: one for Queue 1 and one for Queue 2. Each marker can be renamed, moved, assigned a saved camera view, or transferred to the other queue.
 
 Each annotation stores a world-space marker position (`anchor`), camera position (`eye`), camera focus point (`target`), title, body text, visibility, and automatic-placement flags. Clicking a marker in Overview opens its information card and smoothly transitions the camera to its Eye / Target pose.
 
