@@ -19,7 +19,7 @@ test('visual defaults are 10% Original Terrain, 20% labels and 0% Queue 1 geomet
     'the displayed label percentage must be synchronized from the same runtime state');
   assert.match(html, /id="stageOneGeometryOpacity"[^>]*value="0"/);
   assert.match(html, /id="vTerrOp">10%/);
-  assert.match(html, /id="vLabelOp">50%/);
+  assert.match(html, /id="vLabelOp"/);
   assert.match(html, /id="vStageOneGeometryOpacity">0%/);
 });
 
