@@ -134,7 +134,7 @@ test('surface-placed annotation markers keep a 50 cm clear gap beyond their visi
 test('annotation list order automatically determines the displayed marker numbers', () => {
   const items = [{id:'second',number:'9'},{id:'first',number:'4'},{id:'third',number:'20'}];
   const ordered = renumberProjectAnnotations(items);
-  assert.deepEqual(ordered.map(item=>item.number), ['G1','G2','G3']);
+  assert.deepEqual(ordered.map(item=>item.number), ['SH1','SH2','SH3']);
   assert.deepEqual(ordered.map(item=>item.id), ['second','first','third']);
   assert.deepEqual(items.map(item=>item.number), ['9','4','20']);
 });
@@ -164,7 +164,7 @@ test('legacy annotation config migrates old notes to shared and creates queue-sp
 
 test('annotation marker numbering restarts within Queue 1, Queue 2 and shared scope', () => {
   const result=renumberProjectAnnotations([{id:'q1a',scope:'queue1'},{id:'q2a',scope:'queue2'},{id:'q1b',scope:'queue1'},{id:'sa',scope:'shared'}]);
-  assert.deepEqual(result.map(item=>item.number),['1','1','2','G1']);
+  assert.deepEqual(result.map(item=>item.number),['1','1','2','SH1']);
 });
 
 
