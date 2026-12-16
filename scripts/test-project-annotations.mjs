@@ -177,7 +177,7 @@ test('3D annotation visibility follows the active scene queue and shared markers
   ];
   assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'queue1').map(item=>item.id),['q1a','shared-a']);
   assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'queue2').map(item=>item.id),['q2a','shared-a']);
-  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'original'),[]);
+  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'original').map(item=>item.id),['shared-a']);
 });
 
 test('height lookup includes a hidden Queue 2 root when explicitly requested', async () => {
