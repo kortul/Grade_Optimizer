@@ -53,6 +53,30 @@ export function moveProjectAnnotationToQueue(items,id,targetQueue){
   const moved={...source[index],scope:targetQueue};
   return renumberProjectAnnotations([...source.filter((_,i)=>i!==index),moved]);
 }
+const CANONICAL_QUEUE1_ANNOTATION_IDS=['q1-summary-earthworks','q1-summary-slopes','q1-summary-lifts'];
+
+export function reconcileCanonicalQueue1Annotations(currentItems,projectItems){
+  const current=Array.isArray(currentItems)?currentItems:[];
+  const project=Array.isArray(projectItems)?projectItems:[];
+  const canonical=CANONICAL_QUEUE1_ANNOTATION_IDS.map(id=>project.find(item=>item?.id===id)).filter(Boolean);
+  if(canonical.length!==CANONICAL_QUEUE1_ANNOTATION_IDS.length)return renumberProjectAnnotations(current);
+  const merged=canonical.map(source=>{
+    const saved=current.find(item=>item?.id===source.id);
+    if(!saved)return {...source,scope:'queue1'};
+    return {...source,scope:'queue1',
+      anchor:vec3(saved.anchor,source.anchor||[0,0,0]),
+      anchorNormal:Array.isArray(saved.anchorNormal)?vec3(saved.anchorNormal,[0,1,0]):source.anchorNormal??null,
+      eye:vec3(saved.eye,source.eye||[0,0,0]),
+      target:vec3(saved.target,source.target||[0,0,0]),
+      autoAnchor:saved.autoAnchor!==false,
+      autoCamera:saved.autoCamera!==false,
+      visible:saved.visible!==false
+    };
+  });
+  const queue2=current.filter(item=>item?.scope==='queue2');
+  return renumberProjectAnnotations([...merged,...queue2]);
+}
+
 export function filterProjectAnnotationsForActiveQueue(items,activeQueue){
   if(!['queue1','queue2'].includes(activeQueue))return [];
   return (Array.isArray(items)?items:[]).filter(item=>
@@ -366,6 +390,13 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       if(raw)local=normalizeProjectAnnotationConfig(JSON.parse(raw));
     }catch{}
     config=local&&(Date.parse(local.savedAt)||0)>(Date.parse(remote.savedAt)||0)?local:remote;
+    const canonicalQueue1=remote.annotations.filter(item=>CANONICAL_QUEUE1_ANNOTATION_IDS.includes(item.id));
+    if(canonicalQueue1.length===CANONICAL_QUEUE1_ANNOTATION_IDS.length){
+      config.annotations=reconcileCanonicalQueue1Annotations(config.annotations,remote.annotations);
+      // The project manifest owns the three Queue 1 notes; keep local marker
+      // placement and camera poses for matching IDs, but discard stale Shared rows.
+      try{localStorage.setItem(STORAGE_PREFIX+projectKey(),JSON.stringify(config));}catch{}
+    }
     activeScope=config.activeScope||'queue1';config.activeScope=activeScope;
     renumberAnnotations();
     const scoped=config.annotations.filter(item=>item.scope===activeScope);
