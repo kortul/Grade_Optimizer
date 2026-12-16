@@ -2320,6 +2320,8 @@ const projectAnnotationSystem=createProjectAnnotationSystem({
   getLifts:()=>state.skiLiftsData,
   getClientSlug:()=>currentClientSlug,
   getMode:()=>state.mode,
+  getActiveQueue:()=>state.sceneLayer,
+  setActiveQueue:queue=>setGlobalSceneLayer(queue,{preserveEditor:true}),
   getOriginalTerrainRoot:()=>state.baseTerrain?.isObject3D?state.baseTerrain:state.terrain,
   getEarthworkContext:async()=>{
     const originalRoot=state.baseTerrain?.isObject3D?state.baseTerrain:state.terrain;
@@ -12617,7 +12619,7 @@ function syncGlobalSceneLayerVisibility(){
   updateTreeAreaOverlayVisibility();
   applyStageGeometryOpacity();
 }
-async function setGlobalSceneLayer(layer){
+async function setGlobalSceneLayer(layer,{preserveEditor=false}={}){
   if(QUEUE1_DEMO_MODE&&layer!=='queue1')return false;
   if(!['original','queue1','queue2'].includes(layer))return false;
   if(layer==='queue2'&&!hasQueue2SceneAssets()){
@@ -12637,7 +12639,7 @@ async function setGlobalSceneLayer(layer){
   if(treeAreaDrawing)stopTreeAreaDrawing();
   if(skierSpawnPlacementStep)cancelSkierSpawnPlacement();
   clearMobileTouchInput();
-  if(appRoot.classList.contains('editor-open')){
+  if(!preserveEditor&&appRoot.classList.contains('editor-open')){
     appRoot.classList.remove('editor-open');
     const editorButton=document.getElementById('editorToggle');
     editorButton?.classList.remove('active');
@@ -12651,6 +12653,7 @@ async function setGlobalSceneLayer(layer){
   applyDesignLook();
   syncGlobalSceneLayerVisibility();
   updateSlopeAnalysisAngleLabelVisibility(true);
+  updateSceneLayerSwitcher();
   updateModeSwitcher();
   clearModeSwitchFeedback();
   return true;
