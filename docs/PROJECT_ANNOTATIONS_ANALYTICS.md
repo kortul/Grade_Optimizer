@@ -10,7 +10,7 @@ The WebGPU scene editor has a project-specific **Annotations** tab. Three defaul
 
 Each annotation stores a world-space marker position (`anchor`), camera position (`eye`), camera focus point (`target`), title, body text, visibility, and automatic-placement flags. Clicking a marker in Overview opens its information card and smoothly transitions the camera to its Eye / Target pose.
 
-The annotation editor supports editing, adding and removing hotspots, entering XYZ coordinates, capturing the current camera pose, and saving settings into the client project manifest. Configuration is persisted as `projectAnnotations` in `clients/<client>/scene.json`; browser local storage is a fallback and draft layer.
+The `SCENE EDITOR → Annotations` panel uses a compact hotspot list. Rows can be dragged to reorder annotations; marker numbers are regenerated from list order. The camera button on each row captures the current camera Eye and Target for that annotation. Selecting an item exposes only its title, card text, visibility, and point-placement controls. Click `Указать точку в сцене` to place it on the model, or drag its marker directly in the viewport. XYZ values, auto-placement flags, and manual camera coordinates remain available in a collapsed Advanced section. Analytics and the geotechnical input list are collapsed by default. Settings are persisted into the client project manifest. Configuration is persisted as `projectAnnotations` in `clients/<client>/scene.json`; browser local storage is a fallback and draft layer.
 
 ## Automatic analytics currently implemented
 
