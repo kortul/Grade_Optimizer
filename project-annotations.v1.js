@@ -439,7 +439,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       const overview=getMode()==='overview';annotationsRoot.visible=overview;
       if(tween){tween.elapsed+=Math.max(0,finite(dt));const raw=Math.min(1,tween.elapsed/tween.duration),t=raw*raw*(3-2*raw);
         camera.position.lerpVectors(tween.fromPosition,tween.toPosition,t);controls.target.lerpVectors(tween.fromTarget,tween.toTarget,t);camera.lookAt(controls.target);camera.updateMatrixWorld(true);if(raw>=1)tween=null;}
-      const size=THREE.MathUtils.clamp(camera.position.distanceTo(controls.target)*.035,12,48);for(const sprite of sprites.values())sprite.scale.set(size,size,1);
+      const viewportHeight=Math.max(1,renderer.domElement.clientHeight||720);for(const sprite of sprites.values()){const distance=camera.position.distanceTo(sprite.position);const size=2*distance*Math.tan(camera.fov*Math.PI/360)*44/viewportHeight;sprite.scale.set(size,size,1);}
     },
     openAnnotation,
     onTabActivated(){refreshAnalytics({force:false});renderEditor();},
