@@ -7,6 +7,7 @@ import {
   RESORT_REFERENCE_ANALYTICS,
   calculateSampledEarthworkGrid,
   normalizeProjectAnnotationConfig,
+  reconcileCanonicalQueue1Annotations,
   calculateQueueGeometryMetrics,
   calculateGeometryRevisionSignature,
   calculateAnnotationMarkerSurfaceOffset,
@@ -228,12 +229,12 @@ test('annotation manifest is written by LOCAL SYNC autosave into the connected r
   assert.match(annotationModuleSource,/group\.dataset\.annotationField='scope'/);
   assert.match(annotationModuleSource,/moveProjectAnnotationToQueue\(config\.annotations,a\.id,nextScope\)/);
   assert.match(annotationModuleSource,/async function editorChange\(event\)/);
-  assert.match(source,/project-annotations\.v1\.js\?v=6/);
+  assert.match(source,/project-annotations\.v1\.js\?v=7/);
   assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
   assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/app\.webgpu\.v46\.js\?v=5/,
+  assert.match(html,/app\.webgpu\.v46\.js\?v=6/,
     'index.html must load the refreshed WebGPU app entrypoint');
 });
 
@@ -252,6 +253,45 @@ test('Alpine resort Queue 1 contains the three requested concise annotation note
   assert.match(queue1[0].body,/170 500 м²/);
   assert.match(queue1[1].body,/379 000 м²/);
   assert.match(queue1[2].body,/568,5 м/);
-  assert.match(queue1[2].body,/2 489,1 м/);
-  assert.equal(annotations.filter(item=>item.scope==='queue2').length,1);
+  assert.equal(annotations.filter(item=>item.scope==='queue2').length,0);
+});
+
+
+test('canonical Queue 1 annotations replace stale Shared notes in a newer local browser config', () => {
+  const local=[
+    {id:'embankments',scope:'queue1',title:'Old shared earthworks'},
+    {id:'slopes',scope:'queue1',title:'Old shared slopes'},
+    {id:'lifts',scope:'queue1',title:'Old shared lifts'},
+    {id:'queue1-overview',scope:'queue1',title:'Old default marker'},
+    {id:'local-q2',scope:'queue2',title:'My Queue 2 note',anchor:[10,20,30]}
+  ];
+  const project=[
+    {id:'q1-summary-earthworks',scope:'queue1',number:'1',title:'Земляные работы',body:'Только объёмы',anchor:[1,2,3],eye:[4,5,6],target:[7,8,9]},
+    {id:'q1-summary-slopes',scope:'queue1',number:'2',title:'Площади склонов',body:'379 000 м²',anchor:[11,12,13],eye:[14,15,16],target:[17,18,19]},
+    {id:'q1-summary-lifts',scope:'queue1',number:'3',title:'Длина подъёмников',body:'Четыре ППКД',anchor:[21,22,23],eye:[24,25,26],target:[27,28,29]}
+  ];
+  const result=reconcileCanonicalQueue1Annotations(local,project);
+  assert.deepEqual(result.map(item=>[item.id,item.scope,item.number]),[
+    ['q1-summary-earthworks','queue1','1'],
+    ['q1-summary-slopes','queue1','2'],
+    ['q1-summary-lifts','queue1','3'],
+    ['local-q2','queue2','1']
+  ]);
+  assert.equal(result[0].body,'Только объёмы');
+  assert.deepEqual(result[0].anchor,[1,2,3]);
+  assert.deepEqual(result[0].eye,[4,5,6]);
+  assert.deepEqual(result[0].target,[7,8,9]);
+  assert.deepEqual(result[3].anchor,[10,20,30]);
+});
+
+test('the alpine-resort project contains exactly three Queue 1 notes', () => {
+  const manifest=JSON.parse(readFileSync(new URL('../clients/alpine-resort/scene.json',import.meta.url),'utf8'));
+  const annotations=manifest.projectAnnotations.annotations;
+  assert.deepEqual(annotations.map(item=>[item.id,item.scope,item.number]),[
+    ['q1-summary-earthworks','queue1','1'],
+    ['q1-summary-slopes','queue1','2'],
+    ['q1-summary-lifts','queue1','3']
+  ]);
+  assert.doesNotMatch(annotations[2].body,/Суммарная длина/);
+  assert.match(annotations[1].body,/379 000 м²/);
 });
