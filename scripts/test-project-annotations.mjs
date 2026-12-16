@@ -34,7 +34,7 @@ test('queue surface metrics sum actual world-space triangle areas, including hid
     0,0,0, 3,0,0, 0,0,4
   ]);
   const queue2 = triangleAsset('q2', 'stage_2', [
-    0,0,0, 3,0,0, 0,4,0
+    0,0,0, 3,0,0, 0,0,4
   ], false);
   const metrics = calculateQueueGeometryMetrics(THREE, [queue1, queue2]);
   assert.equal(metrics.queue1.surfaceAreaM2, 6);
