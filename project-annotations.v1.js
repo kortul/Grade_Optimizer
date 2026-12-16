@@ -45,7 +45,7 @@ export function renumberProjectAnnotations(items){
   return (Array.isArray(items)?items:[]).map(item=>{
     const scope=['queue1','queue2'].includes(item?.scope)?item.scope:'shared';
     const number=(counters.get(scope)||0)+1;counters.set(scope,number);
-    return {...item,scope,number:scope==='shared'?'G'+number:String(number)};
+    return {...item,scope,number:scope==='shared'?'SH'+number:String(number)};
   });
 }
 export function filterProjectAnnotationsForActiveQueue(items,activeQueue){
@@ -581,7 +581,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const head=el('div','go-pa-editor-head');
     head.append(el('strong','go-pa-editor-title','ANNOTATIONS · '+scopeLabel),el('span','editor-chip',scopedAnnotations.length+' HOTSPOTS'));
     editorRoot.appendChild(head);
-    editorRoot.appendChild(el('p','go-pa-editor-subtitle','Нажми QUEUE 1 или QUEUE 2: сцена переключится на эту очередь и откроется её список аннотаций. ОБЩИЕ точки доступны в обеих очередях и помечаются G1, G2…'));
+    editorRoot.appendChild(el('p','go-pa-editor-subtitle','Нажми QUEUE 1 или QUEUE 2: сцена переключится на эту очередь и откроется её список аннотаций. ОБЩИЕ точки доступны в обеих очередях и помечаются SH1, SH2…'));
     const tabs=el('div','go-pa-scope-tabs');
     for(const [scope,label] of [['queue1','QUEUE 1'],['queue2','QUEUE 2'],['shared','ОБЩИЕ']]){
       const button=el('button','go-pa-scope-tab'+(scope===activeScope?' is-active':''),label);
