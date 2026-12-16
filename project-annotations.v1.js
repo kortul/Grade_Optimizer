@@ -831,7 +831,16 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
 
   restore(null);mountEditor();updateAutoPositions();syncSprites();renderer.domElement.addEventListener('pointerdown',markerPointerDown,true);renderer.domElement.addEventListener('pointermove',markerPointerMove,true);renderer.domElement.addEventListener('pointerup',markerPointerUp,true);renderer.domElement.addEventListener('pointercancel',markerPointerUp,true);
   return {
-    setProjectConfig(value){stats=null;analyticsState='idle';lastGeometryRevisionSignature=null;lastGeometryContentFingerprint=null;card.hidden=true;setPlacementMode(false);restore(value);updateAutoPositions();syncSprites();renderEditor();},
+    setProjectConfig(value){
+      stats=null;analyticsState='idle';lastGeometryRevisionSignature=null;lastGeometryContentFingerprint=null;
+      card.hidden=true;setPlacementMode(false);restore(value);
+      const activeQueue=getActiveQueue();
+      if((activeQueue==='queue1'||activeQueue==='queue2')&&activeScope!=='shared'&&activeScope!==activeQueue){
+        activeScope=activeQueue;config.activeScope=activeScope;
+        selectedId=config.annotations.find(item=>item.scope===activeScope)?.id||null;
+      }
+      updateAutoPositions();syncSprites();renderEditor();
+    },
     exportConfig(){return clone(config);},
     update(dt=0){
       const activeQueue=getActiveQueue();
