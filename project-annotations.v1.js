@@ -302,11 +302,12 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       addMetricToCard('Объём всех насыпей',fmt(r.embankments.totalVolumeM3)+' м³');addMetricToCard('Площадь оснований',fmt(r.embankments.totalFootprintM2)+' м²');addMetricToCard('Вырубка под заднее озеро',fmt(r.embankments.lakeClearingM2)+' м²');
       r.embankments.items.forEach(item=>addMetricToCard('Средняя высота V / A · '+item.name,fmt(item.volumeM3/item.footprintM2,2)+' м'));
       if(stats?.geometry){
-        for(const [k,l] of [['queue1','Queue 1 — площадь треугольной поверхности'],['queue2','Queue 2 — площадь треугольной поверхности']]){
-          const item=stats.geometry[k];if(!item)continue;
-          addMetricToCard(l,fmt(item.surfaceAreaM2,1)+' м²');
-          addMetricToCard(l.replace('поверхности','проекции XZ'),fmt(item.projectedAreaM2,1)+' м²');
-          if(Number.isFinite(item.minY)&&Number.isFinite(item.maxY))addMetricToCard(l.replace('площадь треугольной','отметки вершин mesh'),fmt(item.minY,1)+' / '+fmt(item.maxY,1)+' м');
+        for(const [key,label] of [['queue1','Queue 1'],['queue2','Queue 2']]){
+          const item=stats.geometry[key];if(!item)continue;
+          addMetricToCard(label+' — площадь поверхности сетки',fmt(item.surfaceAreaM2,1)+' м²');
+          addMetricToCard(label+' — сумма проекций XZ',fmt(item.projectedAreaM2,1)+' м²');
+          if(Number.isFinite(item.minY)&&Number.isFinite(item.maxY))addMetricToCard(label+' — отметки Y min / max',fmt(item.minY,1)+' / '+fmt(item.maxY,1)+' м');
+          addMetricToCard(label+' — треугольники / вершины',fmt(item.triangleCount)+' / '+fmt(item.vertexCount));
         }
       }
       cardMetrics.appendChild(el('div','go-pa-note','Объёмы и площади оснований — контрольные значения заказчика. Средняя высота здесь только расчёт V / A. Автоматическая кубатура над исходным грунтом, max/mean/min высота относительно естественной поверхности и раздельная левая/правая Queue 2 требуют проверенной поверхности основания и расчётных границ.'));
@@ -433,7 +434,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
 
   restore(null);mountEditor();updateAutoPositions();syncSprites();renderer.domElement.addEventListener('pointerdown',markerPointerDown,true);
   return {
-    setProjectConfig(value){restore(value);updateAutoPositions();syncSprites();renderEditor();},
+    setProjectConfig(value){stats=null;analyticsState='idle';card.hidden=true;restore(value);updateAutoPositions();syncSprites();renderEditor();},
     exportConfig(){return clone(config);},
     update(dt=0){
       const overview=getMode()==='overview';annotationsRoot.visible=overview;
