@@ -449,6 +449,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   }
   function updateCardMetrics(a){
     cardMetrics.replaceChildren();const r=RESORT_REFERENCE_ANALYTICS;
+    if(['q1-summary-earthworks','q1-summary-slopes','q1-summary-lifts'].includes(a.id))return;
     if(a.id==='slopes'){
       addMetricToCard('Queue 1 — контрольная площадь',fmt(r.slopes.queue1AreaM2)+' м²');addMetricToCard('Queue 2 — контрольная площадь',fmt(r.slopes.queue2AreaM2)+' м²');addMetricToCard('Всего склонов',fmt(r.slopes.totalAreaM2)+' м²');
       if(stats?.geometry){for(const [k,l] of [['queue1','Queue 1 — поверхность треугольников'],['queue2','Queue 2 — поверхность треугольников']])if(stats.geometry[k])addMetricToCard(l,fmt(stats.geometry[k].surfaceAreaM2,1)+' м²');}
