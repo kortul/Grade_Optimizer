@@ -45,7 +45,7 @@ import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
 import { SkiLiftSystem } from './ski-lifts.webgpu.v8.js?v=1';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
-import { createProjectAnnotationSystem } from './project-annotations.v1.js?v=4';
+import { createProjectAnnotationSystem } from './project-annotations.v1.js?v=5';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
