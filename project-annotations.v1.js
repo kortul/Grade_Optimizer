@@ -83,7 +83,7 @@ export function normalizeProjectAnnotationConfig(value){
   const activeScope=['shared','queue1','queue2'].includes(value?.activeScope)?value.activeScope:'queue1';
   return {version:CONFIG_VERSION,savedAt:String(value?.savedAt||''),activeScope,annotations:list.map(normalizeAnnotation)};
 }
-function phaseOf(asset){function phaseOf(asset){
+function phaseOf(asset){
   const phase=String(asset?.meta?.phase||asset?.root?.userData?.resortAsset?.phase||'').trim().toLowerCase().replace(/[\s-]+/g,'_');
   if(phase)return phase;
   const id=String(asset?.id||asset?.meta?.id||'').toLowerCase();
@@ -128,6 +128,70 @@ export function calculateQueueGeometryMetrics(THREE,assets){
   }
   return result;
 }
+export async function calculateSampledEarthworkGrid({
+  bounds,sampleDesignHeight,sampleOriginalHeight,sampleExistingFillHeight=null,
+  targetCellSizeMeters=2,maxCells=160000,yieldEveryCells=1500,
+  yieldControl=()=>new Promise(resolve=>setTimeout(resolve,0)),tolerance=0.05
+}={}){
+  if(!bounds||typeof sampleDesignHeight!=='function'||typeof sampleOriginalHeight!=='function'){
+    throw new TypeError('Earthwork grid requires bounds and design / original terrain samplers.');
+  }
+  const minX=Number(bounds.minX),maxX=Number(bounds.maxX),minZ=Number(bounds.minZ),maxZ=Number(bounds.maxZ);
+  if(![minX,maxX,minZ,maxZ].every(Number.isFinite)||maxX<=minX||maxZ<=minZ){
+    throw new TypeError('Earthwork grid bounds are empty or invalid.');
+  }
+  const width=maxX-minX,depth=maxZ-minZ,area=width*depth;
+  const maxCount=Math.max(1000,Math.floor(finite(maxCells,160000)));
+  let cellSize=Math.max(0.25,finite(targetCellSizeMeters,2),Math.sqrt(area/maxCount));
+  let cols=Math.max(1,Math.ceil(width/cellSize)),rows=Math.max(1,Math.ceil(depth/cellSize));
+  while(cols*rows>maxCount){cellSize*=1.025;cols=Math.max(1,Math.ceil(width/cellSize));rows=Math.max(1,Math.ceil(depth/cellSize));}
+  let cutM3=0,fillM3=0,validCells=0,skippedCells=0,fillCells=0,cutCells=0,processed=0;
+  const sample=(sampler,x,z)=>{
+    const value=sampler(x,z);
+    return Number.isFinite(value)?Number(value):null;
+  };
+  for(let iz=0;iz<rows;iz++){
+    const z0=minZ+iz*cellSize,z1=Math.min(maxZ,z0+cellSize);
+    for(let ix=0;ix<cols;ix++){
+      const x0=minX+ix*cellSize,x1=Math.min(maxX,x0+cellSize);
+      const points=[[x0,z0],[x0,z1],[x1,z1],[x1,z0]];
+      const vertices=[];
+      let valid=true;
+      for(const [x,z] of points){
+        const designHeight=sample(sampleDesignHeight,x,z);
+        const originalHeight=sample(sampleOriginalHeight,x,z);
+        if(designHeight===null||originalHeight===null){valid=false;break;}
+        const vertex={x,z,designHeight,originalHeight};
+        if(typeof sampleExistingFillHeight==='function'){
+          const stageOneHeight=sample(sampleExistingFillHeight,x,z);
+          if(stageOneHeight!==null)vertex.stageOneHeight=stageOneHeight;
+        }
+        vertices.push(vertex);
+      }
+      if(valid){
+        const value=integrateEarthworkQuad(vertices,{tolerance});
+        cutM3+=value.cut;fillM3+=value.fill;validCells++;
+        if(value.fill>1e-8)fillCells++;
+        if(value.cut>1e-8)cutCells++;
+      }else skippedCells++;
+      if(++processed%Math.max(1,Math.floor(finite(yieldEveryCells,1500)))===0)await yieldControl();
+    }
+  }
+  const nominalCellArea=cellSize*cellSize;
+  const fillFootprintAreaM2=fillCells*nominalCellArea;
+  const cutFootprintAreaM2=cutCells*nominalCellArea;
+  return {
+    method:'sampled-xz-grid-piecewise-linear-quad-integration',
+    estimated:true,cutM3,fillM3,netFillM3:fillM3-cutM3,
+    sampledAreaM2:validCells*nominalCellArea,
+    fillFootprintAreaM2,cutFootprintAreaM2,
+    averageFillThicknessM:fillFootprintAreaM2>0?fillM3/fillFootprintAreaM2:null,
+    cellSizeMeters:cellSize,columns:cols,rows,validCells,skippedCells,
+    toleranceMeters:Math.max(0,finite(tolerance,0.05)),
+    bounds:{minX,maxX,minZ,maxZ}
+  };
+}
+
 function dist3(a,b){return Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);}
 function pointAt(points,cumulative,d){
   if(d<=0)return points[0].slice();const last=cumulative.length-1;if(d>=cumulative[last])return points[last].slice();
@@ -271,7 +335,12 @@ function autoPositions(THREE,assets,lifts){
     const span=Math.max(100,size.x,size.z);
     return {anchor:anchor.toArray(),target:anchor.toArray(),eye:[anchor.x+span*.72*multiplier,anchor.y+span*.38*multiplier,anchor.z+span*.86*multiplier]};
   };
-  return {slopes:make(slope,q1Size,1.05),embankments:make(earth,q2Size,.82),lifts:make(lift,combinedSize,.95)};
+  return {
+    slopes:make(slope,q1Size,1.05),embankments:make(earth,q2Size,.82),
+    lifts:make(lift,combinedSize,.95),
+    'queue1-overview':make(slope,q1Size,1.05),
+    'queue2-overview':make(earth,q2Size,.82)
+  };
 }
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=String(text);return node;}
 function addMetric(root,label,value){const row=el('div','go-pa-metric');row.append(el('span','',label),el('strong','',value));root.appendChild(row);}
