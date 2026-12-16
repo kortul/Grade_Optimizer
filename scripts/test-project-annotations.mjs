@@ -8,6 +8,8 @@ import {
   calculateSampledEarthworkGrid,
   normalizeProjectAnnotationConfig,
   reconcileCanonicalQueue1Annotations,
+  hasCanonicalQueue1Annotations,
+  getProjectAnnotationsForScope,
   calculateQueueGeometryMetrics,
   calculateGeometryRevisionSignature,
   calculateAnnotationMarkerSurfaceOffset,
@@ -229,12 +231,12 @@ test('annotation manifest is written by LOCAL SYNC autosave into the connected r
   assert.match(annotationModuleSource,/group\.dataset\.annotationField='scope'/);
   assert.match(annotationModuleSource,/moveProjectAnnotationToQueue\(config\.annotations,a\.id,nextScope\)/);
   assert.match(annotationModuleSource,/async function editorChange\(event\)/);
-  assert.match(source,/project-annotations\.v1\.js\?v=7/);
+  assert.match(source,/project-annotations\.v1\.js\?v=8/);
   assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
   assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/app\.webgpu\.v46\.js\?v=6/,
+  assert.match(html,/app\.webgpu\.v46\.js\?v=7/,
     'index.html must load the refreshed WebGPU app entrypoint');
 });
 
@@ -274,14 +276,13 @@ test('canonical Queue 1 annotations replace stale Shared notes in a newer local 
   assert.deepEqual(result.map(item=>[item.id,item.scope,item.number]),[
     ['q1-summary-earthworks','queue1','1'],
     ['q1-summary-slopes','queue1','2'],
-    ['q1-summary-lifts','queue1','3'],
-    ['local-q2','queue2','1']
+    ['q1-summary-lifts','queue1','3']
   ]);
   assert.equal(result[0].body,'Только объёмы');
   assert.deepEqual(result[0].anchor,[1,2,3]);
   assert.deepEqual(result[0].eye,[4,5,6]);
   assert.deepEqual(result[0].target,[7,8,9]);
-  assert.deepEqual(result[3].anchor,[10,20,30]);
+  assert.equal(result.some(item=>item.id==='local-q2'),false);
 });
 
 test('the alpine-resort project contains exactly three Queue 1 notes', () => {
@@ -294,4 +295,32 @@ test('the alpine-resort project contains exactly three Queue 1 notes', () => {
   ]);
   assert.doesNotMatch(annotations[2].body,/Суммарная длина/);
   assert.match(annotations[1].body,/379 000 м²/);
+});
+
+
+test('canonical Alpine Resort project exposes exactly three annotations in Queue 1 and none in Queue 2', () => {
+  const annotations=[
+    {id:'q1-summary-earthworks',scope:'queue1',visible:true},
+    {id:'q1-summary-slopes',scope:'queue1',visible:true},
+    {id:'q1-summary-lifts',scope:'queue1',visible:true},
+    {id:'queue1-overview',scope:'queue1',visible:true},
+    {id:'old-shared-note',scope:'queue1',visible:true},
+    {id:'queue2-overview',scope:'queue2',visible:true}
+  ];
+  assert.equal(hasCanonicalQueue1Annotations(annotations),true);
+  assert.deepEqual(getProjectAnnotationsForScope(annotations,'queue1').map(item=>item.id),[
+    'q1-summary-earthworks','q1-summary-slopes','q1-summary-lifts'
+  ]);
+  assert.deepEqual(getProjectAnnotationsForScope(annotations,'queue2'),[]);
+  assert.deepEqual(filterProjectAnnotationsForActiveQueue(annotations,'queue1').map(item=>item.id),[
+    'q1-summary-earthworks','q1-summary-slopes','q1-summary-lifts'
+  ]);
+});
+
+test('exactly-three Queue 1 mode hides annotation add, group transfer, and reorder affordances', () => {
+  const source=readFileSync(new URL('../project-annotations.v1.js',import.meta.url),'utf8');
+  assert.match(source,/if\(!canonicalOnly\)\{\s*const actions=el\('div','go-pa-actions'\),add=/);
+  assert.match(source,/if\(!canonicalOnly\)\{\s*edit\.appendChild\(el\('label','','Группа'\)\)/);
+  assert.match(source,/remove\.disabled=canonicalOnly\|\|scopedAnnotations\.length<=1/);
+  assert.match(source,/row\.draggable=!canonicalOnly/);
 });
