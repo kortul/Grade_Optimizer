@@ -49,7 +49,7 @@ export function renumberProjectAnnotations(items){
   });
 }
 export function filterProjectAnnotationsForActiveQueue(items,activeQueue){
-  if(!['queue1','queue2'].includes(activeQueue))return [];
+  if(!['queue1','queue2','original'].includes(activeQueue))return [];
   return (Array.isArray(items)?items:[]).filter(item=>
     item&&item.visible!==false&&(item.scope==='shared'||item.scope===activeQueue)
   );
@@ -582,7 +582,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const head=el('div','go-pa-editor-head');
     head.append(el('strong','go-pa-editor-title','ANNOTATIONS · '+scopeLabel),el('span','editor-chip',scopedAnnotations.length+' HOTSPOTS'));
     editorRoot.appendChild(head);
-    editorRoot.appendChild(el('p','go-pa-editor-subtitle','Нажми QUEUE 1 или QUEUE 2: сцена переключится на эту очередь и откроется её список аннотаций. ОБЩИЕ точки доступны в обеих очередях и помечаются SH1, SH2…'));
+    editorRoot.appendChild(el('p','go-pa-editor-subtitle','Нажми QUEUE 1 или QUEUE 2: сцена переключится на эту очередь и откроется её список. ОБЩИЕ точки помечаются SH1, SH2… и видны в обеих очередях и на Original Terrain.'));
     const tabs=el('div','go-pa-scope-tabs');
     for(const [scope,label] of [['queue1','QUEUE 1'],['queue2','QUEUE 2'],['shared','ОБЩИЕ']]){
       const button=el('button','go-pa-scope-tab'+(scope===activeScope?' is-active':''),label);
@@ -836,8 +836,10 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       stats=null;analyticsState='idle';lastGeometryRevisionSignature=null;lastGeometryContentFingerprint=null;
       card.hidden=true;setPlacementMode(false);restore(value);
       const activeQueue=getActiveQueue();
-      if((activeQueue==='queue1'||activeQueue==='queue2')&&activeScope!=='shared'&&activeScope!==activeQueue){
-        activeScope=activeQueue;config.activeScope=activeScope;
+      const nextScope=activeQueue==='original'?'shared':
+        (['queue1','queue2'].includes(activeQueue)&&activeScope!=='shared'?activeQueue:activeScope);
+      if(nextScope!==activeScope){
+        activeScope=nextScope;config.activeScope=activeScope;
         selectedId=config.annotations.find(item=>item.scope===activeScope)?.id||null;
       }
       updateAutoPositions();syncSprites();renderEditor();
@@ -847,8 +849,10 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       const activeQueue=getActiveQueue();
       if(activeQueue!==lastRenderedQueue){
         syncSprites();
-        if((activeQueue==='queue1'||activeQueue==='queue2')&&activeScope!=='shared'&&activeScope!==activeQueue){
-          activeScope=activeQueue;config.activeScope=activeScope;
+        const nextScope=activeQueue==='original'?'shared':
+          (['queue1','queue2'].includes(activeQueue)&&activeScope!=='shared'?activeQueue:activeScope);
+        if(nextScope!==activeScope){
+          activeScope=nextScope;config.activeScope=activeScope;
           selectedId=config.annotations.find(item=>item.scope===activeScope)?.id||null;
           if(editorRoot)renderEditor();
           persist();
