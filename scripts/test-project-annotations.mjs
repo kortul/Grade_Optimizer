@@ -5,6 +5,7 @@ import {
   RESORT_REFERENCE_ANALYTICS,
   calculateQueueGeometryMetrics,
   calculateGeometryRevisionSignature,
+  calculateAnnotationMarkerSurfaceOffset,
   calculateLiftRouteMetrics,
   calculateLiftMetrics,
   renumberProjectAnnotations
@@ -118,6 +119,12 @@ test('geometry digest is memoizable by cheap asset revisions and changes on tran
   assert.notEqual(liftAfter, liftBefore);
 });
 
+
+test('surface-placed annotation markers keep a 50 cm clear gap beyond their visible edge', () => {
+  assert.equal(calculateAnnotationMarkerSurfaceOffset(10,[0,1,0],[0,1,0]),0.5);
+  assert.equal(calculateAnnotationMarkerSurfaceOffset(10,[0,1,0],[1,0,0]),5.5);
+  assert.equal(calculateAnnotationMarkerSurfaceOffset(10,[0,1,0],[0,0.6,0.8]),4.5);
+});
 
 test('annotation list order automatically determines the displayed marker numbers', () => {
   const items = [{id:'second',number:'9'},{id:'first',number:'4'},{id:'third',number:'20'}];
