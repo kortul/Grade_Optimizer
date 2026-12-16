@@ -6,7 +6,8 @@ import {
   calculateQueueGeometryMetrics,
   calculateGeometryRevisionSignature,
   calculateLiftRouteMetrics,
-  calculateLiftMetrics
+  calculateLiftMetrics,
+  renumberProjectAnnotations
 } from '../project-annotations.v1.js';
 
 function triangleAsset(id, phase, points, visible=true) {
@@ -115,4 +116,13 @@ test('geometry digest is memoizable by cheap asset revisions and changes on tran
   liftManifest.routes[0].cable.pointsMeters[1][0] = 9;
   const liftAfter = calculateGeometryRevisionSignature(THREE, [asset], liftManifest, 'alpine-resort');
   assert.notEqual(liftAfter, liftBefore);
+});
+
+
+test('annotation list order automatically determines the displayed marker numbers', () => {
+  const items = [{id:'second',number:'9'},{id:'first',number:'4'},{id:'third',number:'20'}];
+  const ordered = renumberProjectAnnotations(items);
+  assert.deepEqual(ordered.map(item=>item.number), ['1','2','3']);
+  assert.deepEqual(ordered.map(item=>item.id), ['second','first','third']);
+  assert.deepEqual(items.map(item=>item.number), ['9','4','20']);
 });
