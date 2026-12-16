@@ -132,25 +132,50 @@ export function calculateLiftMetrics(manifest){
     routeCount:items.length,sourceGeneratedAtUtc:String(manifest?.generatedAtUtc||'')};
 }
 function fingerprint(THREE,assets,lifts){
-  const parts=[];
-  for(const asset of assets||[]){
-    if(!asset?.root?.isObject3D||asset.meta?.templateOnly)continue;
-    const root=asset.root;root.updateWorldMatrix(true,true);const box=new THREE.Box3().setFromObject(root);
-    parts.push(String(asset.id||''),phaseOf(asset),String(asset.sourcePath||''));
-    if(!box.isEmpty())parts.push(...box.min.toArray().map(v=>v.toFixed(3)),...box.max.toArray().map(v=>v.toFixed(3)));
-    root.traverse(o=>{
-      if(!o.isMesh||!o.geometry?.attributes?.position||!visibleInsideAsset(o,root))return;
-      const p=o.geometry.attributes.position,index=o.geometry.index;
-      parts.push(String(p.count),String(index?.count||0),...o.matrixWorld.elements.map(v=>Number(v).toFixed(4)));
-      const n=Math.min(12,p.count);for(let i=0;i<n;i++){const k=n===1?0:Math.floor(i*(p.count-1)/(n-1));parts.push(p.getX(k).toFixed(3),p.getY(k).toFixed(3),p.getZ(k).toFixed(3));}
+  let hash=2166136261;
+  const feedText=value=>{
+    const text=String(value??'');
+    for(let i=0;i<text.length;i++){hash^=text.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    hash^=255;hash=Math.imul(hash,16777619);
+  };
+  const feedBytes=array=>{
+    if(!array?.buffer||!Number.isFinite(array.byteLength)){feedText('no-bytes');return;}
+    const bytes=new Uint8Array(array.buffer,array.byteOffset||0,array.byteLength);
+    for(let i=0;i<bytes.length;i++){hash^=bytes[i];hash=Math.imul(hash,16777619);}
+  };
+  const feedNumbers=values=>{
+    if(!Array.isArray(values)&&!ArrayBuffer.isView(values)){feedText('no-numbers');return;}
+    for(const value of values)feedText(Number(value).toPrecision(14));
+  };
+  const relevant=(assets||[]).filter(asset=>asset?.root?.isObject3D&&!asset.meta?.templateOnly&&
+    ['stage_1','stage_2'].includes(phaseOf(asset)));
+  feedText('project-analytics-geometry-v2');
+  for(const asset of relevant){
+    const root=asset.root;root.updateWorldMatrix(true,true);
+    feedText(asset.id||asset.name||'');feedText(phaseOf(asset));feedText(asset.sourcePath||'');
+    feedNumbers(root.matrixWorld.elements);
+    root.traverse(object=>{
+      if(!object.isMesh||!object.geometry?.attributes?.position)return;
+      const position=object.geometry.attributes.position,index=object.geometry.index;
+      feedText(object.name||'mesh');feedText(object.visible?'visible':'hidden');
+      feedText(position.count);feedText(position.itemSize);feedBytes(position.array);
+      feedText(index?.count||0);if(index)feedBytes(index.array);
+      feedNumbers(object.matrixWorld.elements);
     });
   }
-  parts.push(String(lifts?.generatedAtUtc||''));
+  feedText(lifts?.generatedAtUtc||'');
   for(const route of lifts?.routes||[]){
-    parts.push(String(route.id||''),String(route.cable?.pointsMeters?.length||0),String(route.cable?.lengthMeters||''));
-    const p=route.cable?.pointsMeters||[];for(const i of [0,Math.floor(p.length/2),Math.max(0,p.length-1)])if(Array.isArray(p[i]))parts.push(...p[i].map(v=>Number(v).toFixed(2)));
+    feedText(route.id||'');feedText(route.name||'');feedText(route.chairCountAtExport??'');
+    feedNumbers(route.stations?.lower?.controllerWorldMatrixMeters||[]);
+    feedNumbers(route.stations?.upper?.controllerWorldMatrixMeters||[]);
+    for(const branch of route.cable?.branchRanges||[]){
+      feedText(branch.id||'');feedText(branch.startDistanceMeters??'');feedText(branch.endDistanceMeters??'');feedText(branch.lengthMeters??'');
+    }
+    const points=route.cable?.pointsMeters||[];
+    feedText(points.length);
+    for(const point of points)feedNumbers(point);
   }
-  let hash=2166136261;const input=parts.join('|');for(let i=0;i<input.length;i++){hash^=input.charCodeAt(i);hash=Math.imul(hash,16777619);}return (hash>>>0).toString(16);
+  return (hash>>>0).toString(16);
 }
 function getAssetBounds(THREE,assets){
   const box=new THREE.Box3();let found=false;
