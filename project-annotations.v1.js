@@ -627,13 +627,14 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     editorRoot.appendChild(head);
     editorRoot.appendChild(el('p','go-pa-editor-subtitle',canonicalOnly?'В этом проекте ровно три фиксированные аннотации, все находятся в Queue 1.':'Нажми QUEUE 1 или QUEUE 2, чтобы открыть список нужной очереди. Чтобы перенести маркер, выбери его и измени поле «Группа» ниже.'));
     const tabs=el('div','go-pa-scope-tabs');
-    for(const [scope,label] of [['queue1','QUEUE 1'],['queue2','QUEUE 2']]){
+    const scopes=canonicalOnly?[['queue1','QUEUE 1']]:[['queue1','QUEUE 1'],['queue2','QUEUE 2']];
+    for(const [scope,label] of scopes){
       const button=el('button','go-pa-scope-tab'+(scope===activeScope?' is-active':''),label);
       button.type='button';button.dataset.annotationAction='scope';button.dataset.annotationScope=scope;tabs.appendChild(button);
     }
     editorRoot.appendChild(tabs);
     const list=el('div','go-pa-list');
-    if(!scopedAnnotations.length)list.appendChild(el('div','go-pa-empty','В этой группе пока нет аннотаций. Нажми «Добавить», затем укажи место на 3D-сцене.'));
+    if(!scopedAnnotations.length)list.appendChild(el('div','go-pa-empty',canonicalOnly?'Все три аннотации находятся в Queue 1.':'В этой группе пока нет аннотаций. Нажми «Добавить», затем укажи место на 3D-сцене.'));
     for(const item of scopedAnnotations){
       const row=el('div','go-pa-row'+(item.id===selectedId?' is-selected':''));row.draggable=!canonicalOnly;row.dataset.annotationRow=item.id;
       row.append(el('span','go-pa-drag','⠿'),el('span','go-pa-index',item.number));
