@@ -228,12 +228,12 @@ test('annotation manifest is written by LOCAL SYNC autosave into the connected r
   assert.match(annotationModuleSource,/group\.dataset\.annotationField='scope'/);
   assert.match(annotationModuleSource,/moveProjectAnnotationToQueue\(config\.annotations,a\.id,nextScope\)/);
   assert.match(annotationModuleSource,/async function editorChange\(event\)/);
-  assert.match(source,/project-annotations\\.v1\\.js\\?v=6/);
+  assert.match(source,/project-annotations\.v1\.js\?v=6/);
   assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
   assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/app\\.webgpu\\.v46\\.js\\?v=5/,
+  assert.match(html,/app\.webgpu\.v46\.js\?v=5/,
     'index.html must load the refreshed WebGPU app entrypoint');
 });
 
