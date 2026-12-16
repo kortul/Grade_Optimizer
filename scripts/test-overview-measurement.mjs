@@ -8,7 +8,9 @@ assert.ok(moduleMatch,'index must declare the active WebGPU app module');
 const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
 const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
 const multiplayer = readFileSync(new URL('../multiplayer.v22.js', import.meta.url), 'utf8');
-const skiLifts = readFileSync(new URL('../ski-lifts.webgpu.v6.js', import.meta.url), 'utf8');
+const liftModuleMatch=app.match(/from ["']\.\/(ski-lifts\.webgpu\.v\d+\.js)\?v=\d+["']/);
+assert.ok(liftModuleMatch, 'active WebGPU app must declare a cache-busted lift module');
+const skiLifts = readFileSync(new URL('../' + liftModuleMatch[1], import.meta.url), 'utf8');
 
 test('local and shared ruler labels keep a fixed 95% opacity', () => {
   const opacityStart = app.indexOf('function applyLabelOpacity(){');
@@ -32,7 +34,8 @@ test('local and shared ruler labels keep a fixed 95% opacity', () => {
   assert.ok(app.includes('new THREE.CSS2DRenderer')||app.includes('new CSS2DRenderer'),'CSS2D labels remain in their separate DOM overlay');
   assert.ok(skiLifts.includes('this.annotationMrtNode = annotationMrtNode'));
   assert.ok(skiLifts.includes('material.mrtNode=this.annotationMrtNode'),'ski-lift cable curves bypass CameraOptics');
-  assert.ok(app.includes("from './ski-lifts.webgpu.v6.js?v=2'"),'active lift module must use its cache-busted annotated version');
+  assert.match(app, /from ["']\.\/ski-lifts\.webgpu\.v\d+\.js\?v=\d+["']/,
+    'active lift module must use a cache-busted version');
   assert.ok(!app.includes('new THREE.LineBasicMaterial')&&!app.includes('new THREE.LineDashedMaterial')&&!app.includes('new THREE.SpriteMaterial'),
     'active app must not create post-processed legacy line or sprite materials for annotation overlays');
 
