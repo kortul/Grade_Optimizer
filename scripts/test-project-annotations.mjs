@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   RESORT_REFERENCE_ANALYTICS,
   calculateQueueGeometryMetrics,
+  calculateGeometryRevisionSignature,
   calculateLiftRouteMetrics,
   calculateLiftMetrics
 } from '../project-annotations.v1.js';
@@ -87,4 +88,31 @@ test('lift metrics preserve an explicit unknown instead of guessing when no uppe
   const metrics = calculateLiftRouteMetrics(route);
   assert.equal(metrics.planLengthM, null);
   assert.equal(metrics.verticalDifferenceM, null);
+});
+
+test('geometry digest is memoizable by cheap asset revisions and changes on transforms or buffer updates', () => {
+  const asset = triangleAsset('revision-q1', 'stage_1', [
+    0,0,0, 3,0,0, 0,0,4
+  ]);
+  const first = calculateGeometryRevisionSignature(THREE, [asset], null, 'alpine-resort');
+  const unchanged = calculateGeometryRevisionSignature(THREE, [asset], null, 'alpine-resort');
+  assert.equal(first, unchanged);
+
+  asset.root.position.x = 12;
+  const transformed = calculateGeometryRevisionSignature(THREE, [asset], null, 'alpine-resort');
+  assert.notEqual(transformed, first);
+
+  const position = asset.root.children[0].geometry.attributes.position;
+  position.array[0] = 2;
+  position.needsUpdate = true;
+  const edited = calculateGeometryRevisionSignature(THREE, [asset], null, 'alpine-resort');
+  assert.notEqual(edited, transformed);
+
+  const liftManifest = {generatedAtUtc:'2026-12-16T00:00:00Z',routes:[{
+    id:'lift-1',cable:{pointsMeters:[[0,0,0],[1,1,1]]}
+  }]};
+  const liftBefore = calculateGeometryRevisionSignature(THREE, [asset], liftManifest, 'alpine-resort');
+  liftManifest.routes[0].cable.pointsMeters[1][0] = 9;
+  const liftAfter = calculateGeometryRevisionSignature(THREE, [asset], liftManifest, 'alpine-resort');
+  assert.notEqual(liftAfter, liftBefore);
 });
