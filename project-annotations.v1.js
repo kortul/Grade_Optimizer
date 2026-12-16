@@ -35,6 +35,7 @@ const DEFAULT_ANNOTATIONS=[
   {id:'lifts',number:'3',title:'Канатные дороги',body:'Характеристики четырёх ППКД. Контрольные показатели из проектной сводки сопоставляются с текущим экспортом Lift Builder.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true}
 ];
 
+export function renumberProjectAnnotations(items){return (Array.isArray(items)?items:[]).map((item,index)=>({...item,number:String(index+1)}));}
 function clone(v){return JSON.parse(JSON.stringify(v));}
 function finite(v,fallback=0){const n=Number(v);return Number.isFinite(n)?n:fallback;}
 function vec3(v,f=[0,0,0]){return Array.isArray(v)&&v.length>=3?[finite(v[0]),finite(v[1]),finite(v[2])]:f.slice();}
@@ -252,10 +253,11 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   const annotationsRoot=new THREE.Group();annotationsRoot.name='GradeOptimizerProjectAnnotations';scene.add(annotationsRoot);
   const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),sprites=new Map();
   let config=normalizeConfig(null),stats=null,analyticsState='idle',tween=null,selectedId='slopes',card=null,cardTitle=null,cardBody=null,cardMetrics=null,editorRoot=null;
+  let placingPoint=false,draggingMarkerId=null,dragPointerId=null,draggingRowId=null;
   let lastGeometryRevisionSignature=null,lastGeometryContentFingerprint=null;
   const projectKey=()=>String(getClientSlug()||'default').trim()||'default';
   const style=el('style');
-  style.textContent='#goProjectAnnotationCard{position:absolute;z-index:18;top:82px;right:18px;width:min(410px,calc(100% - 36px));max-height:calc(100% - 110px);overflow:auto;padding:16px 17px;border:1px solid rgba(164,205,230,.25);border-radius:13px;background:rgba(13,23,33,.95);color:#eaf3f9;box-shadow:0 16px 42px rgba(0,0,0,.38);backdrop-filter:blur(16px);pointer-events:auto;font:12px/1.5 system-ui,sans-serif}#goProjectAnnotationCard[hidden]{display:none}#goProjectAnnotationCard .go-pa-card-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}#goProjectAnnotationCard h3{margin:0;color:#f5fbff;font-size:17px;font-weight:800}#goProjectAnnotationCard .go-pa-kicker{display:block;color:#8fb6cd;font-size:9px;font-weight:850;letter-spacing:1.1px}#goProjectAnnotationCard .go-pa-close{width:30px;height:30px;border:1px solid rgba(190,220,238,.18);border-radius:7px;background:#243545;color:#eaf4fb;font-size:19px;cursor:pointer}#goProjectAnnotationCard .go-pa-body{margin:0 0 12px;color:#c5d6e2;white-space:normal}#goProjectAnnotationCard .go-pa-body p{margin:0 0 7px}#goProjectAnnotationCard .go-pa-body ul,#goProjectAnnotationCard .go-pa-body ol{margin:4px 0 8px;padding-left:22px}#goProjectAnnotationCard .go-pa-body a{color:#8fdbca;text-decoration:underline}#goProjectAnnotationCard .go-pa-body code{padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.1)}#goProjectAnnotationCard .go-pa-metrics{border-top:1px solid rgba(167,199,219,.15);padding-top:9px}.go-pa-metric{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid rgba(167,199,219,.08)}.go-pa-metric span{color:#a9bfce}.go-pa-metric strong{color:#f4f8fb;text-align:right;font-variant-numeric:tabular-nums}.go-pa-table{width:100%;margin:8px 0;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}.go-pa-table th,.go-pa-table td{padding:6px 5px;text-align:left;border-bottom:1px solid rgba(165,195,214,.12);vertical-align:top}.go-pa-table th{color:#90b3c9}.go-pa-table td{color:#d8e6ee}.go-pa-note{margin-top:9px;padding:8px 9px;border-left:2px solid #d5aa62;background:rgba(213,170,98,.08);color:#d7c6a9;font-size:10px;line-height:1.45}#projectAnnotationEditor{color:#d5e2eb}#projectAnnotationEditor .go-pa-editor-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 8px}#projectAnnotationEditor .go-pa-section{padding:10px;margin:9px 0;border:1px solid rgba(155,191,213,.13);border-radius:9px;background:rgba(255,255,255,.025)}#projectAnnotationEditor .go-pa-section h4{margin:0 0 8px;color:#a8c9dd;font-size:10px;letter-spacing:.8px}#projectAnnotationEditor label{display:block;margin:6px 0 3px;color:#abc0ce;font-size:10px}#projectAnnotationEditor input,#projectAnnotationEditor textarea,#projectAnnotationEditor select{box-sizing:border-box;width:100%;min-width:0;padding:7px 8px;border:1px solid #435666;border-radius:6px;background:#14212c;color:#edf5fa;font:11px system-ui,sans-serif}#projectAnnotationEditor textarea{min-height:64px;resize:vertical;line-height:1.4}#projectAnnotationEditor .go-pa-coords{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#projectAnnotationEditor .go-pa-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#projectAnnotationEditor button{min-height:31px;padding:6px 8px;border:1px solid rgba(145,192,218,.17);border-radius:6px;background:#285c4b;color:#effaf4;font-size:9px;font-weight:800;cursor:pointer}#projectAnnotationEditor button.secondary{background:#293b4a;color:#d9e8f0}#projectAnnotationEditor button.danger{background:#633c3c}#projectAnnotationEditor .go-pa-help{color:#8fa4b3;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-status{padding:8px;border-radius:6px;background:rgba(86,145,179,.09);color:#a9cfe5;font-size:10px;line-height:1.45}#projectAnnotationEditor .go-pa-check{display:flex;align-items:center;gap:7px}#projectAnnotationEditor .go-pa-check input{width:auto}#projectAnnotationEditor .go-pa-stats{padding:8px;border-radius:7px;background:rgba(11,19,27,.28)}@media(max-width:700px){#goProjectAnnotationCard{top:68px;right:9px;width:min(370px,calc(100% - 18px));padding:12px;max-height:55%}}';
+  style.textContent="#goProjectAnnotationCard{position:absolute;z-index:18;top:82px;right:18px;width:min(410px,calc(100% - 36px));max-height:calc(100% - 110px);overflow:auto;padding:16px 17px;border:1px solid rgba(164,205,230,.25);border-radius:13px;background:rgba(13,23,33,.95);color:#eaf3f9;box-shadow:0 16px 42px rgba(0,0,0,.38);backdrop-filter:blur(16px);pointer-events:auto;font:12px/1.5 system-ui,sans-serif}\n#goProjectAnnotationCard[hidden]{display:none}\n#goProjectAnnotationCard .go-pa-card-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}\n#goProjectAnnotationCard h3{margin:0;color:#f5fbff;font-size:17px;font-weight:800}\n#goProjectAnnotationCard .go-pa-kicker{display:block;color:#8fb6cd;font-size:9px;font-weight:850;letter-spacing:1.1px}\n#goProjectAnnotationCard .go-pa-close{width:30px;height:30px;border:1px solid rgba(190,220,238,.18);border-radius:7px;background:#243545;color:#eaf4fb;font-size:19px;cursor:pointer}\n#goProjectAnnotationCard .go-pa-body{margin:0 0 12px;color:#c5d6e2;white-space:normal}\n#goProjectAnnotationCard .go-pa-body p{margin:0 0 7px}\n#goProjectAnnotationCard .go-pa-body ul,#goProjectAnnotationCard .go-pa-body ol{margin:4px 0 8px;padding-left:22px}\n#goProjectAnnotationCard .go-pa-body a{color:#8fdbca;text-decoration:underline}\n#goProjectAnnotationCard .go-pa-body code{padding:1px 4px;border-radius:4px;background:rgba(255,255,255,.1)}\n#goProjectAnnotationCard .go-pa-metrics{border-top:1px solid rgba(167,199,219,.15);padding-top:9px}\n.go-pa-metric{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid rgba(167,199,219,.08)}\n.go-pa-metric span{color:#a9bfce}.go-pa-metric strong{color:#f4f8fb;text-align:right;font-variant-numeric:tabular-nums}\n.go-pa-table{width:100%;margin:8px 0;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}\n.go-pa-table th,.go-pa-table td{padding:6px 5px;text-align:left;border-bottom:1px solid rgba(165,195,214,.12);vertical-align:top}\n.go-pa-table th{color:#90b3c9}.go-pa-table td{color:#d8e6ee}\n.go-pa-note{margin-top:9px;padding:8px 9px;border-left:2px solid #d5aa62;background:rgba(213,170,98,.08);color:#d7c6a9;font-size:10px;line-height:1.45}\n#projectAnnotationEditor{color:#d5e2eb}\n#projectAnnotationEditor .go-pa-editor-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 6px}\n#projectAnnotationEditor .go-pa-editor-title{font-size:12px;font-weight:850;letter-spacing:.9px;color:#e9f3f8}\n#projectAnnotationEditor .go-pa-editor-subtitle{margin:0 0 12px;color:#91a8b8;font-size:10px;line-height:1.45}\n#projectAnnotationEditor .go-pa-list{display:grid;gap:6px;margin:0 0 10px}\n#projectAnnotationEditor .go-pa-row{display:grid;grid-template-columns:24px 32px minmax(0,1fr) 34px;align-items:center;gap:7px;min-height:48px;padding:5px 7px;border:1px solid rgba(155,191,213,.13);border-radius:9px;background:rgba(255,255,255,.035);cursor:grab;transition:border-color .15s,background .15s}\n#projectAnnotationEditor .go-pa-row:active{cursor:grabbing}\n#projectAnnotationEditor .go-pa-row.is-selected{border-color:rgba(111,203,164,.58);background:rgba(42,126,91,.16);box-shadow:inset 0 0 0 1px rgba(111,203,164,.12)}\n#projectAnnotationEditor .go-pa-row.is-drag-over{border-color:#8fe0c0;background:rgba(52,139,105,.2)}\n#projectAnnotationEditor .go-pa-drag{color:#7f99aa;text-align:center;font-size:16px;letter-spacing:-3px;user-select:none}\n#projectAnnotationEditor .go-pa-index{display:grid;place-items:center;width:29px;height:29px;border:1px solid rgba(143,224,192,.55);border-radius:50%;background:#195b49;color:#fff;font-weight:850;font-size:12px;font-variant-numeric:tabular-nums}\n#projectAnnotationEditor .go-pa-row-title{overflow:hidden;min-width:0;color:#edf5f9;font-size:11px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}\n#projectAnnotationEditor .go-pa-row-meta{display:block;margin-top:2px;color:#8ea5b4;font-size:9px;font-weight:500}\n#projectAnnotationEditor .go-pa-icon-button{display:grid;place-items:center;width:31px;height:31px;margin:0;padding:0;border:1px solid rgba(145,192,218,.2);border-radius:7px;background:rgba(44,66,82,.72);color:#d9edf7;cursor:pointer}\n#projectAnnotationEditor .go-pa-icon-button:hover{border-color:#8fe0c0;background:rgba(48,106,87,.7)}\n#projectAnnotationEditor .go-pa-icon-button svg{width:17px;height:17px;display:block}\n#projectAnnotationEditor .go-pa-edit{padding:11px;margin:10px 0;border:1px solid rgba(155,191,213,.13);border-radius:10px;background:rgba(255,255,255,.025)}\n#projectAnnotationEditor .go-pa-edit-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}\n#projectAnnotationEditor .go-pa-edit-head strong{font-size:10px;letter-spacing:.7px;color:#a8c9dd}\n#projectAnnotationEditor .go-pa-position{color:#8fa7b8;font-size:9px;font-variant-numeric:tabular-nums}\n#projectAnnotationEditor label{display:block;margin:7px 0 3px;color:#abc0ce;font-size:10px}\n#projectAnnotationEditor input,#projectAnnotationEditor textarea,#projectAnnotationEditor select{box-sizing:border-box;width:100%;min-width:0;padding:8px 9px;border:1px solid #435666;border-radius:7px;background:#14212c;color:#edf5fa;font:11px system-ui,sans-serif}\n#projectAnnotationEditor textarea{min-height:76px;resize:vertical;line-height:1.45}\n#projectAnnotationEditor .go-pa-coords{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}\n#projectAnnotationEditor .go-pa-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}\n#projectAnnotationEditor button{min-height:34px;padding:7px 10px;border:1px solid rgba(145,192,218,.17);border-radius:7px;background:#285c4b;color:#effaf4;font-size:10px;font-weight:800;cursor:pointer}\n#projectAnnotationEditor button.secondary{background:#293b4a;color:#d9e8f0}\n#projectAnnotationEditor button.danger{background:#633c3c}\n#projectAnnotationEditor button:disabled{opacity:.4;cursor:not-allowed}\n#projectAnnotationEditor .go-pa-place.is-active{border-color:#9ee9c7;background:#276e53;color:#fff;box-shadow:0 0 0 2px rgba(143,224,192,.12)}\n#projectAnnotationEditor .go-pa-help{color:#8fa4b3;font-size:10px;line-height:1.45}\n#projectAnnotationEditor .go-pa-status{margin-top:8px;padding:8px 9px;border:1px solid rgba(86,145,179,.13);border-radius:7px;background:rgba(86,145,179,.07);color:#a9cfe5;font-size:10px;line-height:1.45}\n#projectAnnotationEditor .go-pa-check{display:flex;align-items:center;gap:7px}\n#projectAnnotationEditor .go-pa-check input{width:auto}\n#projectAnnotationEditor .go-pa-advanced,#projectAnnotationEditor .go-pa-analytics{margin-top:8px;padding:8px 10px;border:1px solid rgba(155,191,213,.12);border-radius:8px;background:rgba(255,255,255,.018)}\n#projectAnnotationEditor .go-pa-advanced summary,#projectAnnotationEditor .go-pa-analytics summary{color:#9bb4c4;font-size:10px;font-weight:750;cursor:pointer;letter-spacing:.3px}\n#projectAnnotationEditor .go-pa-stats{margin-top:8px;padding:8px;border-radius:7px;background:rgba(11,19,27,.28)}\n#projectAnnotationEditor .go-pa-empty{padding:12px;border:1px dashed rgba(155,191,213,.2);border-radius:9px;color:#91a8b8;font-size:10px;line-height:1.45;text-align:center}\n@media(max-width:700px){#goProjectAnnotationCard{top:68px;right:9px;width:min(370px,calc(100% - 18px));padding:12px;max-height:55%}#projectAnnotationEditor .go-pa-row{grid-template-columns:20px 30px minmax(0,1fr) 32px;gap:5px}}";;
   document.head.appendChild(style);
   const layer=el('div');layer.id='goProjectAnnotationCardLayer';layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:17;';view.appendChild(layer);
   card=el('section');card.id='goProjectAnnotationCard';card.hidden=true;
@@ -271,7 +273,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   function restore(value){
     const remote=normalizeConfig(value);let local=null;
     try{const raw=localStorage.getItem(STORAGE_PREFIX+projectKey());if(raw)local=normalizeConfig(JSON.parse(raw));}catch{}
-    config=local&&(Date.parse(local.savedAt)||0)>(Date.parse(remote.savedAt)||0)?local:remote;
+    config=local&&(Date.parse(local.savedAt)||0)>(Date.parse(remote.savedAt)||0)?local:remote;renumberAnnotations();
   }
   const getAnnotation=id=>config.annotations.find(a=>a.id===id)||config.annotations[0];
   function destroySprites(){for(const sprite of sprites.values()){annotationsRoot.remove(sprite);sprite.material?.map?.dispose();sprite.material?.dispose();}sprites.clear();}
@@ -285,7 +287,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     sprite.name='ProjectAnnotation_'+annotation.id;sprite.renderOrder=9999;sprite.scale.set(24,24,1);sprite.userData.projectAnnotationId=annotation.id;annotationsRoot.add(sprite);sprites.set(annotation.id,sprite);
   }
   function syncSprites(){
-    destroySprites();for(const a of config.annotations){if(!a.visible)continue;makeSprite(a);sprites.get(a.id).position.fromArray(a.anchor);}
+    destroySprites();for(const a of config.annotations){if(!a.visible)continue;makeSprite(a);const sprite=sprites.get(a.id);sprite.position.fromArray(a.anchor);sprite.position.y+=0.9;}
   }
   function updateAutoPositions(){
     const defaults=autoPositions(THREE,getAssets()||[],getLifts()||null);
@@ -389,7 +391,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     if(stats?.geometry){for(const [k,l] of [['queue1','Queue 1: площадь треугольников'],['queue2','Queue 2: площадь треугольников']])if(stats.geometry[k])addMetric(root,l,fmt(stats.geometry[k].surfaceAreaM2,1)+' м²');}
     if(stats?.lifts?.items?.length){addMetric(root,'Маршрутов в экспортном JSON',fmt(stats.lifts.routeCount));addMetric(root,'Длина ветвей lower → upper',Number.isFinite(stats.lifts.totalPlanLengthM)?fmt(stats.lifts.totalPlanLengthM,1)+' м':'—');}
     root.appendChild(el('div','go-pa-note','Автоматически пока рассчитываются площадь треугольной сетки Queue 1/2 и длина по кабельной полилинии. Кубатура насыпей, площадь подошвы, относительные высоты и разделение Queue 2 на левую/правую зоны остаются контрольными — их нельзя подтверждать без сверки с исходным рельефом и точными границами основания.'));
-    root.appendChild(el('h4','','ДАННЫЕ ДЛЯ ФИЛИППА НИКОЛАЕВИЧА'));RESORT_REFERENCE_ANALYTICS.engineeringInputs.forEach(item=>root.appendChild(el('div','go-pa-help','• '+item)));
+    const engineering=el('details','go-pa-advanced');engineering.appendChild(el('summary','','ВХОДНЫЕ ДАННЫЕ ДЛЯ ГЕОТЕХНИКА'));RESORT_REFERENCE_ANALYTICS.engineeringInputs.forEach(item=>engineering.appendChild(el('div','go-pa-help','• '+item)));root.appendChild(engineering);
   }
   function refreshUi(){
     const s=document.getElementById('projectAnnotationStatus');if(s)s.textContent=statusText();
@@ -399,60 +401,210 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   function coordField(label,path,value){
     const wrap=el('div');wrap.appendChild(el('label','',label));const input=el('input');input.type='number';input.step='0.1';input.value=String(finite(value));input.dataset.annotationField=path;wrap.appendChild(input);return wrap;
   }
+  function renumberAnnotations(){config.annotations=renumberProjectAnnotations(config.annotations);}
+  function editorIsActive(){
+    const app=document.getElementById('app'),panel=document.getElementById('sceneLookPanel-annotations');
+    return !!(app?.classList.contains('editor-open')&&panel&&!panel.hidden);
+  }
+  function setPlacementMode(enabled){
+    placingPoint=!!enabled;renderer.domElement.style.cursor=placingPoint?'crosshair':'';
+    const hint=document.getElementById('projectAnnotationPlacementHint');
+    if(hint)hint.textContent=placingPoint?'Щёлкни по поверхности модели, чтобы поставить выбранную аннотацию.':'Перетаскивай маркер в сцене, чтобы изменить его положение.';
+    const button=editorRoot?.querySelector('[data-annotation-action="place"]');
+    if(button){button.classList.toggle('is-active',placingPoint);button.textContent=placingPoint?'ОТМЕНА':'УКАЗАТЬ ТОЧКУ В СЦЕНЕ';}
+  }
+  function updateEditorPositionText(){
+    const a=getAnnotation(selectedId),node=editorRoot?.querySelector('[data-role="annotation-position"]');if(!a||!node)return;
+    node.textContent='X '+fmt(a.anchor[0],1)+' · Y '+fmt(a.anchor[1],1)+' · Z '+fmt(a.anchor[2],1);
+  }
+  function cameraButton(id){
+    const button=el('button','go-pa-icon-button');button.type='button';
+    button.title='Сохранить текущие положение камеры и фокус';button.setAttribute('aria-label','Сохранить текущий вид для '+(getAnnotation(id)?.title||'аннотации'));
+    button.dataset.annotationAction='capture';button.dataset.annotationId=id;
+    button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-2h6l2 2h4v12H3z"/><circle cx="12" cy="13" r="4"/><circle cx="12" cy="13" r="1.2"/></svg>';
+    return button;
+  }
   function renderEditor(){
-    if(!editorRoot)return;const a=getAnnotation(selectedId);if(!a)return;editorRoot.replaceChildren();
-    const h=el('div','go-pa-editor-head');h.append(el('strong','','РЕДАКТОР 3D-АННОТАЦИЙ'),el('span','editor-chip','PROJECT'));editorRoot.appendChild(h);
-    editorRoot.appendChild(el('p','go-pa-help','Маркер находится в 3D-мире. Для каждой аннотации сохраняются координаты маркера, положение камеры Eye и точка фокуса Target.'));
-    const select=el('select');select.dataset.annotationSelect='true';config.annotations.forEach(item=>{const op=el('option','',item.number+' — '+item.title);op.value=item.id;op.selected=item.id===selectedId;select.appendChild(op);});
-    const selectWrap=el('div');selectWrap.append(el('label','','Аннотация'),select);editorRoot.appendChild(selectWrap);
-    const text=el('div','go-pa-section');text.appendChild(el('h4','','СОДЕРЖАНИЕ'));
-    const number=el('input');number.type='text';number.value=a.number;number.dataset.annotationField='number';
-    const title=el('input');title.type='text';title.value=a.title;title.dataset.annotationField='title';
-    const body=el('textarea');body.value=a.body;body.dataset.annotationField='body';
-    text.append(el('label','','Цифра на маркере'),number,el('label','','Заголовок'),title,el('label','','Текст карточки · Markdown'),body);
-    text.appendChild(el('p','go-pa-help','Поддерживаются **жирный**, *курсив*, заголовки ##, списки и ссылки [текст](https://…).'));
-    const visible=el('label','go-pa-check'),visibleInput=el('input');visibleInput.type='checkbox';visibleInput.checked=a.visible;visibleInput.dataset.annotationField='visible';visible.append(visibleInput,el('span','','Показывать маркер в viewport'));text.appendChild(visible);
-    editorRoot.appendChild(text);
-    const anchor=el('div','go-pa-section');anchor.appendChild(el('h4','','3D-КООРДИНАТЫ МАРКЕРА · WORLD X / Y / Z'));const ag=el('div','go-pa-coords');['X','Y','Z'].forEach((axis,i)=>ag.appendChild(coordField(axis,'anchor.'+i,a.anchor[i])));anchor.appendChild(ag);
-    const ac=el('label','go-pa-check'),aci=el('input');aci.type='checkbox';aci.checked=a.autoAnchor;aci.dataset.annotationField='autoAnchor';ac.append(aci,el('span','','Автоматически размещать маркер в геометрии'));anchor.appendChild(ac);editorRoot.appendChild(anchor);
-    const cam=el('div','go-pa-section');cam.appendChild(el('h4','','КАМЕРА · EYE'));const eg=el('div','go-pa-coords');['X','Y','Z'].forEach((axis,i)=>eg.appendChild(coordField(axis,'eye.'+i,a.eye[i])));cam.appendChild(eg);
-    cam.appendChild(el('h4','','ТОЧКА ФОКУСА · TARGET'));const tg=el('div','go-pa-coords');['X','Y','Z'].forEach((axis,i)=>tg.appendChild(coordField(axis,'target.'+i,a.target[i])));cam.appendChild(tg);
-    const cc=el('label','go-pa-check'),cci=el('input');cci.type='checkbox';cci.checked=a.autoCamera;cci.dataset.annotationField='autoCamera';cc.append(cci,el('span','','Автоматически подбирать ракурс'));cam.appendChild(cc);
-    const ca=el('div','go-pa-actions'),capture=el('button','secondary','ЗАПОМНИТЬ ТЕКУЩУЮ КАМЕРУ'),focus=el('button','secondary','ПОКАЗАТЬ В VIEWPORT');capture.type=focus.type='button';capture.dataset.annotationAction='capture';focus.dataset.annotationAction='focus';ca.append(capture,focus);cam.appendChild(ca);editorRoot.appendChild(cam);
-    const actions=el('div','go-pa-actions');for(const [action,label,cls] of [['add','+ ДОБАВИТЬ','secondary'],['remove','УДАЛИТЬ','danger'],['recalculate','ОБНОВИТЬ РАСЧЁТЫ','secondary']]){const b=el('button',cls,label);b.type='button';b.dataset.annotationAction=action;if(action==='remove')b.disabled=config.annotations.length<=1;actions.appendChild(b);}editorRoot.appendChild(actions);
-    const save=el('div','go-pa-actions'),saveButton=el('button','','СОХРАНИТЬ НАСТРОЙКИ В ПРОЕКТ');saveButton.type='button';saveButton.dataset.annotationAction='save';save.appendChild(saveButton);editorRoot.appendChild(save);
-    editorRoot.appendChild(el('div','go-pa-status',statusText()));const metrics=el('div','go-pa-section');metrics.appendChild(el('h4','','РАСЧЁТНЫЕ ДАННЫЕ'));const summary=el('div','go-pa-stats');summary.id='projectAnnotationStats';metrics.appendChild(summary);editorRoot.appendChild(metrics);renderSummary(summary);
+    if(!editorRoot)return;
+    const a=getAnnotation(selectedId);editorRoot.replaceChildren();
+    const head=el('div','go-pa-editor-head');
+    head.append(el('strong','go-pa-editor-title','ANNOTATIONS'),el('span','editor-chip',config.annotations.length+' HOTSPOTS'));
+    editorRoot.appendChild(head);
+    editorRoot.appendChild(el('p','go-pa-editor-subtitle','Перетаскивай строки, чтобы менять порядок и номера. Кнопка камеры напротив точки сохраняет текущий ракурс и фокус именно для неё.'));
+    const list=el('div','go-pa-list');
+    if(!config.annotations.length)list.appendChild(el('div','go-pa-empty','Пока нет аннотаций. Нажми «Добавить», затем укажи место на 3D-сцене.'));
+    for(const item of config.annotations){
+      const row=el('div','go-pa-row'+(item.id===selectedId?' is-selected':''));row.draggable=true;row.dataset.annotationRow=item.id;
+      row.append(el('span','go-pa-drag','⠿'),el('span','go-pa-index',item.number));
+      const label=el('div','go-pa-row-copy');label.appendChild(el('div','go-pa-row-title',item.title||'Без названия'));
+      label.appendChild(el('small','go-pa-row-meta',item.visible?'Видима в сцене':'Скрыта в сцене'));
+      row.append(label,cameraButton(item.id));list.appendChild(row);
+    }
+    editorRoot.appendChild(list);
+    const listActions=el('div','go-pa-actions'),add=el('button','','＋ ДОБАВИТЬ АННОТАЦИЮ');
+    add.type='button';add.dataset.annotationAction='add';listActions.appendChild(add);editorRoot.appendChild(listActions);
+    if(a){
+      const edit=el('div','go-pa-edit'),editHead=el('div','go-pa-edit-head');
+      editHead.append(el('strong','','РЕДАКТИРОВАТЬ · №'+a.number),el('span','go-pa-position',''));
+      editHead.lastChild.dataset.role='annotation-position';edit.appendChild(editHead);
+      edit.appendChild(el('label','','Заголовок'));
+      const title=el('input');title.type='text';title.maxLength=100;title.value=a.title;title.dataset.annotationField='title';edit.appendChild(title);
+      edit.appendChild(el('label','','Текст аннотации'));
+      const body=el('textarea');body.value=a.body;body.rows=4;body.dataset.annotationField='body';edit.appendChild(body);
+      const flags=el('div','go-pa-actions'),visibleLabel=el('label','go-pa-check'),visible=el('input');
+      visible.type='checkbox';visible.checked=a.visible;visible.dataset.annotationField='visible';
+      visibleLabel.append(visible,el('span','','Показывать точку'));flags.appendChild(visibleLabel);edit.appendChild(flags);
+      const actions=el('div','go-pa-actions');
+      const place=el('button','secondary go-pa-place',placingPoint?'ОТМЕНА':'УКАЗАТЬ ТОЧКУ В СЦЕНЕ');place.type='button';place.dataset.annotationAction='place';
+      const remove=el('button','danger','УДАЛИТЬ');remove.type='button';remove.dataset.annotationAction='remove';remove.disabled=config.annotations.length<=1;
+      actions.append(place,remove);edit.appendChild(actions);
+      const hint=el('div','go-pa-status','Перетаскивай маркер в 3D-сцене, чтобы изменить его положение.');
+      hint.id='projectAnnotationPlacementHint';edit.appendChild(hint);editorRoot.appendChild(edit);
+      const advanced=el('details','go-pa-advanced');
+      advanced.appendChild(el('summary','','ADVANCED · XYZ / AUTO PLACEMENT / CAMERA VALUES'));
+      const anchor=el('div');anchor.appendChild(el('label','','Положение маркера · World XYZ'));const ag=el('div','go-pa-coords');
+      ['X','Y','Z'].forEach((axis,i)=>ag.appendChild(coordField(axis,'anchor.'+i,a.anchor[i])));anchor.appendChild(ag);
+      const eye=el('div');eye.appendChild(el('label','','Camera Eye · XYZ'));const eg=el('div','go-pa-coords');
+      ['X','Y','Z'].forEach((axis,i)=>eg.appendChild(coordField(axis,'eye.'+i,a.eye[i])));eye.appendChild(eg);
+      const target=el('div');target.appendChild(el('label','','Camera Target · XYZ'));const tg=el('div','go-pa-coords');
+      ['X','Y','Z'].forEach((axis,i)=>tg.appendChild(coordField(axis,'target.'+i,a.target[i])));target.appendChild(tg);
+      advanced.append(anchor,eye,target);
+      for(const [key,label] of [['autoAnchor','Автоматическое размещение маркера'],['autoCamera','Автоматический ракурс']]){
+        const line=el('label','go-pa-check'),input=el('input');input.type='checkbox';input.checked=!!a[key];input.dataset.annotationField=key;
+        line.append(input,el('span','',label));advanced.appendChild(line);
+      }
+      const focus=el('button','secondary','ПОКАЗАТЬ СОХРАНЁННЫЙ РАКУРС');focus.type='button';focus.dataset.annotationAction='focus';
+      const advActions=el('div','go-pa-actions');advActions.appendChild(focus);advanced.appendChild(advActions);editorRoot.appendChild(advanced);
+    }
+    const analytics=el('details','go-pa-analytics');
+    analytics.appendChild(el('summary','','PROJECT ANALYTICS · РАСЧЁТЫ И КОНТРОЛЬНЫЕ ЗНАЧЕНИЯ'));
+    const metrics=el('div','go-pa-stats');metrics.id='projectAnnotationStats';analytics.appendChild(metrics);
+    const recalculate=el('button','secondary','ОБНОВИТЬ РАСЧЁТЫ');recalculate.type='button';recalculate.dataset.annotationAction='recalculate';
+    const analyticsActions=el('div','go-pa-actions');analyticsActions.appendChild(recalculate);analytics.appendChild(analyticsActions);
+    editorRoot.appendChild(analytics);renderSummary(metrics);
+    const status=el('div','go-pa-status',placingPoint?'Щёлкни по поверхности модели, чтобы поставить выбранную аннотацию.':statusText());
+    status.id='projectAnnotationStatus';editorRoot.appendChild(status);setPlacementMode(placingPoint);
+  }
+  function editorInput(event){
+    const path=event.target?.dataset?.annotationField;if(path!=='title'&&path!=='body')return;
+    const a=getAnnotation(selectedId);if(!a)return;a[path]=event.target.value;
+    if(path==='title'){
+      const row=editorRoot.querySelector('[data-annotation-row="'+CSS.escape(a.id)+'"] .go-pa-row-title');if(row)row.textContent=a.title||'Без названия';
+      const h=editorRoot.querySelector('.go-pa-edit-head strong');if(h)h.textContent='РЕДАКТИРОВАТЬ · №'+a.number;
+      if(!card.hidden)cardTitle.textContent=a.title;
+    }
+    if(path==='body'&&!card.hidden)renderAnnotationBody(a.body);persist(false);
   }
   function editorChange(event){
-    const target=event.target;
-    if(target.matches('[data-annotation-select]')){selectedId=target.value;renderEditor();return;}
-    const path=target.dataset?.annotationField;if(!path)return;const a=getAnnotation(selectedId);if(!a)return;
-    if(path==='title'||path==='body'||path==='number')a[path]=target.value;
+    const target=event.target,path=target.dataset?.annotationField;if(!path)return;
+    const a=getAnnotation(selectedId);if(!a)return;
+    if(path==='title'||path==='body')a[path]=target.value;
     else if(path==='autoAnchor'||path==='autoCamera'||path==='visible')a[path]=!!target.checked;
-    else{const [key,indexText]=path.split('.'),index=Number(indexText),value=Number(target.value);if(!Number.isFinite(value))return;a[key][index]=value;if(key==='anchor')a.autoAnchor=false;if(key==='eye'||key==='target')a.autoCamera=false;}
+    else{
+      const [key,indexText]=path.split('.'),index=Number(indexText),value=Number(target.value);if(!Number.isFinite(value))return;
+      a[key][index]=value;if(key==='anchor')a.autoAnchor=false;if(key==='eye'||key==='target')a.autoCamera=false;
+    }
     if((path==='autoAnchor'||path==='autoCamera')&&target.checked)updateAutoPositions();
     if(path==='title'||path==='body'){if(!card.hidden){cardTitle.textContent=a.title;renderAnnotationBody(a.body);}}
-    syncSprites();persist(false);
+    syncSprites();persist();updateEditorPositionText();
   }
   function editorClick(event){
-    const button=event.target.closest('[data-annotation-action]');if(!button)return;const action=button.dataset.annotationAction,a=getAnnotation(selectedId);
-    if(action==='capture'&&a){a.eye=camera.position.toArray();a.target=controls.target.toArray();a.autoCamera=false;persist();renderEditor();}
-    else if(action==='focus'&&a){focusAnnotation(a);openAnnotation(a.id,{focus:false});}
-    else if(action==='add'){const id='custom-'+Date.now().toString(36),number=String(Math.max(0,...config.annotations.map(i=>Number(i.number)||0))+1),target=controls.target.toArray();config.annotations.push({id,number,title:'Новая аннотация',body:'Добавьте описание точки проекта.',anchor:target.slice(),eye:camera.position.toArray(),target:target.slice(),autoAnchor:false,autoCamera:false,visible:true});selectedId=id;syncSprites();persist();renderEditor();}
-    else if(action==='remove'&&a&&config.annotations.length>1){config.annotations=config.annotations.filter(i=>i.id!==a.id);selectedId=config.annotations[0].id;card.hidden=true;syncSprites();persist();renderEditor();}
-    else if(action==='recalculate')refreshAnalytics({force:false});
-    else if(action==='save'){persist();renderEditor();const s=document.getElementById('projectAnnotationStatus');if(s)s.textContent='Настройки аннотаций сохранены в проекте и браузере.';}
+    const button=event.target.closest('[data-annotation-action]');
+    if(button){
+      const action=button.dataset.annotationAction,id=button.dataset.annotationId||selectedId,a=getAnnotation(id);
+      if(action==='capture'&&a){
+        a.eye=camera.position.toArray();a.target=controls.target.toArray();a.autoCamera=false;persist();
+        const row=editorRoot.querySelector('[data-annotation-row="'+CSS.escape(a.id)+'"]');
+        if(row){const meta=row.querySelector('.go-pa-row-meta');if(meta)meta.textContent=(a.visible?'Видима':'Скрыта')+' · ракурс сохранён';}return;
+      }
+      if(action==='focus'&&a){openAnnotation(a.id,{focus:true});return;}
+      if(action==='place'&&a){setPlacementMode(!placingPoint);return;}
+      if(action==='add'){
+        const id='custom-'+Date.now().toString(36),target=controls.target.toArray();
+        config.annotations.push({id,number:String(config.annotations.length+1),title:'Новая аннотация',body:'Добавьте описание точки проекта.',anchor:target.slice(),eye:camera.position.toArray(),target:target.slice(),autoAnchor:false,autoCamera:false,visible:true});
+        renumberAnnotations();selectedId=id;card.hidden=true;syncSprites();persist();setPlacementMode(true);renderEditor();return;
+      }
+      if(action==='remove'&&a&&config.annotations.length>1){
+        config.annotations=config.annotations.filter(item=>item.id!==a.id);renumberAnnotations();selectedId=config.annotations[0].id;
+        card.hidden=true;setPlacementMode(false);syncSprites();persist();renderEditor();return;
+      }
+      if(action==='recalculate'){refreshAnalytics({force:false});return;}
+    }
+    const row=event.target.closest('[data-annotation-row]');
+    if(row){const id=row.dataset.annotationRow;if(!id)return;selectedId=id;card.hidden=true;renderEditor();}
   }
+  function editorDragStart(event){
+    const row=event.target.closest('[data-annotation-row]');if(!row)return;draggingRowId=row.dataset.annotationRow;
+    try{event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',draggingRowId);}catch{}
+  }
+  function editorDragOver(event){
+    const row=event.target.closest('[data-annotation-row]');if(!row||!draggingRowId)return;
+    event.preventDefault();row.classList.add('is-drag-over');try{event.dataTransfer.dropEffect='move';}catch{}
+  }
+  function editorDragLeave(event){
+    const row=event.target.closest('[data-annotation-row]');if(row&&!row.contains(event.relatedTarget))row.classList.remove('is-drag-over');
+  }
+  function editorDrop(event){
+    const row=event.target.closest('[data-annotation-row]');if(!row||!draggingRowId)return;
+    event.preventDefault();const toId=row.dataset.annotationRow,from=config.annotations.findIndex(item=>item.id===draggingRowId),to=config.annotations.findIndex(item=>item.id===toId);
+    if(from>=0&&to>=0&&from!==to){
+      const [item]=config.annotations.splice(from,1);config.annotations.splice(to,0,item);
+      renumberAnnotations();selectedId=draggingRowId;syncSprites();persist();renderEditor();
+    }
+    draggingRowId=null;
+  }
+  function editorDragEnd(){draggingRowId=null;editorRoot?.querySelectorAll('.is-drag-over').forEach(row=>row.classList.remove('is-drag-over'));}
   function mountEditor(){
-    const host=document.getElementById('projectAnnotationEditor');if(!host)return;editorRoot=host;editorRoot.addEventListener('change',editorChange);editorRoot.addEventListener('click',editorClick);renderEditor();
+    const host=document.getElementById('projectAnnotationEditor');if(!host)return;editorRoot=host;
+    editorRoot.addEventListener('click',editorClick);editorRoot.addEventListener('change',editorChange);editorRoot.addEventListener('input',editorInput);
+    editorRoot.addEventListener('dragstart',editorDragStart);editorRoot.addEventListener('dragover',editorDragOver);
+    editorRoot.addEventListener('dragleave',editorDragLeave);editorRoot.addEventListener('drop',editorDrop);
+    editorRoot.addEventListener('dragend',editorDragEnd);renderEditor();
+  }
+  function pointerRay(event){
+    const rect=renderer.domElement.getBoundingClientRect();if(!rect.width||!rect.height)return false;
+    ndc.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+    raycaster.setFromCamera(ndc,camera);return true;
+  }
+  function sceneSurfaceHit(event){
+    if(!pointerRay(event))return null;
+    const roots=(scene.children||[]).filter(object=>object!==annotationsRoot&&object.visible!==false);
+    const hits=raycaster.intersectObjects(roots,true);
+    return hits.find(hit=>hit.object?.isMesh&&hit.object.visible!==false)||null;
+  }
+  function commitAnchor(a,point){
+    a.anchor=point.toArray();a.autoAnchor=false;const sprite=sprites.get(a.id);
+    if(sprite){sprite.position.copy(point);sprite.position.y+=0.9;}updateEditorPositionText();persist();
   }
   function markerPointerDown(event){
-    if(event.button!==0||getMode()!=='overview'||!annotationsRoot.visible||!sprites.size)return;
-    const rect=renderer.domElement.getBoundingClientRect();if(!rect.width||!rect.height)return;
-    ndc.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(ndc,camera);
-    const hits=raycaster.intersectObjects([...sprites.values()],false);if(!hits.length)return;const id=hits[0].object.userData.projectAnnotationId;if(!id)return;
-    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();openAnnotation(id,{focus:true});
+    if(event.button!==0||getMode()!=='overview'||!annotationsRoot.visible)return;
+    if(editorIsActive()&&placingPoint){
+      const hit=sceneSurfaceHit(event);if(!hit)return;const a=getAnnotation(selectedId);if(!a)return;
+      event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();commitAnchor(a,hit.point);
+      setPlacementMode(false);card.hidden=true;renderEditor();return;
+    }
+    if(!pointerRay(event))return;const hits=raycaster.intersectObjects([...sprites.values()],false);if(!hits.length)return;
+    const id=hits[0].object.userData.projectAnnotationId;if(!id)return;
+    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+    if(editorIsActive()){
+      selectedId=id;openAnnotation(id,{focus:false});draggingMarkerId=id;dragPointerId=event.pointerId;
+      try{renderer.domElement.setPointerCapture(event.pointerId);}catch{}return;
+    }
+    openAnnotation(id,{focus:true});
   }
+  function markerPointerMove(event){
+    if(!draggingMarkerId||event.pointerId!==dragPointerId)return;
+    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+    const hit=sceneSurfaceHit(event);if(!hit)return;const a=getAnnotation(draggingMarkerId);if(!a)return;
+    a.anchor=hit.point.toArray();a.autoAnchor=false;const sprite=sprites.get(a.id);
+    if(sprite){sprite.position.copy(hit.point);sprite.position.y+=0.9;}updateEditorPositionText();
+  }
+  function markerPointerUp(event){
+    if(!draggingMarkerId||event.pointerId!==dragPointerId)return;
+    event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+    draggingMarkerId=null;dragPointerId=null;persist();renderEditor();
+  }
+
   function buildStatsFingerprint(){
     const assets=getAssets()||[],lifts=getLifts()||null;
     const revision=calculateGeometryRevisionSignature(THREE,assets,lifts,projectKey());
@@ -479,9 +631,9 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     }));
   }
 
-  restore(null);mountEditor();updateAutoPositions();syncSprites();renderer.domElement.addEventListener('pointerdown',markerPointerDown,true);
+  restore(null);mountEditor();updateAutoPositions();syncSprites();renderer.domElement.addEventListener('pointerdown',markerPointerDown,true);renderer.domElement.addEventListener('pointermove',markerPointerMove,true);renderer.domElement.addEventListener('pointerup',markerPointerUp,true);renderer.domElement.addEventListener('pointercancel',markerPointerUp,true);
   return {
-    setProjectConfig(value){stats=null;analyticsState='idle';lastGeometryRevisionSignature=null;lastGeometryContentFingerprint=null;card.hidden=true;restore(value);updateAutoPositions();syncSprites();renderEditor();},
+    setProjectConfig(value){stats=null;analyticsState='idle';lastGeometryRevisionSignature=null;lastGeometryContentFingerprint=null;card.hidden=true;setPlacementMode(false);restore(value);updateAutoPositions();syncSprites();renderEditor();},
     exportConfig(){return clone(config);},
     update(dt=0){
       const overview=getMode()==='overview';annotationsRoot.visible=overview;
