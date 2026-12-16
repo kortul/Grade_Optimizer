@@ -444,6 +444,21 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     }
   }
   function addMetricToCard(label,value){addMetric(cardMetrics,label,value);}
+  function addEarthworkMetrics(parent,queueKey,label,referenceVolume,referenceFootprint){
+    addMetric(parent,label+' — контрольный объём',fmt(referenceVolume)+' м³');
+    addMetric(parent,label+' — контрольная площадь',fmt(referenceFootprint)+' м²');
+    const value=stats?.earthwork?.[queueKey];
+    if(value){
+      addMetric(parent,label+' — оценка отсыпки',fmt(value.fillM3,0)+' м³');
+      addMetric(parent,label+' — оценка срезки',fmt(value.cutM3,0)+' м³');
+      addMetric(parent,label+' — площадь ячеек с отсыпкой',fmt(value.fillFootprintAreaM2,0)+' м²');
+      addMetric(parent,label+' — средняя толщина по ячейкам',Number.isFinite(value.averageFillThicknessM)?fmt(value.averageFillThicknessM,2)+' м':'—');
+      addMetric(parent,label+' — шаг расчётной сетки',fmt(value.cellSizeMeters,2)+' м');
+      addMetric(parent,label+' — ячейки учтены / пропущены',fmt(value.validCells)+' / '+fmt(value.skippedCells));
+    }else{
+      addMetric(parent,label+' — расчёт по геометрии','нет данных / недоступен');
+    }
+  }
   function updateCardMetrics(a){
     cardMetrics.replaceChildren();const r=RESORT_REFERENCE_ANALYTICS;
     if(a.id==='slopes'){
@@ -453,18 +468,21 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       cardMetrics.appendChild(el('div','go-pa-note','Контрольные площади исключают вершину и baseline. Автоматическая площадь — точная сумма площадей треугольников импортированной сетки; это отдельный показатель.'));
     }else if(a.id==='embankments'){
       r.embankments.items.forEach(item=>addMetricToCard(item.name,fmt(item.volumeM3)+' м³ · '+fmt(item.footprintM2)+' м²'));
-      addMetricToCard('Объём всех насыпей',fmt(r.embankments.totalVolumeM3)+' м³');addMetricToCard('Площадь оснований',fmt(r.embankments.totalFootprintM2)+' м²');addMetricToCard('Вырубка под заднее озеро',fmt(r.embankments.lakeClearingM2)+' м²');
-      r.embankments.items.forEach(item=>addMetricToCard('Средняя высота V / A · '+item.name,fmt(item.volumeM3/item.footprintM2,2)+' м'));
-      if(stats?.geometry){
-        for(const [key,label] of [['queue1','Queue 1'],['queue2','Queue 2']]){
-          const item=stats.geometry[key];if(!item)continue;
-          addMetricToCard(label+' — площадь поверхности сетки',fmt(item.surfaceAreaM2,1)+' м²');
-          addMetricToCard(label+' — сумма проекций XZ',fmt(item.projectedAreaM2,1)+' м²');
-          if(Number.isFinite(item.minY)&&Number.isFinite(item.maxY))addMetricToCard(label+' — отметки Y min / max',fmt(item.minY,1)+' / '+fmt(item.maxY,1)+' м');
-          addMetricToCard(label+' — треугольники / вершины',fmt(item.triangleCount)+' / '+fmt(item.vertexCount));
-        }
-      }
-      cardMetrics.appendChild(el('div','go-pa-note','Объёмы и площади оснований — контрольные значения заказчика. Средняя высота здесь только расчёт V / A. Автоматическая кубатура над исходным грунтом, max/mean/min высота относительно естественной поверхности и раздельная левая/правая Queue 2 требуют проверенной поверхности основания и расчётных границ.'));
+      addMetricToCard('Объём всех насыпей — контрольный',fmt(r.embankments.totalVolumeM3)+' м³');
+      addMetricToCard('Площадь оснований — контрольная',fmt(r.embankments.totalFootprintM2)+' м²');
+      addEarthworkMetrics(cardMetrics,'queue1','Queue 1',1818900,104000);
+      addEarthworkMetrics(cardMetrics,'queue2','Queue 2',1818410,66500);
+      cardMetrics.appendChild(el('div','go-pa-note','Автоматические значения — численная оценка интегрированием между смоделированной поверхностью очереди и Original Terrain по XZ-сетке. Для Queue 2 уже отсыпаемая область Queue 1 исключается. Левая/правая части Queue 2 пока показаны только как контрольные значения: для автоматического разделения нужна проектная линия-разделитель.'));
+    }else if(a.id==='queue1-overview'){
+      addEarthworkMetrics(cardMetrics,'queue1','Queue 1 · центральная насыпь',1818900,104000);
+      if(stats?.geometry?.queue1)addMetricToCard('Площадь поверхности геометрии',fmt(stats.geometry.queue1.surfaceAreaM2,1)+' м²');
+      cardMetrics.appendChild(el('div','go-pa-note','Оценка рассчитывается по верхней геометрии Queue 1 относительно Original Terrain. Это предварительный геометрический объём, а не геотехническое заключение или исполнительная кубатура.'));
+    }else if(a.id==='queue2-overview'){
+      addEarthworkMetrics(cardMetrics,'queue2','Queue 2 · суммарно',1818410,66500);
+      addMetricToCard('Левая часть — контроль',fmt(1056225)+' м³ · '+fmt(39500)+' м²');
+      addMetricToCard('Правая часть — контроль',fmt(762185)+' м³ · '+fmt(27000)+' м²');
+      if(stats?.geometry?.queue2)addMetricToCard('Площадь поверхности геометрии',fmt(stats.geometry.queue2.surfaceAreaM2,1)+' м²');
+      cardMetrics.appendChild(el('div','go-pa-note','Оценка Queue 2 учитывает уже существующий материал Queue 1, чтобы не задвоить объём. Автоматическое разделение Queue 2 на левую и правую насыпи не выполняется без точной линии раздела.'));
     }else if(a.id==='lifts'){
       addTable(cardMetrics,['ППКД','Длина в плане','Δ высот','Отметки н./в.','Сторона подъёма'],r.lifts.map(i=>[
         i.id+' · '+i.name,fmt(i.planLengthM)+' м',fmt(i.heightDifferenceM,1)+' м',
@@ -496,16 +514,51 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   function openAnnotation(id,{focus=true}={}){
     const a=getAnnotation(id);if(!a)return;
     try{const current=buildStatsFingerprint();if(!stats||stats.fingerprint!==current)refreshAnalytics({force:false});}catch{}
-    selectedId=a.id;cardTitle.textContent=a.title;renderAnnotationBody(a.body);updateCardMetrics(a);card.hidden=false;if(focus)focusAnnotation(a);renderEditor();
+    selectedId=a.id;activeScope=a.scope||'shared';config.activeScope=activeScope;cardTitle.textContent=a.title;renderAnnotationBody(a.body);updateCardMetrics(a);card.hidden=false;if(focus)focusAnnotation(a);renderEditor();
   }
-  function statusText(){if(analyticsState==='running')return 'Считаю площади треугольников и параметры кабельных линий…';if(analyticsState==='ready')return stats?.cached?'Расчёт загружен из кэша геометрии.':'Расчёт обновлён по текущей геометрии.';if(analyticsState==='error')return 'Ошибка расчёта. См. консоль браузера.';return 'Ожидание геометрии и данных подъёмников.';}
+  function statusText(){
+    if(analyticsState==='running')return 'Считаю площади и объёмы по поверхностям очередей…';
+    if(analyticsState==='ready')return stats?.cached?'Расчёты загружены из кэша геометрии.':'Площади и предварительная кубатура рассчитаны по текущей геометрии.';
+    if(analyticsState==='error')return 'Ошибка расчёта. См. консоль браузера.';
+    return 'Ожидание геометрии, Original Terrain и данных подъёмников.';
+  }
   function renderSummary(root){
     root.replaceChildren();const r=RESORT_REFERENCE_ANALYTICS;
-    addMetric(root,'Площади склонов — контрольные',fmt(r.slopes.totalAreaM2)+' м²');addMetric(root,'Объём насыпей — контрольный',fmt(r.embankments.totalVolumeM3)+' м³');
-    addMetric(root,'Основания — контрольные',fmt(r.embankments.totalFootprintM2)+' м²');addMetric(root,'Озеро — контрольная вырубка',fmt(r.embankments.lakeClearingM2)+' м²');
-    if(stats?.geometry){for(const [k,l] of [['queue1','Queue 1: площадь треугольников'],['queue2','Queue 2: площадь треугольников']])if(stats.geometry[k])addMetric(root,l,fmt(stats.geometry[k].surfaceAreaM2,1)+' м²');}
-    if(stats?.lifts?.items?.length){addMetric(root,'Маршрутов в экспортном JSON',fmt(stats.lifts.routeCount));addMetric(root,'Длина ветвей lower → upper',Number.isFinite(stats.lifts.totalPlanLengthM)?fmt(stats.lifts.totalPlanLengthM,1)+' м':'—');}
-    root.appendChild(el('div','go-pa-note','Автоматически пока рассчитываются площадь треугольной сетки Queue 1/2 и длина по кабельной полилинии. Кубатура насыпей, площадь подошвы, относительные высоты и разделение Queue 2 на левую/правую зоны остаются контрольными — их нельзя подтверждать без сверки с исходным рельефом и точными границами основания.'));
+    const addQueueSummary=(queueKey,label,refVolume,refArea)=>{
+      addMetric(root,label+' — контрольный объём',fmt(refVolume)+' м³');
+      addMetric(root,label+' — контрольная площадь основания',fmt(refArea)+' м²');
+      const v=stats?.earthwork?.[queueKey];
+      if(v){
+        addMetric(root,label+' — расчётная отсыпка',fmt(v.fillM3,0)+' м³');
+        addMetric(root,label+' — расчётная срезка',fmt(v.cutM3,0)+' м³');
+        addMetric(root,label+' — площадь сеточных ячеек с отсыпкой',fmt(v.fillFootprintAreaM2,0)+' м²');
+        addMetric(root,label+' — средняя толщина на заполненных ячейках',Number.isFinite(v.averageFillThicknessM)?fmt(v.averageFillThicknessM,2)+' м':'—');
+        addMetric(root,label+' — шаг / учтено ячеек',fmt(v.cellSizeMeters,2)+' м / '+fmt(v.validCells));
+      }else addMetric(root,label+' — расчёт по модели','ожидает исходные поверхности');
+      if(stats?.geometry?.[queueKey])addMetric(root,label+' — площадь сетки склонов',fmt(stats.geometry[queueKey].surfaceAreaM2,1)+' м²');
+    };
+    if(activeScope==='queue1'){
+      addQueueSummary('queue1','Queue 1 · центральная насыпь',1818900,104000);
+      root.appendChild(el('div','go-pa-note','Автоматическая величина — оценка по регулярной XZ-сетке между модельной поверхностью Queue 1 и Original Terrain. В расчёте сохраняются и срезка, и отсыпка. Границы сетки задаются габаритами импортированной геометрии; непокрытые или невалидные ячейки пропускаются.'));
+    }else if(activeScope==='queue2'){
+      addQueueSummary('queue2','Queue 2 · суммарно',1818410,66500);
+      addMetric(root,'Левая насыпь — контроль',fmt(1056225)+' м³ · '+fmt(39500)+' м²');
+      addMetric(root,'Правая насыпь — контроль',fmt(762185)+' м³ · '+fmt(27000)+' м²');
+      root.appendChild(el('div','go-pa-note','Queue 2 рассчитывается относительно Original Terrain, но области, где Queue 1 уже выше естественного грунта более чем на 5 см, исключаются. Автоматической левой/правой разбивки пока нет: в модели отсутствует согласованная граница между этими насыпями.'));
+    }else{
+      addMetric(root,'Площади склонов — контрольные',fmt(r.slopes.totalAreaM2)+' м²');
+      addMetric(root,'Объём насыпей — контрольный',fmt(r.embankments.totalVolumeM3)+' м³');
+      addMetric(root,'Площадь оснований — контрольная',fmt(r.embankments.totalFootprintM2)+' м²');
+      addMetric(root,'Вырубка под заднее озеро — контрольная',fmt(r.embankments.lakeClearingM2)+' м²');
+      if(stats?.earthwork){
+        const q1=stats.earthwork.queue1,q2=stats.earthwork.queue2;
+        if(q1)addMetric(root,'Queue 1 — оценка отсыпки',fmt(q1.fillM3,0)+' м³');
+        if(q2)addMetric(root,'Queue 2 — оценка отсыпки',fmt(q2.fillM3,0)+' м³');
+        if(q1&&q2)addMetric(root,'Итого — оценка отсыпки',fmt(q1.fillM3+q2.fillM3,0)+' м³');
+      }
+      if(stats?.lifts?.items?.length){addMetric(root,'Маршрутов в экспортном JSON',fmt(stats.lifts.routeCount));addMetric(root,'Длина ветвей lower → upper',Number.isFinite(stats.lifts.totalPlanLengthM)?fmt(stats.lifts.totalPlanLengthM,1)+' м':'—');}
+      root.appendChild(el('div','go-pa-note','Контрольные значения — исходные проектные данные. Автоматическая кубатура — отдельная растровая оценка по 3D-поверхностям и Original Terrain; она не подменяет геотехнический расчёт или подтверждённую кубатуру по исполнительной съёмке.'));
+    }
     const engineering=el('details','go-pa-advanced');engineering.appendChild(el('summary','','ВХОДНЫЕ ДАННЫЕ ДЛЯ ГЕОТЕХНИКА'));RESORT_REFERENCE_ANALYTICS.engineeringInputs.forEach(item=>engineering.appendChild(el('div','go-pa-help','• '+item)));root.appendChild(engineering);
   }
   function refreshUi(){
