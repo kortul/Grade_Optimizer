@@ -45,6 +45,7 @@ import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
 import { SkiLiftSystem } from './ski-lifts.webgpu.v8.js?v=1';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
+import { createProjectAnnotationSystem } from './project-annotations.v1.js?v=1';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
@@ -2313,6 +2314,14 @@ function bindSlopeAnalysisLayerControls(){
 
 const camera = new THREE.PerspectiveCamera(55, view.clientWidth/view.clientHeight, 0.5, 20000);
 const controls = new OrbitControls(camera, renderer.domElement);
+const projectAnnotationSystem=createProjectAnnotationSystem({
+  THREE,scene,camera,controls,renderer,view,
+  getAssets:()=>state.importedAssets,
+  getLifts:()=>state.skiLiftsData,
+  getClientSlug:()=>currentClientSlug,
+  getMode:()=>state.mode,
+  onChange:()=>{if(currentClientSlug&&clientWorkspaceReady)markClientProjectDirty('настройки 3D-аннотаций');}
+});
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.screenSpacePanning = true;
@@ -3161,14 +3170,16 @@ function bindSceneLookTabs(){
       layers:['РЕДАКТОР СЛОЁВ','ОЧЕРЕДЬ 1 · ОЧЕРЕДЬ 2 · СЛОИ АНАЛИЗА'],
       trees:['TREE PLACEMENT AREAS','FOREST DISTRIBUTION · WORLD X/Z'],
       spawn:['SKIER SPAWN POINTS','10 START SLOTS · POSITION & DIRECTION'],
-      'ski-lifts':['SKI LIFTS','CHAIRLIFT VISIBILITY · SPEED · CHAIR DISTRIBUTION · ROUTES']
+      'ski-lifts':['SKI LIFTS','CHAIRLIFT VISIBILITY · SPEED · CHAIR DISTRIBUTION · ROUTES'],
+      annotations:['PROJECT ANNOTATIONS & ANALYTICS','3D HOTSPOTS · CAMERA EYE / TARGET · GEOMETRY METRICS']
     };
     const copy=labels[name]||['SCENE EDITOR','OBJECTS · MATERIALS · VISUAL SETTINGS'];
     if(title)title.textContent=copy[0];
     if(subtitle)subtitle.textContent=copy[1];
     const resetButton=document.getElementById('sceneLookReset');
-    if(resetButton)resetButton.hidden=name==='general'||name==='materials'||name==='trees'||name==='spawn'||name==='layers'||name==='ski-lifts';
+    if(resetButton)resetButton.hidden=name==='general'||name==='materials'||name==='trees'||name==='spawn'||name==='layers'||name==='ski-lifts'||name==='annotations';
     if(name==='trees')updateTreeAreaPanel();
+    if(name==='annotations')projectAnnotationSystem.onTabActivated();
     if(previousTab==='spawn'&&name!=='spawn'&&skierSpawnPlacementStep)cancelSkierSpawnPlacement();
     updateTreeAreaOverlayVisibility();
   };
@@ -10580,6 +10591,8 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       droneController.setTerrain(state.terrain);
     }
     state.skiLiftsData=manifest.skiLifts||null;
+    projectAnnotationSystem.setProjectConfig(manifest.projectAnnotations||null);
+    projectAnnotationSystem.refreshAnalytics();
     // Lift bases may be authored against either the visible Stage 1 piste
     // mesh or the canonical Original Terrain. Sample the combined visible
     // skiing surface so a tower on Stage 1 is not snapped ~20 m down to the
@@ -10769,7 +10782,7 @@ async function collectClientManifest(slug){
     };
   });
   const editorSettings=await collectProjectEditorSettings();
-  return {schemaVersion:'1.0',clientId:slug,updatedAt:new Date().toISOString(),assets,editorSettings,overviewCameras:normalizeOverviewCameraMap(state.savedOverviewCameras),treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeDensity:normalizeForestEdgeDensity(state.forestEdgeDensity),skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),slopeAnalysis:state.slopeAnalysisData||undefined,slopeCurves:state.slopeCurvesData||undefined,slopeOptimization:state.slopeOptimizationData||undefined,skiLifts:state.skiLiftsData||undefined,parkingCurves:state.parkingCurvesData||undefined,cadastralBoundary:state.cadastralBoundaryData||undefined};
+  return {schemaVersion:'1.0',clientId:slug,updatedAt:new Date().toISOString(),assets,editorSettings,overviewCameras:normalizeOverviewCameraMap(state.savedOverviewCameras),projectAnnotations:projectAnnotationSystem.exportConfig(),treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeDensity:normalizeForestEdgeDensity(state.forestEdgeDensity),skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),slopeAnalysis:state.slopeAnalysisData||undefined,slopeCurves:state.slopeCurvesData||undefined,slopeOptimization:state.slopeOptimizationData||undefined,skiLifts:state.skiLiftsData||undefined,parkingCurves:state.parkingCurvesData||undefined,cadastralBoundary:state.cadastralBoundaryData||undefined};
 }
 
 async function exportAssetForClientPublish(asset){
@@ -14020,6 +14033,7 @@ const framePerformanceSamples=[];
     camera.position.copy(controls.target).addScaledVector(dir.normalize(),nd);
   }
   if(controls.enabled) controls.update();
+  projectAnnotationSystem.update(dt);
   syncSunShadowCoverage(now);
   if(editorSelectionHelper&&editorSelectionHelper.visible)editorSelectionHelper.update();
   updateEditorSelectionPulses(now);
