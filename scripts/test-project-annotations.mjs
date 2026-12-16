@@ -11,6 +11,7 @@ import {
   calculateGeometryRevisionSignature,
   calculateAnnotationMarkerSurfaceOffset,
   filterProjectAnnotationsForActiveQueue,
+  moveProjectAnnotationToQueue,
   calculateLiftRouteMetrics,
   calculateLiftMetrics,
   renumberProjectAnnotations
@@ -134,7 +135,7 @@ test('surface-placed annotation markers keep a 50 cm clear gap beyond their visi
 test('annotation list order automatically determines the displayed marker numbers', () => {
   const items = [{id:'second',number:'9'},{id:'first',number:'4'},{id:'third',number:'20'}];
   const ordered = renumberProjectAnnotations(items);
-  assert.deepEqual(ordered.map(item=>item.number), ['SH1','SH2','SH3']);
+  assert.deepEqual(ordered.map(item=>item.number), ['1','2','3']);
   assert.deepEqual(ordered.map(item=>item.id), ['second','first','third']);
   assert.deepEqual(items.map(item=>item.number), ['9','4','20']);
 });
@@ -155,29 +156,56 @@ test('Queue 2 sampled volume excludes cells already raised by Queue 1', async ()
   assert.equal(result.fillM3,153.75);assert.equal(result.fillFootprintAreaM2,100);assert.equal(result.cutM3,0);
 });
 
-test('legacy annotation config migrates old notes to shared and creates queue-specific notes', () => {
-  const config=normalizeProjectAnnotationConfig({version:1,activeScope:'queue2',annotations:[{id:'slopes',title:'Old note',body:'Legacy'}]});
-  assert.equal(config.activeScope,'queue2');assert.equal(config.annotations.find(item=>item.id==='slopes').scope,'shared');
+test('legacy shared annotations migrate to Queue 1 and Queue 2 assignments are preserved', () => {
+  const config=normalizeProjectAnnotationConfig({version:2,activeScope:'queue2',annotations:[
+    {id:'old-shared',scope:'shared',title:'Old note',body:'Legacy',anchor:[1,2,3],eye:[4,5,6],target:[7,8,9]},
+    {id:'q2-existing',scope:'queue2',title:'Queue 2 note'}
+  ]});
+  assert.equal(config.version,3);
+  assert.equal(config.activeScope,'queue2');
+  assert.equal(config.annotations.find(item=>item.id==='old-shared').scope,'queue1');
+  assert.equal(config.annotations.find(item=>item.id==='old-shared').title,'Old note');
+  assert.equal(config.annotations.find(item=>item.id==='old-shared').body,'Legacy');
+  assert.deepEqual(config.annotations.find(item=>item.id==='old-shared').anchor,[1,2,3]);
+  assert.deepEqual(config.annotations.find(item=>item.id==='old-shared').eye,[4,5,6]);
+  assert.deepEqual(config.annotations.find(item=>item.id==='old-shared').target,[7,8,9]);
+  assert.equal(config.annotations.find(item=>item.id==='q2-existing').scope,'queue2');
   assert.ok(config.annotations.some(item=>item.id==='queue1-overview'&&item.scope==='queue1'));
   assert.ok(config.annotations.some(item=>item.id==='queue2-overview'&&item.scope==='queue2'));
+  assert.ok(config.annotations.every(item=>item.scope==='queue1'||item.scope==='queue2'));
+});
+test('a new annotation project starts with Queue 1 and Queue 2 markers only', () => {
+  const config=normalizeProjectAnnotationConfig(null);
+  assert.deepEqual(config.annotations.map(item=>item.scope),['queue1','queue2']);
 });
 
-test('annotation marker numbering restarts within Queue 1, Queue 2 and shared scope', () => {
-  const result=renumberProjectAnnotations([{id:'q1a',scope:'queue1'},{id:'q2a',scope:'queue2'},{id:'q1b',scope:'queue1'},{id:'sa',scope:'shared'}]);
-  assert.deepEqual(result.map(item=>item.number),['1','1','2','SH1']);
+test('annotation marker numbering restarts independently in Queue 1 and Queue 2', () => {
+  const result=renumberProjectAnnotations([{id:'q1a',scope:'queue1'},{id:'q2a',scope:'queue2'},{id:'q1b',scope:'queue1'}]);
+  assert.deepEqual(result.map(item=>item.number),['1','1','2']);
+});
+test('a selected annotation can be moved between queues without losing its content or camera pose', () => {
+  const items=[
+    {id:'q1-a',scope:'queue1',number:'1',title:'Keep this',body:'Description',eye:[1,2,3],target:[4,5,6]},
+    {id:'q2-a',scope:'queue2',number:'1',title:'Queue 2'}
+  ];
+  const moved=moveProjectAnnotationToQueue(items,'q1-a','queue2');
+  assert.deepEqual(moved.map(item=>[item.id,item.scope,item.number]),[['q2-a','queue2','1'],['q1-a','queue2','2']]);
+  assert.equal(moved[1].title,'Keep this');
+  assert.equal(moved[1].body,'Description');
+  assert.deepEqual(moved[1].eye,[1,2,3]);
+  assert.deepEqual(moved[1].target,[4,5,6]);
 });
 
 
-test('3D annotation visibility follows the active scene queue and shared markers remain common', () => {
+test('3D annotation visibility follows the active queue and never shows markers from the other queue', () => {
   const items=[
     {id:'q1a',scope:'queue1',visible:true},
     {id:'q2a',scope:'queue2',visible:true},
-    {id:'shared-a',scope:'shared',visible:true},
     {id:'hidden-q1',scope:'queue1',visible:false}
   ];
-  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'queue1').map(item=>item.id),['q1a','shared-a']);
-  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'queue2').map(item=>item.id),['q2a','shared-a']);
-  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'original').map(item=>item.id),['shared-a']);
+  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'queue1').map(item=>item.id),['q1a']);
+  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'queue2').map(item=>item.id),['q2a']);
+  assert.deepEqual(filterProjectAnnotationsForActiveQueue(items,'original'),[]);
 });
 
 test('height lookup includes a hidden Queue 2 root when explicitly requested', async () => {
@@ -192,11 +220,19 @@ test('height lookup includes a hidden Queue 2 root when explicitly requested', a
 
 test('annotation manifest is written by LOCAL SYNC autosave into the connected repository folder', () => {
   const source=readFileSync(new URL('../app.webgpu.v46.js',import.meta.url),'utf8');
+  const annotationModuleSource=readFileSync(new URL('../project-annotations.v1.js',import.meta.url),'utf8');
   assert.match(source,/projectAnnotations:projectAnnotationSystem\.exportConfig\(\)/);
   assert.match(source,/getActiveQueue:\(\)=>state\.sceneLayer/);
   assert.match(source,/setActiveQueue:queue=>setGlobalSceneLayer\(queue,\{preserveEditor:true\}\)/);
   assert.match(source,/async function setGlobalSceneLayer\(layer,\{preserveEditor=false\}=\{\}\)/);
+  assert.match(annotationModuleSource,/group\.dataset\.annotationField='scope'/);
+  assert.match(annotationModuleSource,/moveProjectAnnotationToQueue\(config\.annotations,a\.id,nextScope\)/);
+  assert.match(annotationModuleSource,/async function editorChange\(event\)/);
+  assert.match(source,/project-annotations\.v1\.js\?v=5/);
   assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
   assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.match(html,/app\.webgpu\.v46\.js\?v=4/,
+    'index.html must load the refreshed WebGPU app entrypoint');
 });

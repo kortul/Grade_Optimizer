@@ -2,15 +2,11 @@
 
 ## Purpose
 
-The WebGPU scene editor has a project-specific **Annotations** tab. Three default 3D hotspots are provided:
-
-1. **Slope areas**
-2. **Earthworks and embankments**
-3. **Ski lifts**
+The WebGPU scene editor has a project-specific **Annotations** tab with two default queue markers: one for Queue 1 and one for Queue 2. Each marker can be renamed, moved, assigned a saved camera view, or transferred to the other queue.
 
 Each annotation stores a world-space marker position (`anchor`), camera position (`eye`), camera focus point (`target`), title, body text, visibility, and automatic-placement flags. Clicking a marker in Overview opens its information card and smoothly transitions the camera to its Eye / Target pose.
 
-The `SCENE EDITOR → Annotations` panel uses a compact hotspot list. Its Queue 1 / Queue 2 selectors also activate the corresponding scene layer; changing the global scene queue updates the selected queue list. Queue-specific markers are visible only in their own active queue, while shared markers remain visible in both queues and the Original Terrain view. Shared markers use an `SH` prefix (SH1, SH2…) to distinguish them from each queue's independent numbering. Rows can be dragged to reorder annotations; marker numbers are regenerated from list order. The camera button on each row captures the current camera Eye and Target for that annotation. Selecting an item exposes only its title, card text, visibility, and point-placement controls. Click `Указать точку в сцене` to place it on the model, or drag its marker directly in the viewport. XYZ values, auto-placement flags, and manual camera coordinates remain available in a collapsed Advanced section. Analytics and the geotechnical input list are collapsed by default. Settings are persisted into the client project manifest. Configuration is persisted as `projectAnnotations` in `clients/<client>/scene.json`; browser local storage is a fallback and draft layer.
+The `SCENE EDITOR → Annotations` panel has only two groups: Queue 1 and Queue 2. Their selectors activate the corresponding scene layer. Every selected annotation has a **Группа** selector, so it can be moved between queues without recreating its text, position, or saved camera pose. Queue-specific markers are visible only in their own active queue; Original Terrain shows no annotation markers. Queue numbering starts independently at 1 in each group. Existing Shared notes are migrated to Queue 1 to preserve their content and camera poses; new projects start with one default marker per queue. Rows can be dragged to reorder annotations; marker numbers are regenerated from list order. The camera button on each row captures the current camera Eye and Target for that annotation. Click `Указать точку в сцене` to place it on the model, or drag its marker directly in the viewport. XYZ values, auto-placement flags, and manual camera coordinates remain available in a collapsed Advanced section. Analytics and the geotechnical input list are collapsed by default. Settings are persisted into the client project manifest. Configuration is persisted as `projectAnnotations` in `clients/<client>/scene.json`; browser local storage is a fallback and draft layer.
 
 ## Automatic analytics currently implemented
 

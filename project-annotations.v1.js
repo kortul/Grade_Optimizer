@@ -1,6 +1,6 @@
 import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 
-const CONFIG_VERSION=2;
+const CONFIG_VERSION=3;
 const STORAGE_PREFIX='grade_optimizer_project_annotations_v2:';
 const LEGACY_STORAGE_PREFIX='grade_optimizer_project_annotations_v1:';
 const ANALYTICS_PREFIX='grade_optimizer_project_analytics_v4:';
@@ -33,9 +33,6 @@ export const RESORT_REFERENCE_ANALYTICS=Object.freeze({
 });
 
 const DEFAULT_ANNOTATIONS=[
-  {id:'slopes',scope:'shared',number:'1',title:'Площади склонов',body:'Площади Queue 1 и Queue 2. Контрольные проектные значения и отдельная проверка площадей импортированной геометрии.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
-  {id:'embankments',scope:'shared',number:'2',title:'Земляные работы и насыпи',body:'Сводная оценка земляных работ по двум очередям. Для каждой очереди доступна отдельная аннотация и расчёт.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
-  {id:'lifts',scope:'shared',number:'3',title:'Канатные дороги',body:'Характеристики четырёх ППКД. Контрольные показатели сопоставляются с текущим экспортом Lift Builder.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
   {id:'queue1-overview',scope:'queue1',number:'1',title:'Queue 1 · Центральная насыпь',body:'Первая очередь строительства. Здесь собраны собственные аннотации Queue 1 и расчёт объёма относительно Original Terrain.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true},
   {id:'queue2-overview',scope:'queue2',number:'1',title:'Queue 2 · Дополнительные насыпи',body:'Вторая очередь строительства. Расчёт учитывает уже существующую насыпь Queue 1, чтобы не задваивать объём в зоне перекрытия.',anchor:[0,0,0],eye:[0,0,0],target:[0,0,0],autoAnchor:true,autoCamera:true,visible:true}
 ];
@@ -43,15 +40,23 @@ const DEFAULT_ANNOTATIONS=[
 export function renumberProjectAnnotations(items){
   const counters=new Map();
   return (Array.isArray(items)?items:[]).map(item=>{
-    const scope=['queue1','queue2'].includes(item?.scope)?item.scope:'shared';
+    const scope=item?.scope==='queue2'?'queue2':'queue1';
     const number=(counters.get(scope)||0)+1;counters.set(scope,number);
-    return {...item,scope,number:scope==='shared'?'SH'+number:String(number)};
+    return {...item,scope,number:String(number)};
   });
 }
+export function moveProjectAnnotationToQueue(items,id,targetQueue){
+  const source=Array.isArray(items)?items:[];
+  if(!['queue1','queue2'].includes(targetQueue))return renumberProjectAnnotations(source);
+  const index=source.findIndex(item=>item?.id===id);
+  if(index<0)return renumberProjectAnnotations(source);
+  const moved={...source[index],scope:targetQueue};
+  return renumberProjectAnnotations([...source.filter((_,i)=>i!==index),moved]);
+}
 export function filterProjectAnnotationsForActiveQueue(items,activeQueue){
-  if(!['queue1','queue2','original'].includes(activeQueue))return [];
+  if(!['queue1','queue2'].includes(activeQueue))return [];
   return (Array.isArray(items)?items:[]).filter(item=>
-    item&&item.visible!==false&&(item.scope==='shared'||item.scope===activeQueue)
+    item&&item.visible!==false&&item.scope===activeQueue
   );
 }
 function clone(v){return JSON.parse(JSON.stringify(v));}
@@ -68,8 +73,8 @@ function fmt(v,d=0){return Number.isFinite(Number(v))?Number(v).toLocaleString('
 const DEFAULT_ANNOTATION_BY_ID=new Map(DEFAULT_ANNOTATIONS.map(item=>[item.id,item]));
 function normalizeAnnotation(item,i){
   const f=DEFAULT_ANNOTATION_BY_ID.get(String(item?.id||''))||DEFAULT_ANNOTATIONS[i]||{};
-  const scope=['shared','queue1','queue2'].includes(item?.scope)?item.scope:
-    (['queue1','queue2'].includes(item?.queue)?item.queue:(f.scope||'shared'));
+  const scope=['queue1','queue2'].includes(item?.scope)?item.scope:
+    (['queue1','queue2'].includes(item?.queue)?item.queue:(f.scope==='queue2'?'queue2':'queue1'));
   return {id:String(item?.id||f.id||('custom-'+(i+1))),scope,number:String(item?.number||f.number||String(i+1)),
     title:String(item?.title||f.title||'Новая аннотация'),body:String(item?.body??f.body??''),
     anchor:vec3(item?.anchor,f.anchor||[0,0,0]),anchorNormal:Array.isArray(item?.anchorNormal)?vec3(item.anchorNormal,[0,1,0]):null,eye:vec3(item?.eye,f.eye||[0,0,0]),target:vec3(item?.target,f.target||[0,0,0]),
@@ -80,13 +85,15 @@ export function normalizeProjectAnnotationConfig(value){
   const savedVersion=Math.max(1,finite(value?.version,1));
   let list=hasSavedList?value.annotations:clone(DEFAULT_ANNOTATIONS);
   if(hasSavedList&&savedVersion<CONFIG_VERSION){
-    list=list.map(item=>({...item,scope:'shared'}));
+    // Keep old Queue 1 / Queue 2 assignments. Any former Shared note is
+    // migrated to Queue 1 so its title, text, marker and camera pose survive.
+    list=list.map(item=>({...item,scope:item?.scope==='queue2'||item?.queue==='queue2'?'queue2':'queue1'}));
     const ids=new Set(list.map(item=>String(item?.id||'')));
-    for(const item of DEFAULT_ANNOTATIONS.filter(entry=>entry.scope==='queue1'||entry.scope==='queue2')){
+    for(const item of DEFAULT_ANNOTATIONS){
       if(!ids.has(item.id))list.push(clone(item));
     }
   }
-  const activeScope=['shared','queue1','queue2'].includes(value?.activeScope)?value.activeScope:'queue1';
+  const activeScope=value?.activeScope==='queue2'?'queue2':'queue1';
   return {version:CONFIG_VERSION,savedAt:String(value?.savedAt||''),activeScope,annotations:list.map(normalizeAnnotation)};
 }
 function phaseOf(asset){
@@ -495,7 +502,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   function openAnnotation(id,{focus=true}={}){
     const a=getAnnotation(id);if(!a)return;
     try{const current=buildStatsFingerprint();if(!stats||stats.fingerprint!==current)refreshAnalytics({force:false});}catch{}
-    selectedId=a.id;activeScope=a.scope||'shared';config.activeScope=activeScope;cardTitle.textContent=a.title;renderAnnotationBody(a.body);updateCardMetrics(a);card.hidden=false;if(focus)focusAnnotation(a);renderEditor();
+    selectedId=a.id;activeScope=a.scope==='queue2'?'queue2':'queue1';config.activeScope=activeScope;cardTitle.textContent=a.title;renderAnnotationBody(a.body);updateCardMetrics(a);card.hidden=false;if(focus)focusAnnotation(a);renderEditor();
   }
   function statusText(){
     if(analyticsState==='running')return 'Считаю площади и объёмы по поверхностям очередей…';
@@ -504,7 +511,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     return 'Ожидание геометрии, Original Terrain и данных подъёмников.';
   }
   function renderSummary(root){
-    root.replaceChildren();const r=RESORT_REFERENCE_ANALYTICS;
+    root.replaceChildren();
     const addQueueSummary=(queueKey,label,refVolume,refArea)=>{
       addMetric(root,label+' — контрольный объём',fmt(refVolume)+' м³');
       addMetric(root,label+' — контрольная площадь основания',fmt(refArea)+' м²');
@@ -526,19 +533,6 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       addMetric(root,'Левая насыпь — контроль',fmt(1056225)+' м³ · '+fmt(39500)+' м²');
       addMetric(root,'Правая насыпь — контроль',fmt(762185)+' м³ · '+fmt(27000)+' м²');
       root.appendChild(el('div','go-pa-note','Queue 2 рассчитывается относительно Original Terrain, но области, где Queue 1 уже выше естественного грунта более чем на 5 см, исключаются. Автоматической левой/правой разбивки пока нет: в модели отсутствует согласованная граница между этими насыпями.'));
-    }else{
-      addMetric(root,'Площади склонов — контрольные',fmt(r.slopes.totalAreaM2)+' м²');
-      addMetric(root,'Объём насыпей — контрольный',fmt(r.embankments.totalVolumeM3)+' м³');
-      addMetric(root,'Площадь оснований — контрольная',fmt(r.embankments.totalFootprintM2)+' м²');
-      addMetric(root,'Вырубка под заднее озеро — контрольная',fmt(r.embankments.lakeClearingM2)+' м²');
-      if(stats?.earthwork){
-        const q1=stats.earthwork.queue1,q2=stats.earthwork.queue2;
-        if(q1)addMetric(root,'Queue 1 — оценка отсыпки',fmt(q1.fillM3,0)+' м³');
-        if(q2)addMetric(root,'Queue 2 — оценка отсыпки',fmt(q2.fillM3,0)+' м³');
-        if(q1&&q2)addMetric(root,'Итого — оценка отсыпки',fmt(q1.fillM3+q2.fillM3,0)+' м³');
-      }
-      if(stats?.lifts?.items?.length){addMetric(root,'Маршрутов в экспортном JSON',fmt(stats.lifts.routeCount));addMetric(root,'Длина ветвей lower → upper',Number.isFinite(stats.lifts.totalPlanLengthM)?fmt(stats.lifts.totalPlanLengthM,1)+' м':'—');}
-      root.appendChild(el('div','go-pa-note','Контрольные значения — исходные проектные данные. Автоматическая кубатура — отдельная растровая оценка по 3D-поверхностям и Original Terrain; она не подменяет геотехнический расчёт или подтверждённую кубатуру по исполнительной съёмке.'));
     }
     const engineering=el('details','go-pa-advanced');engineering.appendChild(el('summary','','ВХОДНЫЕ ДАННЫЕ ДЛЯ ГЕОТЕХНИКА'));RESORT_REFERENCE_ANALYTICS.engineeringInputs.forEach(item=>engineering.appendChild(el('div','go-pa-help','• '+item)));root.appendChild(engineering);
   }
@@ -578,13 +572,13 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const scopedAnnotations=config.annotations.filter(item=>item.scope===activeScope);
     const a=scopedAnnotations.find(item=>item.id===selectedId)||scopedAnnotations[0]||null;
     selectedId=a?.id||null;editorRoot.replaceChildren();
-    const scopeLabel=activeScope==='queue1'?'QUEUE 1':activeScope==='queue2'?'QUEUE 2':'ОБЩИЕ';
+    const scopeLabel=activeScope==='queue2'?'QUEUE 2':'QUEUE 1';
     const head=el('div','go-pa-editor-head');
     head.append(el('strong','go-pa-editor-title','ANNOTATIONS · '+scopeLabel),el('span','editor-chip',scopedAnnotations.length+' HOTSPOTS'));
     editorRoot.appendChild(head);
-    editorRoot.appendChild(el('p','go-pa-editor-subtitle','Нажми QUEUE 1 или QUEUE 2: сцена переключится на эту очередь и откроется её список. ОБЩИЕ точки помечаются SH1, SH2… и видны в обеих очередях и на Original Terrain.'));
+    editorRoot.appendChild(el('p','go-pa-editor-subtitle','Нажми QUEUE 1 или QUEUE 2, чтобы открыть список нужной очереди. Чтобы перенести уже созданный маркер, выбери его и измени поле «Группа» ниже.'));
     const tabs=el('div','go-pa-scope-tabs');
-    for(const [scope,label] of [['queue1','QUEUE 1'],['queue2','QUEUE 2'],['shared','ОБЩИЕ']]){
+    for(const [scope,label] of [['queue1','QUEUE 1'],['queue2','QUEUE 2']]){
       const button=el('button','go-pa-scope-tab'+(scope===activeScope?' is-active':''),label);
       button.type='button';button.dataset.annotationAction='scope';button.dataset.annotationScope=scope;tabs.appendChild(button);
     }
@@ -605,6 +599,12 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       const edit=el('div','go-pa-edit'),editHead=el('div','go-pa-edit-head');
       editHead.append(el('strong','','РЕДАКТИРОВАТЬ · №'+a.number),el('span','go-pa-position',''));
       editHead.lastChild.dataset.role='annotation-position';edit.appendChild(editHead);
+      edit.appendChild(el('label','','Группа'));
+      const group=el('select');group.dataset.annotationField='scope';
+      for(const [value,label] of [['queue1','Queue 1'],['queue2','Queue 2']]){
+        const option=el('option');option.value=value;option.textContent=label;option.selected=a.scope===value;group.appendChild(option);
+      }
+      edit.appendChild(group);
       edit.appendChild(el('label','','Заголовок'));
       const title=el('input');title.type='text';title.maxLength=100;title.value=a.title;title.dataset.annotationField='title';edit.appendChild(title);
       edit.appendChild(el('label','','Текст аннотации'));
@@ -653,9 +653,26 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     }
     if(path==='body'&&!card.hidden)renderAnnotationBody(a.body);persist(false);
   }
-  function editorChange(event){
+  async function editorChange(event){
     const target=event.target,path=target.dataset?.annotationField;if(!path)return;
     const a=getAnnotation(selectedId);if(!a)return;
+    if(path==='scope'){
+      const nextScope=target.value;
+      if(!['queue1','queue2'].includes(nextScope)){renderEditor();return;}
+      if(nextScope===a.scope)return;
+      try{
+        if(getActiveQueue()!==nextScope){
+          const switched=await setActiveQueue(nextScope);
+          if(switched===false){renderEditor();return;}
+        }
+      }catch(error){
+        console.warn('[Grade Optimizer] Could not move annotation to another queue:',error);
+        renderEditor();return;
+      }
+      config.annotations=moveProjectAnnotationToQueue(config.annotations,a.id,nextScope);
+      activeScope=nextScope;config.activeScope=nextScope;selectedId=a.id;
+      card.hidden=true;setPlacementMode(false);renumberAnnotations();syncSprites();persist();renderEditor();return;
+    }
     if(path==='title'||path==='body')a[path]=target.value;
     else if(path==='autoAnchor'||path==='autoCamera'||path==='visible')a[path]=!!target.checked;
     else{
@@ -671,7 +688,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     if(button){
       const action=button.dataset.annotationAction,id=button.dataset.annotationId||selectedId,a=getAnnotation(id);
       if(action==='scope'){
-        const scope=button.dataset.annotationScope;if(!['queue1','queue2','shared'].includes(scope))return;
+        const scope=button.dataset.annotationScope;if(!['queue1','queue2'].includes(scope))return;
         if((scope==='queue1'||scope==='queue2')&&getActiveQueue()!==scope){
           try{const switched=await setActiveQueue(scope);if(switched===false){renderEditor();return;}}
           catch(error){console.warn('[Grade Optimizer] Could not switch annotation queue:',error);renderEditor();return;}
@@ -702,7 +719,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
     const row=event.target.closest('[data-annotation-row]');
     if(row){
       const id=row.dataset.annotationRow,item=config.annotations.find(entry=>entry.id===id);if(!item)return;
-      activeScope=item.scope||'shared';config.activeScope=activeScope;selectedId=id;card.hidden=true;setPlacementMode(false);renderEditor();
+      activeScope=item.scope==='queue2'?'queue2':'queue1';config.activeScope=activeScope;selectedId=id;card.hidden=true;setPlacementMode(false);renderEditor();
     }
   }
   function editorDragStart(event){
@@ -836,8 +853,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       stats=null;analyticsState='idle';lastGeometryRevisionSignature=null;lastGeometryContentFingerprint=null;
       card.hidden=true;setPlacementMode(false);restore(value);
       const activeQueue=getActiveQueue();
-      const nextScope=activeQueue==='original'?'shared':
-        (['queue1','queue2'].includes(activeQueue)&&activeScope!=='shared'?activeQueue:activeScope);
+      const nextScope=activeQueue==='queue2'?'queue2':activeQueue==='queue1'?'queue1':activeScope;
       if(nextScope!==activeScope){
         activeScope=nextScope;config.activeScope=activeScope;
         selectedId=config.annotations.find(item=>item.scope===activeScope)?.id||null;
@@ -849,8 +865,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
       const activeQueue=getActiveQueue();
       if(activeQueue!==lastRenderedQueue){
         syncSprites();
-        const nextScope=activeQueue==='original'?'shared':
-          (['queue1','queue2'].includes(activeQueue)&&activeScope!=='shared'?activeQueue:activeScope);
+        const nextScope=activeQueue==='queue2'?'queue2':activeQueue==='queue1'?'queue1':activeScope;
         if(nextScope!==activeScope){
           activeScope=nextScope;config.activeScope=activeScope;
           selectedId=config.annotations.find(item=>item.scope===activeScope)?.id||null;
