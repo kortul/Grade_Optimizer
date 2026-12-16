@@ -177,7 +177,7 @@ function fingerprint(THREE,assets,lifts){
   }
   return (hash>>>0).toString(16);
 }
-function geometryRevisionSignature(THREE,assets,lifts,projectId=''){
+export function calculateGeometryRevisionSignature(THREE,assets,lifts,projectId=''){
   let hash=2166136261;
   const feed=value=>{
     const text=String(value??'');
@@ -452,7 +452,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
   }
   function buildStatsFingerprint(){
     const assets=getAssets()||[],lifts=getLifts()||null;
-    const revision=geometryRevisionSignature(THREE,assets,lifts,projectKey());
+    const revision=calculateGeometryRevisionSignature(THREE,assets,lifts,projectKey());
     if(revision===lastGeometryRevisionSignature&&lastGeometryContentFingerprint)return lastGeometryContentFingerprint;
     lastGeometryRevisionSignature=revision;
     lastGeometryContentFingerprint=fingerprint(THREE,assets,lifts);
