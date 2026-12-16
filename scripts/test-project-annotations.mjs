@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
+import { buildTerrainHeightLookup, sampleTerrainHeight } from '../safety-fences.v1.js';
 import {
   RESORT_REFERENCE_ANALYTICS,
+  calculateSampledEarthworkGrid,
+  normalizeProjectAnnotationConfig,
   calculateQueueGeometryMetrics,
   calculateGeometryRevisionSignature,
   calculateAnnotationMarkerSurfaceOffset,
@@ -132,4 +136,50 @@ test('annotation list order automatically determines the displayed marker number
   assert.deepEqual(ordered.map(item=>item.number), ['1','2','3']);
   assert.deepEqual(ordered.map(item=>item.id), ['second','first','third']);
   assert.deepEqual(items.map(item=>item.number), ['9','4','20']);
+});
+
+
+test('sampled XZ earthwork grid integrates a flat embankment and tracks exact cell areas', async () => {
+  const result=await calculateSampledEarthworkGrid({bounds:{minX:0,maxX:10,minZ:0,maxZ:10},
+    sampleDesignHeight:()=>2,sampleOriginalHeight:()=>0,targetCellSizeMeters:5,maxCells:1000});
+  assert.equal(result.fillM3,200);assert.equal(result.cutM3,0);
+  assert.equal(result.fillFootprintAreaM2,100);assert.equal(result.sampledAreaM2,100);
+  assert.equal(result.coverageRatio,1);assert.equal(result.cellSizeMeters,5);
+});
+
+test('Queue 2 sampled volume excludes cells already raised by Queue 1', async () => {
+  const result=await calculateSampledEarthworkGrid({bounds:{minX:0,maxX:10,minZ:0,maxZ:10},
+    sampleDesignHeight:()=>3,sampleOriginalHeight:()=>0,sampleExistingFillHeight:x=>x<5?2:0,
+    targetCellSizeMeters:5,maxCells:1000});
+  assert.equal(result.fillM3,150);assert.equal(result.fillFootprintAreaM2,50);assert.equal(result.cutM3,0);
+});
+
+test('legacy annotation config migrates old notes to shared and creates queue-specific notes', () => {
+  const config=normalizeProjectAnnotationConfig({version:1,activeScope:'queue2',annotations:[{id:'slopes',title:'Old note',body:'Legacy'}]});
+  assert.equal(config.activeScope,'queue2');assert.equal(config.annotations.find(item=>item.id==='slopes').scope,'shared');
+  assert.ok(config.annotations.some(item=>item.id==='queue1-overview'&&item.scope==='queue1'));
+  assert.ok(config.annotations.some(item=>item.id==='queue2-overview'&&item.scope==='queue2'));
+});
+
+test('annotation marker numbering restarts within Queue 1, Queue 2 and shared scope', () => {
+  const result=renumberProjectAnnotations([{id:'q1a',scope:'queue1'},{id:'q2a',scope:'queue2'},{id:'q1b',scope:'queue1'},{id:'sa',scope:'shared'}]);
+  assert.deepEqual(result.map(item=>item.number),['1','1','2','1']);
+});
+
+test('height lookup includes a hidden Queue 2 root when explicitly requested', async () => {
+  const root=new THREE.Group();root.visible=false;
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,2,0,10,2,0,0,2,10],3));
+  root.add(new THREE.Mesh(geometry,new THREE.MeshBasicMaterial()));
+  const lookup=await buildTerrainHeightLookup(THREE,root,{cellSize:2,includeHiddenRoot:true,yieldControl:()=>Promise.resolve()});
+  assert.equal(lookup.triangleCount,1);assert.equal(sampleTerrainHeight(lookup,1,1),2);
+  const hidden=await buildTerrainHeightLookup(THREE,root,{cellSize:2,yieldControl:()=>Promise.resolve()});
+  assert.equal(hidden,null);
+});
+
+test('annotation manifest is written by LOCAL SYNC autosave into the connected repository folder', () => {
+  const source=readFileSync(new URL('../app.webgpu.v46.js',import.meta.url),'utf8');
+  assert.match(source,/projectAnnotations:projectAnnotationSystem\.exportConfig\(\)/);
+  assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
+  assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
+  assert.match(source,/clients\/\'+slug\+'\/scene\.json/);
 });
