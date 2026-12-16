@@ -158,16 +158,27 @@ function getAssetBounds(THREE,assets){
   return found?box:null;
 }
 function autoPositions(THREE,assets,lifts){
-  const q=[...phaseAssets(assets,'stage_1'),...phaseAssets(assets,'stage_2')],box=getAssetBounds(THREE,q);
-  const center=box?.getCenter(new THREE.Vector3())||new THREE.Vector3(),size=box?.getSize(new THREE.Vector3())||new THREE.Vector3(500,100,500);
-  const span=Math.max(150,size.x,size.z),slope=center.clone(),earth=center.clone();
-  slope.y+=Math.max(8,size.y*.22);earth.y+=Math.max(12,size.y*.5);
-  let lift=center.clone();const points=[];
-  for(const r of lifts?.routes||[])for(const p of r.cable?.pointsMeters||[])if(Array.isArray(p)&&p.length>=3)points.push(p);
-  if(points.length){const bounds=new THREE.Box3();for(const p of points)bounds.expandByPoint(new THREE.Vector3(finite(p[0]),finite(p[1]),finite(p[2])));lift=bounds.getCenter(new THREE.Vector3());}
-  lift.y+=Math.max(12,size.y*.35);
-  const make=(a,m)=>({anchor:a.toArray(),target:a.toArray(),eye:[a.x+span*.72*m,a.y+span*.38*m,a.z+span*.86*m]});
-  return {slopes:make(slope,1.05),embankments:make(earth,.82),lifts:make(lift,.95)};
+  const q1Box=getAssetBounds(THREE,phaseAssets(assets,'stage_1'));
+  const q2Box=getAssetBounds(THREE,phaseAssets(assets,'stage_2'));
+  const combined=getAssetBounds(THREE,[...phaseAssets(assets,'stage_1'),...phaseAssets(assets,'stage_2')]);
+  const combinedCenter=combined?.getCenter(new THREE.Vector3())||new THREE.Vector3();
+  const combinedSize=combined?.getSize(new THREE.Vector3())||new THREE.Vector3(500,100,500);
+  const q1Center=q1Box?.getCenter(new THREE.Vector3())||combinedCenter.clone();
+  const q1Size=q1Box?.getSize(new THREE.Vector3())||combinedSize.clone();
+  const q2Center=q2Box?.getCenter(new THREE.Vector3())||combinedCenter.clone();
+  const q2Size=q2Box?.getSize(new THREE.Vector3())||combinedSize.clone();
+  const slope=q1Center.clone(),earth=q2Center.clone();
+  slope.y+=Math.max(8,q1Size.y*.22);
+  earth.y+=Math.max(12,q2Size.y*.5);
+  let lift=combinedCenter.clone();const points=[];
+  for(const route of lifts?.routes||[])for(const point of route.cable?.pointsMeters||[])if(Array.isArray(point)&&point.length>=3)points.push(point);
+  if(points.length){const bounds=new THREE.Box3();for(const point of points)bounds.expandByPoint(new THREE.Vector3(finite(point[0]),finite(point[1]),finite(point[2])));lift=bounds.getCenter(new THREE.Vector3());}
+  lift.y+=Math.max(12,combinedSize.y*.35);
+  const make=(anchor,size,multiplier)=>{
+    const span=Math.max(100,size.x,size.z);
+    return {anchor:anchor.toArray(),target:anchor.toArray(),eye:[anchor.x+span*.72*multiplier,anchor.y+span*.38*multiplier,anchor.z+span*.86*multiplier]};
+  };
+  return {slopes:make(slope,q1Size,1.05),embankments:make(earth,q2Size,.82),lifts:make(lift,combinedSize,.95)};
 }
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=String(text);return node;}
 function addMetric(root,label,value){const row=el('div','go-pa-metric');row.append(el('span','',label),el('strong','',value));root.appendChild(row);}
