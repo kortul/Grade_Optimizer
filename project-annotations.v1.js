@@ -193,12 +193,11 @@ function autoPositions(THREE,assets,lifts){
   const q2Center=q2Box?.getCenter(new THREE.Vector3())||combinedCenter.clone();
   const q2Size=q2Box?.getSize(new THREE.Vector3())||combinedSize.clone();
   const slope=q1Center.clone(),earth=q2Center.clone();
-  slope.y+=Math.max(8,q1Size.y*.22);
-  earth.y+=Math.max(12,q2Size.y*.5);
+  slope.y=q1Box?q1Box.max.y+Math.max(4,q1Size.y*.04):slope.y+8;
+  earth.y=q2Box?q2Box.max.y+Math.max(6,q2Size.y*.04):earth.y+12;
   let lift=combinedCenter.clone();const points=[];
   for(const route of lifts?.routes||[])for(const point of route.cable?.pointsMeters||[])if(Array.isArray(point)&&point.length>=3)points.push(point);
-  if(points.length){const bounds=new THREE.Box3();for(const point of points)bounds.expandByPoint(new THREE.Vector3(finite(point[0]),finite(point[1]),finite(point[2])));lift=bounds.getCenter(new THREE.Vector3());}
-  lift.y+=Math.max(12,combinedSize.y*.35);
+  if(points.length){const bounds=new THREE.Box3();for(const point of points)bounds.expandByPoint(new THREE.Vector3(finite(point[0]),finite(point[1]),finite(point[2])));lift=bounds.getCenter(new THREE.Vector3());lift.y=bounds.max.y+4;}
   const make=(anchor,size,multiplier)=>{
     const span=Math.max(100,size.x,size.z);
     return {anchor:anchor.toArray(),target:anchor.toArray(),eye:[anchor.x+span*.72*multiplier,anchor.y+span*.38*multiplier,anchor.z+span*.86*multiplier]};
