@@ -22,7 +22,7 @@ The browser calculates these values from the loaded project geometry and exporte
 - For each lift route, horizontal projected length of the exported `lower_to_upper` cable polyline, vertical difference and lower / upper controller elevations.
 - Exported chair count and cable-point count, where available.
 
-Calculations are cached under a geometry fingerprint. The fingerprint includes queue phase/asset IDs, geometry topology and sampled vertex coordinates, world transforms, bounds, and lift export revision / sampled route points. Opening the annotation tab or a hotspot checks the current fingerprint. Unchanged geometry reuses the cached result; changed geometry causes a new calculation. The manual **Refresh calculations** control is available in the editor.
+Calculations are cached under a content fingerprint. On the first load (or after a detected model revision), the full content fingerprint includes all Queue 1 / Queue 2 vertex and index bytes, world transforms, and lift route/station data. For repeated card/tab opens within the same scene session, a lightweight revision signature checks asset and geometry IDs, BufferAttribute versions/counts, world transforms, and the lift export data; if that signature is unchanged, the full vertex-byte scan and area calculation are both skipped. Changed transforms, geometry buffers, assets, or lift paths invalidate the signature and trigger one new full fingerprint + calculation. After a page reload, the full fingerprint is rebuilt once to safely validate the persistent cache. The manual **Refresh calculations** control is available in the editor.
 
 ### Important area distinction
 
