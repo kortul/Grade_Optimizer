@@ -181,5 +181,5 @@ test('annotation manifest is written by LOCAL SYNC autosave into the connected r
   assert.match(source,/projectAnnotations:projectAnnotationSystem\.exportConfig\(\)/);
   assert.match(source,/markClientProjectDirty\('настройки 3D-аннотаций'\)/);
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
-  assert.match(source,/clients\/\'+slug\+'\/scene\.json/);
+  assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
 });
