@@ -236,7 +236,7 @@ test('annotation manifest is written by LOCAL SYNC autosave into the connected r
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
   assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/app\.webgpu\.v46\.js\?v=7/,
+  assert.match(html,/app\.webgpu\.v46\.js\?v=8/,
     'index.html must load the refreshed WebGPU app entrypoint');
 });
 
@@ -323,4 +323,12 @@ test('exactly-three Queue 1 mode hides annotation add, group transfer, and reord
   assert.match(source,/if\(!canonicalOnly\)\{\s*edit\.appendChild\(el\('label','','Группа'\)\)/);
   assert.match(source,/remove\.disabled=canonicalOnly\|\|scopedAnnotations\.length<=1/);
   assert.match(source,/row\.draggable=!canonicalOnly/);
+});
+
+test('published canonical Queue 1 annotations replace stale annotations in an unsynced IndexedDB browser draft', () => {
+  const source=readFileSync(new URL('../app.webgpu.v46.js',import.meta.url),'utf8');
+  assert.match(source,/const publishedAnnotations=remoteManifest\.projectAnnotations/);
+  assert.match(source,/hasPublishedCanonicalQueue1Annotations=\[/);
+  assert.match(source,/localBackup\.manifest\.projectAnnotations=publishedAnnotations/);
+  assert.match(source,/q1-summary-earthworks[\s\S]*q1-summary-slopes[\s\S]*q1-summary-lifts/);
 });
