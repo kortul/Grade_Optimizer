@@ -10384,6 +10384,25 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     // Preserve an unsynced browser draft without allowing stale scene assets or
     // stale sidecars to remove recently published Queue 2 geometry / ski lifts.
     if(useBrowserBackup&&remoteManifest&&backupUsable){
+      // Published Alpine Resort annotations are canonical project content.
+      // A newer unsynced IndexedDB draft may still contain old note bodies/IDs,
+      // so refresh this part from the remote manifest while keeping the draft's
+      // model buffers, local geometry edits and other unsynced settings intact.
+      const publishedAnnotations=remoteManifest.projectAnnotations;
+      const publishedAnnotationIds=new Set(
+        Array.isArray(publishedAnnotations?.annotations)
+          ?publishedAnnotations.annotations.map(item=>String(item?.id||''))
+          :[]
+      );
+      const hasPublishedCanonicalQueue1Annotations=[
+        'q1-summary-earthworks',
+        'q1-summary-slopes',
+        'q1-summary-lifts'
+      ].every(id=>publishedAnnotationIds.has(id));
+      if(hasPublishedCanonicalQueue1Annotations){
+        localBackup.manifest.projectAnnotations=publishedAnnotations;
+        console.info('[Grade Optimizer] Replaced stale local annotation draft with published canonical Queue 1 annotations.');
+      }
       const backupAssets=Array.isArray(localBackup.manifest.assets)?localBackup.manifest.assets:[];
       localBackup.manifest.assets=backupAssets;
       localBackup.manifest.dataFiles={
