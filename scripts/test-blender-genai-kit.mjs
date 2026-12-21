@@ -53,12 +53,13 @@ assert.ok(builder.includes('root.scale = (metres, metres, metres)') &&
   'Canonical terrain must be a named AI asset and convert declared Maya units to metres.');
 assert.ok(builder.includes('apply_manifest_transform(root, item.get("transform") or {})'),
   'Client assets must apply their saved scene.json transforms.');
-assert.ok(builder.includes('bpy.ops.import_scene.fbx') &&
-  builder.includes('use_image_search": False') &&
-  builder.includes('available_options') &&
+assert.ok(builder.includes('hasattr(bpy.ops.wm, "fbx_import")') &&
+  builder.includes('importer = bpy.ops.wm.fbx_import') &&
+  builder.includes('importer = bpy.ops.import_scene.fbx') &&
   builder.includes('if key in available_options') &&
+  builder.includes('"use_anim": False') &&
   builder.includes('material.use_nodes = False'),
-  'The GenAI staging kit must import source geometry without recreating texture/PBR look development.');
+  'The GenAI staging kit must use Blender 5 native FBX import with a legacy fallback, without recreating texture/PBR look development.');
 assert.ok(builder.includes('configure_clay_reference_render(scene)'),
   'The saved .blend must retain the clay reference display setup.');
 assert.ok(builder.includes('write_scene_inventory(inventory_path, scene)') &&
