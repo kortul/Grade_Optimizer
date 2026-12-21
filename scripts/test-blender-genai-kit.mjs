@@ -9,8 +9,9 @@ const builderPath = 'blender/genai/build_genai_scene.py';
 const builder = readText(builderPath);
 const guide = readText('blender/genai/README_RU.md');
 const prompt = readText('blender/genai/PROMPT_TEMPLATE_RU.md');
-const windowsBuilderPath = 'blender/genai/BUILD_GENAI_SCENE.bat';
-const windowsBuilder = readText(windowsBuilderPath);
+const inspector = readText('blender/genai/inspect_ai_scene.py');
+const spatialApi = readText('blender/genai/ai_scene_api.py');
+const agentGuide = readText('blender/genai/AI_AGENT_GUIDE_RU.md');
 const terrain = readJson('assets/real-terrain.json');
 const scene = readJson('clients/alpine-resort/scene.json');
 const lifts = readJson('clients/alpine-resort/data/ski-lifts.json');
@@ -18,10 +19,10 @@ const lifts = readJson('clients/alpine-resort/data/ski-lifts.json');
 assert.equal(terrain.assetId, 'real-terrain');
 assert.equal(terrain.mayaExport.linearUnit, 'cm');
 assert.equal(terrain.mayaExport.metersPerUnit, 0.01);
-assert.ok(existsSync(resolve(root, windowsBuilderPath)) &&
-  windowsBuilder.includes('build_genai_scene.py') &&
-  guide.includes('BUILD_GENAI_SCENE.bat'),
-  'A one-click Windows build entrypoint and documentation must be present.');
+assert.ok(existsSync(resolve(root, 'blender/genai/inspect_ai_scene.py')) &&
+  existsSync(resolve(root, 'blender/genai/ai_scene_api.py')) &&
+  existsSync(resolve(root, 'blender/genai/AI_AGENT_GUIDE_RU.md')),
+  'AI spatial inspection CLI, API and Astra guide must exist.');
 assert.ok(existsSync(resolve(root, terrain.file)), 'Canonical Maya terrain FBX must exist.');
 
 const stage1 = scene.assets.find(asset => asset.id === 'slopes_stage1');
@@ -54,7 +55,15 @@ assert.ok(builder.includes('bpy.ops.import_scene.fbx') &&
   builder.includes('material.use_nodes = False'),
   'The GenAI staging kit must import source geometry without recreating texture/PBR look development.');
 assert.ok(builder.includes('configure_clay_reference_render(scene)'),
-  'The saved .blend must open ready for clay F12 rendering even without the optional batch-render flag.');
+  'The saved .blend must retain the clay reference display setup.');
+assert.ok(builder.includes('write_scene_inventory(inventory_path, scene)') &&
+  builder.includes('OUTPUT_DIR = SCRIPT_PATH.parent / "scene"'),
+  'The build must save a tracked scene and machine-readable inventory beside it.');
+assert.ok(builder.includes('new_collection("99_AI_CONCEPT_WORKSPACE")') &&
+  builder.includes('scene["source_geometry_read_only"] = True'),
+  'AI concept objects must have their own workspace collection while Maya source geometry stays read-only.');
+assert.ok(builder.includes('scene["source_git_sha"] = os.environ.get("GITHUB_SHA", "")'),
+  'Generated scene freshness must be tied to the source Git revision.');
 assert.ok(builder.includes('scene.render.engine = "BLENDER_WORKBENCH"'),
   'Optional reference renders must be clay-only Workbench renders.');
 assert.ok(builder.includes('pointsMeters') && builder.includes('y_up_to_blender(point)'),
@@ -81,9 +90,15 @@ for (const route of lifts.routes) {
     'Lift route ' + route.id + ' must have an exported cable polyline.');
 }
 
-assert.ok(guide.includes('Maya остаётся единственным источником истины для геометрии.'));
-assert.ok(guide.includes('нейтральные clay-материалы'));
-assert.ok(guide.includes('не расставляет Maya FBX-шаблоны подъёмников как готовые объекты'));
+assert.ok(guide.includes('Maya остаётся единственным источником истины.'));
+assert.ok(guide.includes('AI-агенту, а не пользователю'));
+assert.ok(guide.includes('машиночитаемые габариты'));
+assert.ok(agentGuide.includes('пользователь не должен заходить вручную'));
+assert.ok(agentGuide.includes('99_AI_CONCEPT_WORKSPACE'));
+assert.ok(agentGuide.includes('world-space bounds'));
+assert.ok(spatialApi.includes('"size_m"') && spatialApi.includes('"center_m"'));
+assert.ok(spatialApi.includes('sample_surface_at_xy') && spatialApi.includes('"height_m"'));
+assert.ok(inspector.includes('--sample-xy') && inspector.includes('--inventory'));
 assert.ok(prompt.includes('обязательный референс камеры, композиции и пространственной геометрии'));
 assert.ok(prompt.includes('Не перемещай существующие склоны'));
 
