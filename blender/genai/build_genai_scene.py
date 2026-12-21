@@ -87,70 +87,21 @@ def assign_clay(objects, material):
         obj.display_type = "SOLID"
 
 
-def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
+def import_glb_asset(path: Path, collection, asset_id: str, label: str):
+    """Import a GLB already transformed by the production Three.js pipeline."""
     if not path.is_file():
-        raise FileNotFoundError("Maya FBX is missing: " + str(path))
+        raise FileNotFoundError("Prepared Three.js scene GLB is missing: " + str(path))
+
+    if not hasattr(bpy.ops.import_scene, "gltf"):
+        try:
+            bpy.ops.preferences.addon_enable(module="io_scene_gltf2")
+        except Exception as error:
+            log("glTF importer add-on could not be explicitly enabled: {}".format(error))
+    if not hasattr(bpy.ops.import_scene, "gltf"):
+        raise RuntimeError("Blender glTF importer is unavailable (io_scene_gltf2).")
 
     before = set(bpy.data.objects)
-    scene = bpy.context.scene
-    previous_unit_system = scene.unit_settings.system
-    previous_scale_length = scene.unit_settings.scale_length
-    try:
-        # The Blender 5 FBX importer applies the FBX centimetre UnitScaleFactor
-        # even when the scene unit system is NONE. global_scale=100 below cancels
-        # that importer conversion so the Maya vertices remain in their exported
-        # numeric units. The Grade Optimizer manifest then applies CAD Bridge and
-        # the explicit centimetre-to-metre factor exactly once.
-        scene.unit_settings.system = "NONE"
-        scene.unit_settings.scale_length = 1.0
-        if hasattr(bpy.ops.wm, "fbx_import"):
-            # Blender 5.0+ ships the new C++ FBX importer. The old
-            # bpy.ops.import_scene.fbx add-on is legacy and broken in 5.0.1.
-            importer = bpy.ops.wm.fbx_import
-            requested_options = {
-                "filepath": str(path),
-                "global_scale": 100.0,
-                "import_colors": "SRGB",
-                "use_custom_normals": True,
-                "use_custom_props": True,
-                "use_custom_props_enum_as_string": True,
-                "import_subdivision": False,
-                "ignore_leaf_bones": False,
-                "validate_meshes": True,
-                "use_anim": False,
-            }
-            importer_name = "wm.fbx_import"
-        else:
-            # Blender 4.x fallback: Python add-on importer.
-            importer = bpy.ops.import_scene.fbx
-            requested_options = {
-                "filepath": str(path),
-                "global_scale": 100.0,
-                "use_manual_orientation": False,
-                "bake_space_transform": False,
-                "use_custom_normals": True,
-                "use_image_search": False,
-                "use_anim": False,
-            }
-            importer_name = "import_scene.fbx"
-
-        available_options = {
-            prop.identifier
-            for prop in importer.get_rna_type().properties
-        }
-        import_options = {
-            key: value
-            for key, value in requested_options.items()
-            if key in available_options
-        }
-        skipped_options = sorted(set(requested_options) - set(import_options))
-        if skipped_options:
-            log("Blender {} ignores unsupported options: {}".format(importer_name, ", ".join(skipped_options)))
-        log("Using Blender {} for {}.".format(importer_name, path.name))
-        importer(**import_options)
-    finally:
-        scene.unit_settings.system = previous_unit_system
-        scene.unit_settings.scale_length = previous_scale_length
+    bpy.ops.import_scene.gltf(filepath=str(path), import_pack_images=False)
     created = [obj for obj in bpy.data.objects if obj not in before]
     if not created:
         raise RuntimeError("Blender imported no objects from " + str(path))
@@ -172,138 +123,26 @@ def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
     for obj in created:
         if obj.type == "MESH":
             obj.name = asset_id + "__" + obj.name
-        elif obj.type == "EMPTY" and obj.name in ("Armature", "RootNode"):
-            obj.name = asset_id + "__" + obj.name
 
-    log("Imported {}: {} objects from {}".format(label, len(created), path.name))
+    root["go_asset_id"] = asset_id
+    log("Imported {} from production Three.js GLB: {} object(s), {}".format(
+        label, len(created), path.name
+    ))
     return root, created
 
 
-def restore_cad_bridge_vertices(objects, maya_export, asset_label: str):
-    """
-    Mirror Grade Optimizer's restoreCadBridgeWorkingCoordinates():
-      vertex = (vertex - originalOffset) * originalScale
-    This is performed on mesh-local coordinates before the manifest root transform.
-    """
-    bridge = (maya_export or {}).get("cadBridge") or {}
-    if bridge.get("inverseApplied") is not True:
-        return {"applied": False, "meshCount": 0, "vertexCount": 0}
-
-    working_groups = bridge.get("workingGroups") or []
-    record = next(
-        (
-            item for item in working_groups
-            if isinstance(item.get("originalOffset"), list)
-            and len(item["originalOffset"]) == 3
-            and float(item.get("originalScale") or 0) > 0
-        ),
-        None,
-    )
-    if record is None:
-        raise RuntimeError(
-            asset_label + ": CAD Bridge is inverse-applied, but originalOffset/originalScale is missing."
-        )
-
-    offset = tuple(float(value) for value in record["originalOffset"])
-    scale = float(record["originalScale"])
-    mesh_ids = set()
-    mesh_count = 0
-    vertex_count = 0
-
-    for obj in objects:
-        if obj.type != "MESH" or obj.data is None:
-            continue
-        mesh = obj.data
-        mesh_key = mesh.as_pointer()
-        if mesh_key in mesh_ids:
-            continue
-        mesh_ids.add(mesh_key)
-        for vertex in mesh.vertices:
-            vertex.co.x = (vertex.co.x - offset[0]) * scale
-            vertex.co.y = (vertex.co.y - offset[1]) * scale
-            vertex.co.z = (vertex.co.z - offset[2]) * scale
-            vertex_count += 1
-        mesh.update()
-        mesh_count += 1
-
-    if mesh_count == 0:
-        raise RuntimeError(asset_label + ": CAD Bridge restoration requested, but no mesh vertices were imported.")
-
-    log(
-        "{} CAD Bridge restored: {} mesh(es), {:,} vertices.".format(
-            asset_label, mesh_count, vertex_count
-        )
-    )
-    return {"applied": True, "meshCount": mesh_count, "vertexCount": vertex_count}
-
-
-def apply_manifest_transform(root, transform):
-    transform = transform or {}
-    position = transform.get("position", [0.0, 0.0, 0.0])
-    rotation = transform.get("rotation", [0.0, 0.0, 0.0])
-    scale = transform.get("scale", [1.0, 1.0, 1.0])
-
-    # The source manifest is in Three.js Y-up coordinates. Convert its translation
-    # and Euler rotation to Blender Z-up; scale is axis-independent here.
-    root.location = y_up_to_blender(position)
-    rx, ry, rz = (float(rotation[0]), float(rotation[1]), float(rotation[2]))
-    # Equivalent orientation conversion: R_blender = C * R_yup * C^-1,
-    # where C maps the source Y-up frame to Blender's Z-up frame.
-    conversion = Matrix.Rotation(math.radians(90.0), 4, "X")
-    source_rotation = (
-        Matrix.Rotation(rx, 4, "X")
-        @ Matrix.Rotation(ry, 4, "Y")
-        @ Matrix.Rotation(rz, 4, "Z")
-    )
-    converted_rotation = conversion @ source_rotation @ conversion.inverted()
-    root.rotation_euler = converted_rotation.to_euler("XYZ")
-    root.scale = tuple(float(value) for value in scale)
-
-
-def apply_node_visibility(root, imported_objects, records):
-    """Apply manifest path-based visibility overrides, when present."""
-    if not records:
-        return
-    root_children = list(root.children)
-    for record in records:
-        path = record.get("path")
-        visible = record.get("visible")
-        if not isinstance(path, list) or not path or not isinstance(visible, bool):
-            continue
-        node = root
-        valid = True
-        for child_index in path:
-            children = list(node.children)
-            if not isinstance(child_index, int) or child_index < 0 or child_index >= len(children):
-                valid = False
-                break
-            node = children[child_index]
-        if valid:
-            node.hide_viewport = not visible
-            node.hide_render = not visible
-
-
 def import_canonical_terrain(repo_root, terrain_collection, terrain_manifest):
+    source_path = repo_root / terrain_manifest.get("file", "assets/real-terrain.fbx")
+    prepared_path = repo_root / "blender" / "genai" / "scene" / "source_models" / "real_terrain.glb"
+    root, objects = import_glb_asset(prepared_path, terrain_collection, "real_terrain", "Original Terrain")
     maya_export = terrain_manifest.get("mayaExport") or {}
-    path = repo_root / terrain_manifest.get("file", "assets/real-terrain.fbx")
-    root, objects = import_fbx_asset(path, terrain_collection, "real_terrain", "Original Terrain")
-    restoration = restore_cad_bridge_vertices(objects, maya_export, "Original Terrain")
-
-    unit = str(maya_export.get("linearUnit", "")).strip().lower()
-    unit_to_meters = {"mm": 0.001, "cm": 0.01, "m": 1.0, "in": 0.0254, "ft": 0.3048, "yd": 0.9144}
-    if unit not in unit_to_meters:
-        raise RuntimeError("Unsupported Maya linear unit in assets/real-terrain.json: " + unit)
-
-    # Match loadCanonicalTerrainFbx(): restoration first, then Maya unit conversion.
-    metres = unit_to_meters[unit]
-    root.scale = (metres, metres, metres)
-    assign_clay(objects, make_clay_material("AI_CLAY_00_Original_Terrain", CLAY_COLORS["terrain"]))
     root["go_asset_id"] = "real_terrain"
     root["go_phase"] = "always"
     root["go_category"] = "terrain"
-    root["go_source_file"] = str(path.relative_to(repo_root))
-    root["go_coordinate_conversion"] = "Maya {} -> metres ({})".format(unit, metres)
-    root["go_cad_bridge_restored"] = bool(restoration["applied"])
+    root["go_source_file"] = str(source_path.relative_to(repo_root))
+    root["go_coordinate_conversion"] = "Production Three.js FBXLoader + Maya linear-unit conversion to metres"
+    root["go_cad_bridge_restored"] = bool((maya_export.get("cadBridge") or {}).get("inverseApplied"))
+    assign_clay(objects, make_clay_material("AI_CLAY_00_Original_Terrain", CLAY_COLORS["terrain"]))
     return root, objects
 
 
@@ -317,11 +156,7 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
             continue
         asset_id = str(item.get("id") or "").strip()
         rel_path = str(item.get("file") or "").strip()
-        if not asset_id or not rel_path:
-            continue
-        path = repo_root / "clients" / client_manifest["clientId"] / rel_path
-        if path.suffix.lower() != ".fbx":
-            log("Skipping unsupported non-FBX Maya asset: " + str(path))
+        if not asset_id or not rel_path or not rel_path.lower().endswith(".fbx"):
             continue
 
         collection_name = {
@@ -333,10 +168,13 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
             collection = new_collection(collection_name)
             collection_map[collection_name] = collection
 
-        root, objects = import_fbx_asset(path, collection, asset_id, item.get("name") or asset_id)
-        restoration = restore_cad_bridge_vertices(objects, item.get("mayaExport"), asset_id)
-        apply_manifest_transform(root, item.get("transform") or {})
-        apply_node_visibility(root, objects, item.get("nodeVisibility") or [])
+        prepared_path = (
+            repo_root / "blender" / "genai" / "scene" /
+            "source_models" / (asset_id + ".glb")
+        )
+        root, objects = import_glb_asset(
+            prepared_path, collection, asset_id, item.get("name") or asset_id
+        )
 
         category = str(item.get("category") or "").lower()
         if category == "slope":
@@ -350,12 +188,13 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
             CLAY_COLORS[material_key],
         ))
 
+        maya_export = item.get("mayaExport") or {}
         root["go_asset_id"] = asset_id
         root["go_phase"] = str(item.get("phase") or "always")
         root["go_category"] = category
-        root["go_source_file"] = str(path.relative_to(repo_root))
-        root["go_source_scene"] = str((item.get("mayaExport") or {}).get("sourceScene") or "")
-        root["go_cad_bridge_restored"] = bool(restoration["applied"])
+        root["go_source_file"] = str((repo_root / "clients" / client_manifest["clientId"] / rel_path).relative_to(repo_root))
+        root["go_source_scene"] = str(maya_export.get("sourceScene") or "")
+        root["go_cad_bridge_restored"] = bool((maya_export.get("cadBridge") or {}).get("inverseApplied"))
 
         phase = str(item.get("phase") or "always")
         if phase == "stage_1":
@@ -363,9 +202,8 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
         elif phase == "stage_2":
             root["go_queue"] = "Queue 2"
 
-        # The website's default visibility is a UI preference, not the AI scene
-        # visibility contract. In "both" mode include both queues in the spatial
-        # scene, even when Stage 2 defaults to hidden in the browser manifest.
+        # Geometry, CAD Bridge and root transforms have already been applied
+        # by Three.js r187 exactly as in the production browser viewer.
         if phase in ("stage_1", "stage_2"):
             asset_visible = (
                 stage_mode == "both" or
@@ -379,8 +217,8 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
 
         imported[asset_id] = {"root": root, "objects": objects, "item": item}
         all_objects.extend(objects)
-        log("{} ready · phase={} · restored CAD Bridge={}".format(
-            asset_id, item.get("phase", "always"), restoration["applied"]
+        log("{} ready · phase={} · world transforms from Three.js · CAD Bridge={}".format(
+            asset_id, phase, root["go_cad_bridge_restored"]
         ))
     return imported, all_objects
 
@@ -604,11 +442,11 @@ def main():
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     try:
-        bpy.ops.preferences.addon_enable(module="io_scene_fbx")
+        bpy.ops.preferences.addon_enable(module="io_scene_gltf2")
     except Exception as error:
-        log("FBX importer add-on could not be explicitly enabled: {}".format(error))
-    if not hasattr(bpy.ops.import_scene, "fbx"):
-        raise RuntimeError("Blender FBX importer is unavailable (io_scene_fbx).")
+        log("glTF importer add-on could not be explicitly enabled: {}".format(error))
+    if not hasattr(bpy.ops.import_scene, "gltf"):
+        raise RuntimeError("Blender glTF importer is unavailable (io_scene_gltf2).")
 
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
