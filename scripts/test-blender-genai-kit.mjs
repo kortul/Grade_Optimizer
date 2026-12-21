@@ -53,6 +53,8 @@ assert.ok(builder.includes('bpy.ops.import_scene.fbx') &&
   builder.includes('use_image_search=False') &&
   builder.includes('material.use_nodes = False'),
   'The GenAI staging kit must import source geometry without recreating texture/PBR look development.');
+assert.ok(builder.includes('configure_clay_reference_render(scene)'),
+  'The saved .blend must open ready for clay F12 rendering even without the optional batch-render flag.');
 assert.ok(builder.includes('scene.render.engine = "BLENDER_WORKBENCH"'),
   'Optional reference renders must be clay-only Workbench renders.');
 assert.ok(builder.includes('pointsMeters') && builder.includes('y_up_to_blender(point)'),
