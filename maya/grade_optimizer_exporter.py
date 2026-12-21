@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.2"
+VERSION = "0.13.3"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -27,6 +27,12 @@ MAYA_LINEAR_UNIT_TO_METERS = {
 PROJECTED_SLOPE_OUTPUT_ROOT = "Projected_Slope_Curves_GRP"
 SLOPE_QUEUE2_NAME_PREFIX = "S2_"
 # S2_ is an internal identity/queue marker; public slope labels always omit it.
+
+# Stable Maya Outliner identity for the managed thermal SPA building asset.
+SPA_ASSET_ID = "spa"
+SPA_ASSET_NAME = "Термо-спа (SPA)"
+SPA_ASSET_ROOT_NAME = "GO_BUILDING_SPA"
+SPA_ASSET_TAG_ATTRIBUTE = "goAssetId"
 
 # The Git working-copy path is remembered between Script Editor / Shelf launches.
 OPTION_REPO = "gradeOptimizerRepoPath"
@@ -988,7 +994,9 @@ def refresh_git_asset_list(*_):
 
 def prepare_client_asset_export(repo, components, node_metadata, replace_asset_id=None,
                                 source_root_name_override=None, asset_category_override=None,
-                                asset_phase_override=None):
+                                asset_phase_override=None, asset_id_override=None,
+                                asset_name_override=None, asset_collision_override=None,
+                                managed_asset_metadata=None):
     client_slug, scene_path, manifest, assets = _read_client_scene(repo)
     client_dir = os.path.dirname(scene_path)
     selected = _selected_transforms()
@@ -1023,17 +1031,32 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
         format_conversion = "GLB → FBX" if source_relative_file.lower().endswith(".glb") else ""
 
     else:
-        asset_name = source_root_name
-        base_id = _safe_asset_id(asset_name)
+        asset_name = str(asset_name_override or source_root_name)
+        base_id = _safe_asset_id(asset_id_override or asset_name)
         occupied_ids = {str(item.get("id") or "") for item in assets if isinstance(item, dict)}
-        suffix = 1
-        while True:
-            asset_id = base_id if suffix == 1 else base_id + "_" + str(suffix)
+        if asset_id_override:
+            # Managed assets use a fixed, explicit identity instead of deriving
+            # their ID from a renameable Maya DAG node name.
+            if base_id in occupied_ids:
+                raise RuntimeError("Постоянный ID модели уже занят в scene.json: " + base_id)
+            asset_id = base_id
             relative_file = "models/" + asset_id + ".fbx"
             model_path = os.path.join(client_dir, *relative_file.split("/"))
-            if asset_id not in occupied_ids and not os.path.exists(model_path):
-                break
-            suffix += 1
+            if os.path.exists(model_path):
+                raise RuntimeError(
+                    "Файл %s уже существует, но запись с ID %s отсутствует в scene.json. "
+                    "Экспорт остановлен, чтобы не перезаписать неизвестную модель."
+                    % (relative_file, asset_id)
+                )
+        else:
+            suffix = 1
+            while True:
+                asset_id = base_id if suffix == 1 else base_id + "_" + str(suffix)
+                relative_file = "models/" + asset_id + ".fbx"
+                model_path = os.path.join(client_dir, *relative_file.split("/"))
+                if asset_id not in occupied_ids and not os.path.exists(model_path):
+                    break
+                suffix += 1
 
     linear_unit = str(cmds.currentUnit(query=True, linear=True) or "").strip().lower()
     meters_per_unit = MAYA_LINEAR_UNIT_TO_METERS.get(linear_unit)
@@ -1083,7 +1106,8 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
     entry = dict(existing or {})
     if not existing:
         entry.update({
-            "category": category, "phase": phase, "visible": True, "collision": False,
+            "category": category, "phase": phase, "visible": True,
+            "collision": bool(asset_collision_override) if asset_collision_override is not None else False,
             "forestBlocker": category in ("slope", "building", "infrastructure", "lift"), "activeTerrain": False,
             "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0],
                           "scale": [meters_per_unit, meters_per_unit, meters_per_unit]},
@@ -1103,6 +1127,8 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
             "replacement": bool(existing), "components": components
         }
     })
+    if managed_asset_metadata:
+        entry["mayaExport"]["managedAsset"] = dict(managed_asset_metadata)
     if old_node_metadata:
         entry["nodeMetadata"] = old_node_metadata
 
@@ -4043,6 +4069,262 @@ def export_ski_center_building(*_):
     _export_scene(asset_category="building", asset_phase="always")
 
 
+def _spa_managed_roots():
+    """Find Maya transforms carrying the persistent SPA scene-asset ID."""
+    matches = []
+    for node in cmds.ls(type="transform", long=True) or []:
+        try:
+            if not cmds.attributeQuery(SPA_ASSET_TAG_ATTRIBUTE, node=node, exists=True):
+                continue
+            value = str(cmds.getAttr(node + "." + SPA_ASSET_TAG_ATTRIBUTE) or "").strip().lower()
+            if value == SPA_ASSET_ID:
+                matches.append(node)
+        except Exception:
+            continue
+    return matches
+
+
+def _spa_set_string_attribute(node, attribute, value):
+    if not cmds.attributeQuery(attribute, node=node, exists=True):
+        cmds.addAttr(node, longName=attribute, dataType="string")
+    cmds.setAttr(node + "." + attribute, str(value or ""), type="string")
+
+
+def _spa_working_group_context(root):
+    """Validate that the SPA root is inside the project's CAD Bridge working scene."""
+    components = collect_meshes(selection_only=True, selection_roots=[root])
+    if not components:
+        raise RuntimeError("В выбранном SPA root не найдено polygon mesh-геометрии.")
+
+    working_groups = {
+        find_working_group(item.get("dagPath"))
+        for item in components
+    }
+    if None in working_groups or len(working_groups) != 1:
+        raise RuntimeError(
+            "Вся геометрия SPA должна находиться внутри одного MAYA_WORKING_SCENE. "
+            "Перемести модель в ту же рабочую CAD Bridge-группу, где размещён ски-центр."
+        )
+    working_group = next(iter(working_groups))
+    if working_group == root:
+        raise RuntimeError(
+            "Нельзя экспортировать всю MAYA_WORKING_SCENE как SPA. "
+            "Выбери только корень импортированной модели."
+        )
+    if get_bridge_data(working_group) is None:
+        raise RuntimeError(
+            "У рабочей группы SPA не найдены атрибуты CAD Bridge. "
+            "Экспорт остановлен, чтобы не записать здание в неверных координатах."
+        )
+    return components, working_group
+
+
+def prepare_spa_export_root(*_):
+    """
+    Wrap the selected SPA model in a persistent Outliner root.
+    The wrapper is created under the same parent and the source model's world
+    matrix is checked after parenting, so the authored placement is preserved.
+    """
+    previous_selection = cmds.ls(selection=True, long=True) or []
+    wrapper = None
+    original_root_uuid = ""
+    original_parent = None
+    parent_changed = False
+    try:
+        selected = _selected_transforms()
+        if len(previous_selection) != 1 or len(selected) != 1:
+            raise RuntimeError(
+                "Выдели ровно одну корневую группу импортированной модели SPA в Outliner. "
+                "Не выделяй отдельные mesh-компоненты и не выбирай весь MAYA_WORKING_SCENE."
+            )
+        source_root = selected[0]
+        if cmds.nodeType(source_root) != "transform":
+            raise RuntimeError("Для SPA нужен один transform-root, содержащий всю модель.")
+
+        tagged_roots = _spa_managed_roots()
+        if tagged_roots:
+            if len(tagged_roots) == 1 and tagged_roots[0] == source_root:
+                _spa_working_group_context(source_root)
+                cmds.confirmDialog(
+                    title="Grade Optimizer · SPA root",
+                    message="Выбранный root уже привязан к asset ID 'spa'. Его можно экспортировать или обновить.",
+                    button=["OK"]
+                )
+                return
+            raise RuntimeError(
+                "В Maya уже существует root с постоянным ID 'spa'. "
+                "Выбери GO_BUILDING_SPA в Outliner; второй SPA-root создавать нельзя."
+            )
+
+        if cmds.attributeQuery(SPA_ASSET_TAG_ATTRIBUTE, node=source_root, exists=True):
+            current_id = str(cmds.getAttr(source_root + "." + SPA_ASSET_TAG_ATTRIBUTE) or "").strip()
+            if current_id and current_id.lower() != SPA_ASSET_ID:
+                raise RuntimeError(
+                    "Выбранный Maya root уже зарезервирован за другим Grade Optimizer asset: "
+                    + current_id
+                )
+
+        components, working_group = _spa_working_group_context(source_root)
+        parents = cmds.listRelatives(source_root, parent=True, fullPath=True) or []
+        if not parents:
+            raise RuntimeError(
+                "SPA root должен быть дочерним объектом MAYA_WORKING_SCENE / CAD Bridge. "
+                "Не экспортируй его из свободного World."
+            )
+        original_parent = parents[0]
+        original_root_uuid = (cmds.ls(source_root, uuid=True) or [""])[0]
+        if not original_root_uuid:
+            raise RuntimeError("Не удалось получить стабильный Maya UUID исходной группы SPA.")
+
+        if cmds.objExists(SPA_ASSET_ROOT_NAME):
+            raise RuntimeError(
+                "В Maya уже существует узел с именем %s. Проверь Outliner перед созданием SPA root."
+                % SPA_ASSET_ROOT_NAME
+            )
+
+        world_before = cmds.xform(source_root, query=True, worldSpace=True, matrix=True)
+        wrapper = cmds.createNode(
+            "transform",
+            name=SPA_ASSET_ROOT_NAME,
+            parent=original_parent
+        )
+        cmds.parent(source_root, wrapper, absolute=True)
+        parent_changed = True
+        source_after = cmds.ls(original_root_uuid, long=True) or []
+        if len(source_after) != 1:
+            raise RuntimeError("После группировки Maya потеряла исходный root SPA.")
+        world_after = cmds.xform(source_after[0], query=True, worldSpace=True, matrix=True)
+        if len(world_before) != 16 or len(world_after) != 16 or any(
+            abs(float(before) - float(after)) > 1e-5
+            for before, after in zip(world_before, world_after)
+        ):
+            raise RuntimeError(
+                "Maya изменила world transform импортированной модели при создании SPA root. "
+                "Изменение отменяется."
+            )
+
+        _spa_set_string_attribute(wrapper, SPA_ASSET_TAG_ATTRIBUTE, SPA_ASSET_ID)
+        _spa_set_string_attribute(wrapper, "goAssetCategory", "building")
+        _spa_set_string_attribute(wrapper, "goAssetPhase", "always")
+        _spa_set_string_attribute(wrapper, "goAssetDisplayName", SPA_ASSET_NAME)
+        if not cmds.attributeQuery("goExporterManaged", node=wrapper, exists=True):
+            cmds.addAttr(wrapper, longName="goExporterManaged", attributeType="bool")
+        cmds.setAttr(wrapper + ".goExporterManaged", True)
+
+        wrapper_paths = cmds.ls(wrapper, long=True) or []
+        if len(wrapper_paths) != 1:
+            raise RuntimeError("Не удалось определить постоянный SPA root после группировки.")
+        wrapper = wrapper_paths[0]
+        cmds.select(wrapper, replace=True)
+        cmds.confirmDialog(
+            title="Grade Optimizer · SPA root создан",
+            message=(
+                "В Outliner создан постоянный root %s с Grade Optimizer ID 'spa'.\n\n"
+                "Исходная геометрия осталась дочерней, а её world transform проверен и не изменён. "
+                "Root находится внутри %s и будет использовать CAD Bridge inverse при экспорте.\n\n"
+                "Теперь нажми «ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA»."
+            ) % (SPA_ASSET_ROOT_NAME, working_group),
+            button=["OK"]
+        )
+    except Exception as exc:
+        if wrapper and cmds.objExists(wrapper):
+            try:
+                source_after = cmds.ls(original_root_uuid, long=True) or []
+                if source_after and original_parent and cmds.objExists(original_parent):
+                    cmds.parent(source_after[0], original_parent, absolute=True)
+                cmds.delete(wrapper)
+            except Exception:
+                pass
+        try:
+            valid = [node for node in previous_selection if cmds.objExists(node)]
+            if valid:
+                cmds.select(valid, replace=True)
+            else:
+                cmds.select(clear=True)
+        except Exception:
+            pass
+        cmds.confirmDialog(
+            title="Grade Optimizer · SPA root not created",
+            message=str(exc),
+            button=["OK"]
+        )
+
+
+def export_spa_building(*_):
+    """Create or replace the stable SPA building asset from its tagged Outliner root."""
+    previous_selection = cmds.ls(selection=True, long=True) or []
+    try:
+        roots = _spa_managed_roots()
+        if len(roots) != 1:
+            raise RuntimeError(
+                "Не найден единственный управляемый SPA root. "
+                "Выдели импортированную модель и сначала нажми «СОЗДАТЬ OUTLINER ROOT SPA»."
+            )
+        root = roots[0]
+        components, working_group = _spa_working_group_context(root)
+        root_uuid = (cmds.ls(root, uuid=True) or [""])[0]
+        root_name = root.rsplit("|", 1)[-1]
+        managed_metadata = {
+            "assetId": SPA_ASSET_ID,
+            "category": "building",
+            "phase": "always",
+            "rootName": root_name,
+            "rootUuid": root_uuid,
+            "workingGroup": working_group,
+            "geometrySource": "Maya managed Outliner root",
+            "coordinateHandling": "maya-working-world; CAD Bridge inverse baked by Maya Exporter"
+        }
+
+        repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        if not os.path.isdir(repo):
+            raise RuntimeError("Укажи существующий локальный Git-репозиторий Grade_Optimizer.")
+        _inspect_git_worktree(repo)
+        client_slug, scene_path, manifest, assets = _read_client_scene(repo)
+        matches = [
+            item for item in assets
+            if isinstance(item, dict) and str(item.get("id") or "") == SPA_ASSET_ID
+        ]
+        if len(matches) > 1:
+            raise RuntimeError("В clients/%s/scene.json найдено несколько записей с ID 'spa'." % client_slug)
+        if matches and str(matches[0].get("category") or "") != "building":
+            raise RuntimeError(
+                "ID 'spa' уже занят объектом категории %s. Автоматическая замена запрещена."
+                % str(matches[0].get("category") or "unknown")
+            )
+
+        cmds.select(root, replace=True)
+        if matches:
+            _export_scene(
+                replace_asset_id=SPA_ASSET_ID,
+                managed_asset_metadata=managed_metadata
+            )
+        else:
+            _export_scene(
+                asset_category="building",
+                asset_phase="always",
+                asset_id_override=SPA_ASSET_ID,
+                asset_name_override=SPA_ASSET_NAME,
+                asset_collision_override=True,
+                managed_asset_metadata=managed_metadata
+            )
+    except Exception as exc:
+        cmds.confirmDialog(
+            title="Grade Optimizer · SPA export",
+            message=str(exc),
+            button=["OK"]
+        )
+    finally:
+        try:
+            valid = [node for node in previous_selection if cmds.objExists(node)]
+            if valid:
+                cmds.select(valid, replace=True)
+            else:
+                cmds.select(clear=True)
+        except Exception:
+            pass
+
+
+
 def _terrain_mesh_shape_path(component):
     """Resolve one component record to its exact Maya mesh shape path."""
     transform = component.get("dagPath")
@@ -4869,7 +5151,9 @@ def delete_selected_scene_asset(*_):
         )
 
 
-def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None):
+def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None,
+                  asset_id_override=None, asset_name_override=None,
+                  asset_collision_override=None, managed_asset_metadata=None):
     repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
     remember_export_settings()
 
@@ -4947,7 +5231,10 @@ def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None):
         export_info = prepare_client_asset_export(
             repo, components, node_metadata, replace_asset_id=replace_asset_id,
             source_root_name_override=source_root_override,
-            asset_category_override=asset_category, asset_phase_override=asset_phase
+            asset_category_override=asset_category, asset_phase_override=asset_phase,
+            asset_id_override=asset_id_override, asset_name_override=asset_name_override,
+            asset_collision_override=asset_collision_override,
+            managed_asset_metadata=managed_asset_metadata
         )
         target_entry = next(
             item for item in export_info["manifest"]["assets"]
@@ -5122,7 +5409,7 @@ def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None):
         if size >= 90 * 1024 * 1024:
             message += "\n\nВНИМАНИЕ: размер достиг 90 MiB — обычный Git не подходит."
         if asset_category == "building":
-            message += "\n\nЗДАНИЕ СКИ-ЦЕНТРА: category=building · phase=always · visible=true. Объект показывается во всех очередях; Forest blocker включён."
+            message += "\n\nЗДАНИЕ: category=building · phase=always · visible=true. Объект показывается во всех очередях; Forest blocker включён."
         if material_conversion_summary:
             message += "\n\nСовместимость материалов: %d неподдерживаемых shader узлов временно переведены в Lambert. Назначения faces и исходные материалы Maya восстановлены." % len(material_conversion_summary)
         if 'temporary_export_roots' in locals() and temporary_export_roots:
@@ -6526,6 +6813,53 @@ def show():
         height=46,
         wordWrap=True
     )
+
+    cmds.frameLayout(
+        WINDOW + "_spa_building_frame",
+        label="SPA · ЗДАНИЕ · УПРАВЛЯЕМАЯ МОДЕЛЬ",
+        collapsable=True,
+        collapse=False,
+        marginWidth=8,
+        marginHeight=7,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
+    cmds.text(
+        label=(
+            "Сначала размести импортированную модель SPA внутри MAYA_WORKING_SCENE "
+            "(в той же CAD Bridge-группе, что и ски-центр). Выдели её единственный root."
+        ),
+        align="left",
+        height=44,
+        wordWrap=True
+    )
+    cmds.button(
+        WINDOW + "_spa_prepare_root",
+        label="СОЗДАТЬ OUTLINER ROOT SPA",
+        height=38,
+        backgroundColor=(0.24, 0.40, 0.58),
+        command=prepare_spa_export_root
+    )
+    cmds.button(
+        WINDOW + "_spa_export",
+        label="ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA",
+        height=42,
+        backgroundColor=(0.20, 0.45, 0.32),
+        command=export_spa_building
+    )
+    cmds.text(
+        label=(
+            "Подготовка создаёт GO_BUILDING_SPA с постоянным goAssetId=spa и сохраняет "
+            "положение исходной модели. Первый экспорт создаёт models/spa.fbx; следующие "
+            "экспорты заменяют эту же модель и сохраняют её ID / category / phase / размещение. "
+            "SPA появится в списке моделей под категорией «Здания»."
+        ),
+        align="left",
+        height=58,
+        wordWrap=True
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
 
     cmds.treeView(
         WINDOW + "_git_asset_tree",
