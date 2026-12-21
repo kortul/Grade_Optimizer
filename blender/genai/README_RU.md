@@ -34,7 +34,11 @@
 
 ## Сборка сцены
 
-Нужен установленный Blender с FBX Importer. Запусти команду из корневой папки репозитория:
+Нужен установленный Blender с FBX Importer.
+
+**Windows:** можно просто запустить двойным щелчком `blender/genai/BUILD_GENAI_SCENE.bat`. Скрипт соберёт сцену с обеими очередями. Если команда Blender не находится через PATH, задай переменную окружения `BLENDER_EXE` с полным путём к `blender.exe`.
+
+**PowerShell:** из корневой папки репозитория:
 
 ```powershell
 blender --background --python .\blender\genai\build_genai_scene.py -- --stage both
