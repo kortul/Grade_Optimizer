@@ -4404,7 +4404,17 @@ def add_selected_building_to_collection(*_):
                 % (asset_id, "\n".join(duplicate_roots))
             )
 
+        # Keep a UUID because normalizing an old collection can rename this root.
+        source_uuid = (cmds.ls(source_root, uuid=True) or [""])[0]
+        if not source_uuid:
+            raise RuntimeError("Не удалось получить стабильный Maya UUID исходной группы здания.")
+
         collection, collection_created = _ensure_buildings_collection(working_group)
+        resolved_source = cmds.ls(source_uuid, long=True) or []
+        if len(resolved_source) != 1:
+            raise RuntimeError("Не удалось найти выбранное здание после обновления имён коллекции.")
+        source_root = resolved_source[0]
+
         if _building_collection_ancestor(source_root) == collection:
             cmds.select(source_root, replace=True)
             refresh_buildings_status()
