@@ -65,7 +65,7 @@ assert.ok(builder.includes('write_scene_inventory(inventory_path, scene)') &&
 assert.ok(builder.includes('new_collection("99_AI_CONCEPT_WORKSPACE")') &&
   builder.includes('scene["source_geometry_read_only"] = True'),
   'AI concept objects must have their own workspace collection while Maya source geometry stays read-only.');
-assert.ok(builder.includes('scene["source_git_sha"] = os.environ.get("GITHUB_SHA", "")'),
+assert.ok(builder.includes('scene["source_git_sha"] = os.environ.get("GO_SOURCE_GIT_SHA", os.environ.get("GITHUB_SHA", ""))'),
   'Generated scene freshness must be tied to the source Git revision.');
 assert.ok(builder.includes('scene.render.engine = "BLENDER_WORKBENCH"'),
   'Optional reference renders must be clay-only Workbench renders.');
@@ -102,7 +102,7 @@ assert.ok(agentGuide.includes('world-space bounds'));
 assert.ok(spatialApi.includes('"size_m"') && spatialApi.includes('"center_m"'));
 assert.ok(spatialApi.includes('sample_surface_at_xy') && spatialApi.includes('"height_m"'));
 assert.ok(spatialApi.includes('go_category') && spatialApi.includes('is_effectively_visible'));
-assert.ok(inspector.includes('--sample-xy') && inspector.includes('--inventory'));
+assert.ok(inspector.includes('--sample-xy') && inspector.includes('--sample-go-xz') && inspector.includes('sample_surface_at_go_xz') && inspector.includes('--inventory'));
 assert.ok(prompt.includes('реальные world-space размеры'));
 assert.ok(prompt.includes('Не перемещай существующие горы'));
 assert.ok(workflow.includes('apt-get install -y blender') &&
