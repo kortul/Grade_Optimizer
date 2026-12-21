@@ -20,10 +20,12 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
-
 SCRIPT_PATH = Path(__file__).resolve()
+sys.path.insert(0, str(SCRIPT_PATH.parent))
+from ai_scene_api import write_scene_inventory
+
 DEFAULT_REPO_ROOT = SCRIPT_PATH.parents[2]
-OUTPUT_DIR = SCRIPT_PATH.parent / "output"
+OUTPUT_DIR = SCRIPT_PATH.parent / "scene"
 
 CLAY_COLORS = {
     "terrain": (0.34, 0.39, 0.44, 1.0),
@@ -555,6 +557,13 @@ def main():
         raise RuntimeError("Unexpected client manifest: " + str(client_manifest.get("clientId")))
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    try:
+        bpy.ops.preferences.addon_enable(module="io_scene_fbx")
+    except Exception as error:
+        log("FBX importer add-on could not be explicitly enabled: {}".format(error))
+    if not hasattr(bpy.ops.import_scene, "fbx"):
+        raise RuntimeError("Blender FBX importer is unavailable (io_scene_fbx).")
+
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1.0
@@ -565,6 +574,7 @@ def main():
     building_collection = new_collection("20_BUILDINGS_AND_SCENE_ASSETS")
     lift_collection = new_collection("30_LIFT_CABLE_GUIDES")
     camera_collection = new_collection("90_AI_CAMERAS")
+    new_collection("99_AI_CONCEPT_WORKSPACE")
 
     collection_map = {
         "10_STAGE_1_MAYA_GEOMETRY": stage1_collection,
@@ -608,7 +618,11 @@ def main():
     scene["source_terrain_manifest_updated_at"] = str(terrain_manifest.get("updatedAt") or "")
     scene["source_client_manifest_updated_at"] = str(client_manifest.get("updatedAt") or "")
     scene["stage_visibility_profile"] = options.stage
-    scene["render_intent"] = "AI reference staging only; neutral clay; no production materials or textures."
+    scene["render_intent"] = "AI spatial reference and concept staging; neutral clay; no production materials or textures."
+    scene["units"] = "metres"
+    scene["coordinate_system"] = "Blender right-handed Z-up; Grade Optimizer source mapped from Y-up as [x,y,z] -> [x,-z,y]."
+    scene["ai_concept_collection"] = "99_AI_CONCEPT_WORKSPACE"
+    scene["source_geometry_read_only"] = True
     scene["lift_cable_guide_count"] = lift_guide_count
 
     # Store a readable note inside the .blend for anyone opening it later.
@@ -621,8 +635,17 @@ def main():
     if options.render:
         render_camera_references(scene, cameras, output_path.parent / "renders")
 
+    bpy.context.view_layer.update()
     bpy.ops.wm.save_as_mainfile(filepath=str(output_path))
+    inventory_path = output_path.parent / "scene_inventory.json"
+    inventory = write_scene_inventory(inventory_path, scene)
     log("Saved Blender scene: " + str(output_path))
+    log("Saved AI spatial inventory: " + str(inventory_path))
+    log("Inventory: {} assets, {} mesh objects, {} cameras; world units are metres.".format(
+        inventory["counts"]["assets"],
+        inventory["counts"]["mesh_objects"],
+        inventory["counts"]["cameras"],
+    ))
     log("Loaded {} client Maya asset(s), {} camera(s), {} lift cable guide(s).".format(
         len(imported), len(cameras), lift_guide_count
     ))
