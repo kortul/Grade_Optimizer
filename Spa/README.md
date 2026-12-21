@@ -31,7 +31,17 @@
 
 ## Экспорт в Grade Optimizer
 
-Maya Exporter поддерживает отдельный управляемый asset для SPA. После размещения модели внутри активной CAD Bridge-группы используй **СОЗДАТЬ OUTLINER ROOT SPA**: он создаёт `GO_BUILDING_SPA` с постоянным ID `spa`, не меняя world transform модели. Кнопка **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA** создаёт `clients/alpine-resort/models/spa.fbx` при первом проходе, а затем заменяет тот же asset по ID. В сцене Grade Optimizer объект появится в категории «Здания», `phase: always`. До фактического экспорта, Commit и Push модель не считается подключённой к runtime.
+SPA — одно из зданий общей Maya-коллекции \`GO_BUILDINGS_GRP\`, а не отдельный специальный workflow. В Outliner каждый child здания имеет отдельный root и постоянный ID:
+
+\`\`\`text
+GO_BUILDINGS_GRP
+├── GO_BUILDING_SKICENTER  [goAssetId=skicenter]
+└── GO_BUILDING_SPA        [goAssetId=spa]
+\`\`\`
+
+Для новой SPA-модели импортируй и размести \`Spa-AR03.fbx\` внутри активного \`MAYA_WORKING_SCENE...\` с CAD Bridge. Выдели её полную корневую группу и на вкладке **Здания** Maya Exporter нажми **ДОБАВИТЬ ВЫДЕЛЕННУЮ МОДЕЛЬ В BUILDINGS**; в диалоге задай ID \`spa\`. Затем выбери \`GO_BUILDING_SPA\` и нажми **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВЫБРАННОЕ ЗДАНИЕ**.
+
+Если старый \`GO_BUILDING_SPA\` уже существует с \`goAssetId=spa\`, повторно создавать root не нужно: команда добавления перенесёт его в общую коллекцию, сохранив world transform. Последующие экспорты обновляют только \`models/spa.fbx\`, сохраняя ID и manifest placement.
 
 ## Модель для расстановки в Maya
 
