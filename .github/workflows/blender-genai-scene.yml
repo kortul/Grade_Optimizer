@@ -48,9 +48,6 @@ jobs:
       - name: Check Three.js source-preparation script
         run: node --check scripts/build-genai-source-glbs.mjs
 
-      - name: Check Three.js source-preparation script
-        run: node --check scripts/build-genai-source-glbs.mjs
-
       - name: Convert current Maya FBX using the same Three.js pipeline as the browser
         run: |
           node scripts/build-genai-source-glbs.mjs \
