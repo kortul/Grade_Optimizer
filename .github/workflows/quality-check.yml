@@ -47,6 +47,7 @@ jobs:
           node scripts/test-forest-spruce-v18.mjs
           node scripts/test-forest-spruce-v19.mjs
           node scripts/test-forest-spruce-v20.mjs
+          node --test scripts/test-forest-clearances.mjs
           node --input-type=module --check < webgpu-forest-atmosphere.v2.js
           node --input-type=module --check < webgpu-forest-atmosphere.v3.js
           node --input-type=module --check < webgpu-forest-atmosphere.v4.js
@@ -384,6 +385,8 @@ jobs:
           node --input-type=module --check < app.webgpu.v57.js
           node --input-type=module --check < app.webgpu.v59.js
           node --input-type=module --check < app.webgpu.v60.js
+          node --input-type=module --check < app.webgpu.v63.js
+          node --input-type=module --check < forest-clearance.v1.js
           node --input-type=module --check < skier-route-queue.v3.js
           node --test scripts/test-optimizer-u1-stage1-overlap.mjs
       - name: Test soil-balance auto-pick objective and retained earthwork
