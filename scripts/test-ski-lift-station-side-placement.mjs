@@ -74,6 +74,7 @@ test('published ski-lift Houses preserve each Maya station-relative side and mir
         assert.ok(error < 1e-4,
           route.name + ' ' + side + ' mirrored House must match its Maya instance transform; max matrix error=' + error +
           '; placementSource=' + sample?.placementSource +
+          '; placementMatrices=' + JSON.stringify(sample?.housePlacementMatrices) +
           '; HouseParent=' + placedHouse.parent?.name +
           '; stationWorld=' + JSON.stringify(placedStationRoot?.matrixWorld.elements) +
           '; HouseLocal=' + JSON.stringify(placedHouse.matrix.elements) +
