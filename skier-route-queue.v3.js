@@ -151,3 +151,7 @@ export function findSlopeOptimizationCenterlineForQueue(record,curves,selectedQu
   if(recordQueue==='shared')return null;
   return nameMatches.length===1?nameMatches[0]:null;
 }
+
+export function findQueueOneSlopeOptimizationCenterline(record,curves){
+  return findSlopeOptimizationCenterlineForQueue(record,curves,'queue1');
+}
