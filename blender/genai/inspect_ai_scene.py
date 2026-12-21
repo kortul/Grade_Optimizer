@@ -17,7 +17,7 @@ import bpy
 SCRIPT_PATH = Path(__file__).resolve()
 sys.path.insert(0, str(SCRIPT_PATH.parent))
 
-from ai_scene_api import sample_surface_at_xy, write_scene_inventory
+from ai_scene_api import sample_surface_at_xy, sample_surface_at_go_xz, write_scene_inventory
 
 
 def parse_args():
@@ -25,7 +25,10 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Inspect real Grade Optimizer scene dimensions and terrain.")
     parser.add_argument("--inventory", action="store_true", help="Write world-space object dimensions and asset bounds.")
     parser.add_argument("--output", type=Path, default=None, help="Optional JSON output path.")
-    parser.add_argument("--sample-xy", nargs=2, type=float, metavar=("X_M", "Y_M"))
+    parser.add_argument("--sample-xy", nargs=2, type=float, metavar=("X_M", "Y_M"),
+                        help="Sample in Blender world XY metres.")
+    parser.add_argument("--sample-go-xz", nargs=2, type=float, metavar=("X_M", "Z_M"),
+                        help="Sample directly in Grade Optimizer source X/Z metres.")
     parser.add_argument("--collection", default=None, help="Limit terrain sampling to one exact collection.")
     parser.add_argument("--object-contains", default=None, help="Limit terrain sampling to matching object names.")
     parser.add_argument("--print-inventory", action="store_true", help="Print compact inventory JSON to stdout.")
