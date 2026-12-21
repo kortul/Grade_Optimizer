@@ -32,7 +32,7 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.13.4"'), 'Maya exporter version must be 0.13.4 with the workflow-tab UI');
+assert.ok(maya.includes('VERSION = "0.13.5"'), 'Maya exporter version must include the shared managed Buildings hierarchy');
 assert.ok(maya.includes('def _turn_angle_degrees_3d(') &&
           maya.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
           maya.includes('preserve_turn_angle_degrees=CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES') &&
@@ -170,44 +170,48 @@ assert.ok(maya.includes('WINDOW + "_delete_asset"') &&
           maya.includes('УДАЛИТЬ ВЫБРАННУЮ МОДЕЛЬ') &&
           maya.includes('enable=bool(asset) and not bool(_asset_delete_block_reason(asset))'),
           'Maya exporter UI must show a selected-model delete action and disable it for protected assets');
-assert.ok(maya.includes('def export_ski_center_building(*_):') &&
-          maya.includes('_export_scene(asset_category="building", asset_phase="always")') &&
-          maya.includes('asset_category_override=asset_category, asset_phase_override=asset_phase'),
-          'Maya exporter must provide a dedicated all-queues ski-center building export');
-assert.ok(maya.includes('"forestBlocker": category in ("slope", "building", "infrastructure", "lift")'),
-          'new building assets must block forest placement by default');
-assert.ok(maya.includes('ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ СКИ-ЦЕНТР') &&
-          maya.includes('phase=always'),
-          'Maya exporter UI must expose the dedicated all-queues building action');
-
-assert.ok(maya.includes('SPA_ASSET_ID = "spa"') &&
-          maya.includes('SPA_ASSET_ROOT_NAME = "GO_BUILDING_SPA"') &&
-          maya.includes('SPA_ASSET_TAG_ATTRIBUTE = "goAssetId"') &&
-          maya.includes('def _spa_managed_roots():') &&
-          maya.includes('def prepare_spa_export_root(*_):') &&
-          maya.includes('def export_spa_building(*_):'),
-          'Maya exporter must identify the SPA building through a persistent Outliner root and stable asset ID'); 
+assert.ok(maya.includes('BUILDINGS_COLLECTION_NAME = "GO_BUILDINGS_GRP"') &&
+          maya.includes('BUILDING_ROOT_PREFIX = "GO_BUILDING_"') &&
+          maya.includes('BUILDING_ID_ATTRIBUTE = "goAssetId"') &&
+          maya.includes('BUILDING_COLLECTION_ATTRIBUTE = "goCollectionType"'),
+          'Maya buildings must use one semantic collection and stable IDs on individual building roots');
+assert.ok(maya.includes('def _managed_building_roots():') &&
+          maya.includes('def _ensure_buildings_collection(working_group):') &&
+          maya.includes('def add_selected_building_to_collection(*_):') &&
+          maya.includes('def export_selected_building(*_):') &&
+          maya.includes('def refresh_buildings_status(*_):'),
+          'Maya Exporter must provide a generic discover/register/export workflow for any number of buildings');
 assert.ok(maya.includes('cmds.parent(source_root, wrapper, absolute=True)') &&
+          maya.includes('cmds.parent(source_root, collection, absolute=True)') &&
           maya.includes('world_before = cmds.xform(source_root, query=True, worldSpace=True, matrix=True)') &&
           maya.includes('world_after = cmds.xform(source_after[0], query=True, worldSpace=True, matrix=True)'),
-          'Preparing the managed SPA root must preserve and verify the source model world transform'); 
-assert.ok(maya.includes('def _spa_working_group_context(root):') &&
+          'Registering and migrating building roots must preserve world transforms');
+assert.ok(maya.includes('def _building_working_group_context(root):') &&
           maya.includes('find_working_group(item.get("dagPath"))') &&
           maya.includes('get_bridge_data(working_group) is None') &&
           maya.includes('CAD Bridge inverse baked by Maya Exporter'),
-          'SPA export must be constrained to one valid MAYA_WORKING_SCENE CAD Bridge context'); 
-assert.ok(maya.includes('asset_id_override=SPA_ASSET_ID') &&
-          maya.includes('asset_name_override=SPA_ASSET_NAME') &&
-          maya.includes('asset_collision_override=True') &&
-          maya.includes('replace_asset_id=SPA_ASSET_ID') &&
-          maya.includes('"managedAsset"'),
-          'Initial SPA export must use a reserved stable ID; subsequent exports must replace that same manifest asset'); 
-assert.ok(maya.includes('WINDOW + "_spa_prepare_root"') &&
-          maya.includes('WINDOW + "_spa_export"') &&
-          maya.includes('СОЗДАТЬ OUTLINER ROOT SPA') &&
-          maya.includes('ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA') &&
-          maya.includes('SPA появится в списке «Здания»'),
-          'Maya Exporter UI must expose the dedicated prepare and update workflow for the SPA building');
+          'Every managed building must be in one valid MAYA_WORKING_SCENE CAD Bridge context');
+assert.ok(maya.includes('asset_id_override=asset_id') &&
+          maya.includes('asset_name_override=display_name') &&
+          maya.includes('asset_collision_override=bool(_building_attr(root, "goCollision", True))') &&
+          maya.includes('replace_asset_id=asset_id') &&
+          maya.includes('"exportTargets": ["grade_optimizer", "unreal"]'),
+          'Each building must export as an independent stable-ID scene asset with engine-neutral metadata');
+assert.ok(maya.includes('WINDOW + "_building_add"') &&
+          maya.includes('WINDOW + "_buildings_export"') &&
+          maya.includes('ДОБАВИТЬ ВЫДЕЛЕННУЮ МОДЕЛЬ В BUILDINGS') &&
+          maya.includes('ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВЫБРАННОЕ ЗДАНИЕ') &&
+          maya.includes('старый SPA-root будет перенесён'),
+          'Buildings tab must use generic add/update actions and migrate legacy SPA roots');
+assert.ok(maya.includes('def _building_default_id(source_root_name):') &&
+          maya.includes('return "spa"') &&
+          maya.includes('return "skicenter"'),
+          'Stable building ID suggestions must recognize existing SPA and Ski Center names');
+assert.ok(!maya.includes('SPA_ASSET_ID') &&
+          !maya.includes('def prepare_spa_export_root(*_):') &&
+          !maya.includes('def export_spa_building(*_):') &&
+          !maya.includes('def export_ski_center_building(*_):'),
+          'Building export must no longer depend on one-off SPA or Ski Center handlers');
 
 assert.ok(maya.includes('cmds.tabLayout(') &&
           maya.includes('tabLabel=(buildings_tab, "Здания")') &&
