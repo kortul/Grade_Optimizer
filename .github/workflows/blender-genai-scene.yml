@@ -36,6 +36,20 @@ jobs:
       - name: Record the exact source revision for the generated scene
         run: echo "GO_SOURCE_GIT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
+      - name: Set up Node.js for the production Three.js FBX pipeline
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Three.js r187
+        run: npm install --no-save --package-lock=false --no-audit --no-fund three@0.187.0
+
+      - name: Convert current Maya FBX using the same Three.js pipeline as the browser
+        run: |
+          node scripts/build-genai-source-glbs.mjs \
+            --repo-root . \
+            --output-dir blender/genai/scene/source_models
+
       - name: Install Blender
         run: |
           sudo apt-get update
