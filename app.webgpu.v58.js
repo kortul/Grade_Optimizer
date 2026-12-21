@@ -8617,7 +8617,7 @@ async function setOptimizerOpen(open) {
   optimizerToggleButton.classList.toggle('active',open);
   optimizerToggleButton.textContent = open ? 'ЗАКРЫТЬ ОПТИМИЗАЦИЮ' : 'ОПТИМИЗАЦИЯ СКЛОНОВ';
   if(!open || !state.terrain) return;
-  const selectedSlope=loadSlopeList();
+  const selectedSlope=await loadSlopeList();
   if(!selectedSlope){
     state.curves=null;
     state.optimizerQueue=null;
@@ -12783,7 +12783,7 @@ async function setGlobalSceneLayer(layer,{preserveEditor=false}={}){
   syncGlobalSceneLayerVisibility();
 
   if(optimizerWasOpen&&queueChanged&&layer!=='original'){
-    const selectedSlope=loadSlopeList();
+    const selectedSlope=await loadSlopeList();
     if(selectedSlope){
       await switchSlopeWithoutReload(selectedSlope);
     }else{
