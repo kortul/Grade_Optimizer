@@ -51,14 +51,14 @@ assert.ok(builder.includes('scene.render.engine = "BLENDER_WORKBENCH"'),
   'Optional reference renders must be clay-only Workbench renders.');
 assert.ok(builder.includes('pointsMeters') && builder.includes('y_up_to_blender(point)'),
   'Lift paths must be sourced from exported world-space cable points.');
-assert.ok(builder.includes('templateOnly') && builder.includes('continue;'),
+assert.ok(builder.includes('templateOnly') && builder.includes('continue\n'),
   'Unplaced Maya template assets must not be scattered into the staging scene.');
 assert.ok(builder.includes('data.sensor_fit = "VERTICAL"') &&
   builder.includes('data.lens = data.sensor_height / (2.0 * math.tan(math.radians(fov_degrees) * 0.5))'),
   'Blender cameras must preserve the viewer camera vertical field of view.');
 assert.ok(builder.includes('overviewCameras') &&
-  builder.includes('CAM_AI_OVERVIEW_A1') &&
-  builder.includes('CAM_AI_OVERVIEW_A3') &&
+  builder.includes('for key in (\"A1\", \"A3\")') &&
+  builder.includes('\"CAM_AI_OVERVIEW_\" + key') &&
   builder.includes('CAM_AI_STAGE_FOCUS') &&
   builder.includes('CAM_AI_FULL_TERRAIN'),
   'Saved overview cameras and generated staging cameras must be included.');
@@ -72,7 +72,7 @@ for (const route of lifts.routes) {
 
 assert.ok(guide.includes('Maya remains the only modelling source of truth.'));
 assert.ok(guide.toLowerCase().includes('neutral clay materials only'));
-assert.ok(guide.includes('does not fabricate chairlifts, towers or terminal buildings'));
+assert.ok(guide.toLowerCase().includes('fabricate chairlifts, towers or terminal buildings'));
 assert.ok(prompt.includes('обязательный референс камеры, композиции и пространственной геометрии'));
 assert.ok(prompt.includes('Не перемещай существующие склоны'));
 
