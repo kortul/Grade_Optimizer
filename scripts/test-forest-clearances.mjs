@@ -23,7 +23,7 @@ test('the active WebGPU app uses the Stage 2 and ski-lift forest exclusions', ()
   assert.equal(stageTwo.phase, 'stage_2');
 
   assert.match(app, /function getStageTwoForestAssets\(\)/);
-  assert.match(app, /phase==='stage_2'/);
+  assert.match(app, /asset\?\.root\?\.isObject3D&&isStageTwoForestAsset\(asset\)/);
   assert.match(app, /buildSlopeFootprintLookup\(bounds,stageTwoForestAssets,\{includeHiddenRootAssets:true\}\)/);
   assert.match(app, /if\(includeHiddenRootAssets\)asset\.root\.traverse\(visit\)/);
   assert.match(app, /isTreePointOnSlope\(candidate\.x,candidate\.z,stageTwoForestFootprint\)/);
