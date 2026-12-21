@@ -53,6 +53,10 @@ assert.ok(sourcePrep.includes('function normalizeGlbAccessorBounds') &&
   sourcePrep.includes('GLB invalid accessor bounds removed (geometry unchanged)') &&
   sourcePrep.includes('normalizeGlbAccessorBounds(binary, assetId)'),
   'Optional malformed glTF accessor bounds must be removed before Blender import without touching geometry buffers.');
+assert.ok(sourcePrep.includes('function sanitizeNonFiniteUvAttributes(root, assetLabel)') &&
+  sourcePrep.includes('for (const name of ["uv", "uv1"])') &&
+  sourcePrep.includes('sanitizeNonFiniteUvAttributes(root, assetId)'),
+  'Only malformed optional UV channels may be neutralized for untextured GenAI clay staging.');
 assert.ok(sourcePrep.includes('function assertFiniteGeometry(root, assetLabel)') &&
   sourcePrep.includes('non-finite Three.js geometry attribute(s)') &&
   sourcePrep.includes('assertFiniteGeometry(root, assetId)'),
