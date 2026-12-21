@@ -205,6 +205,17 @@ def is_effectively_visible(obj):
     return True
 
 
+def sample_surface_at_go_xz(x_m, z_m, collection_name=None, object_name_contains=None, scene=None):
+    """Sample using Grade Optimizer source coordinates (X, Z), converting to Blender XY."""
+    return sample_surface_at_xy(
+        float(x_m),
+        -float(z_m),
+        collection_name=collection_name,
+        object_name_contains=object_name_contains,
+        scene=scene,
+    )
+
+
 def sample_surface_at_xy(x_m, y_m, collection_name=None, object_name_contains=None, scene=None):
     """Return the topmost visible mesh intersection at a Blender XY coordinate."""
     scene = scene or bpy.context.scene
