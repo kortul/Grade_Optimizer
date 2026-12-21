@@ -53,6 +53,15 @@ test('parking curves remain rendered and load after the core workspace', () => {
     'parking CAD ribbons must bypass global camera effects via the shared annotation material');
 });
 
+test('parking CAD overlays remain visible in Queue 1 and Queue 2 overview',()=>{
+  const start=app.indexOf('function syncParkingCurvesLayerVisibility()');
+  const end=app.indexOf('function applyParkingCurvesVisibility',start);
+  assert.ok(start>=0&&end>start,'parking visibility synchronizer must exist');
+  const synchronizer=app.slice(start,end);
+  assert.match(synchronizer,/root\\.visible=state\\.parkingCurvesVisible&&\\(state\\.sceneLayer==='queue1'\\|\\|state\\.sceneLayer==='queue2'\\)&&state\\.mode==='overview'&&!state\\.optimizeMode;/,
+    'parking ribbons are resort-wide CAD overlays and must remain visible in both queue views');
+});
+
 test('published scene reconnects the optimized parking sidecar when it is registered', t => {
   if (!parkingSidecarPath) {
     t.skip('The current published scene.json does not register a parking-curves sidecar.');
