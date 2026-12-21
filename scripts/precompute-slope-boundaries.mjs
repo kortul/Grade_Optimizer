@@ -146,7 +146,7 @@ function applyAssetTransform(root, transform = {}) {
 }
 
 function pisteIdentity(curve) {
-  const values = [curve?.name, curve?.id, curve?.sourcePath].filter(Boolean);
+  const values = [curve?.name, curve?.centerlineName, curve?.id, curve?.sourcePath].filter(Boolean);
   for (const value of values) {
     const match = String(value).toUpperCase().match(/(?:^|[^A-Z0-9])([ABCGUTH])\s*[-_\s]?\s*0*(\d{1,2})(?=$|[^A-Z0-9])/);
     if (match) return match[1] + String(Number(match[2]));
@@ -154,11 +154,24 @@ function pisteIdentity(curve) {
   return '';
 }
 
+function targetIdentity(curve) {
+  const name = String(curve?.name || curve?.centerlineName || '').trim().toUpperCase();
+  // C has no number and is exported twice: Queue 1 C plus a distinct S2_C.
+  if (name === 'C') return 'C';
+  return pisteIdentity(curve);
+}
+
 function centerlineFor(target) {
   const curves = slopeCurves;
-  const matches = curves.filter(curve =>
-    Array.isArray(curve?.points) && curve.points.length >= 2 && pisteIdentity(curve) === target
-  );
+  const matches = curves.filter(curve => {
+    if (!Array.isArray(curve?.points) || curve.points.length < 2) return false;
+    if (target === 'C') {
+      const name = String(curve?.name || curve?.displayName || '').trim().toUpperCase();
+      const queue = String(curve?.queue || 'queue1').trim().toLowerCase();
+      return name === 'C' && queue !== 'queue2' && !String(curve?.id || '').toLowerCase().startsWith('s2_');
+    }
+    return pisteIdentity(curve) === target;
+  });
   if (matches.length !== 1) {
     throw new Error(target + ': expected one shared centreline, found ' + matches.length +
       '. Available candidates: ' + curves.map(curve => ({
@@ -243,12 +256,19 @@ console.log('[Precompute] Piste centreline ownership index:', JSON.stringify({
 
 const outputRecords = [];
 const summaries = [];
-const targetSlopes = [...new Set((slopeCurves)
-  .map(pisteIdentity)
-  .filter(value => /^G\d+$/.test(value)))].sort((a, b) =>
-    a.localeCompare(b, undefined, { numeric: true })
-  );
-if (!targetSlopes.length) throw new Error('No G centerlines were found in scene.json or data/slope-curves.json.');
+const requestedTargets = String(process.env.GO_PRECOMPUTE_TARGETS || 'G')
+  .split(',')
+  .map(value => value.trim().toUpperCase())
+  .filter(Boolean);
+const targetSlopes = [...new Set(requestedTargets)].sort((a, b) =>
+  a.localeCompare(b, undefined, { numeric: true })
+);
+const availableTargets = new Set(slopeCurves.map(targetIdentity).filter(Boolean));
+const missingTargets = targetSlopes.filter(target => !availableTargets.has(target));
+if (missingTargets.length) {
+  throw new Error('Requested piste centerlines are missing: ' + missingTargets.join(', ') +
+    '. Available identities: ' + [...availableTargets].sort().join(', '));
+}
 for (const target of targetSlopes) {
   const curve = centerlineFor(target);
   const previous = existingRecord(curve);
@@ -531,7 +551,7 @@ const output = {
   updatedAt: new Date().toISOString(),
   slopes: [
     ...(Array.isArray(existingSidecar?.slopes) ? existingSidecar.slopes : [])
-      .filter(record => !targetSlopes.includes(pisteIdentity(record))),
+      .filter(record => !targetSlopes.includes(targetIdentity(record))),
     ...outputRecords
   ]
 };
