@@ -74,6 +74,7 @@ def object_record(obj, depsgraph):
         "type": obj.type,
         "asset_id": str(asset_root.get("go_asset_id")) if asset_root else None,
         "phase": str(asset_root.get("go_phase")) if asset_root else None,
+        "category": str(asset_root.get("go_category")) if asset_root else None,
         "queue": str(asset_root.get("go_queue")) if asset_root else None,
         "source_file": str(asset_root.get("go_source_file")) if asset_root else None,
         "is_guide": bool(obj.get("go_guide_only")),
@@ -108,6 +109,7 @@ def build_scene_inventory(scene=None):
             "asset_id": str(asset_id),
             "name": root.name,
             "phase": str(root.get("go_phase") or "always"),
+            "category": str(root.get("go_category") or ""),
             "queue": str(root.get("go_queue") or ""),
             "source_file": str(root.get("go_source_file") or ""),
             "source_scene": str(root.get("go_source_scene") or ""),
@@ -217,6 +219,10 @@ def sample_surface_at_xy(x_m, y_m, collection_name=None, object_name_contains=No
             continue
         if object_name_contains and object_name_contains.lower() not in obj.name.lower():
             continue
+        asset_root = object_asset_root(obj)
+        if not collection_name and not object_name_contains and asset_root:
+            if str(asset_root.get("go_category") or "").lower() not in {"terrain", "slope"}:
+                continue
         evaluated = obj.evaluated_get(depsgraph)
         matrix = evaluated.matrix_world
         inverse = matrix.inverted_safe()
