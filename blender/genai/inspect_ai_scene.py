@@ -34,7 +34,7 @@ def parse_args():
 
 def main():
     options = parse_args()
-    default_output = SCRIPT_PATH.parent / "output" / "scene_inventory.json"
+    default_output = SCRIPT_PATH.parent / "scene" / "scene_inventory.json"
     if options.inventory or options.print_inventory:
         output = options.output or default_output
         data = write_scene_inventory(output)
