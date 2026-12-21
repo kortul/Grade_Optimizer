@@ -85,6 +85,29 @@ test('rejects a centreline that is too short to sample safely',async()=>{
 });
 
 
+test('recognizes the unnumbered Queue 1 C piste without mixing the Queue 2 duplicate',async()=>{
+  const curves=[
+    {name:'C',id:'c',queue:'queue1',points:[[0,0,0],[0,0,60]]},
+    {name:'C',id:'c_queue1',queue:'queue2',points:[[8,0,0],[8,0,60]]}
+  ];
+  const ownership=buildPisteCenterlineOwnershipIndex(curves,{
+    cellSize:20,segmentSpacing:3
+  });
+  assert.equal(ownership.curves.filter(item=>item.label==='C').length,1);
+  const result=await findCenterlineSlopeBoundariesByOwnership(
+    curves[0],makeRectSurface(),ownership,{
+      stationSpacing:3,maxHalfWidth:24,crossSectionStep:0.5,
+      maximumCenterOffset:12,minimumPisteWidthMeters:4,
+      maximumPisteWidthMeters:55,yieldControl:()=>Promise.resolve()
+    }
+  );
+  assert.equal(result.complete,true);
+  assert.equal(result.diagnostics.target,'C');
+  assert.equal(result.diagnostics.surfaceHitRatio,1);
+  assert.ok(result.leftPoints.every(point=>Math.abs(point[0]+10)<0.51));
+  assert.ok(result.rightPoints.every(point=>Math.abs(point[0]-10)<0.51));
+});
+
 test('splits a continuous merged Stage1 surface at neighbouring piste centreline Voronoi seams',async()=>{
   const surface=makeRectSurface({minX:-55,maxX:55});
   const curves=[
