@@ -41,8 +41,9 @@ for (const asset of [stage1, stage2]) {
 }
 assert.ok(existsSync(resolve(root, 'clients/alpine-resort/models/skicenter.fbx')));
 
-assert.ok(builder.includes('scene.unit_settings.scale_length = 0.01'),
-  'FBX import must preserve raw Maya centimetre coordinates before explicit Grade Optimizer scaling.');
+assert.ok(builder.includes('scene.unit_settings.system = "NONE"') &&
+  builder.includes('scene.unit_settings.scale_length = 1.0'),
+  'FBX import must preserve raw Maya numeric coordinates so manifest unit/CAD Bridge conversion is applied exactly once.');
 assert.ok(builder.includes('(vertex.co.x - offset[0]) * scale') &&
   builder.includes('(vertex.co.y - offset[1]) * scale') &&
   builder.includes('(vertex.co.z - offset[2]) * scale'),
