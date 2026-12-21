@@ -32,7 +32,7 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.13.3"'), 'Maya exporter version must be 0.13.3 with managed SPA building export support');
+assert.ok(maya.includes('VERSION = "0.13.4"'), 'Maya exporter version must be 0.13.4 with the workflow-tab UI');
 assert.ok(maya.includes('def _turn_angle_degrees_3d(') &&
           maya.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
           maya.includes('preserve_turn_angle_degrees=CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES') &&
@@ -208,6 +208,25 @@ assert.ok(maya.includes('WINDOW + "_spa_prepare_root"') &&
           maya.includes('ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA') &&
           maya.includes('SPA появится в списке моделей под категорией «Здания»'),
           'Maya Exporter UI must expose the dedicated prepare and update workflow for the SPA building');
+
+assert.ok(maya.includes('cmds.tabLayout(') &&
+          maya.includes('tabLabel=(buildings_tab, "Здания")') &&
+          maya.includes('tabLabel=(slopes_tab, "Склоны")') &&
+          maya.includes('tabLabel=(cad_tab, "CAD / Генплан")') &&
+          maya.includes('tabLabel=(models_tab, "Модели")') &&
+          maya.includes('tabLabel=(forest_tab, "Лес")') &&
+          maya.includes('tabLabel=(lifts_tab, "Подъёмники")') &&
+          maya.includes('selectTabIndex=1'),
+          'Maya Exporter must group workflows into six tabs and open on Buildings by default');
+assert.ok(maya.includes('WINDOW + "_buildings_inventory_frame"') &&
+          maya.includes('collapse=True') &&
+          maya.includes('ОПУБЛИКОВАННЫЕ МОДЕЛИ · ЗАМЕНА / УДАЛЕНИЕ'),
+          'the Buildings tab must keep the asset inventory collapsed until requested');
+assert.ok(maya.includes('def export_ski_center_building(*_):') &&
+          maya.includes('str(item.get("id") or "") == "skicenter"') &&
+          maya.includes('_export_scene(replace_asset_id="skicenter")') &&
+          maya.includes('ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ СКИ-ЦЕНТР'),
+          'the dedicated ski-center button must replace its existing stable asset instead of creating duplicates');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
