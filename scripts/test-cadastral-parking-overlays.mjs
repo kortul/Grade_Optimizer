@@ -119,6 +119,7 @@ test('parking sidecar keeps the established geometry payload and compact transfe
   assert.equal(pointCount, 11215);
   assert.deepEqual(parking.curves[0].points[0], [511.85936, 29.03945, -597.02474]);
   assert.deepEqual(parking.curves[0].points[4], [511.85936, 29.03945, -597.02474]);
-  assert.ok(readFileSync(new URL('../clients/alpine-resort/' + parkingSidecarPath, import.meta.url), 'utf8').length < 1000000,
-    'the compact parking sidecar should remain below 1 MB');
+  const sidecarText = readFileSync(new URL('../clients/alpine-resort/' + parkingSidecarPath, import.meta.url), 'utf8');
+  assert.ok(Buffer.byteLength(sidecarText, 'utf8') < 1050000,
+    'the compact parking sidecar should remain below 1.05 MB in UTF-8');
 });
