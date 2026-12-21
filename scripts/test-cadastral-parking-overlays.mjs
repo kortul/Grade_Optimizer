@@ -8,6 +8,7 @@ assert.ok(appFile, 'production index must declare its active versioned WebGPU ap
 const app = readFileSync(new URL('../' + appFile, import.meta.url), 'utf8');
 const scene = JSON.parse(readFileSync(new URL('../clients/alpine-resort/scene.json', import.meta.url), 'utf8'));
 const parkingSidecarPath = scene.dataFiles?.parkingCurves || null;
+const exporter = readFileSync(new URL('../maya/grade_optimizer_exporter.py', import.meta.url), 'utf8');
 
 test('cadastral boundary is a bright-red ribbon at twice its previous width', () => {
   assert.ok(app.includes('const cadastralHalfWidthMeters=0.60;'),
@@ -66,4 +67,58 @@ test('published scene reconnects the optimized parking sidecar when it is regist
     Array.isArray(curve.points) && curve.points.length >= 2 &&
     curve.points.every(point => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite))
   ));
+});
+
+test('parking sidecar losslessly stores repeated Maya paths in lookup tables', t => {
+  if (!parkingSidecarPath) {
+    t.skip('The current published scene.json does not register a parking-curves sidecar.');
+    return;
+  }
+  assert.equal(parking.schemaVersion, '1.1');
+  const encoding = parking.metadataEncoding;
+  assert.equal(encoding?.format, 'path-table-v1');
+  assert.equal(encoding.sourcePaths.length, 62);
+  assert.equal(encoding.workingGroups.length, 1);
+
+  for (const curve of parking.curves) {
+    assert.ok(Number.isInteger(curve.sourcePathRef));
+    assert.ok(curve.sourcePathRef >= 0 && curve.sourcePathRef < encoding.sourcePaths.length);
+    assert.ok(Number.isInteger(curve.workingGroupRef));
+    assert.ok(curve.workingGroupRef >= 0 && curve.workingGroupRef < encoding.workingGroups.length);
+    assert.ok(typeof curve.sourceShapeName === 'string' && curve.sourceShapeName.length > 0);
+    assert.ok(!curve.sourceShapeName.includes('|'));
+
+    // These are the exact original Maya fields reconstructed from the compact references.
+    const sourcePath = encoding.sourcePaths[curve.sourcePathRef];
+    const sourceName = sourcePath.split('|').pop();
+    const sourceShapePath = sourcePath + '|' + curve.sourceShapeName;
+    const workingGroup = encoding.workingGroups[curve.workingGroupRef];
+    assert.equal(sourceName, sourcePath.split('|').at(-1));
+    assert.ok(sourceShapePath.startsWith(sourcePath + '|'));
+    assert.ok(workingGroup.startsWith('|'));
+    assert.match(curve.sourceUuid, /^[0-9A-Fa-f-]{10,36}$/);
+    assert.match(curve.sourceDigest, /^[0-9a-f]{64}$/);
+  }
+
+  assert.ok(!('sourcePath' in parking.curves[0]));
+  assert.ok(!('sourceShapePath' in parking.curves[0]));
+  assert.ok(!('sourceName' in parking.curves[0]));
+  assert.ok(!('workingGroup' in parking.curves[0]));
+  assert.ok(exporter.includes('def _compact_parking_curve_payload(payload):'));
+  assert.ok(exporter.includes('"format": "path-table-v1"'));
+  assert.ok(exporter.includes('curve = dict(raw_curve)'),
+    'the Maya exporter must retain the full curve record before removing duplicated metadata');
+});
+
+test('parking sidecar keeps the established geometry payload and compact transfer size', t => {
+  if (!parkingSidecarPath) {
+    t.skip('The current published scene.json does not register a parking-curves sidecar.');
+    return;
+  }
+  const pointCount = parking.curves.reduce((sum, curve) => sum + curve.points.length, 0);
+  assert.equal(pointCount, 11215);
+  assert.deepEqual(parking.curves[0].points[0], [511.85936, 29.03945, -597.02474]);
+  assert.deepEqual(parking.curves[0].points[4], [511.85936, 29.03945, -597.02474]);
+  assert.ok(readFileSync(new URL('../clients/alpine-resort/' + parkingSidecarPath, import.meta.url), 'utf8').length < 1000000,
+    'the compact parking sidecar should remain below 1 MB');
 });
