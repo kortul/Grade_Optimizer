@@ -10,24 +10,25 @@
 
 - `scene/GradeOptimizer_AI_Scene.blend` — актуальная Blender-сцена;
 - `scene/scene_inventory.json` — машиночитаемые габариты, координаты, высоты bounds, объекты и камеры в метрах;
-- `build_genai_scene.py` — сборщик из опубликованных Maya FBX;
+- `build_genai_scene.py` — сборщик Blender из подготовленных world-space GLB;
+- `scripts/build-genai-source-glbs.mjs` — временный конвертер актуальных Maya FBX через production Three.js r187 FBXLoader;
 - `ai_scene_api.py` и `inspect_ai_scene.py` — функции инспекции и запросов высоты поверхности;
 - `AI_AGENT_GUIDE_RU.md` — инструкция для Astra / AI-агента.
 
-GitHub Actions автоматически пересобирает и обновляет .blend + inventory при изменении исходных Maya FBX, scene manifest, данных подъёмников или самого сборщика. Для FBX-импортёра CI устанавливает Blender и NumPy. Результат сборки также прикладывается к запуску workflow как artifact.
+GitHub Actions автоматически пересобирает и обновляет .blend + inventory при изменении исходных Maya FBX, scene manifest, данных подъёмников или сборщиков. Сначала Node.js обрабатывает FBX тем же Three.js r187 FBXLoader и тем же CAD Bridge / root-transform порядком, что и браузер Grade Optimizer, затем Blender импортирует временные GLB в метрах. Промежуточные GLB создаются только в CI и не коммитятся. Результат сборки также прикладывается к запуску workflow как artifact.
 
 ## Источник геометрии
 
 **Maya остаётся единственным источником истины.** Blender — производная пространственная копия, которую можно удалить и полностью восстановить из актуальных экспортов.
 
-Сборщик читает:
+Подготовка геометрии читает:
 - основной рельеф из `assets/real-terrain.fbx` + `assets/real-terrain.json`;
 - Stage 1 из `clients/alpine-resort/models/slopes_stage1.fbx`;
 - Stage 2 из `clients/alpine-resort/models/stage_2.fbx`;
 - остальные зарегистрированные Maya FBX-объекты, например Ski Center;
 - точные world-space полилинии четырёх подъёмников из `clients/alpine-resort/data/ski-lifts.json`.
 
-Преобразования Maya units, CAD Bridge, manifest transforms и осей повторяют контракт Grade Optimizer. Не применяй к уже импортированным Blender-объектам повторно коэффициент 0.01 или перевод осей.
+Three.js подготовка повторяет реальный production pipeline Grade Optimizer: FBXLoader → CAD Bridge vertex restoration → manifest transform → Maya units to metres. Blender получает уже готовые world-space GLB в метрах и только переводит Y-up в Z-up при импорте. Не применяй к уже импортированным Blender-объектам повторно коэффициент 0.01 или перевод осей.
 
 ## Зачем здесь Blender
 
@@ -51,7 +52,7 @@ GitHub Actions автоматически пересобирает и обнов
 1. Прочитать `AI_AGENT_GUIDE_RU.md`.
 2. Взять актуальный `scene/GradeOptimizer_AI_Scene.blend` и `scene/scene_inventory.json` из GitHub.
 3. Сверить в inventory source commit / время исходных manifest. Если сцена устарела, пересобрать её из текущих Maya FBX.
-4. Для точных высот/посадки объектов использовать `inspect_ai_scene.py --sample-xy X Y`, а не оценку по скриншоту.
+4. Для точных высот/посадки объектов использовать `inspect_ai_scene.py --sample-go-xz X Z`, а не оценку по скриншоту.
 5. Все новые объекты держать только в `99_AI_CONCEPT_WORKSPACE`, с реальными размерами в метрах. Источники Maya не перемещать и не редактировать.
 
 Пользователю не нужно выполнять эти команды. Они предназначены агенту, который располагает Blender runtime. Если у агента нет Blender runtime, он всё равно может читать inventory JSON, но не должен притворяться, что выполнил точный raycast / проверку геометрии.
@@ -74,4 +75,4 @@ Clay reference нужен не как финальный рендер, а как
 
 ## Обновление
 
-После экспорта изменений из Maya через обычный Maya Exporter достаточно опубликовать обновлённые FBX / manifest в Grade Optimizer. GitHub Actions автоматически обновит Blender-сцену и inventory. Ручная синхронизация модели не нужна.
+После экспорта изменений из Maya через обычный Maya Exporter достаточно опубликовать обновлённые FBX / manifest в Grade Optimizer. GitHub Actions автоматически выполнит Three.js preprocessing, обновит Blender-сцену и inventory. Ручная синхронизация модели не нужна.
