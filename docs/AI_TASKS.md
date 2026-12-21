@@ -61,7 +61,7 @@
 
 ## P3 — Зарегистрировать здания в общей Maya Buildings collection
 
-**Статус:** в Maya Exporter 0.13.5 реализована общая управляемая структура зданий; ожидается первый пользовательский перенос Ski Center и SPA в \`BUILDINGS_GRP\` и их экспорт через общий handler.
+**Статус:** в Maya Exporter 0.13.6 реализована общая управляемая структура зданий; ожидается первый пользовательский перенос Ski Center и SPA в \`BUILDINGS_GRP\` и их экспорт через общий handler.
 
 - Общий container: \`BUILDINGS_GRP\`, создаётся автоматически в рабочем CAD Bridge context.
 - Каждый child \`BUILDING_*\` имеет постоянный \`goAssetId\`; Ski Center использует \`skicenter\`, SPA — \`spa\`.
