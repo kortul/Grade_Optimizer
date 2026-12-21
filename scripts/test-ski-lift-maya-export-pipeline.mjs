@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const exporter = read('maya/grade_optimizer_exporter.py');
 const runtime = read('ski-lifts.webgpu.v9.js');
-const app = read('app.webgpu.v55.js');
+const app = read('app.webgpu.v56.js');
 const html = read('index.html');
 const scene = JSON.parse(read('clients/alpine-resort/scene.json'));
 const liftManifest = JSON.parse(read('clients/alpine-resort/data/ski-lifts.json'));

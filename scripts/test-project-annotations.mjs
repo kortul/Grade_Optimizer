@@ -222,7 +222,7 @@ test('height lookup includes a hidden Queue 2 root when explicitly requested', a
 });
 
 test('annotation manifest is written by LOCAL SYNC autosave into the connected repository folder', () => {
-  const source=readFileSync(new URL('../app.webgpu.v55.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../app.webgpu.v56.js',import.meta.url),'utf8');
   const annotationModuleSource=readFileSync(new URL('../project-annotations.v2.js',import.meta.url),'utf8');
   assert.match(source,/projectAnnotations:projectAnnotationSystem\.exportConfig\(\)/);
   assert.match(source,/getActiveQueue:\(\)=>state\.sceneLayer/);
@@ -326,7 +326,7 @@ test('exactly-three Queue 1 mode hides annotation add, group transfer, and reord
 });
 
 test('published canonical Queue 1 annotations replace stale annotations in an unsynced IndexedDB browser draft', () => {
-  const source=readFileSync(new URL('../app.webgpu.v55.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../app.webgpu.v56.js',import.meta.url),'utf8');
   assert.match(source,/const publishedAnnotations=remoteManifest\.projectAnnotations/);
   assert.match(source,/hasPublishedCanonicalQueue1Annotations=\[/);
   assert.match(source,/localBackup\.manifest\.projectAnnotations=publishedAnnotations/);

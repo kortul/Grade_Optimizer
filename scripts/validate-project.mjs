@@ -67,6 +67,13 @@ assert.doesNotMatch(clientSidecarLoader,/parkingCurves/,
 assert.ok(html.includes("const nativeWebGpuWasActive=status?.dataset?.state==='active'")&&
   html.includes("if(!nativeWebGpuWasActive){"),
   'startup error reporting must not blame WebGPU when native WebGPU already started');
+assert.ok(html.includes('window.__GRADE_OPTIMIZER_RELEASE_FORCE_REFRESH=()=>{')&&
+  html.includes('window.fetch=originalFetch;')&&
+  html.includes('XMLHttpRequest.prototype.open=xhrOpen;')&&
+  html.includes("delete window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;"),
+  'forced refresh must restore normal fetch, XHR, image and service-worker cache behavior after module loading');
+assert.ok(productionWebGpuSource.includes('window.__GRADE_OPTIMIZER_RELEASE_FORCE_REFRESH?.();'),
+  'canonical terrain loading must release forced cache bypass before fetching the large FBX');
 assert.ok(activeLiftRuntimeSource.includes('sourceTemplateRoot.clone(true)')&&
   activeLiftRuntimeSource.includes('inverseSourceTemplateLocal')&&
   activeLiftRuntimeSource.includes('meshNodes(templateRoot)')&&

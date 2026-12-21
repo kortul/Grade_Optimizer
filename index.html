@@ -2651,7 +2651,29 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     }catch{return value;}
   };
 
-  const nativeFetch=window.fetch.bind(window);
+  const originalFetch=window.fetch;
+  const nativeFetch=originalFetch.bind(window);
+  const xhrOpen=XMLHttpRequest.prototype.open;
+  const imageSrc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+  let released=false;
+  window.__GRADE_OPTIMIZER_RELEASE_FORCE_REFRESH=()=>{
+    if(released)return false;
+    released=true;
+    // Remove the token from the client URL before the service worker evaluates
+    // subsequent requests; otherwise it would keep bypassing the HTTP cache.
+    const cleanUrl=new URL(window.location.href);
+    if(cleanUrl.searchParams.get('__go_force_refresh')===refreshToken){
+      cleanUrl.searchParams.delete('__go_force_refresh');
+      window.history.replaceState(window.history.state,'',cleanUrl.href);
+    }
+    window.fetch=originalFetch;
+    XMLHttpRequest.prototype.open=xhrOpen;
+    if(imageSrc?.get&&imageSrc?.set)Object.defineProperty(HTMLImageElement.prototype,'src',imageSrc);
+    delete window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
+    delete window.__GRADE_OPTIMIZER_RELEASE_FORCE_REFRESH;
+    return true;
+  };
+
   window.fetch=(input,init)=>{
     let request;
     try{request=new Request(input,init);}catch{return nativeFetch(input,init);}
@@ -2661,13 +2683,11 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     return nativeFetch(new Request(freshUrl,request),{cache:'reload'});
   };
 
-  const xhrOpen=XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open=function(method,url,...args){
     const freshUrl=String(method).toUpperCase()==='GET'?withRefreshToken(url):url;
     return xhrOpen.call(this,method,freshUrl,...args);
   };
 
-  const imageSrc=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
   if(imageSrc?.get&&imageSrc?.set){
     Object.defineProperty(HTMLImageElement.prototype,'src',{
       configurable:imageSrc.configurable,enumerable:imageSrc.enumerable,
@@ -2677,8 +2697,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v55.js?v=1">
-  const appUrl=new URL('./app.webgpu.v55.js?v=1',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v56.js?v=1">
+  const appUrl=new URL('./app.webgpu.v56.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2686,7 +2706,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     const cleanUrl=new URL(window.location.href);
     if(cleanUrl.searchParams.get('__go_force_refresh')!==refreshToken)return;
     cleanUrl.searchParams.delete('__go_force_refresh');
-    window.history.replaceState(window.history.state,'',cleanUrl.href);
+    window.__GRADE_OPTIMIZER_RELEASE_FORCE_REFRESH?.();
   }).catch(error=>{
     window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR?.('Не удалось загрузить модуль приложения: '+(error?.stack||error?.message||String(error)));
   });
@@ -2695,7 +2715,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v55.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v56.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
