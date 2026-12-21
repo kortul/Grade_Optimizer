@@ -409,8 +409,12 @@ def add_camera(name, position_yup, target_yup, collection, fov_degrees=56.0):
     camera.location = y_up_to_blender(position_yup)
     target = y_up_to_blender(target_yup)
     aim_camera(camera, target)
-    data.lens = 36.0 / (2.0 * math.tan(math.radians(fov_degrees) * 0.5))
+    # Three.js PerspectiveCamera.fov is vertical FOV. Force Blender's
+    # vertical sensor fit so the saved web camera perspective remains matched.
+    data.sensor_fit = "VERTICAL"
+    data.sensor_height = 24.0
     data.sensor_width = 36.0
+    data.lens = data.sensor_height / (2.0 * math.tan(math.radians(fov_degrees) * 0.5))
     data.clip_start = 0.1
     data.clip_end = 20000.0
     camera["go_camera_source"] = "clients/alpine-resort/scene.json"
@@ -429,8 +433,12 @@ def add_derived_camera(name, bounds, collection, direction=(1.0, 0.75, 1.1), fov
     collection.objects.link(camera)
     camera.location = target + view_direction * distance
     aim_camera(camera, target)
-    data.lens = 36.0 / (2.0 * math.tan(math.radians(fov_degrees) * 0.5))
+    # Match the viewer's vertical field of view, not Blender's default
+    # horizontal sensor fit for 16:9 output.
+    data.sensor_fit = "VERTICAL"
+    data.sensor_height = 24.0
     data.sensor_width = 36.0
+    data.lens = data.sensor_height / (2.0 * math.tan(math.radians(fov_degrees) * 0.5))
     data.clip_start = 0.1
     data.clip_end = max(20000.0, distance + diagonal * 3.0)
     camera["go_camera_source"] = "Generated from imported Maya geometry bounds"
