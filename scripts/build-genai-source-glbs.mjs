@@ -276,6 +276,47 @@ function applyNodeVisibility(root, records = []) {
   }
 }
 
+function sanitizeNonFiniteUvAttributes(root, assetLabel) {
+  const replacements = [];
+  root.traverse(object => {
+    if (!object.isMesh || !object.geometry) return;
+    for (const name of ["uv", "uv1"]) {
+      const attribute = object.geometry.attributes?.[name];
+      if (!attribute) continue;
+      if (attribute.itemSize !== 2 ||
+          typeof attribute.getX !== "function" ||
+          typeof attribute.getY !== "function" ||
+          typeof attribute.setXY !== "function") {
+        throw new Error(assetLabel + ": unsupported " + name + " attribute on " + object.name);
+      }
+      for (let index = 0; index < attribute.count; index++) {
+        const u = attribute.getX(index);
+        const v = attribute.getY(index);
+        const safeU = Number.isFinite(u) ? u : 0;
+        const safeV = Number.isFinite(v) ? v : 0;
+        if (safeU !== u || safeV !== v) {
+          attribute.setXY(index, safeU, safeV);
+          replacements.push({
+            object: object.name,
+            attribute: name,
+            vertex: index,
+            replaced: [Number.isFinite(u) ? null : String(u), Number.isFinite(v) ? null : String(v)],
+          });
+        }
+      }
+      if (replacements.some(item => item.object === object.name && item.attribute === name)) {
+        attribute.needsUpdate = true;
+      }
+    }
+  });
+  if (replacements.length) {
+    log(assetLabel + " invalid UV values neutralized for untextured clay staging", {
+      replacementCount: replacements.length,
+      samples: replacements.slice(0, 20),
+    });
+  }
+}
+
 function assertFiniteGeometry(root, assetLabel) {
   const failures = [];
   let meshCount = 0;
@@ -428,6 +469,7 @@ async function exportClientAssets(clientManifest) {
     const restoration = transformCadBridgeGeometry(root, item.mayaExport, assetId);
     applyManifestTransform(root, item.transform || {});
     applyNodeVisibility(root, item.nodeVisibility || []);
+    sanitizeNonFiniteUvAttributes(root, assetId);
     assertFiniteGeometry(root, assetId);
     assignNeutralSourceMaterials(root);
 
