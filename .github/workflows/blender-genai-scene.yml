@@ -78,6 +78,17 @@ jobs:
               assert asset_id in assets, f"Missing required imported asset: {asset_id}"
               assert assets[asset_id].get("bounds"), f"Missing world bounds: {asset_id}"
               assert all(value > 0 for value in assets[asset_id]["bounds"]["size_m"]), f"Invalid dimensions: {asset_id}"
+          terrain_size = assets["real_terrain"]["bounds"]["size_m"]
+          assert terrain_size[0] > 4000 and terrain_size[1] > 4000, (
+              f"Original terrain must span kilometres after one Maya cm-to-m conversion: {terrain_size}"
+          )
+          assert 100 < terrain_size[2] < 140, (
+              f"Original terrain vertical range should be about 120 m, not double-scaled: {terrain_size}"
+          )
+          stage2_size = assets["stage_2"]["bounds"]["size_m"]
+          assert max(stage2_size) > 1300 and 150 < stage2_size[2] < 220, (
+              f"Stage 2 must preserve its approx. 1.4–1.5 km by 181 m Maya dimensions: {stage2_size}"
+          )
           assert len(data.get("cameras", [])) >= 3, "Expected saved overview and AI cameras"
           assert any(item["name"] == "99_AI_CONCEPT_WORKSPACE" for item in data.get("collections", []))
           assert data.get("source_git_sha"), "Inventory must identify the source Git revision"
