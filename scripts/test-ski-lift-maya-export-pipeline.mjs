@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const exporter = read('maya/grade_optimizer_exporter.py');
-const runtime = read('ski-lifts.webgpu.v13.js');
+const runtime = read('ski-lifts.webgpu.v14.js');
 const html = read('index.html');
 const activeModuleMatch = html.match(/data-module-url=["']\.\/([^?"']+\.js)\?v=\d+["']/i);
 assert.ok(activeModuleMatch, 'production HTML must declare a versioned active WebGPU module');
@@ -69,7 +69,7 @@ test('the active WebGPU runtime consumes the latest exported chair and never kee
 });
 
 test('production pages load the runtime version that enforces the Maya chair template budget', () => {
-  assert.ok(app.includes("from './ski-lifts.webgpu.v13.js?v=1'"));
+  assert.ok(app.includes("from './ski-lifts.webgpu.v14.js?v=1'"));
   assert.match(html, /data-module-url="\.\/app\.webgpu\.v\d+\.js\?v=\d+"/);
   assert.match(html, /new URL\('\.\/app\.webgpu\.v\d+\.js\?v=\d+'/);
 });

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three/webgpu';
-import { SkiLiftSystem } from '../ski-lifts.webgpu.v13.js';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v14.js';
 
 const readJson = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 
@@ -55,7 +55,9 @@ test('published ski-lift Houses preserve each Maya station-relative side and mir
       const wrapper = record.group.children.find(node => node.name === 'Lift_' + side.toUpperCase() + '_Placement');
       assert.ok(wrapper, route.name + ' ' + side + ' placement wrapper must exist');
 
-      const placedHouse = houseNode(wrapper);
+      const placedHouse = item.houseMirrored
+        ? record.group.children.find(node => node.name === 'Lift_' + side.toUpperCase() + '_House')
+        : houseNode(wrapper);
       assert.ok(placedHouse, route.name + ' ' + side + ' House must exist');
       if (item.houseMirrored) {
         const expected = new THREE.Matrix4().fromArray(item.houseWorldMatrixMeters).multiply(unitScale);
