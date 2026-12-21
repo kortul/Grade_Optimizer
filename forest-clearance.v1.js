@@ -150,3 +150,15 @@ export function isTreePointInLiftClearance(x, z, lookup) {
   if (bucket && bucket.some(isInside)) return true;
   return lookup.large.some(isInside);
 }
+
+
+// Queue ownership can be stale in an older browser draft. The stable published
+// Stage 2 ID/name is also authoritative for forest exclusion.
+export function isStageTwoForestAsset(asset) {
+  const normalize = value => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const phase = String(asset?.meta?.phase || asset?.root?.userData?.resortAsset?.phase || "")
+    .trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const ids = [asset?.id, asset?.meta?.id].map(normalize);
+  const names = [asset?.name, asset?.meta?.name, asset?.root?.name].map(normalize);
+  return phase === "stage_2" || ids.includes("stage2") || names.includes("stage2");
+}
