@@ -57,6 +57,15 @@ test('published ski-lift Houses preserve each Maya station-relative side and mir
 
       const placedHouse = houseNode(wrapper);
       assert.ok(placedHouse, route.name + ' ' + side + ' House must exist');
+      const placementDiagnostic = record.groundingDiagnostics.houseGeometrySamples.find(sample => sample.side === side);
+      const gateDiagnostic = {
+        houseMirrored: item.houseMirrored,
+        stationMatrixValid: Array.isArray(item.worldMatrixMeters) && item.worldMatrixMeters.length === 16 && item.worldMatrixMeters.every(value => Number.isFinite(Number(value))),
+        houseMatrixValid: Array.isArray(item.houseWorldMatrixMeters) && item.houseWorldMatrixMeters.length === 16 && item.houseWorldMatrixMeters.every(value => Number.isFinite(Number(value))),
+        foundHouseParent: placedHouse.parent?.name || null,
+        placementSource: placementDiagnostic?.placementSource || null
+      };
+      console.log('[HOUSE_PLACEMENT_GATE]', route.name, side, JSON.stringify(gateDiagnostic));
       if (item.houseMirrored) {
         const expected = new THREE.Matrix4().fromArray(item.houseWorldMatrixMeters).multiply(unitScale);
         const error = maxMatrixError(placedHouse.matrixWorld, expected);
