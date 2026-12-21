@@ -352,7 +352,7 @@ assert.ok(app.includes("(state.sceneLayer==='queue1'||state.sceneLayer==='queue2
           app.includes("optimizerToggleButton.disabled=originalTerrainLayer;") &&
           app.includes("const isStageTwoQueueAsset=state.sceneLayer==='queue2'&&phase==='stage_2';") &&
           app.includes("syncImportedAssetQueueComponentVisibility(asset.root,state.sceneLayer);") &&
-          app.includes("state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'") &&
+          app.includes("state.parkingCurvesVisible&&(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&state.mode==='overview'") &&
           app.includes("queue:['queue1','queue2','shared'].includes(String(curve.queue||'queue1').trim().toLowerCase())") &&
           app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='stage_2';"),
           'Queue 2 must be a supported optimizer selection, compose Stage 1 + Stage 2 geometry, and preserve queue-owned centerlines');
