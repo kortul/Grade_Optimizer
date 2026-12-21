@@ -14,7 +14,7 @@
 - `ai_scene_api.py` и `inspect_ai_scene.py` — функции инспекции и запросов высоты поверхности;
 - `AI_AGENT_GUIDE_RU.md` — инструкция для Astra / AI-агента.
 
-GitHub Actions автоматически пересобирает и обновляет .blend + inventory при изменении исходных Maya FBX, scene manifest, данных подъёмников или самого сборщика. Также результат сборки прикладывается к запуску workflow как artifact.
+GitHub Actions автоматически пересобирает и обновляет .blend + inventory при изменении исходных Maya FBX, scene manifest, данных подъёмников или самого сборщика. Для FBX-импортёра CI устанавливает Blender и NumPy. Результат сборки также прикладывается к запуску workflow как artifact.
 
 ## Источник геометрии
 
