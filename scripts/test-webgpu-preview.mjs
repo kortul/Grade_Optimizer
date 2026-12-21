@@ -267,6 +267,21 @@ test('Optimizer and forest can recover the canonical terrain and report missing 
   assert.ok(app.includes('sampledCandidates:sampledCandidateCount'));
 });
 
+test('optimizer segment-angle labels are enabled while the slope optimizer is open',()=>{
+  const start=productionApp.indexOf('function updateOptimizerAngleMeshLabels(){');
+  const end=productionApp.indexOf('function syncSlopeLayersPanelPosition()',start);
+  assert.ok(start>=0&&end>start,'optimizer angle-label visibility updater must exist');
+  const updater=productionApp.slice(start,end);
+  assert.ok(updater.includes("const enabled=state.mode==='overview'&&state.optimizeMode&&!!state.labelsGroup?.visible&&"),
+    'segment-angle labels must be enabled in Overview while the optimizer result labels are visible');
+  assert.ok(updater.includes('optimizerAngleMeshLabelSystem.setVisible(enabled);'),
+    'the per-frame visibility updater must apply the optimizer label state');
+  assert.ok(productionApp.includes('optimizerAngleLabelRecords.push({')&&
+            productionApp.includes('optimizerAngleMeshLabelSystem.setRecords(optimizerAngleLabelRecords);')&&
+            productionApp.includes('optimizerAngleMeshLabelSystem.attach(lg);'),
+    'optimizer station angles must be built from section rows and attached to the result label group');
+});
+
 test('WebGPU sky uses a texture-backed dome while volumetric weather remains TSL-native',()=>{
   assert.ok(weather.includes('new THREE.CanvasTexture(this.skyCanvas)'));
   assert.ok(weather.includes('this.skyDomeMaterial = new THREE.MeshBasicMaterial'));
