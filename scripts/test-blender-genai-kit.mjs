@@ -120,7 +120,9 @@ assert.ok(workflow.includes('npm install --no-save') &&
   workflow.includes('node scripts/build-genai-source-glbs.mjs') &&
   workflow.includes("'scripts/build-genai-source-glbs.mjs'"),
   'GitHub Actions must preprocess Maya FBX with the production Three.js r187 pipeline before Blender.');
-assert.ok(workflow.includes('apt-get install -y blender') &&
+assert.ok(workflow.includes('apt-get install -y --no-install-recommends blender python3-numpy') &&
+  workflow.includes('/usr/lib/python3/dist-packages') &&
+  workflow.includes('import bpy, sys, numpy') &&
   workflow.includes('--python-exit-code 1') &&
   workflow.includes('GradeOptimizer_AI_Scene.blend') &&
   workflow.includes('scene_inventory.json') &&
