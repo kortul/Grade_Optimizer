@@ -9,7 +9,9 @@ on:
       - 'clients/alpine-resort/scene.json'
       - 'clients/alpine-resort/models/*.fbx'
       - 'clients/alpine-resort/data/ski-lifts.json'
-      - 'blender/genai/**'
+      - 'blender/genai/build_genai_scene.py'
+      - 'blender/genai/ai_scene_api.py'
+      - 'blender/genai/inspect_ai_scene.py'
       - 'scripts/test-blender-genai-kit.mjs'
       - '.github/workflows/blender-genai-scene.yml'
   workflow_dispatch:
