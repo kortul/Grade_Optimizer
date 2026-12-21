@@ -81,8 +81,8 @@ for (const route of lifts.routes) {
     'Lift route ' + route.id + ' must have an exported cable polyline.');
 }
 
-assert.ok(guide.includes('Maya remains the only modelling source of truth.'));
-assert.ok(guide.toLowerCase().includes('neutral clay materials only'));
+assert.ok(guide.includes('Maya остаётся единственным источником истины для геометрии.'));
+assert.ok(guide.includes('нейтральные clay-материалы'));
 assert.ok(guide.includes('не расставляет Maya FBX-шаблоны подъёмников как готовые объекты'));
 assert.ok(prompt.includes('обязательный референс камеры, композиции и пространственной геометрии'));
 assert.ok(prompt.includes('Не перемещай существующие склоны'));
