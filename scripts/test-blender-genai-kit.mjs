@@ -102,7 +102,7 @@ for (const route of lifts.routes) {
 assert.ok(guide.includes('Maya остаётся единственным источником истины.'));
 assert.ok(guide.includes('AI-агенту, а не пользователю'));
 assert.ok(guide.includes('машиночитаемые габариты'));
-assert.ok(agentGuide.includes('Пользователю не нужно запускать Blender'));
+assert.ok(agentGuide.includes('Не проси пользователя открывать Blender'));
 assert.ok(agentGuide.includes('99_AI_CONCEPT_WORKSPACE'));
 assert.ok(agentGuide.includes('world-space bounds'));
 assert.ok(spatialApi.includes('"size_m"') && spatialApi.includes('"center_m"'));
