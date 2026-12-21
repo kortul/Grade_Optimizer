@@ -543,7 +543,7 @@ def parse_args():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="Build the Grade Optimizer GenAI Blender staging scene.")
     parser.add_argument("--repo-root", type=Path, default=DEFAULT_REPO_ROOT)
-    parser.add_argument("--output", type=Path, default=OUTPUT_DIR / "GradeOptimizer_GenAI.blend")
+    parser.add_argument("--output", type=Path, default=OUTPUT_DIR / "GradeOptimizer_AI_Scene.blend")
     parser.add_argument("--stage", choices=("both", "stage1", "stage2"), default="both")
     parser.add_argument("--render", action="store_true", help="Also render simple clay-only camera references.")
     return parser.parse_args(args)
