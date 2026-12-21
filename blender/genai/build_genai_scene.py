@@ -329,13 +329,15 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
         # visibility contract. In "both" mode include both queues in the spatial
         # scene, even when Stage 2 defaults to hidden in the browser manifest.
         if phase in ("stage_1", "stage_2"):
-            root.visible = (
+            asset_visible = (
                 stage_mode == "both" or
                 (stage_mode == "stage1" and phase == "stage_1") or
                 (stage_mode == "stage2" and phase == "stage_2")
             )
         else:
-            root.visible = item.get("visible") is not False
+            asset_visible = item.get("visible") is not False
+        root.hide_viewport = not asset_visible
+        root.hide_render = not asset_visible
         elif item.get("phase") == "stage_2" and stage_mode == "both":
             collection.hide_render = False
             collection.hide_viewport = False
