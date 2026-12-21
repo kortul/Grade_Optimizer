@@ -352,9 +352,6 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
             asset_visible = item.get("visible") is not False
         root.hide_viewport = not asset_visible
         root.hide_render = not asset_visible
-        elif item.get("phase") == "stage_2" and stage_mode == "both":
-            collection.hide_render = False
-            collection.hide_viewport = False
 
         imported[asset_id] = {"root": root, "objects": objects, "item": item}
         all_objects.extend(objects)
