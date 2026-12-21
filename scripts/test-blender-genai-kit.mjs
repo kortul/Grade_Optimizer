@@ -9,6 +9,8 @@ const builderPath = 'blender/genai/build_genai_scene.py';
 const builder = readText(builderPath);
 const guide = readText('blender/genai/README_RU.md');
 const prompt = readText('blender/genai/PROMPT_TEMPLATE_RU.md');
+const windowsBuilderPath = 'blender/genai/BUILD_GENAI_SCENE.bat';
+const windowsBuilder = readText(windowsBuilderPath);
 const terrain = readJson('assets/real-terrain.json');
 const scene = readJson('clients/alpine-resort/scene.json');
 const lifts = readJson('clients/alpine-resort/data/ski-lifts.json');
@@ -16,6 +18,10 @@ const lifts = readJson('clients/alpine-resort/data/ski-lifts.json');
 assert.equal(terrain.assetId, 'real-terrain');
 assert.equal(terrain.mayaExport.linearUnit, 'cm');
 assert.equal(terrain.mayaExport.metersPerUnit, 0.01);
+assert.ok(existsSync(resolve(root, windowsBuilderPath)) &&
+  windowsBuilder.includes('build_genai_scene.py') &&
+  guide.includes('BUILD_GENAI_SCENE.bat'),
+  'A one-click Windows build entrypoint and documentation must be present.');
 assert.ok(existsSync(resolve(root, terrain.file)), 'Canonical Maya terrain FBX must exist.');
 
 const stage1 = scene.assets.find(asset => asset.id === 'slopes_stage1');
