@@ -10,14 +10,14 @@
 
 В index.html есть module bootstrap с id gradeOptimizerAppModuleBootstrap. На момент проверки:
 
-- data-module-url="./app.webgpu.v60.js?v=1";
-- внутри bootstrap динамически импортируется ./app.webgpu.v60.js?v=1;
+- data-module-url="./app.webgpu.v61.js?v=1";
+- внутри bootstrap динамически импортируется ./app.webgpu.v61.js?v=1;
 - import map загружает Three.js **0.187.0 WebGPU** и TSL;
 - production не использует WebGL fallback.
 
 **Не путать:**
 
-- app.webgpu.v60.js — активное production-приложение на момент этой проверки.
+- app.webgpu.v61.js — активное production-приложение на момент этой проверки.
 - app.v295.js — архивная WebGL parity/reference-версия. Некоторые проверки используют её как сравнительный источник общих возможностей; это не значит, что она запускается на сайте.
 - webgpu-test.html / app.webgpu.v6.js — отдельная тестовая копия со своими историческими версиями.
 - В scripts/test-webgpu-preview.mjs часть тестовых фикстур и ссылок относится к старой preview-копии, но production HTML и active app этот тест читает отдельно, динамически. При анализе всегда смотри, какой именно файл проверяется.
@@ -26,11 +26,11 @@
 
 ## 2. Активные runtime-модули на дату проверки
 
-Текущий app.webgpu.v60.js непосредственно импортирует:
+Текущий app.webgpu.v61.js непосредственно импортирует:
 
 | Зона | Активный модуль |
 |---|---|
-| Основное приложение | app.webgpu.v60.js |
+| Основное приложение | app.webgpu.v61.js |
 | Маршруты и владение кривыми очередей | skier-route-queue.v3.js |
 | Лыжник | skier-controller.v123.js |
 | Дрон | drone-controller.v79.js |
@@ -48,7 +48,7 @@
 | Multiplayer | multiplayer.v22.js |
 | Аннотации проекта | project-annotations.v2.js |
 
-Смотри точные query-string версии импортов в самом app.webgpu.v60.js: cache token (?v=...) тоже часть фактической ссылки.
+Смотри точные query-string версии импортов в самом app.webgpu.v61.js: cache token (?v=...) тоже часть фактической ссылки.
 
 ## 3. Архитектура
 
