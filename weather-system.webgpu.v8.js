@@ -178,7 +178,8 @@ export class WeatherSystem {
     this.skyMesh.name = 'GO_PhysicalSkyMesh';
     this.skyMesh.scale.setScalar(450000);
     this.skyMesh.frustumCulled = false;
-    this.skyMesh.renderOrder = -1100;
+    // SkyMesh outputs far-plane depth. Let opaque mountains reject hidden sky pixels.
+    this.skyMesh.renderOrder = 1100;
     this.skyMesh.turbidity.value = 0.05;
     this.skyMesh.rayleigh.value = 3.35;
     this.skyMesh.mieCoefficient.value = 0.000005;
@@ -196,9 +197,10 @@ export class WeatherSystem {
     this.skyMesh.material.colorNode = Fn(() => {
       const viewDirection = normalize(positionWorld.sub(cameraPosition));
       const elevation = viewDirection.y;
-      const upperAmount = smoothstep(0.0,0.72,elevation);
+      // A narrower horizon band leaves saturated blue above the ridgeline.
+      const upperAmount = smoothstep(-0.02,0.54,elevation);
       const lowerAmount = smoothstep(0.0,0.68,elevation.negate());
-      const upperColor = mix(skyColors.horizon,skyColors.top,upperAmount);
+      const upperColor = mix(skyColors.horizon,skyColors.top,upperAmount.sqrt());
       const lowerColor = mix(skyColors.horizon,skyColors.bottom,lowerAmount);
       const hemisphereBlend = smoothstep(-0.025,0.025,elevation);
       const gradientColor = mix(lowerColor,upperColor,hemisphereBlend);
@@ -232,9 +234,7 @@ export class WeatherSystem {
     this.skyMesh.material.toneMapped = false;
     this.skyMesh.material.fog = false;
     this.skyMesh.position.copy(camera.position);
-    this.scene.add(this.skyMesh);
-    this.skyMesh.material.fog = false;
-    this.skyMesh.position.copy(camera.position);
+
     this.scene.add(this.skyMesh);
 
     this.sunTexture = this.makeSunTexture();
@@ -700,7 +700,7 @@ export class WeatherSystem {
     });
     // Match the former layered setup: dim atlas sprites supplement the
     // volumetric field; without volumetrics, sprites become the main cloud layer.
-    const spriteOpacity=this.params.volumetrics===false
+    const spriteOpacity=!volumetricActive
       ?0.50+coverage*0.30
       :0.12+coverage*0.12;
     this.cloudMaterials.forEach(material=>{

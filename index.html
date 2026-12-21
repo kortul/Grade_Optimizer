@@ -2677,8 +2677,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v51.js?v=2">
-  const appUrl=new URL('./app.webgpu.v51.js?v=2',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v51.js?v=3">
+  const appUrl=new URL('./app.webgpu.v51.js?v=3',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2695,7 +2695,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v51.js?v=2',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v51.js?v=3',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3910,4 +3910,32 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
  document.body.appendChild(button);
 })();
 </script>
+<style id="skier-compact-telemetry">
+/* Keep the center of the run clear. H expands the full controls and load readout. */
+#app.skier-mode #skierHud:has(#skierTutorialContent[hidden]){
+  width:min(340px,calc(100vw - 30px))!important;padding:10px 12px!important;
+  border-radius:15px;border:1px solid #b3daf343;background:linear-gradient(115deg,#0b1e2bf7,#102330eb);
+  box-shadow:0 5px 22px #04162638;backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-hud-header{
+  flex-direction:row!important;align-items:center!important;margin:0 0 8px!important;gap:6px!important
+}
+#skierHud:has(#skierTutorialContent[hidden]) :is(.mode-hud-symbol,.mode-hud-eyebrow,.skier-first-person-shortcut,.skier-camera-shortcut,.ski-load-readout-head,.ski-load-readout-total){display:none!important}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-hud-header-actions{
+  display:flex!important;flex:1 1 auto!important;width:auto!important;justify-content:flex-end!important;flex-wrap:nowrap!important
+}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-hud-view-label{white-space:nowrap;margin:0;font-size:9px}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-hud-status{font-size:9px;letter-spacing:0;width:auto!important}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-hud-toggle{font-size:10px;min-width:60px;width:auto!important;margin:0;white-space:nowrap}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-hud-stats{
+  display:grid!important;grid-template-columns:1.1fr 1fr 1.15fr;gap:0;margin:0!important
+}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-stat{border:0;background:none;padding:0 4px}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-stat>span{font-size:8px;letter-spacing:.07em;color:#acc5d4}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-stat strong{font-size:18px;white-space:nowrap}
+#skierHud:has(#skierTutorialContent[hidden]) .mode-stat-primary strong{font-size:23px;color:#67f4b7;line-height:1}
+#skierHud:has(#skierTutorialContent[hidden]) .ski-load-readout{border:0;background:none;padding:0 4px;margin:9px 0 0}
+#skierHud:has(#skierTutorialContent[hidden]) .ski-load-readout-values strong{font-size:9px}
+#skierHud:has(#skierTutorialContent[hidden]) .ski-load-track{height:3px}
+</style>
 </body></html>

@@ -64,6 +64,7 @@ export async function buildSkiLiftGeometryLods(
     mediumMaxError = 0.012,
     farMaxError = 0.035,
     mediumTriangleTarget = null,
+    simplifyFarSeams = false,
     farTriangleTarget = null
   } = {}
 ) {
@@ -115,8 +116,11 @@ export async function buildSkiLiftGeometryLods(
       );
     const targetIndexCount = Math.min(index.count, requestedIndexCount);
     if (targetIndexCount >= index.count) return null;
+    // At long range, authored hard-normal and UV seams can prevent any
+    // meaningful reduction. Permit seam collapses only on opted-in far LODs.
+    const flags = simplifyFarSeams && suffix === 'FAR' ? ['Permissive'] : [];
     const [indices, achievedError] = Meshopt.simplify(
-      index.array, positions, 3, targetIndexCount, maxError
+      index.array, positions, 3, targetIndexCount, maxError, flags
     );
 
     if (!indices?.length || indices.length >= index.count) return null;
@@ -273,35 +277,43 @@ export function installSkiLiftMeshLod(mesh, geometryLods, distances = SKI_LIFT_L
  * Writes instance matrices into high/medium/far InstancedMesh batches based
  * on the camera distance to each instance's actual geometry centre.
  */
-export function writeSkiLiftInstancedLods(batchRecord, matrices, cameraPosition = null) {
+export function writeSkiLiftInstancedLods(batchRecord, matrices, cameraPosition = null, frustum = null) {
   const batches = batchRecord?.meshes || (batchRecord?.mesh ? [batchRecord.mesh] : []);
   if (!batches.length) return [];
 
-  const buckets = batches.map(() => []);
+  const counts = batches.map(() => 0);
   const distances = batchRecord.distances || [0, 90, 250];
   const center = batchRecord.lodCenter || new THREE.Vector3();
   const worldCenter = new THREE.Vector3();
-
+  // All lift meshes are placed by world-space instance matrices. Use the
+  // selected geometry's own bounds (simplification can shift its center).
+  const sphere = new THREE.Sphere();
   for (const matrix of matrices || []) {
     let level = 0;
     if (cameraPosition && batches.length > 1) {
       worldCenter.copy(center).applyMatrix4(matrix);
-      const distance = worldCenter.distanceTo(cameraPosition);
-      if (distance >= (distances[2] || Infinity) && batches.length > 2) level = 2;
-      else if (distance >= (distances[1] || Infinity)) level = 1;
+      const distanceSq = worldCenter.distanceToSquared(cameraPosition);
+      if (batches.length > 2 && distanceSq >= (distances[2] || Infinity) ** 2) level = 2;
+      else if (distanceSq >= (distances[1] || Infinity) ** 2) level = 1;
     }
-    buckets[level].push(matrix);
+    const mesh = batches[level];
+    if (frustum && mesh.geometry) {
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+      sphere.copy(mesh.geometry.boundingSphere).applyMatrix4(matrix);
+      sphere.radius += 2; // margin for passenger camera movement
+      if (!frustum.intersectsSphere(sphere)) continue;
+    }
+    mesh.setMatrixAt(counts[level]++, matrix);
   }
-
-  const counts = [];
   for (let level = 0; level < batches.length; level++) {
     const mesh = batches[level];
-    const items = buckets[level];
-    for (let i = 0; i < items.length; i++) mesh.setMatrixAt(i, items[i]);
-    mesh.count = items.length;
-    mesh.visible = items.length > 0;
-    mesh.instanceMatrix.needsUpdate = true;
-    counts.push(items.length);
+    mesh.count = counts[level];
+    mesh.visible = mesh.count > 0;
+    if (!mesh.visible) continue;
+    const attribute = mesh.instanceMatrix;
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, mesh.count * 16);
+    attribute.needsUpdate = true;
   }
   return counts;
 }
