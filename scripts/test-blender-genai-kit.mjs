@@ -58,7 +58,9 @@ assert.ok(sourcePrep.includes('function sanitizeNonFiniteUvAttributes(root, asse
   sourcePrep.includes('sanitizeNonFiniteUvAttributes(root, assetId)'),
   'Only malformed optional UV channels may be neutralized for untextured GenAI clay staging.');
 assert.ok(sourcePrep.includes('function assertFiniteGeometry(root, assetLabel)') &&
-  sourcePrep.includes('non-finite Three.js geometry attribute(s)') &&
+  sourcePrep.includes('dropped corrupt non-spatial optional attributes') &&
+  sourcePrep.includes('invalid source positions / indices') &&
+  sourcePrep.includes('geometry.deleteAttribute(name)') &&
   sourcePrep.includes('assertFiniteGeometry(root, assetId)'),
   'Three.js source preprocessing must reject non-finite Maya geometry values before GLB export.');
 assert.ok(sourcePrep.includes('(x - offset[0]) * scale') &&
