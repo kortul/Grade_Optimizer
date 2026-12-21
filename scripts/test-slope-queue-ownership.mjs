@@ -109,7 +109,7 @@ test('Queue 2 visibility migrates from the old empty placeholder and UI explains
 });
 
 
-test('soil-balance optimizer lists only Queue 1 and shared slopes, resolving duplicate display names',()=>{
+test('optimizer resolves complete boundaries only for the selected queue, resolving duplicate display names',()=>{
   const queue1A1={id:'a1',name:'A1',queue:'queue1',points:[[0,100,0],[0,90,-20]]};
   const queue2A1={id:'a1_queue1',name:'A1',queue:'queue2',sourcePath:'|Queue_2|S2_A1',points:[[10,100,0],[10,90,-20]]};
   const queue1B2={id:'b2_queue1',name:'B2',queue:'queue1',points:[[20,100,0],[20,90,-20]]};
@@ -155,6 +155,9 @@ test('soil-balance optimizer lists only Queue 1 and shared slopes, resolving dup
   assert.equal(findSlopeOptimizationCenterlineForQueue(
     {id:'h1',centerlineId:'h1',name:'H1'},curves,'queue2'
   ),sharedH1,'shared pistes are available in the Queue 2 optimizer');
-  assert.ok(app.includes('Queue 2 · ожидают границы Left / Right'),
-    'Queue 2 centerlines without complete boundaries must be visible but disabled');
+  assert.ok(app.includes("const selectedQueue=state.sceneLayer==='queue2'?'queue2':'queue1';") &&
+            !app.includes('Queue 2 · ожидают границы Left / Right') &&
+            !app.includes('pendingQueueTwoNames') &&
+            !app.includes('slope-btn-unavailable'),
+    'optimizer list must show only real selectable slopes, not raw centerline diagnostics or disabled placeholder buttons');
 });
