@@ -3069,6 +3069,81 @@ def _sample_parking_curve_points(curve):
     return points, closed
 
 
+def _compact_parking_curve_payload(payload):
+    """Losslessly dictionary-encode repeated Maya DAG paths in parking sidecars."""
+    if not isinstance(payload, dict):
+        raise RuntimeError("Parking curve payload должен быть JSON-объектом.")
+    curves = payload.get("curves")
+    if not isinstance(curves, list):
+        raise RuntimeError("Parking curve payload должен содержать массив curves.")
+
+    source_paths = []
+    source_path_indices = {}
+    working_groups = []
+    working_group_indices = {}
+    compact_curves = []
+
+    for index, raw_curve in enumerate(curves):
+        if not isinstance(raw_curve, dict):
+            raise RuntimeError("Некорректная запись парковочной кривой #%d." % index)
+        curve = dict(raw_curve)
+        source_name = curve.pop("sourceName", None)
+        source_path = curve.pop("sourcePath", None)
+        source_shape_path = curve.pop("sourceShapePath", None)
+        working_group = curve.pop("workingGroup", None)
+
+        if source_path is not None:
+            source_path = str(source_path)
+            path_leaf = source_path.rsplit("|", 1)[-1]
+            if source_name is not None and str(source_name) != path_leaf:
+                raise RuntimeError(
+                    "Нельзя уплотнить parking curve #%d: sourceName не совпадает с последним "
+                    "компонентом sourcePath." % index
+                )
+            if source_path not in source_path_indices:
+                source_path_indices[source_path] = len(source_paths)
+                source_paths.append(source_path)
+            curve["sourcePathRef"] = source_path_indices[source_path]
+        elif source_name is not None or source_shape_path is not None:
+            raise RuntimeError(
+                "Нельзя уплотнить parking curve #%d: исходный DAG path отсутствует." % index
+            )
+
+        if source_shape_path is not None:
+            source_shape_path = str(source_shape_path)
+            prefix = source_path + "|" if source_path is not None else ""
+            if not prefix or not source_shape_path.startswith(prefix):
+                raise RuntimeError(
+                    "Нельзя уплотнить parking curve #%d: sourceShapePath не является "
+                    "дочерним путём sourcePath." % index
+                )
+            shape_name = source_shape_path[len(prefix):]
+            if not shape_name or "|" in shape_name:
+                raise RuntimeError(
+                    "Нельзя уплотнить parking curve #%d: некорректное имя shape." % index
+                )
+            curve["sourceShapeName"] = shape_name
+
+        if working_group is not None:
+            working_group = str(working_group)
+            if working_group not in working_group_indices:
+                working_group_indices[working_group] = len(working_groups)
+                working_groups.append(working_group)
+            curve["workingGroupRef"] = working_group_indices[working_group]
+
+        compact_curves.append(curve)
+
+    compact = dict(payload)
+    compact["schemaVersion"] = "1.1"
+    compact["metadataEncoding"] = {
+        "format": "path-table-v1",
+        "sourcePaths": source_paths,
+        "workingGroups": working_groups
+    }
+    compact["curves"] = compact_curves
+    return compact
+
+
 def export_parking_curves(*_):
     """Replace the complete exported CAD parking-contour set with every selected curve shape."""
     try:
@@ -3163,8 +3238,8 @@ def export_parking_curves(*_):
         if not ordered_curves:
             raise RuntimeError("В выбранной иерархии не удалось собрать ни одной curve shape.")
 
-        manifest["parkingCurves"] = {
-            "schemaVersion": "1.0",
+        parking_payload = {
+            "schemaVersion": "1.1",
             "source": "maya-nurbs-bezier-parking-curves",
             "sourceScene": cmds.file(query=True, sceneName=True, shortName=True) or "",
             "generatedAtUtc": datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z",
@@ -3181,6 +3256,7 @@ def export_parking_curves(*_):
             },
             "curves": ordered_curves
         }
+        manifest["parkingCurves"] = _compact_parking_curve_payload(parking_payload)
         manifest["updatedAt"] = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
         changed_paths = _write_scene_manifest_atomic(
             scene_path, manifest, ".parking-curves.tmp"
