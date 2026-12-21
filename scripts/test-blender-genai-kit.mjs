@@ -12,6 +12,7 @@ const prompt = readText('blender/genai/PROMPT_TEMPLATE_RU.md');
 const inspector = readText('blender/genai/inspect_ai_scene.py');
 const spatialApi = readText('blender/genai/ai_scene_api.py');
 const agentGuide = readText('blender/genai/AI_AGENT_GUIDE_RU.md');
+const workflow = readText('.github/workflows/blender-genai-scene.yml');
 const terrain = readJson('assets/real-terrain.json');
 const scene = readJson('clients/alpine-resort/scene.json');
 const lifts = readJson('clients/alpine-resort/data/ski-lifts.json');
@@ -46,8 +47,10 @@ assert.ok(builder.includes('(vertex.co.x - offset[0]) * scale') &&
   builder.includes('(vertex.co.y - offset[1]) * scale') &&
   builder.includes('(vertex.co.z - offset[2]) * scale'),
   'CAD Bridge restoration must match Grade Optimizer vertex restoration.');
-assert.ok(builder.includes('root.scale = (metres, metres, metres)'),
-  'Canonical terrain must convert declared Maya units to metres.');
+assert.ok(builder.includes('root.scale = (metres, metres, metres)') &&
+  builder.includes('root["go_asset_id"] = "real_terrain"') &&
+  builder.includes('root["go_category"] = "terrain"'),
+  'Canonical terrain must be a named AI asset and convert declared Maya units to metres.');
 assert.ok(builder.includes('apply_manifest_transform(root, item.get("transform") or {})'),
   'Client assets must apply their saved scene.json transforms.');
 assert.ok(builder.includes('bpy.ops.import_scene.fbx') &&
@@ -93,13 +96,20 @@ for (const route of lifts.routes) {
 assert.ok(guide.includes('Maya остаётся единственным источником истины.'));
 assert.ok(guide.includes('AI-агенту, а не пользователю'));
 assert.ok(guide.includes('машиночитаемые габариты'));
-assert.ok(agentGuide.includes('пользователь не должен заходить вручную'));
+assert.ok(agentGuide.includes('Пользователю не нужно запускать Blender'));
 assert.ok(agentGuide.includes('99_AI_CONCEPT_WORKSPACE'));
 assert.ok(agentGuide.includes('world-space bounds'));
 assert.ok(spatialApi.includes('"size_m"') && spatialApi.includes('"center_m"'));
 assert.ok(spatialApi.includes('sample_surface_at_xy') && spatialApi.includes('"height_m"'));
+assert.ok(spatialApi.includes('go_category') && spatialApi.includes('is_effectively_visible'));
 assert.ok(inspector.includes('--sample-xy') && inspector.includes('--inventory'));
-assert.ok(prompt.includes('обязательный референс камеры, композиции и пространственной геометрии'));
-assert.ok(prompt.includes('Не перемещай существующие склоны'));
+assert.ok(prompt.includes('реальные world-space размеры'));
+assert.ok(prompt.includes('Не перемещай существующие горы'));
+assert.ok(workflow.includes('apt-get install -y blender') &&
+  workflow.includes('GradeOptimizer_AI_Scene.blend') &&
+  workflow.includes('scene_inventory.json') &&
+  workflow.includes('git push') &&
+  workflow.includes('actions/upload-artifact@v4'),
+  'GitHub Actions must build, validate, upload and commit the actual Blender scene and inventory.');
 
 console.log('✓ Blender GenAI kit source, transforms, cameras, lift guides and clay-only contract passed.');
