@@ -31,6 +31,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Record the exact source revision for the generated scene
+        run: echo "GO_SOURCE_GIT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - name: Install Blender
         run: |
           sudo apt-get update
@@ -101,5 +104,7 @@ jobs:
             echo "Generated Blender scene and inventory are already up to date."
           else
             git commit -m "chore: refresh Blender GenAI spatial scene"
-            git push
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:main
           fi
