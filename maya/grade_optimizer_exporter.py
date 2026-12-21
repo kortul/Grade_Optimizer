@@ -407,6 +407,8 @@ def remember_export_settings(*_):
             refresh_slope_curve_list()
         if cmds.control(WINDOW + "_slope_optimization_status", exists=True):
             refresh_slope_optimization_status()
+        if cmds.control(WINDOW + "_buildings_status", exists=True):
+            refresh_buildings_status()
     except Exception:
         pass
 
@@ -4279,6 +4281,12 @@ def add_selected_building_to_collection(*_):
         source_root = selected[0]
         if cmds.nodeType(source_root) != "transform":
             raise RuntimeError("Здание должно быть представлено одной transform-группой.")
+        source_leaf = source_root.rsplit("|", 1)[-1]
+        if _building_node_is_collection(source_root) or source_leaf.startswith("MAYA_WORKING_SCENE"):
+            raise RuntimeError(
+                "Нельзя регистрировать общий контейнер или всю MAYA_WORKING_SCENE как одно здание. "
+                "Выдели отдельную корневую группу Ski Center, SPA, гостиницы и т. п."
+            )
 
         # A selected descendant of an already registered building is not a new building.
         ancestor = _building_collection_ancestor(source_root)
