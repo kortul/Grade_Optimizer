@@ -64,6 +64,21 @@ test('Camera Lens neutral engineering defaults are used on a fresh browser profi
   assert.match(app,/function applyOpticsSettingsFromProject\(saved\)/);
 });
 
+test('Camera Lens falls back to direct WebGPU rendering when its optional TSL pipeline fails',()=>{
+  assert.ok(optics.includes('if(this.composerFailed||!this.enabled)'));
+  assert.ok(optics.includes('this.composerFailureReason=String(error?.message||error)'));
+  assert.ok(optics.includes('this.composerFailed=true'));
+  assert.ok(optics.includes('this.renderer.render(this.scene,this.camera)'));
+  assert.ok(optics.includes('Camera Lens pipeline failed; continuing with direct WebGPU rendering.'));
+});
+
+test('first-frame startup wait is bounded and reports captured WebGPU errors',()=>{
+  assert.ok(app.includes('function waitForRenderedFrames(count=2,timeoutMs=20000)'));
+  assert.ok(app.includes('WebGPU не отрисовал первый кадр за '));
+  assert.ok(app.includes('Последняя ошибка WebGPU: '));
+  assert.ok(app.includes("window.addEventListener('unhandledrejection'"));
+});
+
 test('CameraOptics constructor also starts with optional visual effects disabled',()=>{
   assert.match(optics,/this\.bloomPass=\{enabled:false\}/);
   assert.match(optics,/flareEnabled:false/);
