@@ -48,6 +48,11 @@ assert.ok(sourcePrep.includes('new FBXLoader()') &&
   sourcePrep.includes('class NodeFileReader') &&
   sourcePrep.includes('globalThis.FileReader = NodeFileReader'),
   'Maya FBX must be converted through the production Three.js loader and exporter.');
+assert.ok(sourcePrep.includes('function normalizeGlbAccessorBounds') &&
+  sourcePrep.includes('values.every(value => typeof value === "number" && Number.isFinite(value))') &&
+  sourcePrep.includes('GLB invalid accessor bounds removed (geometry unchanged)') &&
+  sourcePrep.includes('normalizeGlbAccessorBounds(binary, assetId)'),
+  'Optional malformed glTF accessor bounds must be removed before Blender import without touching geometry buffers.');
 assert.ok(sourcePrep.includes('(x - offset[0]) * scale') &&
   sourcePrep.includes('(y - offset[1]) * scale') &&
   sourcePrep.includes('(z - offset[2]) * scale') &&
