@@ -1,0 +1,296 @@
+#!/usr/bin/env node
+/**
+ * Reproduce the Grade Optimizer browser's Maya FBX -> world-space pipeline
+ * using the same Three.js r187 FBXLoader as the production viewer.
+ *
+ * The output GLBs are temporary Blender hand-off files, not a new source of
+ * truth. They preserve the exact hierarchy/vertex transforms from the viewer.
+ */
+import * as THREE from "three";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import process from "node:process";
+
+const args = process.argv.slice(2);
+function option(name, fallback) {
+  const index = args.indexOf(name);
+  return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
+}
+const repoRoot = path.resolve(option("--repo-root", process.cwd()));
+const outputDir = path.resolve(option("--output-dir", "blender/genai/scene/source_models"));
+
+const UNIT_TO_METERS = Object.freeze({
+  mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048, yd: 0.9144,
+});
+
+function log(message, details = undefined) {
+  console.log("[GradeOptimizer Three.js source prep] " + message,
+    details === undefined ? "" : JSON.stringify(details));
+}
+
+function transformCadBridgeGeometry(root, mayaExport, assetLabel) {
+  const bridge = mayaExport?.cadBridge;
+  if (bridge?.inverseApplied !== true) {
+    return { applied: false, meshCount: 0, vertexCount: 0 };
+  }
+
+  const groups = Array.isArray(bridge.workingGroups) ? bridge.workingGroups : [];
+  const record = groups.find(item =>
+    Array.isArray(item?.originalOffset) &&
+    item.originalOffset.length === 3 &&
+    Number.isFinite(Number(item?.originalScale)) &&
+    Number(item.originalScale) > 0
+  );
+  if (!record) {
+    throw new Error(assetLabel + ": CAD Bridge is inverse-applied, but originalOffset/originalScale is missing.");
+  }
+
+  const offset = record.originalOffset.map(Number);
+  const scale = Number(record.originalScale);
+  if (!offset.every(Number.isFinite)) {
+    throw new Error(assetLabel + ": invalid CAD Bridge originalOffset.");
+  }
+
+  const geometries = new Set();
+  let meshCount = 0;
+  let vertexCount = 0;
+
+  const transformAttribute = (attribute, { relative = false } = {}) => {
+    if (!attribute) return;
+    for (let index = 0; index < attribute.count; index++) {
+      const x = attribute.getX(index);
+      const y = attribute.getY(index);
+      const z = attribute.getZ(index);
+      attribute.setXYZ(
+        index,
+        relative ? x * scale : (x - offset[0]) * scale,
+        relative ? y * scale : (y - offset[1]) * scale,
+        relative ? z * scale : (z - offset[2]) * scale
+      );
+    }
+    attribute.needsUpdate = true;
+    vertexCount += attribute.count;
+  };
+
+  root.traverse(object => {
+    if (!object.isMesh || !object.geometry || geometries.has(object.geometry)) return;
+    const geometry = object.geometry;
+    const position = geometry.attributes?.position;
+    if (!position || position.count < 3) return;
+    geometries.add(geometry);
+    transformAttribute(position);
+    for (const morphPosition of geometry.morphAttributes?.position || []) {
+      transformAttribute(morphPosition, { relative: geometry.morphTargetsRelative === true });
+    }
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    meshCount++;
+  });
+
+  if (!meshCount) {
+    throw new Error(assetLabel + ": CAD Bridge restoration requested, but no polygon meshes were found.");
+  }
+
+  root.updateMatrixWorld(true, true);
+  const result = { applied: true, offset, scale, meshCount, vertexCount };
+  root.userData = root.userData || {};
+  root.userData.gradeOptimizerCadBridgeRestoration = result;
+  log(assetLabel + " CAD Bridge restored", result);
+  return result;
+}
+
+async function parseFbx(fbxPath, label) {
+  const file = await readFile(fbxPath);
+  const arrayBuffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+  const loader = new FBXLoader();
+  const basePath = path.dirname(fbxPath) + path.sep;
+  const root = loader.parse(arrayBuffer, basePath);
+  if (!root || !root.isObject3D) {
+    throw new Error(label + ": Three.js FBXLoader returned no Object3D.");
+  }
+  root.name = root.name || label;
+  return root;
+}
+
+function applyManifestTransform(root, transform = {}) {
+  const position = Array.isArray(transform.position) ? transform.position : [0, 0, 0];
+  const rotation = Array.isArray(transform.rotation) ? transform.rotation : [0, 0, 0];
+  const scale = Array.isArray(transform.scale) ? transform.scale : [1, 1, 1];
+  root.position.set(Number(position[0]), Number(position[1]), Number(position[2]));
+  root.rotation.set(Number(rotation[0]), Number(rotation[1]), Number(rotation[2]));
+  root.scale.set(Number(scale[0]), Number(scale[1]), Number(scale[2]));
+  root.updateMatrixWorld(true, true);
+}
+
+function applyNodeVisibility(root, records = []) {
+  for (const record of records) {
+    if (!Array.isArray(record?.path) || !record.path.length || typeof record.visible !== "boolean") continue;
+    let node = root;
+    let valid = true;
+    for (const index of record.path) {
+      if (!Number.isInteger(index) || !node.children?.[index]) {
+        valid = false;
+        break;
+      }
+      node = node.children[index];
+    }
+    if (valid) node.visible = record.visible;
+  }
+}
+
+function assignNeutralSourceMaterials(root) {
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 1,
+    metalness: 0,
+  });
+  root.traverse(object => {
+    if (!object.isMesh) return;
+    object.material = Array.isArray(object.material)
+      ? object.material.map(() => material)
+      : material;
+  });
+}
+
+function boundsRecord(root) {
+  root.updateMatrixWorld(true, true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  if (bounds.isEmpty()) throw new Error(root.name + ": empty world bounds.");
+  const min = bounds.min.toArray();
+  const max = bounds.max.toArray();
+  const size = bounds.getSize(new THREE.Vector3()).toArray();
+  const center = bounds.getCenter(new THREE.Vector3()).toArray();
+  return { min_m: min, max_m: max, size_m: size, center_m: center };
+}
+
+async function writeGlb(root, outPath) {
+  const scene = new THREE.Scene();
+  scene.name = "GradeOptimizer_AI_SOURCE_SCENE";
+  scene.add(root);
+  scene.updateMatrixWorld(true, true);
+
+  const exporter = new GLTFExporter();
+  const binary = await exporter.parseAsync(scene, {
+    binary: true,
+    onlyVisible: false,
+    trs: false,
+    truncateDrawRange: false,
+  });
+  if (!(binary instanceof ArrayBuffer)) {
+    throw new Error("GLTFExporter did not return a binary GLB for " + outPath);
+  }
+  await mkdir(path.dirname(outPath), { recursive: true });
+  await writeFile(outPath, Buffer.from(binary));
+}
+
+async function exportTerrain(terrainManifest) {
+  const fbxPath = path.resolve(repoRoot, terrainManifest.file);
+  const root = await parseFbx(fbxPath, "Original Terrain");
+  const restoration = transformCadBridgeGeometry(root, terrainManifest.mayaExport, "Original Terrain");
+  const unit = String(terrainManifest.mayaExport?.linearUnit || "").trim().toLowerCase();
+  const metres = UNIT_TO_METERS[unit];
+  if (!Number.isFinite(metres) || metres <= 0) {
+    throw new Error("Unsupported Maya unit in real-terrain.json: " + unit);
+  }
+
+  // Match loadCanonicalTerrainFbx() in the production browser app.
+  root.scale.multiplyScalar(metres);
+  root.updateMatrixWorld(true, true);
+  const bounds = boundsRecord(root);
+  if (bounds.size_m[0] < 4000 || bounds.size_m[2] < 100) {
+    throw new Error("Canonical terrain failed metre-scale bounds check: " + JSON.stringify(bounds));
+  }
+  assignNeutralSourceMaterials(root);
+
+  const output = path.join(outputDir, "real_terrain.glb");
+  await writeGlb(root, output);
+  log("Exported canonical terrain GLB", { source: "assets/real-terrain.fbx", output, bounds, restoration });
+}
+
+async function exportClientAssets(clientManifest) {
+  const loader = new FBXLoader();
+  const exporter = new GLTFExporter();
+  const outputSummary = [];
+
+  for (const item of clientManifest.assets || []) {
+    if (item.templateOnly === true) continue;
+    const assetId = String(item.id || "").trim();
+    if (!assetId || !String(item.file || "").toLowerCase().endsWith(".fbx")) continue;
+
+    const fbxPath = path.resolve(repoRoot, "clients", clientManifest.clientId, item.file);
+    const file = await readFile(fbxPath);
+    const arrayBuffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+    const root = loader.parse(arrayBuffer, path.dirname(fbxPath) + path.sep);
+    if (!root?.isObject3D) throw new Error(assetId + ": Three.js FBXLoader returned no root.");
+
+    root.name = String(item.name || assetId);
+    const restoration = transformCadBridgeGeometry(root, item.mayaExport, assetId);
+    applyManifestTransform(root, item.transform || {});
+    applyNodeVisibility(root, item.nodeVisibility || []);
+    assignNeutralSourceMaterials(root);
+
+    const bounds = boundsRecord(root);
+    const output = path.join(outputDir, assetId + ".glb");
+
+    const scene = new THREE.Scene();
+    scene.name = "GradeOptimizer_AI_" + assetId;
+    scene.add(root);
+    scene.updateMatrixWorld(true, true);
+    const binary = await exporter.parseAsync(scene, {
+      binary: true,
+      onlyVisible: false,
+      trs: false,
+      truncateDrawRange: false,
+    });
+    if (!(binary instanceof ArrayBuffer)) {
+      throw new Error("GLTFExporter did not return a binary GLB for " + assetId);
+    }
+    await mkdir(path.dirname(output), { recursive: true });
+    await writeFile(output, Buffer.from(binary));
+
+    outputSummary.push({
+      assetId,
+      phase: item.phase || "always",
+      category: item.category || "prop",
+      source: item.file,
+      output: path.relative(repoRoot, output).replaceAll(path.sep, "/"),
+      bounds,
+      restoration,
+    });
+    log(assetId + " exported using production Three.js FBX pipeline", {
+      bounds,
+      output: path.relative(repoRoot, output).replaceAll(path.sep, "/"),
+    });
+  }
+
+  return outputSummary;
+}
+
+async function main() {
+  const terrainManifest = JSON.parse(await readFile(path.join(repoRoot, "assets/real-terrain.json"), "utf8"));
+  const clientManifest = JSON.parse(await readFile(path.join(repoRoot, "clients/alpine-resort/scene.json"), "utf8"));
+  if (clientManifest.clientId !== "alpine-resort") throw new Error("Unexpected client manifest.");
+
+  await mkdir(outputDir, { recursive: true });
+  await exportTerrain(terrainManifest);
+  const assets = await exportClientAssets(clientManifest);
+
+  const summaryPath = path.join(outputDir, "source_export_inventory.json");
+  await writeFile(summaryPath, JSON.stringify({
+    schema_version: "1.0",
+    source_of_truth: "Maya FBX via Grade Optimizer Three.js r187 FBXLoader and CAD Bridge transform contract",
+    units: "metres",
+    coordinate_system: "Grade Optimizer right-handed Y-up; Blender glTF importer converts to Z-up",
+    terrain_manifest_updated_at: terrainManifest.updatedAt || "",
+    client_manifest_updated_at: clientManifest.updatedAt || "",
+    assets: assets,
+  }, null, 2) + "\n");
+  log("Finished source GLB export", { count: assets.length + 1, summaryPath });
+}
+
+main().catch(error => {
+  console.error("[GradeOptimizer Three.js source prep] FAILED", error?.stack || error);
+  process.exitCode = 1;
+});
