@@ -318,11 +318,15 @@ assert.ok(app.includes('const remoteQueue2Assets=(remoteManifest.assets||[]).fil
           'A newer unsynced browser draft must refresh Queue 2 FBX and published lift / curve sidecars');
 assert.ok(app.includes("(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&!state.optimizeMode&&state.skiLiftsLayerVisible!==false") &&
           app.includes("state.sceneLayer==='queue2'&&mode==='skier'") &&
-          app.includes("state.sceneLayer==='original'||state.sceneLayer==='queue2'") &&
+          app.includes("if(open&&state.sceneLayer==='original')") &&
+          !app.includes("if(open&&(state.sceneLayer==='original'||state.sceneLayer==='queue2'))") &&
+          app.includes("optimizerToggleButton.disabled=originalTerrainLayer;") &&
+          app.includes("const isStageTwoQueueAsset=state.sceneLayer==='queue2'&&phase==='stage_2';") &&
+          app.includes("syncImportedAssetQueueComponentVisibility(asset.root,state.sceneLayer);") &&
           app.includes("state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'") &&
           app.includes("queue:['queue1','queue2','shared'].includes(String(curve.queue||'queue1').trim().toLowerCase())") &&
           app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='stage_2';"),
-          'Queue 2 must compose Stage 1 + Stage 2 geometry and preserve Queue 2 centerline assignment after analysis/cache hits');
+          'Queue 2 must be a supported optimizer selection, compose Stage 1 + Stage 2 geometry, and preserve queue-owned centerlines');
 assert.ok(html.includes('id="sceneLayerQueue2"') &&
           html.includes('#sceneLayerSwitcher #sceneLayerQueue2.active'),
           'HTML must present an independently highlighted Queue 2 layer control');
