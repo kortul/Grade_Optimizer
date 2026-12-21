@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { findQueueOneSlopeOptimizationCenterline, getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from '../skier-route-queue.v1.js';
+import { findQueueOneSlopeOptimizationCenterline, findSlopeOptimizationCenterlineForQueue, getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from '../skier-route-queue.v3.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const exporter = read('maya/grade_optimizer_exporter.py');
@@ -121,7 +121,7 @@ test('soil-balance optimizer lists only Queue 1 and shared slopes, resolving dup
     {id:'a1',centerlineId:'a1',name:'A1'},curves
   ),queue1A1,'Queue 2 duplicate must not make A1 ambiguous');
   assert.equal(findQueueOneSlopeOptimizationCenterline(
-    {id:'b2',centerlineId:'b2',name:'B2'},curves
+    {id:'b2',centerlineId:'b2',name:'B2',boundaryGeneration:{stageOneSource:'models/slopes_stage1.fbx'}},curves
   ),queue1B2,'legacy B2 boundary ID must fall back to the unique Queue 1 display name');
   assert.equal(findQueueOneSlopeOptimizationCenterline(
     {id:'h1',centerlineId:'h1',name:'H1'},curves
@@ -132,7 +132,7 @@ test('soil-balance optimizer lists only Queue 1 and shared slopes, resolving dup
 
   const records=[
     {id:'a1',centerlineId:'a1',name:'A1'},
-    {id:'b2',centerlineId:'b2',name:'B2'},
+    {id:'b2',centerlineId:'b2',name:'B2',boundaryGeneration:{stageOneSource:'models/slopes_stage1.fbx'}},
     {id:'h1',centerlineId:'h1',name:'H1'},
     {id:'s2_a1',centerlineId:'s2_a1',name:'A1',queue:'queue2'}
   ];
@@ -141,8 +141,20 @@ test('soil-balance optimizer lists only Queue 1 and shared slopes, resolving dup
     .filter(entry=>entry.centerline);
   assert.deepEqual(listed.map(entry=>entry.record.name),['A1','B2','H1']);
 
-  assert.ok(app.includes('findQueueOneSlopeOptimizationCenterline(item,sharedCurves)'),
-    'slope list must use Queue 1 ownership when validating boundary records');
-  assert.ok(app.includes('findQueueOneSlopeOptimizationCenterline(record,sharedCurves)'),
-    'loading a selected slope must use the same Queue 1 resolver');
+  assert.ok(app.includes('findSlopeOptimizationCenterlineForQueue(item,sharedCurves,selectedQueue)'),
+    'slope list must resolve boundaries against the selected queue');
+  assert.ok(app.includes('findSlopeOptimizationCenterlineForQueue(record,sharedCurves,selectedQueue)'),
+    'loading a selected slope must use the same queue-aware resolver');
+
+  const queue2BoundaryA1={id:'a1_queue1',centerlineId:'a1_queue1',name:'A1',queue:'queue2'};
+  assert.equal(findSlopeOptimizationCenterlineForQueue(queue2BoundaryA1,curves,'queue2'),queue2A1,
+    'Queue 2 boundary must resolve to its own same-named centerline');
+  assert.equal(findSlopeOptimizationCenterlineForQueue(
+    {id:'a1',centerlineId:'a1',name:'A1'},curves,'queue2'
+  ),null,'Queue 1 A1 boundaries must never be reused for Queue 2 A1');
+  assert.equal(findSlopeOptimizationCenterlineForQueue(
+    {id:'h1',centerlineId:'h1',name:'H1'},curves,'queue2'
+  ),sharedH1,'shared pistes are available in the Queue 2 optimizer');
+  assert.ok(app.includes('Queue 2 · ожидают границы Left / Right'),
+    'Queue 2 centerlines without complete boundaries must be visible but disabled');
 });
