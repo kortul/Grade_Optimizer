@@ -1,2 +1,5 @@
 .DS_Store
 node_modules/
+
+# Generated local Blender GenAI scenes and clay reference renders
+/blender/genai/output/
