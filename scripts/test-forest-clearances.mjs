@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance } from '../forest-clearance.v1.js';
+import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from '../forest-clearance.v1.js';
 
 const root = new URL('../', import.meta.url);
 const [app, index, sceneText, liftsText] = await Promise.all([
-  readFile(new URL('../app.webgpu.v63.js', import.meta.url), 'utf8'),
+  readFile(new URL('../app.webgpu.v64.js', import.meta.url), 'utf8'),
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../clients/alpine-resort/scene.json', import.meta.url), 'utf8'),
   readFile(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8')
@@ -14,8 +14,8 @@ const scene = JSON.parse(sceneText);
 const lifts = JSON.parse(liftsText);
 
 test('the active WebGPU app uses the Stage 2 and ski-lift forest exclusions', () => {
-  assert.match(index, /app\.webgpu\.v63\.js\?v=1/);
-  assert.match(app, /from '\.\/forest-clearance\.v1\.js\?v=1'/);
+  assert.match(index, /app\.webgpu\.v64\.js\?v=1/);
+  assert.match(app, /from '\.\/forest-clearance\.v1\.js\?v=2'/);
 
   const stageTwo = scene.assets.find(asset => asset.id === 'stage_2');
   assert.ok(stageTwo, 'the alpine-resort manifest must contain Stage 2');
@@ -27,6 +27,17 @@ test('the active WebGPU app uses the Stage 2 and ski-lift forest exclusions', ()
   assert.match(app, /buildSlopeFootprintLookup\(bounds,stageTwoForestAssets,\{includeHiddenRootAssets:true\}\)/);
   assert.match(app, /if\(includeHiddenRootAssets\)asset\.root\.traverse\(visit\)/);
   assert.match(app, /isTreePointOnSlope\(candidate\.x,candidate\.z,stageTwoForestFootprint\)/);
+});
+
+
+test('Stage 2 is found by stable ID or name even when old browser metadata has stale queue/category fields', () => {
+  assert.equal(isStageTwoForestAsset({ id: 'stage_2', meta: { category: 'prop', phase: 'always' } }), true);
+  assert.equal(isStageTwoForestAsset({ name: 'STAGE_2', meta: { category: 'slope', phase: 'stage_1' } }), true);
+  assert.equal(isStageTwoForestAsset({ meta: { phase: 'stage_2' } }), true);
+  assert.equal(isStageTwoForestAsset({ id: 'skicenter', name: 'Ski Center', meta: { phase: 'always' } }), false);
+  assert.match(app, /meshBoundsFallback:includeHiddenRootAssets\?meshBounds:\[\]/);
+  assert.match(app, /lookup\.meshBoundsFallback\?\.some\(bounds=>/);
+  assert.match(app, /stageTwoFootprintFallbackMeshCount/);
 });
 
 test('both background and piste-edge placements are filtered against every lift corridor', () => {
@@ -69,4 +80,4 @@ test('lift clearances remain active when individual lift routes are hidden', () 
   }
 });
 
-console.log('Forest clearances: hidden Stage 2 mesh, all lift cable corridors, stations and supports are covered.');
+console.log('Forest clearances: hidden Stage 2 mesh bounds fallback, all lift cable corridors, stations and supports are covered.');
