@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - scripts/precompute-slope-boundaries.mjs
+      - safety-fences.v10.js
+      - scripts/test-slope-boundary-generator.mjs
       - .github/workflows/precompute-c-u-t-boundaries.yml
   workflow_dispatch:
     inputs:
@@ -24,6 +26,8 @@ jobs:
   precompute:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      GO_PRECOMPUTE_TARGETS: ${{ inputs.targets || 'C,T1,U1,U2' }}
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
@@ -38,7 +42,6 @@ jobs:
 
       - name: Precompute Queue 1 C and shared T1 / U1 / U2 boundaries
         env:
-          GO_PRECOMPUTE_TARGETS: ${{ inputs.targets || 'C,T1,U1,U2' }}
           GO_PRECOMPUTE_EMIT_JSON: '0'
         run: node scripts/precompute-slope-boundaries.mjs
 
