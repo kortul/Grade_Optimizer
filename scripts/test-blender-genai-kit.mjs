@@ -129,6 +129,12 @@ assert.ok(spatialApi.includes('go_category') && spatialApi.includes('is_effectiv
 assert.ok(inspector.includes('--sample-xy') && inspector.includes('--sample-go-xz') && inspector.includes('sample_surface_at_go_xz') && inspector.includes('--inventory'));
 assert.ok(prompt.includes('реальные world-space размеры'));
 assert.ok(prompt.includes('Не перемещай существующие горы'));
+assert.ok(workflow.includes('source_export_inventory.json') &&
+  workflow.includes('source_to_blender') &&
+  workflow.includes('matrix_error < 0.10') &&
+  workflow.includes('terrain_bounds = assets["real_terrain"]["bounds"]') &&
+  workflow.includes('slope_bounds["min_m"][axis]'),
+  'Blender inventory must match Three.js world-space bounds after coordinate conversion and remain aligned with the real terrain.');
 assert.ok(workflow.includes('npm install --no-save') &&
   workflow.includes('three@0.187.0') &&
   workflow.includes('node --check scripts/build-genai-source-glbs.mjs') &&
