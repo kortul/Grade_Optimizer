@@ -2677,8 +2677,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v51.js?v=5">
-  const appUrl=new URL('./app.webgpu.v51.js?v=5',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v52.js?v=1">
+  const appUrl=new URL('./app.webgpu.v52.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2695,17 +2695,25 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v51.js?v=5',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v52.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
     const detailText=String(message?.stack||message?.message||message||'Unknown startup error');
     const nativeWebGpuWasActive=status?.dataset?.state==='active';
+    const previousWebGpuStatus=String(status?.textContent||'').trim();
+    const previousWebGpuError=String(errorBox?.textContent||'').trim();
     if(status){status.textContent='STARTUP ERROR';status.dataset.state='error';status.style.zIndex='1102';}
     if(errorBox){
       errorBox.style.display='block';
       errorBox.style.zIndex='1103';
-      const webGpuHint=nativeWebGpuWasActive?'':'\nWebGPU не смог подтвердить запуск native backend. WebGL fallback отключён; проверь поддержку WebGPU, безопасный контекст и GPU-драйвер.';
+      let webGpuHint='';
+      if(!nativeWebGpuWasActive){
+        if(previousWebGpuError&&previousWebGpuError!==detailText)webGpuHint='\nДиагностика WebGPU: '+previousWebGpuError;
+        else if(/DEVICE LOST/i.test(previousWebGpuStatus))webGpuHint='\nWebGPU: GPU device lost.';
+        else if(/НЕ ЗАПУЩЕН/i.test(previousWebGpuStatus))webGpuHint='\nWebGPU native backend не прошёл инициализацию.';
+        else if(/INITIALIZING/i.test(previousWebGpuStatus))webGpuHint='\nWebGPU ещё не подтвердил запуск native backend.';
+      }
       errorBox.textContent=detailText+webGpuHint;
     }
     const overlay=document.getElementById('sceneLoading');
