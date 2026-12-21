@@ -89,14 +89,27 @@ def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
         raise FileNotFoundError("Maya FBX is missing: " + str(path))
 
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.fbx(
-        filepath=str(path),
-        global_scale=1.0,
-        use_manual_orientation=False,
-        bake_space_transform=False,
-        use_custom_normals=True,
-        use_image_search=False,
-    )
+    scene = bpy.context.scene
+    previous_unit_system = scene.unit_settings.system
+    previous_scale_length = scene.unit_settings.scale_length
+    try:
+        # Blender's FBX importer normally applies the FBX UnitScaleFactor
+        # (Maya centimetres) against the current scene scale. Temporarily set
+        # scale_length=0.01 so UnitScaleFactor=1 remains raw FBX centimetres.
+        # The explicit Grade Optimizer manifest transforms are applied later.
+        scene.unit_settings.system = "METRIC"
+        scene.unit_settings.scale_length = 0.01
+        bpy.ops.import_scene.fbx(
+            filepath=str(path),
+            global_scale=1.0,
+            use_manual_orientation=False,
+            bake_space_transform=False,
+            use_custom_normals=True,
+            use_image_search=False,
+        )
+    finally:
+        scene.unit_settings.system = previous_unit_system
+        scene.unit_settings.scale_length = previous_scale_length
     created = [obj for obj in bpy.data.objects if obj not in before]
     if not created:
         raise RuntimeError("Blender imported no objects from " + str(path))
