@@ -419,6 +419,12 @@ export async function findCenterlineSlopeBoundaries(curve, surface, {
 
 
 function slopeBoundaryIdentity(curve) {
+  const plainName = String(curve?.name || curve?.displayName || '').trim().toUpperCase();
+  const queue = String(curve?.queue || 'queue1').trim().toLowerCase();
+  // C is the only unnumbered piste. Its Queue 1 and Queue 2 exports share
+  // the visible name, so only the Queue 1 / shared record owns this identity.
+  if (plainName === 'C' && queue !== 'queue2' &&
+      !String(curve?.id || '').toLowerCase().startsWith('s2_')) return 'C';
   const sources = [curve?.name, curve?.id, curve?.sourcePath].filter(Boolean);
   for (const source of sources) {
     const match = String(source).toUpperCase().match(/(?:^|[^A-Z0-9])([ABCGUTH])\s*[-_\s]?\s*0*(\d{1,2})(?=$|[^A-Z0-9])/);
