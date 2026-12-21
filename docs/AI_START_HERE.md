@@ -106,7 +106,7 @@
 - Проверять station coverage, пропуски, пересечения Left/Right, непрерывность ширины и полное покрытие трассы.
 - Сохранять общие трассы и уже работающие Queue 1 расчёты.
 
-Подробная незавершённая работа записана в [AI_TASKS.md](AI_TASKS.md).
+Подробная незавершённая работа записана в [AI_TASKS.md](AI_TASKS.md). Для полноценной реализации Queue 2 используй отдельное пошаговое задание [TASK_QUEUE2_OPTIMIZER_ALL_SLOPES.md](TASK_QUEUE2_OPTIMIZER_ALL_SLOPES.md): там зафиксированы точные 27 IDs Queue 2, 17 shared трасс, Stage 2 transform/material risks, критерии sidecar и browser QA.
 
 ## 6. С чего начинать исследование и тестирование
 

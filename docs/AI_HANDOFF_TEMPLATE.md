@@ -11,6 +11,8 @@
 - docs/AI_START_HERE.md
 - docs/AI_TASKS.md
 
+Если задача связана с Queue 2 optimizer, также обязательно прочитай docs/TASK_QUEUE2_OPTIMIZER_ALL_SLOPES.md и следуй его точным counts / IDs / acceptance criteria.
+
 **Одна задача этого сеанса:**  
 [точно описать один дефект или одну функцию]
 
