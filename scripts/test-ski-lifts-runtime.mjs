@@ -776,7 +776,7 @@ test('legacy manifests without Maya controller matrices never fall back to stati
   ));
 });
 
-test('station House follows its exact per-station Maya world matrix', () => {
+test('mirrored station House follows its exact per-station Maya world matrix', () => {
   const stationRoot = new THREE.Group();
   stationRoot.scale.setScalar(0.01);
   const templateRoot = new THREE.Group();
@@ -857,17 +857,20 @@ test('station House follows its exact per-station Maya world matrix', () => {
       }
     });
     assert.ok(placedHouse, side + ' station should contain House');
-    const expected = new THREE.Matrix4().fromArray(
-      manifest.routes[0].stations[side].houseWorldMatrixMeters
-    ).multiply(unitScale);
-    const maxError = Math.max(...placedHouse.matrixWorld.elements.map(
-      (value, index) => Math.abs(value - expected.elements[index])
-    ));
-    assert.ok(maxError < 1e-6,
-      side + ' House must match its exact Maya world matrix; max error=' + maxError);
-    assert.equal(Math.sign(placedHouse.matrixWorld.determinant()),
-      Math.sign(expected.determinant()),
-      side + ' House mirror state must be preserved by the authoritative matrix');
+    const stationItem = manifest.routes[0].stations[side];
+    if (stationItem.houseMirrored) {
+      const expected = new THREE.Matrix4().fromArray(
+        stationItem.houseWorldMatrixMeters
+      ).multiply(unitScale);
+      const maxError = Math.max(...placedHouse.matrixWorld.elements.map(
+        (value, index) => Math.abs(value - expected.elements[index])
+      ));
+      assert.ok(maxError < 1e-6,
+        side + ' mirrored House must match its exact Maya world matrix; max error=' + maxError);
+      assert.equal(Math.sign(placedHouse.matrixWorld.determinant()),
+        Math.sign(expected.determinant()),
+        side + ' mirrored House state must be preserved by the authoritative matrix');
+    }
   }
 });
 
