@@ -7470,55 +7470,82 @@ async function loadSlopeList(){
   const list=document.getElementById('slopeList');
   list.innerHTML='';
 
+  let pendingQueueTwoNames=[];
   if(selectedQueue==='queue2'){
-    const queue2CurveCount=sharedCurves.filter(curve=>getSkierRouteCurveQueue(curve)==='queue2').length;
+    const queueTwoCurves=sharedCurves.filter(curve=>getSkierRouteCurveQueue(curve)==='queue2');
+    pendingQueueTwoNames=[...new Set(queueTwoCurves.map(curve=>
+      String(curve.displayName||curve.name||curve.id||'').trim()
+    ).filter(name=>name&&!names.some(readyName=>
+      slopeOptimizationNameKey(readyName)===slopeOptimizationNameKey(name)
+    )))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+
     const sharedReadyCount=Math.max(0,names.length-readyQueueTwo.size);
     const note=document.createElement('div');
     note.className='slope-queue-status';
-    note.textContent='Queue 2: '+queue2CurveCount+' собственных центральных линий. Готовые пары Left / Right для индивидуальных склонов: '+
+    note.textContent='Queue 2: '+queueTwoCurves.length+' собственных центральных линий. Готовые пары Left / Right для индивидуальных склонов: '+
       readyQueueTwo.size+'. Общие склоны с готовыми границами: '+sharedReadyCount+
-      '. Для остальных склонов Queue 2 нужно экспортировать Left / Right из Maya.';
+      '. Серые пункты ниже ожидают экспорт Left / Right из Maya.';
     list.appendChild(note);
   }
 
-  if(!names.length){
+  if(!names.length&&pendingQueueTwoNames.length===0){
     const empty=document.createElement('div');
     empty.textContent=selectedQueue==='queue2'
-      ?'Для Queue 2 пока нет готовых пар Left / Right. Общие склоны с экспортированными границами появятся здесь автоматически.'
+      ?'Для Queue 2 пока нет центральных линий и готовых пар Left / Right.'
       :'Нет готовых пар Left / Right. Экспортируй обе открытые границы в Maya.';
     list.appendChild(empty);
     return '';
   }
 
-  const groups=new Map();
-  names.forEach(name=>{
-    const prefix=String(name).match(/^[a-z]+/i)?.[0]?.toUpperCase()||'OTHER';
-    if(!groups.has(prefix))groups.set(prefix,[]);
-    groups.get(prefix).push(name);
-  });
-  groups.forEach((groupNames,groupName)=>{
-    const row=document.createElement('div');
-    row.className='slope-button-row';
-    row.dataset.slopeGroup=groupName;
-    const label=document.createElement('span');
-    label.className='slope-button-row-label';
-    label.textContent=groupName==='OTHER'?'•':groupName;
-    const cells=document.createElement('div');
-    cells.className='slope-button-cells';
-    groupNames.forEach(n=>{
-      const b=document.createElement('button');
-      b.type='button';
-      b.className='slope-btn'+(n===state.slope?' active':'');
-      b.dataset.slope=n;
-      b.textContent=n;
-      b.title='Оптимизировать склон '+n;
-      b.setAttribute('aria-label','Оптимизировать склон '+n);
-      b.addEventListener('click',()=>selectSlope(n));
-      cells.appendChild(b);
+  const renderSlopeGroups=(slopeNames,{disabled=false}={})=>{
+    const groups=new Map();
+    slopeNames.forEach(name=>{
+      const prefix=String(name).match(/^[a-z]+/i)?.[0]?.toUpperCase()||'OTHER';
+      if(!groups.has(prefix))groups.set(prefix,[]);
+      groups.get(prefix).push(name);
     });
-    row.append(label,cells);
-    list.appendChild(row);
-  });
+    groups.forEach((groupNames,groupName)=>{
+      const row=document.createElement('div');
+      row.className='slope-button-row';
+      row.dataset.slopeGroup=groupName;
+      const label=document.createElement('span');
+      label.className='slope-button-row-label';
+      label.textContent=groupName==='OTHER'?'•':groupName;
+      const cells=document.createElement('div');
+      cells.className='slope-button-cells';
+      groupNames.forEach(n=>{
+        const b=document.createElement('button');
+        b.type='button';
+        b.className='slope-btn'+(n===state.slope?' active':'')+(disabled?' slope-btn-unavailable':'');
+        b.dataset.slope=n;
+        b.textContent=n;
+        b.disabled=disabled;
+        b.title=disabled
+          ?'Центральная линия Queue 2 есть, но для оптимизации не экспортированы Left / Right.'
+          :'Оптимизировать склон '+n;
+        if(disabled){
+          b.style.opacity='0.42';
+          b.style.cursor='not-allowed';
+          b.setAttribute('aria-disabled','true');
+        }else{
+          b.setAttribute('aria-label','Оптимизировать склон '+n);
+          b.addEventListener('click',()=>selectSlope(n));
+        }
+        cells.appendChild(b);
+      });
+      row.append(label,cells);
+      list.appendChild(row);
+    });
+  };
+
+  renderSlopeGroups(names);
+  if(pendingQueueTwoNames.length){
+    const pendingTitle=document.createElement('div');
+    pendingTitle.className='slope-queue-pending-title';
+    pendingTitle.textContent='Queue 2 · ожидают границы Left / Right';
+    list.appendChild(pendingTitle);
+    renderSlopeGroups(pendingQueueTwoNames,{disabled:true});
+  }
   return state.slope;
 }
 const loadingEl=document.getElementById('loading');
