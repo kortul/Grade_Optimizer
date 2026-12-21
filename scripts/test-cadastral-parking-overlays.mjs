@@ -8,6 +8,9 @@ assert.ok(appFile, 'production index must declare its active versioned WebGPU ap
 const app = readFileSync(new URL('../' + appFile, import.meta.url), 'utf8');
 const scene = JSON.parse(readFileSync(new URL('../clients/alpine-resort/scene.json', import.meta.url), 'utf8'));
 const parkingSidecarPath = scene.dataFiles?.parkingCurves || null;
+const parking = parkingSidecarPath
+  ? JSON.parse(readFileSync(new URL('../clients/alpine-resort/' + parkingSidecarPath, import.meta.url), 'utf8'))
+  : null;
 const exporter = readFileSync(new URL('../maya/grade_optimizer_exporter.py', import.meta.url), 'utf8');
 
 test('cadastral boundary is a bright-red ribbon at twice its previous width', () => {
@@ -56,7 +59,6 @@ test('published scene reconnects the optimized parking sidecar when it is regist
     return;
   }
   assert.equal(parkingSidecarPath, 'data/parking-curves.json');
-  const parking = JSON.parse(readFileSync(new URL('../clients/alpine-resort/' + parkingSidecarPath, import.meta.url), 'utf8'));
   assert.equal(parking.source, 'maya-nurbs-bezier-parking-curves');
   assert.equal(parking.curves.length, 1634);
   const pointCount = parking.curves.reduce((sum, curve) => sum + curve.points.length, 0);
