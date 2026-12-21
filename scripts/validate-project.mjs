@@ -43,6 +43,18 @@ const timeoutEnd=productionWebGpuSource.indexOf('function loadSlopeList',timeout
 const timeoutSource=productionWebGpuSource.slice(timeoutStart,timeoutEnd);
 assert.ok(timeoutSource.includes('remainingMs')&&timeoutSource.includes("addEventListener('visibilitychange'")&&timeoutSource.includes('document.hidden'),
   'startup timeouts must pause while the browser tab is hidden');
+const canonicalTerrainLoaderStart=productionWebGpuSource.indexOf('async function loadCanonicalTerrainFbx(');
+const canonicalTerrainLoaderEnd=productionWebGpuSource.indexOf('function adaptSceneScaleToBounds',canonicalTerrainLoaderStart);
+assert.ok(canonicalTerrainLoaderStart>=0&&canonicalTerrainLoaderEnd>canonicalTerrainLoaderStart,
+  'canonical terrain loader must exist');
+const canonicalTerrainLoader=productionWebGpuSource.slice(canonicalTerrainLoaderStart,canonicalTerrainLoaderEnd);
+assert.ok(canonicalTerrainLoader.includes("loadJSON('./assets/real-terrain.json'+bust())")&&
+  canonicalTerrainLoader.includes("'Манифест основного рельефа не ответил'")&&
+  canonicalTerrainLoader.includes("fbxLoader.load('./assets/real-terrain.fbx?v=1'")&&
+  canonicalTerrainLoader.includes('120000')&&
+  canonicalTerrainLoader.includes("'Основной рельеф FBX не ответил'")&&
+  !canonicalTerrainLoader.includes("real-terrain.fbx'+bust()"),
+  'canonical terrain must use a stable cacheable FBX URL and independent, longer FBX timeout');
 assert.ok(productionWebGpuSource.includes('function loadDeferredParkingCurves(')&&
   productionWebGpuSource.includes('scheduleDeferredParkingCurvesLoad(manifest,slug,parkingCurveLoadSequence)'),
   'large optional parking contours must load after the core workspace is ready');
@@ -53,7 +65,7 @@ assert.ok(clientSidecarLoaderStart>=0&&clientSidecarLoaderEnd>clientSidecarLoade
 assert.doesNotMatch(clientSidecarLoader,/parkingCurves/,
   'parking contours must not block the critical client sidecar load');
 assert.ok(html.includes("const nativeWebGpuWasActive=status?.dataset?.state==='active'")&&
-  html.includes('const webGpuHint=nativeWebGpuWasActive?'),
+  html.includes("if(!nativeWebGpuWasActive){"),
   'startup error reporting must not blame WebGPU when native WebGPU already started');
 assert.ok(activeLiftRuntimeSource.includes('sourceTemplateRoot.clone(true)')&&
   activeLiftRuntimeSource.includes('inverseSourceTemplateLocal')&&
