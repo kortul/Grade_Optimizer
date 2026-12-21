@@ -33,6 +33,11 @@ test('published ski-lift Houses preserve each Maya station-relative side and mir
   const manifest = readJson('../clients/alpine-resort/data/ski-lifts.json');
   const template = loadPublishedStationTemplate(manifest);
   const system = new SkiLiftSystem({ scene: new THREE.Scene() });
+  // This regression isolates station transforms. The separate ski-lift LOD
+  // contract covers asynchronous optimization of station/support/chair meshes.
+  // Keep the production station build path, but suppress unrelated LOD setup
+  // because this fixture intentionally supplies only the station template.
+  system._startLodPreparation = () => { system._lodPromise = Promise.resolve(); };
   system.load(manifest, { assets: [{ id: 'lift_station', root: template }] });
   system.root.updateWorldMatrix(true, true);
 
