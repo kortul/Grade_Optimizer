@@ -5077,6 +5077,11 @@ function buildTestForest({reusePlacements=false}={}) {
     trees=forestPlacementCache.trees.map(tree=>({...tree}));
     slopeFootprint=forestPlacementCache.slopeFootprint||null;
     edgeCandidates=(forestPlacementCache.edgeCandidates||[]).map(candidate=>({...candidate}));
+    const exclusion=forestPlacementCache.exclusionDiagnostics||{};
+    stageTwoExcludedBaseCandidateCount=Number(exclusion.stageTwoExcludedBaseCandidateCount)||0;
+    liftExcludedBaseCandidateCount=Number(exclusion.liftExcludedBaseCandidateCount)||0;
+    stageTwoExcludedEdgeCandidateCount=Number(exclusion.stageTwoExcludedEdgeCandidateCount)||0;
+    liftExcludedEdgeCandidateCount=Number(exclusion.liftExcludedEdgeCandidateCount)||0;
   }else{
     const meshes=[];
     forestTerrain.traverse(object=>{if(object.isMesh&&object.geometry?.attributes?.position)meshes.push(object);});
@@ -5147,12 +5152,6 @@ function buildTestForest({reusePlacements=false}={}) {
         stageTwoExcludedEdgeCandidateCount,liftExcludedEdgeCandidateCount
       },
       edgeCandidates:edgeCandidates.map(candidate=>({...candidate})),trees:trees.map(tree=>({...tree}))};
-  }else{
-    const exclusion=forestPlacementCache.exclusionDiagnostics||{};
-    stageTwoExcludedBaseCandidateCount=Number(exclusion.stageTwoExcludedBaseCandidateCount)||0;
-    liftExcludedBaseCandidateCount=Number(exclusion.liftExcludedBaseCandidateCount)||0;
-    stageTwoExcludedEdgeCandidateCount=Number(exclusion.stageTwoExcludedEdgeCandidateCount)||0;
-    liftExcludedEdgeCandidateCount=Number(exclusion.liftExcludedEdgeCandidateCount)||0;
   }
   const baseTreesBeforeSkiCenterExclusion=trees.length;
   const edgeCandidatesBeforeSkiCenterExclusion=edgeCandidates.length;
