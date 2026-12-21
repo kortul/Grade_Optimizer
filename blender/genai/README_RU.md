@@ -1,93 +1,122 @@
-# Blender GenAI staging kit
+# Blender GenAI — подготовка референсов
 
-This folder builds a **geometry-faithful, clay-only Blender scene** from the published Maya exports used by Grade Optimizer.
+Эта папка собирает из опубликованных Maya-экспортов Grade Optimizer отдельную Blender-сцену для **генеративной визуализации и быстрых концептуальных проб**.
 
-It is intended for AI image generation and quick visual studies: choose a camera, create a neutral geometry reference, then give that image to the image-generation model together with a prompt. It is **not** a production visualization project.
+Это не второй проект моделирования и не полноценная сцена для production-рендера. Blender здесь нужен, чтобы выбрать точную перспективу, подготовить нейтральный геометрический референс и передать его GenAI-модели.
 
-## Source of truth
+## Главный источник — Maya
 
-**Maya remains the only modelling source of truth.** The script reads the published Maya exports and their manifests:
+**Maya остаётся единственным источником истины для геометрии.**
 
-- **assets/real-terrain.fbx** + **assets/real-terrain.json**
-- **clients/alpine-resort/models/slopes_stage1.fbx**
-- **clients/alpine-resort/models/stage_2.fbx**
-- other non-template FBX scene assets listed in **clients/alpine-resort/scene.json**
-- cable route polylines from **clients/alpine-resort/data/ski-lifts.json**
+Сборщик только читает опубликованные Maya-экспорты и метаданные Grade Optimizer:
 
-It does not edit Maya files, change source FBXs, or write modified geometry back into the project. After a Maya change is exported through the existing Grade Optimizer Maya workflow, rebuild this disposable Blender staging scene.
+- `assets/real-terrain.fbx` и `assets/real-terrain.json` — исходный рельеф;
+- `clients/alpine-resort/models/slopes_stage1.fbx` — Stage 1;
+- `clients/alpine-resort/models/stage_2.fbx` — Stage 2;
+- остальные FBX-объекты, зарегистрированные в `clients/alpine-resort/scene.json`, например Ski Center;
+- четыре экспортированных маршрута тросов из `clients/alpine-resort/data/ski-lifts.json`.
 
-Do not use the generated .blend as a replacement for the Maya scene.
+Скрипт не редактирует Maya-сцену, исходные FBX или манифесты и ничего не записывает обратно в Maya. После изменений в Maya нужно выполнить привычный экспорт через Maya Exporter Grade Optimizer, а затем пересобрать Blender-сцену.
 
-## What the Blender scene contains
+**Не используй созданный `.blend` вместо Maya-сцены.** Это производная копия только для подготовки изображений.
 
-- Original terrain and the exported Stage 1 / Stage 2 surfaces.
-- Current non-template scene assets such as the Ski Center.
-- The four exported lift cable paths as thin guide curves.
-- Saved Overview camera poses A1 and A3, plus generated full-terrain and stage-focus cameras.
-- Neutral clay materials only. Source textures, PBR looks, snow materials, lighting design, procedural forest, atmospheric effects and final presentation materials are intentionally not recreated.
+## Что будет в Blender
 
-The cable curves are exact route guides, but the file does **not** fabricate chairlifts, towers or terminal buildings. Lift template FBXs are deliberately not scattered into the scene because they are source templates, not placed instances.
+- Оригинальный рельеф и геометрия Stage 1 / Stage 2.
+- Опубликованные объекты сцены, например Ski Center.
+- Четыре точные полилинии маршрутов подъёмников как отдельные guide-кривые.
+- Сохранённые обзорные камеры A1 и A3.
+- Дополнительные камеры: общий вид рельефа и приближённый вид геометрии склонов.
 
-## Build
+Вся геометрия получает простые нейтральные clay-материалы. Скрипт намеренно **не восстанавливает реальные PBR-материалы, текстуры, снег, лес, облака, погоду, художественное освещение и финальный look development**.
 
-Run from the repository root with Blender installed:
+Тросы подъёмников — это точные guide-линии. Скрипт не выдумывает положение кресел, опор и станций и не расставляет Maya FBX-шаблоны подъёмников как готовые объекты: в манифесте они зарегистрированы как шаблоны, а не размещённые экземпляры.
+
+## Сборка сцены
+
+Нужен установленный Blender с FBX Importer. Запусти команду из корневой папки репозитория:
 
 ```powershell
 blender --background --python .\blender\genai\build_genai_scene.py -- --stage both
 ```
 
-This creates:
+По умолчанию будет создан файл:
 
 ```text
 blender/genai/output/GradeOptimizer_GenAI.blend
 ```
 
-Open the .blend in Blender and choose a camera from the 90_AI_CAMERAS collection.
+Открой его в Blender. Коллекции организованы по слоям:
 
-### Choose a design phase
+- `00_ORIGINAL_MAYA_TERRAIN`
+- `10_STAGE_1_MAYA_GEOMETRY`
+- `11_STAGE_2_MAYA_GEOMETRY`
+- `20_BUILDINGS_AND_SCENE_ASSETS`
+- `30_LIFT_CABLE_GUIDES`
+- `90_AI_CAMERAS`
 
-Build a scene with both phases available:
+### Выбор очереди
+
+Собрать обе очереди:
 
 ```powershell
 blender --background --python .\blender\genai\build_genai_scene.py -- --stage both
 ```
 
-Show only Queue 1 / Stage 1 in the initial viewport and render:
+Только Queue 1 / Stage 1:
 
 ```powershell
-blender --background --python .\blender\genai\build_genai_scene.py -- --stage stage1 --render
+blender --background --python .\blender\genai\build_genai_scene.py -- --stage stage1
 ```
 
-Show only Queue 2 / Stage 2:
+Только Queue 2 / Stage 2:
+
+```powershell
+blender --background --python .\blender\genai\build_genai_scene.py -- --stage stage2
+```
+
+Обе очереди остаются в файле, а параметр выбирает начальную видимость.
+
+### Быстрые clay-референсы
+
+Добавь `--render`, чтобы автоматически сохранить простые серые референсы с каждой камеры:
 
 ```powershell
 blender --background --python .\blender\genai\build_genai_scene.py -- --stage stage2 --render
 ```
 
-The --render flag writes simple 1920×1080 clay references for every camera into blender/genai/output/renders/. It uses Blender Workbench shading, not Cycles/Eevee material look development.
+Изображения появятся в `blender/genai/output/renders/`. Это только нейтральные Workbench-референсы в разрешении 1920×1080, не финальные рендеры и не попытка имитировать материалы проекта.
 
-Use --output <path> to choose another .blend destination. The script can also be run from Blender's Text Editor; it resolves the repository root from its own file path.
+Путь к готовому `.blend` можно изменить параметром `--output <путь>`.
 
-## Coordinate handling
+## Камеры и перспектива
 
-The build script follows the same published scene contract as the browser viewer:
+- `CAM_AI_OVERVIEW_A1` и `CAM_AI_OVERVIEW_A3` используют сохранённые в `scene.json` позиции и точки наведения.
+- Вертикальный FOV берётся из настроек проекта `editorSettings.visualSettings.cameraFov`, чтобы перспектива соответствовала Grade Optimizer.
+- `CAM_AI_STAGE_FOCUS` автоматически кадрирует геометрию Stage 1 / Stage 2.
+- `CAM_AI_FULL_TERRAIN` создаётся по опубликованным габаритам основного рельефа.
 
-- Canonical Original Terrain: restore CAD Bridge only if the terrain sidecar requests it, then convert the declared Maya linear unit to metres.
-- Client FBX assets: apply the exact CAD Bridge vertex restoration declared in their mayaExport metadata, then apply their scene.json root transform.
-- Camera poses and lift cable points are converted from the viewer's Y-up world to Blender's Z-up world.
+## Координаты и масштабы
 
-The script fails rather than silently inventing missing Maya transforms or missing FBX inputs.
+Сборщик повторяет порядок преобразований, используемый Grade Optimizer:
 
-## GenAI workflow
+1. Основной рельеф: учитывает `linearUnit` в sidecar и переводит сантиметры Maya в метры. CAD Bridge восстанавливается только если это явно указано в его метаданных.
+2. Stage 1 / Stage 2 и другие client FBX: если `cadBridge.inverseApplied=true`, вершины возвращаются в рабочую систему Maya по `originalOffset` и `originalScale`; затем применяется трансформация объекта из `scene.json`.
+3. Камеры и кабельные маршруты переводятся из Y-up системы веб-сцены в Z-up Blender.
 
-1. Re-export changed geometry from the authoritative Maya scene using the existing Maya Exporter.
-2. Run the Blender build command again.
-3. Choose CAM_AI_OVERVIEW_A1, CAM_AI_OVERVIEW_A3, CAM_AI_STAGE_FOCUS or CAM_AI_FULL_TERRAIN.
-4. Render a clay reference with --render or render the selected camera from Blender.
-5. Give that image to the image-generation model with PROMPT_TEMPLATE_RU.md as a starting point.
+Важный момент: при импорте FBX скрипт нейтрализует автоматическое преобразование единиц Blender, а затем применяет коэффициенты из манифестов Grade Optimizer. Так не возникает двойного масштабирования Maya FBX.
 
-The clay image is the camera/composition/geometry reference. The image model creates the visual treatment; it should not be asked to replace the underlying project geometry with a newly invented layout.
+## Рабочий процесс GenAI
 
-## Generated files and Git
+1. Меняешь геометрию в основной Maya-сцене.
+2. Экспортируешь изменения штатным Maya Exporter в Grade Optimizer.
+3. Пересобираешь `.blend` этим скриптом.
+4. Выбираешь A1, A3, Stage Focus или Full Terrain.
+5. Получаешь clay-референс через `--render` либо рендеришь выбранную камеру.
+6. Передаёшь изображение генеративной модели вместе с инструкциями из `PROMPT_TEMPLATE_RU.md`.
 
-The output/ directory is ignored by Git. Keep generated .blend files and rendered images local unless a particular reference image is intentionally selected for version control. The tracked Python script and this documentation are the reproducible build recipe.
+Clay-изображение задаёт перспективу, композицию и пространственную геометрию. GenAI добавляет визуальную концепцию: снег, лес, архитектурную отделку, атмосферу, освещение и другие детали. В промпте проси сохранить положение и форму уже существующих склонов, подъёмников и зданий.
+
+## Git и обновление
+
+Папка `blender/genai/output/` добавлена в `.gitignore`. Сгенерированные `.blend` и PNG остаются локальными и не засоряют репозиторий бинарными файлами. В Git хранятся сборщик и инструкции, то есть воспроизводимый способ получить сцену из актуальных Maya-экспортов.
