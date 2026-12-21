@@ -319,19 +319,23 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
         root["go_source_scene"] = str((item.get("mayaExport") or {}).get("sourceScene") or "")
         root["go_cad_bridge_restored"] = bool(restoration["applied"])
 
-        if item.get("phase") == "stage_1":
+        phase = str(item.get("phase") or "always")
+        if phase == "stage_1":
             root["go_queue"] = "Queue 1"
-        elif item.get("phase") == "stage_2":
+        elif phase == "stage_2":
             root["go_queue"] = "Queue 2"
 
-        # Stage selection only controls collection visibility. Both Maya exports
-        # remain in the .blend so the user can switch between design phases.
-        if item.get("phase") == "stage_1" and stage_mode == "stage2":
-            collection.hide_render = True
-            collection.hide_viewport = True
-        elif item.get("phase") == "stage_2" and stage_mode == "stage1":
-            collection.hide_render = True
-            collection.hide_viewport = True
+        # The website's default visibility is a UI preference, not the AI scene
+        # visibility contract. In "both" mode include both queues in the spatial
+        # scene, even when Stage 2 defaults to hidden in the browser manifest.
+        if phase in ("stage_1", "stage_2"):
+            root.visible = (
+                stage_mode == "both" or
+                (stage_mode == "stage1" and phase == "stage_1") or
+                (stage_mode == "stage2" and phase == "stage_2")
+            )
+        else:
+            root.visible = item.get("visible") is not False
         elif item.get("phase") == "stage_2" and stage_mode == "both":
             collection.hide_render = False
             collection.hide_viewport = False
