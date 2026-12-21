@@ -63,7 +63,11 @@ test('published ski-lift Houses preserve each Maya station-relative side and mir
         stationMatrixValid: Array.isArray(item.worldMatrixMeters) && item.worldMatrixMeters.length === 16 && item.worldMatrixMeters.every(value => Number.isFinite(Number(value))),
         houseMatrixValid: Array.isArray(item.houseWorldMatrixMeters) && item.houseWorldMatrixMeters.length === 16 && item.houseWorldMatrixMeters.every(value => Number.isFinite(Number(value))),
         foundHouseParent: placedHouse.parent?.name || null,
-        placementSource: placementDiagnostic?.placementSource || null
+        foundHouseAncestors: (() => { const names=[]; for(let node=placedHouse;node;node=node.parent) names.push(node.name || node.type); return names; })(),
+        placedHouseWorld: placedHouse.matrixWorld.toArray(),
+        expectedHouseWorld: item.houseWorldMatrixMeters,
+        placementSource: placementDiagnostic?.placementSource || null,
+        placementMatrices: placementDiagnostic?.housePlacementMatrices || null
       };
       console.log('[HOUSE_PLACEMENT_GATE]', route.name, side, JSON.stringify(gateDiagnostic));
       if (item.houseMirrored) {
