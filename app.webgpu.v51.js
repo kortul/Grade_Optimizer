@@ -14,7 +14,7 @@ import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
 import { SkierController } from './skier-controller.v123.js?v=130';
-import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=1';
+import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=2';
 import { DroneController } from './drone-controller.v79.js?v=79';
 import { WeatherSystem } from './weather-system.webgpu.v8.js?v=4';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
@@ -4462,13 +4462,13 @@ function makeSnowTextures() {
   // Smooth, tileable, low-frequency snow variation. The old per-pixel random
   // grain and high-frequency bump map shimmered across the kilometre-scale
   // source terrain when the camera moved or the surface was minified.
+  // All waves repeat on the same 512-texel grid. Wrap negative phases too.
+  const mask=size-1;
+  const sine=Float64Array.from({length:size},(_,i)=>Math.sin(2*Math.PI*i/size));
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const i=(y*size+x)*4;
-    const u=x/size,v=y/size;
-    const waveA=Math.sin(2*Math.PI*(2*u+v))*1.65;
-    const waveB=Math.sin(2*Math.PI*(u-3*v))*1.15;
-    const waveC=Math.cos(2*Math.PI*(4*u+2*v))*0.55;
-    const shade=waveA+waveB+waveC;
+    const shade=sine[(2*x+y)&mask]*1.65+sine[(x-3*y)&mask]*1.15
+      +sine[(4*x+2*y+size/4)&mask]*0.55;
     colorImage.data[i]=Math.max(0,Math.min(255,232+shade));
     colorImage.data[i+1]=Math.max(0,Math.min(255,240+shade));
     colorImage.data[i+2]=Math.max(0,Math.min(255,247+shade));
@@ -4482,11 +4482,11 @@ function makeSnowTextures() {
   corduroyCanvas.width=corduroyCanvas.height=size;
   const corduroyCtx=corduroyCanvas.getContext('2d');
   const corduroyImage=corduroyCtx.createImageData(size,size);
+  const ridgeAt=y=>sine[(64*y+size/4)&mask];
+  const ribShades=Float64Array.from({length:32},(_,y)=>ridgeAt(y)*5+sine[(16*y+size/4)&mask]*4);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const i=(y*size+x)*4;
-    const fineRib=Math.cos(2*Math.PI*y/8)*5;
-    const broadRib=Math.cos(2*Math.PI*y/32)*4;
-    const ribShade=fineRib+broadRib;
+    const ribShade=ribShades[y%32];
     // Lift the groomed snow albedo slightly toward clean white without
     // changing the smoother Original Terrain material.
     corduroyImage.data[i]=Math.max(0,Math.min(255,colorImage.data[i]+4+ribShade));
@@ -4503,14 +4503,18 @@ function makeSnowTextures() {
   // Coherent, seamless 8-pixel corduroy ribs (about 7.8 cm on the ground).
   // This texture is consumed only by the Stage 1 material named Slopes;
   // Original Terrain receives low-frequency albedo without this bump.
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const i=(y*size+x)*4;
-    const ridge=Math.cos(2*Math.PI*y/8);
-    const subtleVariation=Math.sin(2*Math.PI*x/64+2*Math.PI*y/8)*0.12;
-    const value=Math.max(0,Math.min(255,128+42*ridge+6*subtleVariation));
-    bumpImage.data[i]=bumpImage.data[i+1]=bumpImage.data[i+2]=value;
-    bumpImage.data[i+3]=255;
+  // The height pattern repeats every 64 columns and 8 rows.
+  for(let y=0;y<8;y++){
+    const row=y*size*4;
+    for(let x=0;x<64;x++){
+      const i=row+x*4;
+      const value=128+42*ridgeAt(y)+0.72*sine[(8*x+64*y)&mask];
+      bumpImage.data[i]=bumpImage.data[i+1]=bumpImage.data[i+2]=value;
+      bumpImage.data[i+3]=255;
+    }
+    for(let x=64;x<size;x*=2)bumpImage.data.copyWithin(row+x*4,row,row+x*4);
   }
+  for(let y=8;y<size;y*=2)bumpImage.data.copyWithin(y*size*4,0,y*size*4);
   bumpCtx.putImageData(bumpImage,0,0);
   const bump=new THREE.CanvasTexture(bumpCanvas);
   bump.name='GO_Stage1_Slopes_Corduroy_Bump';
