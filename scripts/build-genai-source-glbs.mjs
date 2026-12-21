@@ -25,6 +25,63 @@ const UNIT_TO_METERS = Object.freeze({
   mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048, yd: 0.9144,
 });
 
+// Three.js GLTFExporter is browser-oriented and uses FileReader only to
+// convert its final Blob into an ArrayBuffer (or a data URL). Node 22 already
+// provides Blob; this small adapter supplies the missing FileReader contract.
+class NodeFileReader {
+  constructor() {
+    this.result = null;
+    this.error = null;
+    this.readyState = 0;
+    this.onload = null;
+    this.onloadend = null;
+    this.onerror = null;
+  }
+
+  _complete(result) {
+    this.result = result;
+    this.readyState = 2;
+    queueMicrotask(() => {
+      const event = { target: this, currentTarget: this };
+      this.onload?.(event);
+      this.onloadend?.(event);
+    });
+  }
+
+  _fail(error) {
+    this.error = error;
+    this.readyState = 2;
+    queueMicrotask(() => {
+      const event = { target: this, currentTarget: this };
+      this.onerror?.(event);
+      this.onloadend?.(event);
+    });
+  }
+
+  readAsArrayBuffer(blob) {
+    this.readyState = 1;
+    blob.arrayBuffer().then(
+      result => this._complete(result),
+      error => this._fail(error)
+    );
+  }
+
+  readAsDataURL(blob) {
+    this.readyState = 1;
+    blob.arrayBuffer().then(
+      buffer => {
+        const mime = blob.type || "application/octet-stream";
+        this._complete("data:" + mime + ";base64," + Buffer.from(buffer).toString("base64"));
+      },
+      error => this._fail(error)
+    );
+  }
+}
+
+if (typeof globalThis.FileReader === "undefined") {
+  globalThis.FileReader = NodeFileReader;
+}
+
 function log(message, details = undefined) {
   console.log("[GradeOptimizer Three.js source prep] " + message,
     details === undefined ? "" : JSON.stringify(details));
