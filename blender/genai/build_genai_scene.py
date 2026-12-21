@@ -448,11 +448,20 @@ def add_derived_camera(name, bounds, collection, direction=(1.0, 0.75, 1.1), fov
 def create_cameras(repo_root, client_manifest, camera_collection, terrain_manifest, imported):
     cameras = {}
     saved = client_manifest.get("overviewCameras") or {}
+    visual_settings = (client_manifest.get("editorSettings") or {}).get("visualSettings") or {}
+    try:
+        saved_fov = float(visual_settings.get("cameraFov", 56.0))
+    except (TypeError, ValueError):
+        saved_fov = 56.0
+    saved_fov = max(15.0, min(110.0, saved_fov))
+
     for key in ("A1", "A3"):
         pose = saved.get(key) or {}
         if isinstance(pose.get("position"), list) and isinstance(pose.get("target"), list):
             name = "CAM_AI_OVERVIEW_" + key
-            cameras[name] = add_camera(name, pose["position"], pose["target"], camera_collection)
+            cameras[name] = add_camera(
+                name, pose["position"], pose["target"], camera_collection, saved_fov
+            )
 
     all_stage_objects = []
     for asset_id, info in imported.items():
@@ -462,7 +471,8 @@ def create_cameras(repo_root, client_manifest, camera_collection, terrain_manife
     stage_bounds = bounds_for_objects(all_stage_objects)
     if stage_bounds:
         cameras["CAM_AI_STAGE_FOCUS"] = add_derived_camera(
-            "CAM_AI_STAGE_FOCUS", stage_bounds, camera_collection, direction=(1.0, 0.8, 1.2)
+            "CAM_AI_STAGE_FOCUS", stage_bounds, camera_collection,
+            direction=(1.0, 0.8, 1.2), fov_degrees=saved_fov
         )
 
     world_bounds = (terrain_manifest.get("mayaExport") or {}).get("worldBounds")
@@ -568,6 +578,9 @@ def main():
     imported, imported_objects = import_client_assets(
         repo_root, client_manifest, collection_map, options.stage
     )
+    # Force dependency-graph evaluation before reading transformed mesh bounds
+    # to build the Stage Focus camera.
+    bpy.context.view_layer.update()
     lift_guide_count = add_lift_cable_guides(repo_root, client_manifest, lift_collection)
     cameras = create_cameras(
         repo_root, client_manifest, camera_collection, terrain_manifest, imported
