@@ -1290,6 +1290,7 @@ export class SkiLiftSystem {
           !!node.parent;
 
         let housePlacementSource = 'station-fbx-template-relative';
+        let housePlacementMatrices = null;
         if (hasStationRelativeHouseMatrix) {
           clone.updateWorldMatrix(true, true);
           node.parent.updateWorldMatrix(true, false);
@@ -1303,6 +1304,13 @@ export class SkiLiftSystem {
           // FBX parent/CAD scale when the mirrored station is moved to the opposite side.
           const stationFrameInverse = clone.matrixWorld.clone().invert();
           const targetHouseLocal = stationFrameInverse.multiply(targetHouseWorld);
+          housePlacementMatrices = {
+            stationFrameWorld: clone.matrixWorld.toArray(),
+            targetHouseWorld: targetHouseWorld.toArray(),
+            targetHouseLocal: targetHouseLocal.toArray(),
+            parentBefore: node.parent?.name || null,
+            parentWorldBefore: node.parent?.matrixWorld?.toArray() || null
+          };
           if (node.parent !== clone) {
             node.parent?.remove(node);
             clone.add(node);
@@ -1378,6 +1386,7 @@ export class SkiLiftSystem {
         record.groundingDiagnostics.houseGeometrySamples.push({
           side,...geometrySample,appliedCorrectionMeters:geometryCorrection,
           placementSource:housePlacementSource,
+          housePlacementMatrices,
           appliedTerrainTiltDegrees,
           maxTerrainTiltDegrees
         });
