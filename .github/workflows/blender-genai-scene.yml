@@ -49,13 +49,14 @@ jobs:
 
       - name: Build the AI spatial scene from Maya exports
         run: |
-          blender --background --python blender/genai/build_genai_scene.py -- \
+          blender --background --python-exit-code 1 --python blender/genai/build_genai_scene.py -- \
             --stage both \
             --output blender/genai/scene/GradeOptimizer_AI_Scene.blend
 
       - name: Re-open the saved scene and regenerate the spatial inventory
         run: |
-          blender --background blender/genai/scene/GradeOptimizer_AI_Scene.blend \
+          test -s blender/genai/scene/GradeOptimizer_AI_Scene.blend
+          blender --background --python-exit-code 1 blender/genai/scene/GradeOptimizer_AI_Scene.blend \
             --python blender/genai/inspect_ai_scene.py -- \
             --inventory \
             --output blender/genai/scene/scene_inventory.json
