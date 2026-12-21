@@ -206,7 +206,7 @@ assert.ok(maya.includes('WINDOW + "_spa_prepare_root"') &&
           maya.includes('WINDOW + "_spa_export"') &&
           maya.includes('СОЗДАТЬ OUTLINER ROOT SPA') &&
           maya.includes('ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA') &&
-          maya.includes('SPA появится в списке моделей под категорией «Здания»'),
+          maya.includes('SPA появится в списке «Здания»'),
           'Maya Exporter UI must expose the dedicated prepare and update workflow for the SPA building');
 
 assert.ok(maya.includes('cmds.tabLayout(') &&
