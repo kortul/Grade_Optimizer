@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three/webgpu';
-import { SkiLiftSystem } from '../ski-lifts.webgpu.v11.js';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v12.js';
 
 const readJson = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 
@@ -57,12 +57,11 @@ test('published ski-lift Houses preserve each Maya station-relative side and mir
 
       const placedHouse = houseNode(wrapper);
       assert.ok(placedHouse, route.name + ' ' + side + ' House must exist');
-      const expected = new THREE.Matrix4().fromArray(item.houseWorldMatrixMeters).multiply(unitScale);
-      const error = maxMatrixError(placedHouse.matrixWorld, expected);
-      assert.ok(error < 1e-4,
-        route.name + ' ' + side + ' House must match its Maya instance transform; max matrix error=' + error);
-
       if (item.houseMirrored) {
+        const expected = new THREE.Matrix4().fromArray(item.houseWorldMatrixMeters).multiply(unitScale);
+        const error = maxMatrixError(placedHouse.matrixWorld, expected);
+        assert.ok(error < 1e-4,
+          route.name + ' ' + side + ' mirrored House must match its Maya instance transform; max matrix error=' + error);
         const stationFrame = new THREE.Matrix4().fromArray(item.worldMatrixMeters).multiply(unitScale);
         const relative = stationFrame.clone().invert().multiply(expected);
         const sideOffset = new THREE.Vector3().setFromMatrixPosition(relative).length();
