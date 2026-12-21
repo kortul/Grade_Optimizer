@@ -87,6 +87,85 @@ function log(message, details = undefined) {
     details === undefined ? "" : JSON.stringify(details));
 }
 
+/**
+ * Blender's bundled glTF importer validates accessor min/max metadata more
+ * strictly than Three.js. Geometry buffers remain untouched; invalid optional
+ * bounds are removed so Blender recomputes them from the actual vertex data.
+ * This is a metadata-only compatibility pass, never a geometry or transform fix.
+ */
+function normalizeGlbAccessorBounds(binary, assetLabel) {
+  const input = Buffer.from(binary);
+  if (input.length < 20 || input.readUInt32LE(0) !== 0x46546c67) {
+    throw new Error(assetLabel + ": invalid GLB header.");
+  }
+
+  let cursor = 12;
+  let jsonChunkOffset = -1;
+  let jsonChunkLength = 0;
+  while (cursor + 8 <= input.length) {
+    const chunkLength = input.readUInt32LE(cursor);
+    const chunkType = input.readUInt32LE(cursor + 4);
+    const chunkEnd = cursor + 8 + chunkLength;
+    if (chunkEnd > input.length) {
+      throw new Error(assetLabel + ": GLB chunk exceeds file length.");
+    }
+    if (chunkType === 0x4e4f534a) {
+      jsonChunkOffset = cursor;
+      jsonChunkLength = chunkLength;
+      break;
+    }
+    cursor = chunkEnd;
+  }
+  if (jsonChunkOffset < 0) {
+    throw new Error(assetLabel + ": GLB JSON chunk is missing.");
+  }
+
+  const jsonText = input.toString(
+    "utf8", jsonChunkOffset + 8, jsonChunkOffset + 8 + jsonChunkLength
+  ).trim();
+  const document = JSON.parse(jsonText);
+  const componentCounts = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
+  const removed = [];
+  const accessors = Array.isArray(document.accessors) ? document.accessors : [];
+  accessors.forEach((accessor, index) => {
+    if (!accessor || typeof accessor !== "object") return;
+    const expectedLength = componentCounts[accessor.type];
+    for (const key of ["min", "max"]) {
+      if (!(key in accessor)) continue;
+      const values = accessor[key];
+      const valid = Array.isArray(values) &&
+        (expectedLength === undefined || values.length === expectedLength) &&
+        values.every(value => typeof value === "number" && Number.isFinite(value));
+      if (!valid) {
+        delete accessor[key];
+        removed.push({ accessor: index, field: key });
+      }
+    }
+  });
+
+  if (!removed.length) return input;
+
+  const jsonBytes = Buffer.from(JSON.stringify(document), "utf8");
+  const paddedJsonLength = Math.ceil(jsonBytes.length / 4) * 4;
+  const oldChunkEnd = jsonChunkOffset + 8 + jsonChunkLength;
+  const newChunkEnd = jsonChunkOffset + 8 + paddedJsonLength;
+  const output = Buffer.alloc(input.length - (oldChunkEnd - jsonChunkOffset) +
+    (newChunkEnd - jsonChunkOffset));
+  input.copy(output, 0, 0, jsonChunkOffset);
+  output.writeUInt32LE(paddedJsonLength, jsonChunkOffset);
+  output.writeUInt32LE(0x4e4f534a, jsonChunkOffset + 4);
+  jsonBytes.copy(output, jsonChunkOffset + 8);
+  output.fill(0x20, jsonChunkOffset + 8 + jsonBytes.length, newChunkEnd);
+  input.copy(output, newChunkEnd, oldChunkEnd);
+  output.writeUInt32LE(output.length, 8);
+
+  log(assetLabel + " GLB invalid accessor bounds removed (geometry unchanged)", {
+    accessorCount: accessors.length,
+    removed,
+  });
+  return output;
+}
+
 function transformCadBridgeGeometry(root, mayaExport, assetLabel) {
   const bridge = mayaExport?.cadBridge;
   if (bridge?.inverseApplied !== true) {
@@ -239,7 +318,7 @@ async function writeGlb(root, outPath) {
     throw new Error("GLTFExporter did not return a binary GLB for " + outPath);
   }
   await mkdir(path.dirname(outPath), { recursive: true });
-  await writeFile(outPath, Buffer.from(binary));
+  await writeFile(outPath, normalizeGlbAccessorBounds(binary, outPath));
 }
 
 async function exportTerrain(terrainManifest) {
@@ -305,7 +384,7 @@ async function exportClientAssets(clientManifest) {
       throw new Error("GLTFExporter did not return a binary GLB for " + assetId);
     }
     await mkdir(path.dirname(output), { recursive: true });
-    await writeFile(output, Buffer.from(binary));
+    await writeFile(output, normalizeGlbAccessorBounds(binary, assetId));
 
     outputSummary.push({
       assetId,
