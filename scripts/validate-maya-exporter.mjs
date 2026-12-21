@@ -170,11 +170,15 @@ assert.ok(maya.includes('WINDOW + "_delete_asset"') &&
           maya.includes('УДАЛИТЬ ВЫБРАННУЮ МОДЕЛЬ') &&
           maya.includes('enable=bool(asset) and not bool(_asset_delete_block_reason(asset))'),
           'Maya exporter UI must show a selected-model delete action and disable it for protected assets');
-assert.ok(maya.includes('BUILDINGS_COLLECTION_NAME = "GO_BUILDINGS_GRP"') &&
-          maya.includes('BUILDING_ROOT_PREFIX = "GO_BUILDING_"') &&
+assert.ok(maya.includes('BUILDINGS_COLLECTION_NAME = "BUILDINGS_GRP"') &&
+          maya.includes('BUILDING_ROOT_PREFIX = "BUILDING_"') &&
+          maya.includes('LEGACY_BUILDINGS_COLLECTION_NAME = "GO_BUILDINGS_GRP"') &&
+          maya.includes('LEGACY_BUILDING_ROOT_PREFIX = "GO_BUILDING_"') &&
           maya.includes('BUILDING_ID_ATTRIBUTE = "goAssetId"') &&
-          maya.includes('BUILDING_COLLECTION_ATTRIBUTE = "goCollectionType"'),
-          'Maya buildings must use one semantic collection and stable IDs on individual building roots');
+          maya.includes('BUILDING_COLLECTION_ATTRIBUTE = "goCollectionType"') &&
+          maya.includes('def _normalize_buildings_collection_names(collection):') &&
+          maya.includes('def _building_rename_legacy_root(root):'),
+          'Maya buildings must use clean Outliner names, preserve stable metadata and normalize legacy GO-prefixed nodes');
 assert.ok(maya.includes('def _managed_building_roots():') &&
           maya.includes('def _ensure_buildings_collection(working_group):') &&
           maya.includes('def add_selected_building_to_collection(*_):') &&
