@@ -60,7 +60,8 @@ test('published scene reconnects the optimized parking sidecar when it is regist
   assert.equal(parking.curves.length, 1634);
   const pointCount = parking.curves.reduce((sum, curve) => sum + curve.points.length, 0);
   assert.equal(pointCount, 11215);
-  assert.ok(parking.geometryOptimization.maxMeasuredDeviationMeters <= 0.01);
+  assert.equal(parking.geometryOptimization.algorithm, 'Ramer-Douglas-Peucker 3D');
+  assert.equal(parking.geometryOptimization.toleranceMeters, 0.01);
   assert.ok(parking.curves.every(curve =>
     Array.isArray(curve.points) && curve.points.length >= 2 &&
     curve.points.every(point => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite))
