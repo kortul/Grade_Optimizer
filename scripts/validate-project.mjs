@@ -1672,4 +1672,15 @@ assert.ok(multiplayerProtocolSource.includes('normalizeState')&&multiplayerProto
 assert.ok(multiplayerSkierSource.includes('_findSpawn(spawnIndex=0)')&&multiplayerSkierSource.includes('multiplayerSlot:requestedSlot')&&multiplayerSkierSource.includes('const across=new THREE.Vector3().crossVectors')&&multiplayerSkierSource.includes('selectSpawnPool')&&multiplayerSkierSource.includes("spawnSearch:'grid-fallback'")&&multiplayerSkierSource.includes("spawnSearch:'last-resort'")&&multiplayerSkierSource.includes('capture: true')&&multiplayerSkierSource.includes('this.airborneWorldY=this.position.y+this.airborneHeight+0.055')&&!multiplayerSkierSource.includes('this.velocity.multiplyScalar(0.015)')&&multiplayerSkierSource.includes('const defaultHit=this._findSpawn(0)')&&entrySource.includes("if(skierStarted&&!dronePose&&state.skierSpawns?.['1'])")&&entrySource.includes('skierController.diagnostics()'),'active v104 skier controller must retain terrain-seam momentum, gravity fall, fallback scanning, default summit spawn and local-slot priority');
 pass('public shared multiplayer: ten numbered flags, authoritative removal, reliable ruler, 30 Hz backpressure-safe movement and session diagnostics');
 
+const blenderGenaiTest = spawnSync(process.execPath, ['scripts/test-blender-genai-kit.mjs'], {
+  cwd: root,
+  encoding: 'utf8'
+});
+assert.equal(
+  blenderGenaiTest.status,
+  0,
+  'Blender GenAI staging contract test failed:\n' + (blenderGenaiTest.stdout || '') + (blenderGenaiTest.stderr || '')
+);
+pass('Blender GenAI clay-only staging scene, Maya transforms, cameras and lift guide contract');
+
 console.log('\nAll project checks passed.');
