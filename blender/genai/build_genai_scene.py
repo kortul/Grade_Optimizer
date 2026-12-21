@@ -260,6 +260,9 @@ def import_canonical_terrain(repo_root, terrain_collection, terrain_manifest):
     metres = unit_to_meters[unit]
     root.scale = (metres, metres, metres)
     assign_clay(objects, make_clay_material("AI_CLAY_00_Original_Terrain", CLAY_COLORS["terrain"]))
+    root["go_asset_id"] = "real_terrain"
+    root["go_phase"] = "always"
+    root["go_category"] = "terrain"
     root["go_source_file"] = str(path.relative_to(repo_root))
     root["go_coordinate_conversion"] = "Maya {} -> metres ({})".format(unit, metres)
     root["go_cad_bridge_restored"] = bool(restoration["applied"])
@@ -311,6 +314,7 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
 
         root["go_asset_id"] = asset_id
         root["go_phase"] = str(item.get("phase") or "always")
+        root["go_category"] = category
         root["go_source_file"] = str(path.relative_to(repo_root))
         root["go_source_scene"] = str((item.get("mayaExport") or {}).get("sourceScene") or "")
         root["go_cad_bridge_restored"] = bool(restoration["applied"])
