@@ -558,5 +558,5 @@ const output = {
 const outputPath = 'clients/' + projectId + '/slope-optimization.json';
 writeFileSync(outputPath, JSON.stringify(output));
 console.log('[Precompute] Wrote ' + outputPath + ' (' + Buffer.byteLength(JSON.stringify(output)) + ' bytes).');
-console.log('PRECOMPUTED_BOUNDARIES_JSON=' + JSON.stringify(output));
+if (process.env.GO_PRECOMPUTE_EMIT_JSON !== '0') console.log('PRECOMPUTED_BOUNDARIES_JSON=' + JSON.stringify(output));
 console.log('PRECOMPUTE_SUMMARY=' + JSON.stringify(summaries));
