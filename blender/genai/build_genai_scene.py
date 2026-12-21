@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 SCRIPT_PATH = Path(__file__).resolve()
 sys.path.insert(0, str(SCRIPT_PATH.parent))
@@ -214,6 +214,9 @@ def import_client_assets(repo_root, client_manifest, collection_map, stage_mode)
             asset_visible = item.get("visible") is not False
         root.hide_viewport = not asset_visible
         root.hide_render = not asset_visible
+        for obj in objects:
+            obj.hide_viewport = not asset_visible
+            obj.hide_render = not asset_visible
 
         imported[asset_id] = {"root": root, "objects": objects, "item": item}
         all_objects.extend(objects)
