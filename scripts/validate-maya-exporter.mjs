@@ -177,7 +177,8 @@ assert.ok(maya.includes('BUILDINGS_COLLECTION_NAME = "BUILDINGS_GRP"') &&
           maya.includes('BUILDING_ID_ATTRIBUTE = "goAssetId"') &&
           maya.includes('BUILDING_COLLECTION_ATTRIBUTE = "goCollectionType"') &&
           maya.includes('def _normalize_buildings_collection_names(collection):') &&
-          maya.includes('def _building_rename_legacy_root(root):'),
+          maya.includes('def _building_rename_legacy_root(root):') &&
+          maya.includes('resolved_source = cmds.ls(source_uuid, long=True) or []'),
           'Maya buildings must use clean Outliner names, preserve stable metadata and normalize legacy GO-prefixed nodes');
 assert.ok(maya.includes('def _managed_building_roots():') &&
           maya.includes('def _ensure_buildings_collection(working_group):') &&
