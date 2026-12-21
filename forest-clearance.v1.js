@@ -84,6 +84,7 @@ export function buildLiftTreeExclusionLookup(manifest, bounds) {
       routeCount++;
       mixText(route.id || route.name || "lift");
       mix(validPoints.length);
+      mix(corridorRadius);
       for (const point of validPoints) { mix(point[0]); mix(point[2]); }
       for (let i = 0; i + 1 < validPoints.length; i++) {
         const a = validPoints[i], b = validPoints[i + 1];
@@ -103,6 +104,7 @@ export function buildLiftTreeExclusionLookup(manifest, bounds) {
     for (const side of ["lower", "upper"]) {
       const station = matrixPosition(route?.stations?.[side]?.worldMatrixMeters);
       if (!station) continue;
+      mix(station.x); mix(station.z);
       if (addCapsule(station.x, station.z, station.x, station.z, LIFT_STATION_TREE_CLEARANCE_METERS)) {
         stationCount++;
       }
@@ -113,6 +115,7 @@ export function buildLiftTreeExclusionLookup(manifest, bounds) {
       for (const support of entries) {
         const point = matrixPosition(support?.worldMatrixMeters);
         if (!point) continue;
+        mix(point.x); mix(point.z);
         if (addCapsule(point.x, point.z, point.x, point.z, corridorRadius)) supportCount++;
       }
     }
