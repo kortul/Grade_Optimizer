@@ -319,65 +319,120 @@ function sanitizeNonFiniteUvAttributes(root, assetLabel) {
 
 function assertFiniteGeometry(root, assetLabel) {
   const failures = [];
+  const removedOptionalAttributes = [];
   let meshCount = 0;
-  let vertexCount = 0;
+  let positionVertexCount = 0;
+
+  const firstInvalidValue = attribute => {
+    if (!attribute || !Number.isFinite(attribute.count) || attribute.count < 0) return null;
+    const componentNames = ["x", "y", "z", "w"];
+    const getComponent = (index, component) => {
+      if (typeof attribute.getComponent === "function") return attribute.getComponent(index, component);
+      const getters = [attribute.getX, attribute.getY, attribute.getZ, attribute.getW];
+      if (component < getters.length && typeof getters[component] === "function") {
+        return getters[component].call(attribute, index);
+      }
+      return Number.NaN;
+    };
+
+    for (let index = 0; index < attribute.count; index++) {
+      for (let component = 0; component < attribute.itemSize; component++) {
+        const value = getComponent(index, component);
+        if (!Number.isFinite(value)) {
+          return {
+            vertex: index,
+            component: componentNames[component] || String(component),
+            value: String(value),
+          };
+        }
+      }
+    }
+    return null;
+  };
 
   root.traverse(object => {
     if (!object.isMesh || !object.geometry) return;
     meshCount++;
     const geometry = object.geometry;
+    positionVertexCount += geometry.attributes.position?.count || 0;
 
-    const inspectAttribute = (attribute, label) => {
-      if (!attribute || !Number.isFinite(attribute.count) || attribute.count < 0) return;
-      vertexCount = Math.max(vertexCount, attribute.count);
-      const componentNames = ["x", "y", "z", "w"];
-      const getComponent = (index, component) => {
-        if (typeof attribute.getComponent === "function") return attribute.getComponent(index, component);
-        const getters = [attribute.getX, attribute.getY, attribute.getZ, attribute.getW];
-        if (component < getters.length && typeof getters[component] === "function") {
-          return getters[component].call(attribute, index);
-        }
-        return Number.NaN;
-      };
+    for (const [name, attribute] of Object.entries(geometry.attributes || {})) {
+      const invalid = firstInvalidValue(attribute);
+      if (!invalid) continue;
+      if (name === "position") {
+        failures.push({ object: object.name, attribute: name, ...invalid });
+        continue;
+      }
 
-      for (let index = 0; index < attribute.count; index++) {
-        for (let component = 0; component < attribute.itemSize; component++) {
-          const value = getComponent(index, component);
-          if (!Number.isFinite(value)) {
+      // GenAI staging uses neutral clay materials; corrupt optional maps,
+      // normals or colour channels do not define spatial geometry. Drop only
+      // the bad optional attribute, keeping every source position and triangle.
+      geometry.deleteAttribute(name);
+      removedOptionalAttributes.push({ object: object.name, attribute: name, ...invalid });
+    }
+
+    if (geometry.index) {
+      const invalidIndex = firstInvalidValue(geometry.index);
+      if (invalidIndex) {
+        failures.push({ object: object.name, attribute: "index", ...invalidIndex });
+      } else {
+        const indexArray = geometry.index.array;
+        const vertexCount = geometry.attributes.position?.count || 0;
+        for (let index = 0; index < geometry.index.count; index++) {
+          const value = Number(indexArray[index]);
+          if (!Number.isInteger(value) || value < 0 || value >= vertexCount) {
             failures.push({
-              object: object.name,
-              attribute: label,
-              vertex: index,
-              component: componentNames[component] || String(component),
-              value: String(value),
+              object: object.name, attribute: "index", vertex: index,
+              component: "index", value: String(value), positionVertexCount: vertexCount,
             });
-            return;
+            break;
           }
         }
       }
-    };
-
-    for (const [name, attribute] of Object.entries(geometry.attributes || {})) {
-      inspectAttribute(attribute, name);
     }
+
     for (const [name, attributes] of Object.entries(geometry.morphAttributes || {})) {
+      const kept = [];
       for (let index = 0; index < attributes.length; index++) {
-        inspectAttribute(attributes[index], name + "[" + index + "]");
+        const invalid = firstInvalidValue(attributes[index]);
+        if (!invalid) {
+          kept.push(attributes[index]);
+        } else if (name === "position") {
+          failures.push({
+            object: object.name, attribute: "morph.position[" + index + "]", ...invalid,
+          });
+        } else {
+          removedOptionalAttributes.push({
+            object: object.name, attribute: "morph." + name + "[" + index + "]", ...invalid,
+          });
+        }
       }
+      geometry.morphAttributes[name] = kept;
     }
 
-    if (geometry.index) inspectAttribute(geometry.index, "index");
+    if (!geometry.attributes.normal && geometry.attributes.position) {
+      geometry.computeVertexNormals();
+    }
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
   });
 
   if (failures.length) {
     throw new Error(
-      assetLabel + ": non-finite Three.js geometry attribute(s): " +
+      assetLabel + ": invalid source positions / indices: " +
       JSON.stringify(failures.slice(0, 20))
     );
   }
-  log(assetLabel + " finite geometry validation passed", { meshCount, vertexCount });
+  if (removedOptionalAttributes.length) {
+    log(assetLabel + " dropped corrupt non-spatial optional attributes", {
+      count: removedOptionalAttributes.length,
+      samples: removedOptionalAttributes.slice(0, 20),
+    });
+  }
+  log(assetLabel + " finite geometry validation passed", {
+    meshCount, positionVertexCount, droppedOptionalAttributeCount: removedOptionalAttributes.length,
+  });
 }
-
 
 function assignNeutralSourceMaterials(root) {
   const material = new THREE.MeshStandardMaterial({
