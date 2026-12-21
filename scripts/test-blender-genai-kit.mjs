@@ -44,7 +44,9 @@ assert.ok(existsSync(resolve(root, 'clients/alpine-resort/models/skicenter.fbx')
 
 assert.ok(sourcePrep.includes('new FBXLoader()') &&
   sourcePrep.includes('new GLTFExporter()') &&
-  sourcePrep.includes('transformCadBridgeGeometry'),
+  sourcePrep.includes('transformCadBridgeGeometry') &&
+  sourcePrep.includes('class NodeFileReader') &&
+  sourcePrep.includes('globalThis.FileReader = NodeFileReader'),
   'Maya FBX must be converted through the production Three.js loader and exporter.');
 assert.ok(sourcePrep.includes('(x - offset[0]) * scale') &&
   sourcePrep.includes('(y - offset[1]) * scale') &&
@@ -114,7 +116,9 @@ assert.ok(prompt.includes('реальные world-space размеры'));
 assert.ok(prompt.includes('Не перемещай существующие горы'));
 assert.ok(workflow.includes('npm install --no-save') &&
   workflow.includes('three@0.187.0') &&
-  workflow.includes('node scripts/build-genai-source-glbs.mjs'),
+  workflow.includes('node --check scripts/build-genai-source-glbs.mjs') &&
+  workflow.includes('node scripts/build-genai-source-glbs.mjs') &&
+  workflow.includes("'scripts/build-genai-source-glbs.mjs'"),
   'GitHub Actions must preprocess Maya FBX with the production Three.js r187 pipeline before Blender.');
 assert.ok(workflow.includes('apt-get install -y blender') &&
   workflow.includes('--python-exit-code 1') &&
