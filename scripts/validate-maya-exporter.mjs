@@ -207,7 +207,7 @@ assert.ok(maya.includes('WINDOW + "_building_add"') &&
           maya.includes('WINDOW + "_buildings_export"') &&
           maya.includes('ДОБАВИТЬ ВЫДЕЛЕННУЮ МОДЕЛЬ В BUILDINGS') &&
           maya.includes('ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВЫБРАННОЕ ЗДАНИЕ') &&
-          maya.includes('старый SPA-root будет перенесён'),
+          maya.includes('старый root SPA будет перенесён'),
           'Buildings tab must use generic add/update actions and migrate legacy SPA roots');
 assert.ok(maya.includes('def _building_default_id(source_root_name):') &&
           maya.includes('return "spa"') &&
