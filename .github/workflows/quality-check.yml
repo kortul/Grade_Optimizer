@@ -383,6 +383,7 @@ jobs:
         run: |
           node --input-type=module --check < app.webgpu.v57.js
           node --input-type=module --check < app.webgpu.v59.js
+          node --input-type=module --check < app.webgpu.v60.js
           node --input-type=module --check < skier-route-queue.v3.js
           node --test scripts/test-optimizer-u1-stage1-overlap.mjs
       - name: Test soil-balance auto-pick objective and retained earthwork
