@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const exporter = read('maya/grade_optimizer_exporter.py');
-const runtime = read('ski-lifts.webgpu.v8.js');
-const app = read('app.webgpu.v46.js');
+const runtime = read('ski-lifts.webgpu.v9.js');
+const app = read('app.webgpu.v51.js');
 const html = read('index.html');
 const scene = JSON.parse(read('clients/alpine-resort/scene.json'));
 const liftManifest = JSON.parse(read('clients/alpine-resort/data/ski-lifts.json'));
@@ -67,9 +67,9 @@ test('the active WebGPU runtime consumes the latest exported chair and never kee
 });
 
 test('production pages load the runtime version that enforces the Maya chair template budget', () => {
-  assert.ok(app.includes("from './ski-lifts.webgpu.v8.js?v=1'"));
-  assert.match(html, /data-module-url="\.\/app\.webgpu\.v46\.js\?v=\d+"/);
-  assert.match(html, /new URL\('\.\/app\.webgpu\.v46\.js\?v=\d+'/);
+  assert.ok(app.includes("from './ski-lifts.webgpu.v9.js?v=1'"));
+  assert.match(html, /data-module-url="\.\/app\.webgpu\.v51\.js\?v=\d+"/);
+  assert.match(html, /new URL\('\.\/app\.webgpu\.v51\.js\?v=\d+'/);
 });
 
 console.log('Maya Lift Builder → Maya Exporter / Git → low-poly-only WebGPU chair pipeline passed.');
