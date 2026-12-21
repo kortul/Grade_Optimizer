@@ -276,6 +276,68 @@ function applyNodeVisibility(root, records = []) {
   }
 }
 
+function assertFiniteGeometry(root, assetLabel) {
+  const failures = [];
+  let meshCount = 0;
+  let vertexCount = 0;
+
+  root.traverse(object => {
+    if (!object.isMesh || !object.geometry) return;
+    meshCount++;
+    const geometry = object.geometry;
+
+    const inspectAttribute = (attribute, label) => {
+      if (!attribute || !Number.isFinite(attribute.count) || attribute.count < 0) return;
+      vertexCount = Math.max(vertexCount, attribute.count);
+      const componentNames = ["x", "y", "z", "w"];
+      const getComponent = (index, component) => {
+        if (typeof attribute.getComponent === "function") return attribute.getComponent(index, component);
+        const getters = [attribute.getX, attribute.getY, attribute.getZ, attribute.getW];
+        if (component < getters.length && typeof getters[component] === "function") {
+          return getters[component].call(attribute, index);
+        }
+        return Number.NaN;
+      };
+
+      for (let index = 0; index < attribute.count; index++) {
+        for (let component = 0; component < attribute.itemSize; component++) {
+          const value = getComponent(index, component);
+          if (!Number.isFinite(value)) {
+            failures.push({
+              object: object.name,
+              attribute: label,
+              vertex: index,
+              component: componentNames[component] || String(component),
+              value: String(value),
+            });
+            return;
+          }
+        }
+      }
+    };
+
+    for (const [name, attribute] of Object.entries(geometry.attributes || {})) {
+      inspectAttribute(attribute, name);
+    }
+    for (const [name, attributes] of Object.entries(geometry.morphAttributes || {})) {
+      for (let index = 0; index < attributes.length; index++) {
+        inspectAttribute(attributes[index], name + "[" + index + "]");
+      }
+    }
+
+    if (geometry.index) inspectAttribute(geometry.index, "index");
+  });
+
+  if (failures.length) {
+    throw new Error(
+      assetLabel + ": non-finite Three.js geometry attribute(s): " +
+      JSON.stringify(failures.slice(0, 20))
+    );
+  }
+  log(assetLabel + " finite geometry validation passed", { meshCount, vertexCount });
+}
+
+
 function assignNeutralSourceMaterials(root) {
   const material = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -334,6 +396,7 @@ async function exportTerrain(terrainManifest) {
   // Match loadCanonicalTerrainFbx() in the production browser app.
   root.scale.multiplyScalar(metres);
   root.updateMatrixWorld(true, true);
+  assertFiniteGeometry(root, "Original Terrain");
   const bounds = boundsRecord(root);
   if (bounds.size_m[0] < 4000 || bounds.size_m[2] < 100) {
     throw new Error("Canonical terrain failed metre-scale bounds check: " + JSON.stringify(bounds));
@@ -365,6 +428,7 @@ async function exportClientAssets(clientManifest) {
     const restoration = transformCadBridgeGeometry(root, item.mayaExport, assetId);
     applyManifestTransform(root, item.transform || {});
     applyNodeVisibility(root, item.nodeVisibility || []);
+    assertFiniteGeometry(root, assetId);
     assignNeutralSourceMaterials(root);
 
     const bounds = boundsRecord(root);
