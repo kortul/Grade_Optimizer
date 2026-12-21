@@ -12808,6 +12808,10 @@ async function setGlobalSceneLayer(layer,{preserveEditor=false}={}){
   applyTerrainLook();
   applyDesignLook();
   syncGlobalSceneLayerVisibility();
+  updateSlopeAnalysisAngleLabelVisibility(true);
+  updateSceneLayerSwitcher();
+  updateModeSwitcher();
+  clearModeSwitchFeedback();
 
   if(optimizerWasOpen&&queueChanged&&layer!=='original'){
     const selectedSlope=await loadSlopeList();
@@ -12822,10 +12826,6 @@ async function setGlobalSceneLayer(layer,{preserveEditor=false}={}){
     }
   }
 
-  updateSlopeAnalysisAngleLabelVisibility(true);
-  updateSceneLayerSwitcher();
-  updateModeSwitcher();
-  clearModeSwitchFeedback();
   return true;
 }
 function applyModeWeatherDefault(){
