@@ -54,7 +54,9 @@ assert.ok(builder.includes('root.scale = (metres, metres, metres)') &&
 assert.ok(builder.includes('apply_manifest_transform(root, item.get("transform") or {})'),
   'Client assets must apply their saved scene.json transforms.');
 assert.ok(builder.includes('bpy.ops.import_scene.fbx') &&
-  builder.includes('use_image_search=False') &&
+  builder.includes('use_image_search": False') &&
+  builder.includes('available_options') &&
+  builder.includes('if key in available_options') &&
   builder.includes('material.use_nodes = False'),
   'The GenAI staging kit must import source geometry without recreating texture/PBR look development.');
 assert.ok(builder.includes('configure_clay_reference_render(scene)'),
@@ -110,6 +112,7 @@ assert.ok(inspector.includes('--sample-xy') && inspector.includes('--sample-go-x
 assert.ok(prompt.includes('реальные world-space размеры'));
 assert.ok(prompt.includes('Не перемещай существующие горы'));
 assert.ok(workflow.includes('apt-get install -y blender') &&
+  workflow.includes('--python-exit-code 1') &&
   workflow.includes('GradeOptimizer_AI_Scene.blend') &&
   workflow.includes('scene_inventory.json') &&
   workflow.includes('git push') &&
