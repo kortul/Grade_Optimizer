@@ -195,7 +195,8 @@ assert.ok(maya.includes('asset_id_override=asset_id') &&
           maya.includes('asset_name_override=display_name') &&
           maya.includes('asset_collision_override=bool(_building_attr(root, "goCollision", True))') &&
           maya.includes('replace_asset_id=asset_id') &&
-          maya.includes('"exportTargets": ["grade_optimizer", "unreal"]'),
+          maya.includes('"engineNeutral": True') &&
+          maya.includes('"exportUnit": "one-building-root"'),
           'Each building must export as an independent stable-ID scene asset with engine-neutral metadata');
 assert.ok(maya.includes('WINDOW + "_building_add"') &&
           maya.includes('WINDOW + "_buildings_export"') &&
