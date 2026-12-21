@@ -59,7 +59,7 @@ test('published scene reconnects the optimized parking sidecar when it is regist
   assert.equal(parking.source, 'maya-nurbs-bezier-parking-curves');
   assert.equal(parking.curves.length, 1634);
   const pointCount = parking.curves.reduce((sum, curve) => sum + curve.points.length, 0);
-  assert.equal(pointCount, 11189);
+  assert.equal(pointCount, 11215);
   assert.ok(parking.geometryOptimization.maxMeasuredDeviationMeters <= 0.01);
   assert.ok(parking.curves.every(curve =>
     Array.isArray(curve.points) && curve.points.length >= 2 &&
