@@ -6,7 +6,7 @@
 
 | Вкладка | Назначение |
 |---|---|
-| **Здания** | Общие здания курорта: Ski Center и управляемый SPA. Здесь же находится свёрнутый список опубликованных моделей для замены / удаления |
+| **Здания** | Одна общая Maya-коллекция `GO_BUILDINGS_GRP`; каждый child `GO_BUILDING_*` — отдельный stable-ID asset (Ski Center, SPA и следующие здания). Здесь же свёрнутый список опубликованных моделей |
 | **Склоны** | Центральные линии трасс и пары границ Left / Right для оптимизатора |
 | **CAD / Генплан** | Контуры парковок и кадастровые границы |
 | **Модели** | Экспорт произвольных FBX / GLB-объектов сцены, не относящихся к отдельному workflow зданий |
@@ -15,30 +15,51 @@
 
 Настройки локального Git-репозитория и кнопка проверки Git общие и остаются над вкладками. Внизу окна всегда показано напоминание о Commit → Push.
 
- the only `clients/<slug>/scene.json` in the local repository automatically. No Project ID is requested. If the repository contains more than one client scene, export stops rather than choosing a destination silently.
+The exporter detects the only `clients/<slug>/scene.json` in the local repository automatically. No Project ID is requested. If the repository contains more than one client scene, export stops rather than choosing a destination silently.
 
 Only the selected Maya hierarchy and its child meshes are exported. The exporter snapshots the DAG roots, normalizes component selections to their owning transforms, and reselects those roots immediately before FBXExport so temporary material nodes cannot replace the intended export selection. The selected root becomes a separate scene asset:
 
 - `clients/<slug>/models/<asset-id>.fbx`
 - `clients/<slug>/scene.json` (the asset is added to or updated in the `assets` array)
 
-## Экспорт / обновление ски-центра
+## Общая система Buildings · Maya Outliner → Grade Optimizer → Unreal
 
-Открой вкладку **Здания**, выдели общий root ски-центра в Maya Outliner и нажми **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ СКИ-ЦЕНТР**. Exporter использует тот же FBX pipeline, hierarchy, материалы, Maya world transforms и CAD Bridge handling, что и обычный экспорт модели. Если запись с ID `skicenter` уже есть в `clients/<slug>/scene.json`, команда заменяет её геометрию, сохраняя ID, category, phase и размещение; новую модель с тем же именем она не добавляет. Если записи ещё нет, будет создан общий asset с `category: "building"`, `phase: "always"`, `visible: true` и `forestBlocker: true`. Здание остаётся общим для всех очередей.
+Все здания курорта должны жить в одной семантической группе Maya:
 
-## SPA · управляемая модель здания с постоянным ID
+\`\`\`text
+MAYA_WORKING_SCENE_001
+└── GO_BUILDINGS_GRP
+    ├── GO_BUILDING_SKICENTER
+    │   └── SkiCenter
+    ├── GO_BUILDING_SPA
+    │   └── SPA_AR03
+    └── GO_BUILDING_...
+        └── ...
+\`\`\`
 
-Актуальная архитектурная модель находится в [Spa/Spa-AR03.fbx](../Spa/Spa-AR03.fbx). Для неё добавлен отдельный управляемый workflow на вкладке **Здания**.
+\`GO_BUILDINGS_GRP\` — только контейнер и точка организации. Он **не экспортируется одним общим FBX**. Каждый дочерний \`GO_BUILDING_*\` — самостоятельный asset с собственным постоянным ID и отдельным FBX. Благодаря этому здания можно независимо обновлять, размещать и в перспективе импортировать как отдельные Actors/Assets в Unreal. Геометрия остаётся в исходной Maya-иерархии; Exporter записывает служебные атрибуты на root здания.
 
-1. Сделай Pull в GitHub Desktop, чтобы в локальном клоне был актуальный `maya/grade_optimizer_exporter.py`.
-2. Импортируй `Spa/Spa-AR03.fbx` в ту же Maya-сцену, где находится курорт. Расставь модель в долине и настрой её масштаб/поворот в Maya.
-3. Помести импортированную модель внутрь активной группы `MAYA_WORKING_SCENE...` с CAD Bridge — в тот же рабочий координатный контекст, где находится ски-центр. Не оставляй SPA отдельным объектом в World и не применяй CAD Bridge inverse вручную.
-4. Выдели **только один корневой transform импортированной модели** и нажми **СОЗДАТЬ OUTLINER ROOT SPA**. Exporter создаст над моделью группу `GO_BUILDING_SPA` в том же родителе, добавит постоянные атрибуты `goAssetId=spa`, `goAssetCategory=building`, `goAssetPhase=always` и проверит, что world matrix исходной модели не изменилась.
-5. Нажми **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA**. При первом экспорте создаются `clients/<slug>/models/spa.fbx` и запись `id: "spa"`, `category: "building"`, `phase: "always"`, `visible: true`, `collision: true`, `forestBlocker: true`. CAD Bridge inverse применяется к временной экспортной копии, оригинальная Maya-сцена не перемещается.
-6. Для следующих обновлений правь/заменяй геометрию **внутри существующего `GO_BUILDING_SPA`** и снова нажимай **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA**. Не создавай второй root: постоянный ID найдёт модель автоматически и заменит только её FBX/metadata, сохранив manifest transform, фазу, видимость и flags.
-7. Проверь в GitHub Desktop, что изменились `models/spa.fbx` и `scene.json`, затем Commit → Push. В Maya дерево моделей покажет SPA в категории **Здания**.
+### Первый запуск для каждого здания
 
-Если экспорт остановился с сообщением о CAD Bridge, сначала проверь, что весь SPA находится под одним `MAYA_WORKING_SCENE...` и что у этой группы есть `bridgeOriginalOffsetX/Y/Z` и `bridgeOriginalScale`. Не компенсируй ошибку ручным перемещением геометрии или повторным применением offset.
+1. Сделай Pull в GitHub Desktop и перезапусти Maya Exporter.
+2. Убедись, что здание расположено внутри того же \`MAYA_WORKING_SCENE...\` с CAD Bridge, где находится остальная сцена. Не применяй Bridge inverse вручную.
+3. Выдели в Outliner **полную корневую группу одного здания**, а не отдельный mesh и не весь курорт.
+4. На вкладке **Здания** нажми **ДОБАВИТЬ ВЫДЕЛЕННУЮ МОДЕЛЬ В BUILDINGS**. Exporter создаст \`GO_BUILDINGS_GRP\` при первом добавлении, затем поместит внутрь новый \`GO_BUILDING_<ID>\` и сохранит исходный world transform.
+5. В диалоге задай постоянный ID: для ски-центра используй \`skicenter\`, для термо-спа — \`spa\`. Эти ID останутся неизменными при переименовании Maya-узлов.
+6. Выдели созданный \`GO_BUILDING_*\` и нажми **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВЫБРАННОЕ ЗДАНИЕ**.
+
+### Уже существующие объекты
+
+- **Ski Center:** выдели полный root ски-центра и зарегистрируй его с ID \`skicenter\`. Если этот ID уже есть в \`scene.json\`, первый экспорт заменит геометрию существующего asset, сохранив его placement, transform, visibility и flags.
+- **SPA:** если в сцене уже есть старый root \`GO_BUILDING_SPA\` с атрибутом \`goAssetId=spa\`, выдели его и нажми **ДОБАВИТЬ В BUILDINGS**. Exporter перенесёт существующий root внутрь общей коллекции с сохранением world transform. Новый SPA-root создавать не нужно. Если старого root нет, импортируй [Spa/Spa-AR03.fbx](../Spa/Spa-AR03.fbx), размести его, выдели импортированную группу и зарегистрируй с ID \`spa\`.
+
+### Повторные обновления
+
+Правь геометрию внутри нужного \`GO_BUILDING_*\`, выдели его root и нажми **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВЫБРАННОЕ ЗДАНИЕ**. Меняется только FBX выбранного здания. ID, категория \`building\`, фаза \`always\`, размещение и настройки опубликованного asset сохраняются. Несколько зданий не объединяются в один FBX.
+
+На каждом building root хранятся стабильные атрибуты \`goAssetId\`, \`goAssetCategory\`, \`goAssetDisplayName\`, \`goAssetPhase\`, \`goCollision\` и \`goForestBlocker\`. У коллекции хранится \`goCollectionType=buildings\` и режим индивидуального экспорта. Эта структура независима от конкретного движка; текущий адаптер пишет отдельные assets в \`scene.json\` Grade Optimizer, а позднее такую же иерархию можно использовать для Unreal pipeline.
+
+CAD Bridge inverse применяется только к временным экспортным копиям. Оригинальные Maya-объекты и их размещение не перемещаются. Если экспорт остановился из-за CAD Bridge, проверь, что все mesh одного здания находятся в одной \`MAYA_WORKING_SCENE...\` и у неё присутствуют \`bridgeOriginalOffsetX/Y/Z\` и \`bridgeOriginalScale\`.
 
 ## Экспорт CAD-контуров парковок в Overview
 
