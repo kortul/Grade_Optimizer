@@ -102,14 +102,28 @@ def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
         # The explicit Grade Optimizer manifest transforms are applied later.
         scene.unit_settings.system = "METRIC"
         scene.unit_settings.scale_length = 0.01
-        bpy.ops.import_scene.fbx(
-            filepath=str(path),
-            global_scale=1.0,
-            use_manual_orientation=False,
-            bake_space_transform=False,
-            use_custom_normals=True,
-            use_image_search=False,
-        )
+        importer = bpy.ops.import_scene.fbx
+        requested_options = {
+            "filepath": str(path),
+            "global_scale": 1.0,
+            "use_manual_orientation": False,
+            "bake_space_transform": False,
+            "use_custom_normals": True,
+            "use_image_search": False,
+        }
+        available_options = {
+            prop.identifier
+            for prop in importer.get_rna_type().properties
+        }
+        import_options = {
+            key: value
+            for key, value in requested_options.items()
+            if key in available_options
+        }
+        skipped_options = sorted(set(requested_options) - set(import_options))
+        if skipped_options:
+            log("Blender FBX importer ignores unsupported options: " + ", ".join(skipped_options))
+        importer(**import_options)
     finally:
         scene.unit_settings.system = previous_unit_system
         scene.unit_settings.scale_length = previous_scale_length
