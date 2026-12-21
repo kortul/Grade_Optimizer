@@ -53,6 +53,10 @@ assert.ok(sourcePrep.includes('function normalizeGlbAccessorBounds') &&
   sourcePrep.includes('GLB invalid accessor bounds removed (geometry unchanged)') &&
   sourcePrep.includes('normalizeGlbAccessorBounds(binary, assetId)'),
   'Optional malformed glTF accessor bounds must be removed before Blender import without touching geometry buffers.');
+assert.ok(sourcePrep.includes('function assertFiniteGeometry(root, assetLabel)') &&
+  sourcePrep.includes('non-finite Three.js geometry attribute(s)') &&
+  sourcePrep.includes('assertFiniteGeometry(root, assetId)'),
+  'Three.js source preprocessing must reject non-finite Maya geometry values before GLB export.');
 assert.ok(sourcePrep.includes('(x - offset[0]) * scale') &&
   sourcePrep.includes('(y - offset[1]) * scale') &&
   sourcePrep.includes('(z - offset[2]) * scale') &&
