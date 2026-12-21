@@ -1,4 +1,3 @@
-import { SkierResolution } from './skier-resolution.v1.js';
 import * as THREE from 'three/webgpu';
 import {
   pass, mrt, output, velocity, uniform, vec2, vec3, vec4, int,
@@ -30,9 +29,6 @@ export class CameraOptics {
     this.composerFailed=false;
     this.composerFailureReason='';
     this.quality='balanced';
-    this.skierResolution=new SkierResolution();
-    this.skiTexel=uniform(new THREE.Vector2());
-    this.skiDetail=uniform(0);
     this._disposed=false;
     this._performanceProfile='default';
 
@@ -171,7 +167,6 @@ export class CameraOptics {
       this._preferences.sharpnessEnabled
     ].map(Boolean).concat([
       this._performanceProfile==='skier',
-      this._performanceProfile==='skier'?this.quality:'',
       String(this.renderer.toneMapping),
       String(this.renderer.outputColorSpace)
     ]).join(':');
@@ -222,40 +217,18 @@ export class CameraOptics {
     previousFlare?.dispose?.();
     previousDof?.dispose?.();
 
-    const skiing=this._performanceProfile==='skier';
-    const cinematic=skiing&&this.quality==='cinematic';
-    const singleSample=skiing&&(this.quality==='balanced'||this.quality==='performance');
-    const scenePass=pass(this.scene,this.camera,singleSample?{samples:0}:{});
+    const scenePass=pass(this.scene,this.camera);
     let beauty;
     let overlayMask=null;
     let current;
-    if(skiing){
-      // Overlay materials supply only an auxiliary mask. Keep the named
-      // output so Three merges their MRT with the primary color attachment.
-      scenePass.setMRT(cinematic?mrt({output,velocity}):mrt({output}));
+    if(this._performanceProfile==='skier'){
+      // Keep velocity for the required motion-blur effect, but omit the unused
+      // annotation mask attachment because annotations are hidden while skiing.
+      const sceneMrt=mrt({output,velocity});
+      scenePass.setMRT(sceneMrt);
       beauty=scenePass.getTextureNode('output');
-      current=beauty;
-      if(cinematic){
-        current=motionBlur(beauty,scenePass.getTextureNode('velocity').mul(this.motionBlurAmount),int(8));
-      }else if(this.quality!=='performance'){
-        // Reconstruct detail in the existing output pass. Limit halos on
-        // high-contrast edges like dark cables against the snow.
-        const dx=vec2(this.skiTexel.x,0);
-        const dy=vec2(0,this.skiTexel.y);
-        const neighbours=beauty.sample(screenUV.sub(dx)).rgb
-          .add(beauty.sample(screenUV.add(dx)).rgb)
-          .add(beauty.sample(screenUV.sub(dy)).rgb)
-          .add(beauty.sample(screenUV.add(dy)).rgb).mul(0.25);
-        const delta=beauty.rgb.sub(neighbours);
-        let detail=delta.clamp(-0.12,0.12).mul(this.skiDetail);
-        if(singleSample){
-          // Reuse the same taps for a small contrast-dependent blend along
-          // aliased edges. Keep the low-contrast grooming texture crisp.
-          const edge=delta.abs().dot(vec3(0.2126,0.7152,0.0722)).sub(0.045).mul(6).clamp();
-          detail=detail.mix(delta.mul(-0.46),edge);
-        }
-        current=vec4(beauty.rgb.add(detail).max(0),beauty.a);
-      }
+      const velocityNode=scenePass.getTextureNode('velocity');
+      current=motionBlur(beauty,velocityNode.mul(this.motionBlurAmount),int(8));
     }else{
       const sceneMrt=mrt({output,velocity,overlayMask:vec4(0,0,0,0)});
       sceneMrt.setClearColor('overlayMask',0x000000,0);
@@ -348,7 +321,6 @@ export class CameraOptics {
     }
 
     this.scenePass=scenePass;
-    if(skiing)this.resetSkiResolution();
     const toneMapping=this.renderer.toneMapping;
     const outputColorSpace=this.renderer.outputColorSpace;
     const processedOutput=renderOutput(current,toneMapping,outputColorSpace);
@@ -419,27 +391,7 @@ export class CameraOptics {
     if(previous!==this.pipelineSignature())this.rebuildPipeline();
   }
 
-  resetSkiResolution(){
-    const size=this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.skiOutputSize=size;
-    this.applySkiScale(this.skierResolution.reset(this.quality,size.y));
-  }
-
-  applySkiScale(scale){
-    this.scenePass.setResolutionScale(scale);
-    const {x,y}=this.skiOutputSize;
-    this.skiTexel.value.set(1/Math.max(1,Math.floor(x*scale)),1/Math.max(1,Math.floor(y*scale)));
-    this.skiDetail.value=0.14+(1-scale)*0.45;
-  }
-
-  adaptSkierResolution(ms){
-    if(!this.enabled||this._performanceProfile!=='skier')return;
-    const scale=this.skierResolution.sample(ms);
-    if(scale!==this.scenePass.getResolutionScale())this.applySkiScale(scale);
-  }
-
   qualityPixelRatio(){
-    if(this._performanceProfile==='skier')return this.renderer.getPixelRatio()*(this.enabled?this.skierResolution.scale:1);
     const limits={performance:0.85,balanced:1.10,high:1.25,cinematic:1.5};
     const requested=Math.min(window.devicePixelRatio||1,limits[this.quality]||limits.balanced,1.75);
     return resolveMaxResolutionPixelRatio(requested,this.width,this.height);
@@ -467,7 +419,6 @@ export class CameraOptics {
     this.aspect.value=this.width/this.height;
     const ratio=Math.max(1,this.renderer.getPixelRatio?.()||1);
     this.texelSize.value.set(1/(this.width*ratio),1/(this.height*ratio));
-    if(this._performanceProfile==='skier'&&this.scenePass)this.resetSkiResolution();
     this._flareEffect?.setSize?.(this.width,this.height);
     this._dofEffect?.setSize?.(this.width,this.height);
   }

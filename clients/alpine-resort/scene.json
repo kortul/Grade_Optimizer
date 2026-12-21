@@ -36215,9 +36215,5 @@
     "skiLifts": "data/ski-lifts.json",
     "cadastralBoundary": "data/cadastral-boundary.json",
     "parkingCurves": "data/parking-curves.json"
-  },
-  "parkingRenderCache": {
-    "source": "data/parking-curves.json",
-    "path": "data/parking-render-20261221130805.json"
   }
 }

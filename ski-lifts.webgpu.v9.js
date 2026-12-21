@@ -6,7 +6,7 @@ import {
   canBuildSkiLiftGeometryLods,
   installSkiLiftMeshLod,
   writeSkiLiftInstancedLods
-} from './ski-lift-lod.v2.js?v=2';
+} from './ski-lift-lod.v2.js';
 
 const DEFAULT_SETTINGS = {
   visible: true, speedKmh: 18, distributionMode: 'spacing',
@@ -417,9 +417,6 @@ export class SkiLiftSystem {
     this._lodGeneration = 0;
     this._lodPromise = Promise.resolve();
     this._lodCameraPosition = new THREE.Vector3();
-    this._lodFrustum = new THREE.Frustum();
-    this._projectionView = new THREE.Matrix4();
-    this._cullInstances = false;
     this._hasLodCamera = false;
     this.lodStats = {
       status: 'idle', sourceGeometryCount: 0, generatedGeometryCount: 0,
@@ -642,7 +639,7 @@ export class SkiLiftSystem {
           if (isChair && chairTarget && chairTarget.low < sourceTriangles) {
             variants = await buildSkiLiftGeometryLods(geometry, {
               mediumTriangleTarget: chairTarget.low,
-              farTriangleTarget: chairTarget.far, simplifyFarSeams: true,
+              farTriangleTarget: chairTarget.far,
               mediumMaxError: 0.045,
               farMaxError: 0.09
             });
@@ -654,7 +651,7 @@ export class SkiLiftSystem {
               variants?.far?.dispose?.();
               variants = await buildSkiLiftGeometryLods(geometry, {
                 mediumTriangleTarget: chairTarget.low,
-                farTriangleTarget: chairTarget.far, simplifyFarSeams: true,
+                farTriangleTarget: chairTarget.far,
                 mediumMaxError: 0.10,
                 farMaxError: 0.16
               });
@@ -666,10 +663,7 @@ export class SkiLiftSystem {
               variants = null;
             }
           } else if (!isChair) {
-            // A single far tower used to submit ~13k triangles. Keep
-            // full detail nearby and preserve the same geometric error cap.
-            variants = await buildSkiLiftGeometryLods(geometry,
-              entry.roles.has('support') ? { farRatio: 0.08, simplifyFarSeams: true } : {});
+            variants = await buildSkiLiftGeometryLods(geometry);
           }
 
           if (generation !== this._lodGeneration) {
@@ -880,8 +874,7 @@ export class SkiLiftSystem {
     }
     return writeSkiLiftInstancedLods(
       batchRecord, matrices,
-      this._hasLodCamera ? this._lodCameraPosition : null,
-      this._cullInstances ? this._lodFrustum : null
+      this._hasLodCamera ? this._lodCameraPosition : null
     );
   }
   _resolveVerticalDatumCorrection(record,supportTemplate,stationTemplate){
@@ -1547,7 +1540,7 @@ export class SkiLiftSystem {
       geometry.setIndex(indices);
       geometry.computeVertexNormals();
       const material = new THREE.MeshBasicMaterial({
-        color: zone.color, transparent: true, opacity: zone.opacity, forceSinglePass: true,
+        color: zone.color, transparent: true, opacity: zone.opacity,
         side: THREE.DoubleSide, depthWrite: false, polygonOffset: true,
         polygonOffsetFactor: -1, polygonOffsetUnits: -1
       });
@@ -1555,7 +1548,7 @@ export class SkiLiftSystem {
       mesh.name = 'Lift_' + zone.name + '_' + (route.name || route.id || route.pairId);
       mesh.receiveShadow = true;
       mesh.castShadow = false;
-      mesh.frustumCulled = true;
+      mesh.frustumCulled = false;
       mesh.renderOrder = zone.renderOrder;
       mesh.userData.skiLiftOwned = true;
       mesh.userData.skiLiftCorridorType = zone.key;
@@ -1716,24 +1709,20 @@ export class SkiLiftSystem {
     const length = record.cableData.length;
     if (length <= 0) return;
     const positions = record.branchPlacements || [];
-    const invert = effectiveChairInvertFront(record.data.chairDistributionAtExport);
-    // Reuse poses across submeshes, and matrix storage across frames.
-    const poses = record.chairPoses || (record.chairPoses = []);
-    let computed = 0;
     for (const batchRecord of record.chairBatches) {
       const count = Math.min(positions.length, batchRecord.capacity);
-      const matrices = batchRecord.matrices;
+      const matrices = [];
+      const matrix = new THREE.Matrix4();
       for (let i = 0; i < count; i++) {
-        if (i >= computed) {
-          const distance = ((positions[i] + travelDistance) % length + length) % length;
-          const sample = samplePolyline(record.cableData, distance);
-          poses[i] = chairPlacementMatrix(sample.position, sample.tangent, record.chairAnchors, invert);
-          computed++;
-        }
-        const matrix = matrices[i] || (matrices[i] = new THREE.Matrix4());
-        matrix.copy(poses[i]).multiply(batchRecord.inverseTemplate).multiply(batchRecord.sourceMeshWorld);
+        const distance = ((positions[i] + travelDistance) % length + length) % length;
+        const sample = samplePolyline(record.cableData, distance);
+        matrix.copy(chairPlacementMatrix(
+          sample.position, sample.tangent, record.chairAnchors,
+          effectiveChairInvertFront(record.data.chairDistributionAtExport)
+        ))
+          .multiply(batchRecord.inverseTemplate).multiply(batchRecord.sourceMeshWorld);
+        matrices.push(matrix.clone());
       }
-      matrices.length = count;
       this._writeLodBatchMatrices(batchRecord, matrices);
     }
   }
@@ -1863,18 +1852,11 @@ export class SkiLiftSystem {
     );
     return candidates[0] || null;
   }
-  update(dt, camera = null, cullInstances = false) {
+  update(dt, camera = null) {
     if (!this.root.visible || !this.routeRecords.length) return;
-    const speed = this.settings.speedKmh / 3.6;
-    const moving = speed > 0 && dt > 0;
-    this._cullInstances = cullInstances && !!camera?.isCamera;
     if (camera?.isCamera) {
       camera.updateWorldMatrix(true, false);
-      this._lodCameraPosition.setFromMatrixPosition(camera.matrixWorld);
-      if (this._cullInstances) {
-        this._projectionView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-        this._lodFrustum.setFromProjectionMatrix(this._projectionView, camera.coordinateSystem, camera.reversedDepth);
-      }
+      camera.getWorldPosition(this._lodCameraPosition);
       this._hasLodCamera = true;
       for (const lod of this.stationLodNodes) {
         if (lod.parent) lod.update(camera);
@@ -1882,12 +1864,11 @@ export class SkiLiftSystem {
       // Static support towers and moving chairs both change LOD as the
       // overview / skier camera travels through the resort.
       for (const batchRecord of this.lodBatchRecords) {
-        // Moving chairs are classified once, after their position advances.
-        if (moving && batchRecord.role === 'chair') continue;
         this._writeLodBatchMatrices(batchRecord, batchRecord.matrices || []);
       }
     }
-    if (!moving) return;
+    const speed = this.settings.speedKmh / 3.6;
+    if (speed <= 0 || !(dt > 0)) return;
     for (const record of this.chairBatches) {
       const length = Math.max(record.cableData.length, 1e-6);
       record.chairPhase = (
