@@ -58,6 +58,7 @@ assert.ok(builder.includes('hasattr(bpy.ops.wm, "fbx_import")') &&
   builder.includes('importer = bpy.ops.wm.fbx_import') &&
   builder.includes('importer = bpy.ops.import_scene.fbx') &&
   builder.includes('if key in available_options') &&
+  builder.includes('"global_scale": 100.0') &&
   builder.includes('"use_anim": False') &&
   builder.includes('material.use_nodes = False'),
   'The GenAI staging kit must use Blender 5 native FBX import with a legacy fallback, without recreating texture/PBR look development.');
