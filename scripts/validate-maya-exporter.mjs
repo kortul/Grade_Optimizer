@@ -226,11 +226,10 @@ assert.ok(maya.includes('WINDOW + "_buildings_inventory_frame"') &&
           maya.includes('collapse=True') &&
           maya.includes('ОПУБЛИКОВАННЫЕ МОДЕЛИ · ЗАМЕНА / УДАЛЕНИЕ'),
           'the Buildings tab must keep the asset inventory collapsed until requested');
-assert.ok(maya.includes('def export_ski_center_building(*_):') &&
-          maya.includes('str(item.get("id") or "") == "skicenter"') &&
-          maya.includes('_export_scene(replace_asset_id="skicenter")') &&
-          maya.includes('ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ СКИ-ЦЕНТР'),
-          'the dedicated ski-center button must replace its existing stable asset instead of creating duplicates');
+assert.ok(maya.includes('def _building_default_id(source_root_name):') &&
+          maya.includes('compact in ("skicenter", "skicentergroup", "skicentergrp"') &&
+          maya.includes('if matches and str(matches[0].get("category") or "") != "building":'),
+          'the generic building workflow must suggest a stable Ski Center ID and reject ID conflicts');
 assert.ok(maya.includes('def _safe_existing_client_model_path(') &&
           maya.includes('def _resolve_replacement_fbx_target(') &&
           maya.includes('extension not in (".fbx", ".glb")') &&
