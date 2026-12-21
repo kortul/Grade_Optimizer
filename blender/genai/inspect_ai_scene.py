@@ -1,9 +1,9 @@
 """Headless AI inspection utilities for a built Grade Optimizer Blender scene.
 
 Examples:
-  blender --background blender/genai/output/GradeOptimizer_GenAI.blend --python blender/genai/inspect_ai_scene.py -- --inventory
-  blender --background blender/genai/output/GradeOptimizer_GenAI.blend --python blender/genai/inspect_ai_scene.py -- --sample-xy 420 -980
-  blender --background blender/genai/output/GradeOptimizer_GenAI.blend --python blender/genai/inspect_ai_scene.py -- --sample-xy 420 -980 --object-contains stage_2
+  blender --background blender/genai/scene/GradeOptimizer_AI_Scene.blend --python blender/genai/inspect_ai_scene.py -- --inventory
+  blender --background blender/genai/scene/GradeOptimizer_AI_Scene.blend --python blender/genai/inspect_ai_scene.py -- --sample-go-xz 420 -980
+  blender --background blender/genai/scene/GradeOptimizer_AI_Scene.blend --python blender/genai/inspect_ai_scene.py -- --sample-go-xz 420 -980 --object-contains stage_2
 """
 from __future__ import annotations
 
@@ -44,21 +44,29 @@ def main():
         print("[GradeOptimizer AI] Inventory written: {}".format(output))
         if options.print_inventory:
             print(json.dumps(data, ensure_ascii=False, indent=2))
-    if options.sample_xy:
-        result = sample_surface_at_xy(
-            options.sample_xy[0],
-            options.sample_xy[1],
-            collection_name=options.collection,
-            object_name_contains=options.object_contains,
-        )
+    if options.sample_xy or options.sample_go_xz:
+        if options.sample_go_xz:
+            result = sample_surface_at_go_xz(
+                options.sample_go_xz[0],
+                options.sample_go_xz[1],
+                collection_name=options.collection,
+                object_name_contains=options.object_contains,
+            )
+        else:
+            result = sample_surface_at_xy(
+                options.sample_xy[0],
+                options.sample_xy[1],
+                collection_name=options.collection,
+                object_name_contains=options.object_contains,
+            )
         output = json.dumps(result, ensure_ascii=False, indent=2)
         print("[GradeOptimizer AI] Terrain sample:")
         print(output)
         if options.output:
             options.output.parent.mkdir(parents=True, exist_ok=True)
             options.output.write_text(output + "\n", encoding="utf-8")
-    if not options.inventory and not options.print_inventory and not options.sample_xy:
-        raise SystemExit("Choose --inventory, --print-inventory or --sample-xy X Y.")
+    if not options.inventory and not options.print_inventory and not options.sample_xy and not options.sample_go_xz:
+        raise SystemExit("Choose --inventory, --print-inventory, --sample-xy X Y or --sample-go-xz X Z.")
 
 
 if __name__ == "__main__":
