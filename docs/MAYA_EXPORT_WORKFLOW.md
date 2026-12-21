@@ -11,6 +11,20 @@ Only the selected Maya hierarchy and its child meshes are exported. The exporter
 
 В секции **03 · МОДЕЛИ СЦЕНЫ · FBX / GLB** выдели общий root здания в Maya Outliner и нажми **ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ**. Exporter использует тот же FBX pipeline, hierarchy, материалы, Maya world transforms и CAD Bridge handling, что и обычный экспорт модели. Здание регистрируется в `clients/<slug>/scene.json` как `category: "building"`, `phase: "always"`, `visible: true`, `collision: false`, `forestBlocker: true`. Так модель не привязана к `queue1` или `queue2` и остаётся общей для всех фаз очередей. Для последующих правок выбери опубликованную запись здания в списке моделей и используй **ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA**: ID, category и phase будут сохранены.
 
+## SPA · управляемая модель здания с постоянным ID
+
+Актуальная архитектурная модель находится в [Spa/Spa-AR03.fbx](../Spa/Spa-AR03.fbx). Для неё добавлен отдельный workflow в панели **03 · МОДЕЛИ СЦЕНЫ · FBX / GLB**.
+
+1. Сделай Pull в GitHub Desktop, чтобы в локальном клоне был актуальный `maya/grade_optimizer_exporter.py`.
+2. Импортируй `Spa/Spa-AR03.fbx` в ту же Maya-сцену, где находится курорт. Расставь модель в долине и настрой её масштаб/поворот в Maya.
+3. Помести импортированную модель внутрь активной группы `MAYA_WORKING_SCENE...` с CAD Bridge — в тот же рабочий координатный контекст, где находится ски-центр. Не оставляй SPA отдельным объектом в World и не применяй CAD Bridge inverse вручную.
+4. Выдели **только один корневой transform импортированной модели** и нажми **СОЗДАТЬ OUTLINER ROOT SPA**. Exporter создаст над моделью группу `GO_BUILDING_SPA` в том же родителе, добавит постоянные атрибуты `goAssetId=spa`, `goAssetCategory=building`, `goAssetPhase=always` и проверит, что world matrix исходной модели не изменилась.
+5. Нажми **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA**. При первом экспорте создаются `clients/<slug>/models/spa.fbx` и запись `id: "spa"`, `category: "building"`, `phase: "always"`, `visible: true`, `collision: true`, `forestBlocker: true`. CAD Bridge inverse применяется к временной экспортной копии, оригинальная Maya-сцена не перемещается.
+6. Для следующих обновлений правь/заменяй геометрию **внутри существующего `GO_BUILDING_SPA`** и снова нажимай **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA**. Не создавай второй root: постоянный ID найдёт модель автоматически и заменит только её FBX/metadata, сохранив manifest transform, фазу, видимость и flags.
+7. Проверь в GitHub Desktop, что изменились `models/spa.fbx` и `scene.json`, затем Commit → Push. В Maya дерево моделей покажет SPA в категории **Здания**.
+
+Если экспорт остановился с сообщением о CAD Bridge, сначала проверь, что весь SPA находится под одним `MAYA_WORKING_SCENE...` и что у этой группы есть `bridgeOriginalOffsetX/Y/Z` и `bridgeOriginalScale`. Не компенсируй ошибку ручным перемещением геометрии или повторным применением offset.
+
 ## Экспорт CAD-контуров парковок в Overview
 
 В Maya Exporter раскрой **CAD PARKING · ПАРКОВКИ**. Выдели все NURBS-кривые, которыми CAD обозначает парковочные площадки, или общую группу, содержащую эти кривые, и нажми **ЭКСПОРТИРОВАТЬ КОНТУРЫ ПАРКОВОК**. Открытые и замкнутые NURBS-кривые поддерживаются. Выбранный набор полностью заменяет предыдущий — перед экспортом выделяй весь актуальный набор парковок, а не только одну изменённую кривую.
