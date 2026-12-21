@@ -1,19 +1,34 @@
 # Maya → Grade Optimizer → GitHub Desktop
 
-The Maya exporter detects the only `clients/<slug>/scene.json` in the local repository automatically. No Project ID is requested. If the repository contains more than one client scene, export stops rather than choosing a destination silently.
+## Навигация Maya Exporter
+
+Экспортёр сгруппирован по шести вкладкам. При открытии активна **Здания**; содержимое остальных вкладок скрыто до выбора.
+
+| Вкладка | Назначение |
+|---|---|
+| **Здания** | Общие здания курорта: Ski Center и управляемый SPA. Здесь же находится свёрнутый список опубликованных моделей для замены / удаления |
+| **Склоны** | Центральные линии трасс и пары границ Left / Right для оптимизатора |
+| **CAD / Генплан** | Контуры парковок и кадастровые границы |
+| **Модели** | Экспорт произвольных FBX / GLB-объектов сцены, не относящихся к отдельному workflow зданий |
+| **Лес** | Маркеры размещения деревьев из Toro / QGIS |
+| **Подъёмники** | Lift Station Builder diagnostics, FBX-шаблоны и данные маршрутов |
+
+Настройки локального Git-репозитория и кнопка проверки Git общие и остаются над вкладками. Внизу окна всегда показано напоминание о Commit → Push.
+
+ the only `clients/<slug>/scene.json` in the local repository automatically. No Project ID is requested. If the repository contains more than one client scene, export stops rather than choosing a destination silently.
 
 Only the selected Maya hierarchy and its child meshes are exported. The exporter snapshots the DAG roots, normalizes component selections to their owning transforms, and reselects those roots immediately before FBXExport so temporary material nodes cannot replace the intended export selection. The selected root becomes a separate scene asset:
 
 - `clients/<slug>/models/<asset-id>.fbx`
 - `clients/<slug>/scene.json` (the asset is added to or updated in the `assets` array)
 
-## Экспорт здания ски-центра во все очереди
+## Экспорт / обновление ски-центра
 
-В секции **03 · МОДЕЛИ СЦЕНЫ · FBX / GLB** выдели общий root здания в Maya Outliner и нажми **ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ**. Exporter использует тот же FBX pipeline, hierarchy, материалы, Maya world transforms и CAD Bridge handling, что и обычный экспорт модели. Здание регистрируется в `clients/<slug>/scene.json` как `category: "building"`, `phase: "always"`, `visible: true`, `collision: false`, `forestBlocker: true`. Так модель не привязана к `queue1` или `queue2` и остаётся общей для всех фаз очередей. Для последующих правок выбери опубликованную запись здания в списке моделей и используй **ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA**: ID, category и phase будут сохранены.
+Открой вкладку **Здания**, выдели общий root ски-центра в Maya Outliner и нажми **ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ СКИ-ЦЕНТР**. Exporter использует тот же FBX pipeline, hierarchy, материалы, Maya world transforms и CAD Bridge handling, что и обычный экспорт модели. Если запись с ID `skicenter` уже есть в `clients/<slug>/scene.json`, команда заменяет её геометрию, сохраняя ID, category, phase и размещение; новую модель с тем же именем она не добавляет. Если записи ещё нет, будет создан общий asset с `category: "building"`, `phase: "always"`, `visible: true` и `forestBlocker: true`. Здание остаётся общим для всех очередей.
 
 ## SPA · управляемая модель здания с постоянным ID
 
-Актуальная архитектурная модель находится в [Spa/Spa-AR03.fbx](../Spa/Spa-AR03.fbx). Для неё добавлен отдельный workflow в панели **03 · МОДЕЛИ СЦЕНЫ · FBX / GLB**.
+Актуальная архитектурная модель находится в [Spa/Spa-AR03.fbx](../Spa/Spa-AR03.fbx). Для неё добавлен отдельный управляемый workflow на вкладке **Здания**.
 
 1. Сделай Pull в GitHub Desktop, чтобы в локальном клоне был актуальный `maya/grade_optimizer_exporter.py`.
 2. Импортируй `Spa/Spa-AR03.fbx` в ту же Maya-сцену, где находится курорт. Расставь модель в долине и настрой её масштаб/поворот в Maya.
@@ -52,7 +67,7 @@ The operation preserves each matched record's stable ID while updating its Maya 
 The regular **ЭКСПОРТИРОВАТЬ КРИВЫЕ СКЛОНОВ** action also reads this hierarchy for new and changed curves. If the projected-output hierarchy is flat, the transform's stored Maya queue/group attributes are used; an existing manifest queue remains the fallback for ordinary curves with no projection metadata. All curves are prepared before the manifest is written once atomically. A missing name, duplicate selected name, ambiguous manifest name, or sampling error aborts batch replacement without a partial manifest update. It does not create new slope records; it replaces existing entries only.
 
 
-The Maya Exporter UI contains five workflows: slope centerlines, CAD parking contours, scene FBX / GLB models, Toro Survey tree markers, and Ski Lifts (Lift Station Builder diagnostics → reusable lift FBX templates + route data). The former object-metadata panel has been removed; existing scene metadata is still preserved by the scene manifest and can be managed in the Web Editor.
+The Maya Exporter UI is organized into six tabs: Buildings, Slopes, CAD / General Plan, Models, Forest, and Ski Lifts. The former object-metadata panel has been removed; existing scene metadata is still preserved by the scene manifest and can be managed in the Web Editor.
 
 The FBX contains hierarchy, transforms, geometry and supported material assignments. Semantic metadata is written to the client scene manifest rather than relying on arbitrary custom Maya attributes to survive FBX export.
 
