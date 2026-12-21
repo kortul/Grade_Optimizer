@@ -188,13 +188,25 @@ def write_scene_inventory(path, scene=None):
     return data
 
 
+def is_effectively_visible(obj):
+    node = obj
+    while node:
+        if node.hide_render or node.hide_viewport:
+            return False
+        node = node.parent
+    for collection in obj.users_collection:
+        if collection.hide_render or collection.hide_viewport:
+            return False
+    return True
+
+
 def sample_surface_at_xy(x_m, y_m, collection_name=None, object_name_contains=None, scene=None):
     """Return the topmost visible mesh intersection at a Blender XY coordinate."""
     scene = scene or bpy.context.scene
     depsgraph = bpy.context.evaluated_depsgraph_get()
     candidates = []
     for obj in scene.objects:
-        if obj.type != "MESH" or obj.hide_render or obj.hide_viewport:
+        if obj.type != "MESH" or not is_effectively_visible(obj):
             continue
         if collection_name and not any(
             collection.name == collection_name for collection in obj.users_collection
