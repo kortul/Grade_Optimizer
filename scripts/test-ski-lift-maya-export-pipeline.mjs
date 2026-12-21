@@ -68,8 +68,8 @@ test('the active WebGPU runtime consumes the latest exported chair and never kee
 
 test('production pages load the runtime version that enforces the Maya chair template budget', () => {
   assert.ok(app.includes("from './ski-lifts.webgpu.v9.js?v=1'"));
-  assert.match(html, /data-module-url="\.\/app\.webgpu\.v54\.js\?v=\d+"/);
-  assert.match(html, /new URL\('\.\/app\.webgpu\.v54\.js\?v=\d+'/);
+  assert.match(html, /data-module-url="\.\/app\.webgpu\.v55\.js\?v=\d+"/);
+  assert.match(html, /new URL\('\.\/app\.webgpu\.v55\.js\?v=\d+'/);
 });
 
 console.log('Maya Lift Builder → Maya Exporter / Git → low-poly-only WebGPU chair pipeline passed.');
