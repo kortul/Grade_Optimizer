@@ -1,0 +1,87 @@
+name: Precompute Queue 1 and shared C / U / T slope boundaries
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/precompute-slope-boundaries.mjs
+      - .github/workflows/precompute-c-u-t-boundaries.yml
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: Comma-separated piste names to precompute
+        required: false
+        default: C,T1,U1,U2
+
+permissions:
+  contents: read
+
+concurrency:
+  group: precompute-slope-boundaries
+  cancel-in-progress: false
+
+jobs:
+  precompute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Three.js matching the published optimizer
+        run: npm install --no-save --no-package-lock three@0.160.0
+
+      - name: Precompute Queue 1 C and shared T1 / U1 / U2 boundaries
+        env:
+          GO_PRECOMPUTE_TARGETS: ${{ inputs.targets || 'C,T1,U1,U2' }}
+          GO_PRECOMPUTE_EMIT_JSON: '0'
+        run: node scripts/precompute-slope-boundaries.mjs
+
+      - name: Validate generated C / U / T records and summarize geometry
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          const path = 'clients/alpine-resort/slope-optimization.json';
+          const payload = JSON.parse(readFileSync(path, 'utf8'));
+          const targets = (process.env.GO_PRECOMPUTE_TARGETS || 'C,T1,U1,U2').split(',').map(x => x.trim().toUpperCase());
+          const records = payload.slopes.filter(item => targets.includes(String(item.centerlineName || item.name || '').trim().toUpperCase()));
+          if (records.length !== targets.length) {
+            throw new Error('Expected ' + targets.join(', ') + '; found ' + records.map(x => x.centerlineName).join(', '));
+          }
+          const rows = records.map(item => {
+            const d = item.boundaryGeneration?.diagnostics || {};
+            if (!Array.isArray(item.left?.points) || item.left.points.length < 2 ||
+                !Array.isArray(item.right?.points) || item.right.points.length < 2) {
+              throw new Error(item.centerlineName + ': missing Left / Right boundary pair.');
+            }
+            return {
+              piste: item.centerlineName,
+              left: item.left.points.length,
+              right: item.right.points.length,
+              coverage: Math.round((d.surfaceHitRatio || 0) * 100) + '%',
+              widthMean: Number(d.meanMeasuredWidthMeters || 0).toFixed(1) + ' m',
+              widthMin: Number(d.minimumMeasuredWidthMeters || 0).toFixed(1) + ' m',
+              widthMax: Number(d.maximumMeasuredWidthMeters || 0).toFixed(1) + ' m'
+            };
+          });
+          const table = [
+            '| Piste | Left / Right | Coverage | Width min / mean / max |',
+            '|---|---:|---:|---:|',
+            ...rows.map(x => '| ' + x.piste + ' | ' + x.left + ' / ' + x.right + ' | ' + x.coverage + ' | ' + x.widthMin + ' / ' + x.widthMean + ' / ' + x.widthMax + ' |')
+          ].join('\n');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## Generated slope boundaries\n\n' + table + '\n');
+          console.log(JSON.stringify(rows, null, 2));
+          NODE
+
+      - name: Upload generated optimizer sidecar
+        uses: actions/upload-artifact@v4
+        with:
+          name: slope-optimization-c-u-t
+          path: clients/alpine-resort/slope-optimization.json
+          if-no-files-found: error
+          retention-days: 7
