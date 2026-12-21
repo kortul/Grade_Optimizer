@@ -102,15 +102,37 @@ def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
         # The explicit Grade Optimizer manifest transforms are applied later.
         scene.unit_settings.system = "METRIC"
         scene.unit_settings.scale_length = 0.01
-        importer = bpy.ops.import_scene.fbx
-        requested_options = {
-            "filepath": str(path),
-            "global_scale": 1.0,
-            "use_manual_orientation": False,
-            "bake_space_transform": False,
-            "use_custom_normals": True,
-            "use_image_search": False,
-        }
+        if hasattr(bpy.ops.wm, "fbx_import"):
+            # Blender 5.0+ ships the new C++ FBX importer. The old
+            # bpy.ops.import_scene.fbx add-on is legacy and broken in 5.0.1.
+            importer = bpy.ops.wm.fbx_import
+            requested_options = {
+                "filepath": str(path),
+                "global_scale": 1.0,
+                "import_colors": "SRGB",
+                "use_custom_normals": True,
+                "use_custom_props": True,
+                "use_custom_props_enum_as_string": True,
+                "import_subdivision": False,
+                "ignore_leaf_bones": False,
+                "validate_meshes": True,
+                "use_anim": False,
+            }
+            importer_name = "wm.fbx_import"
+        else:
+            # Blender 4.x fallback: Python add-on importer.
+            importer = bpy.ops.import_scene.fbx
+            requested_options = {
+                "filepath": str(path),
+                "global_scale": 1.0,
+                "use_manual_orientation": False,
+                "bake_space_transform": False,
+                "use_custom_normals": True,
+                "use_image_search": False,
+                "use_anim": False,
+            }
+            importer_name = "import_scene.fbx"
+
         available_options = {
             prop.identifier
             for prop in importer.get_rna_type().properties
@@ -122,7 +144,8 @@ def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
         }
         skipped_options = sorted(set(requested_options) - set(import_options))
         if skipped_options:
-            log("Blender FBX importer ignores unsupported options: " + ", ".join(skipped_options))
+            log("Blender {} ignores unsupported options: {}".format(importer_name, ", ".join(skipped_options)))
+        log("Using Blender {} for {}.".format(importer_name, path.name))
         importer(**import_options)
     finally:
         scene.unit_settings.system = previous_unit_system
