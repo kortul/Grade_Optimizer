@@ -20,7 +20,7 @@ Astra использует сцену, чтобы:
 - `blender/genai/scene/GradeOptimizer_AI_Scene.blend`
 - `blender/genai/scene/scene_inventory.json`
 
-GitHub Actions автоматически пересобирает их из Maya FBX после изменений исходной геометрии / manifest и коммитит обновлённые файлы в main. Запуск Actions также прикладывает эти два файла к workflow artifact.
+GitHub Actions автоматически пересобирает их из Maya FBX после изменений исходной геометрии / manifest и коммитит обновлённые файлы в main. Перед импортом Node.js использует production Three.js r187 FBXLoader и GLTFExporter, а Blender импортирует временные GLB в уже корректной мировой системе координат. Запуск Actions также прикладывает .blend и inventory к workflow artifact.
 
 Перед пространственной задачей:
 1. Прочитай `scene_inventory.json`.
@@ -32,14 +32,20 @@ GitHub Actions автоматически пересобирает их из May
 
 **Maya остаётся единственным источником истины.** Blender — производная копия, не master-файл.
 
-Исходники:
+Исходники истины:
 - `assets/real-terrain.fbx` + `assets/real-terrain.json`;
 - `clients/alpine-resort/models/slopes_stage1.fbx`;
 - `clients/alpine-resort/models/stage_2.fbx`;
 - другие не-шаблонные FBX из `clients/alpine-resort/scene.json`, например Ski Center;
 - точные world-space кабельные полилинии из `clients/alpine-resort/data/ski-lifts.json`.
 
-Сборщик повторяет порядок CAD Bridge restoration, Maya-unit conversion и root transforms из manifest. Не изменяй исходные Maya FBX / collections. Не умножай уже импортированные размеры на 0.01 повторно.
+Точный порядок подготовки геометрии:
+1. `scripts/build-genai-source-glbs.mjs` читает актуальные Maya FBX через тот же Three.js r187 `FBXLoader`, который использует браузерный Grade Optimizer.
+2. К вершинам применяется тот же CAD Bridge restore: `(vertex - originalOffset) * originalScale`, если `inverseApplied=true`.
+3. Для основного рельефа применяется `linearUnit -> metres`; для client assets — transform root из `scene.json`.
+4. Three.js `GLTFExporter` записывает временные world-space GLB. Blender импортирует их без повторного CAD Bridge / unit conversion и сохраняет Z-up метры.
+
+Эти GLB — только временный hand-off в CI, не новый источник истины и не пользовательские файлы. Не изменяй исходные Maya FBX / collections. Не применяй к уже импортированным Blender-объектам повторно коэффициент 0.01 или CAD Bridge transform.
 
 ## Координаты и единицы
 
@@ -61,7 +67,15 @@ Inventory JSON содержит:
 
 Всегда используй эти реальные dimensions и bounds вместо оценки масштаба по скриншоту / изображению.
 
-Если нужен полный inventory из Blender-сцены:
+Если агенту нужно пересобрать сцену из актуального Git checkout, в его рабочей среде с Node.js 22+ и Blender:
+
+```bash
+npm install --no-save --package-lock=false --no-audit --no-fund three@0.187.0
+node scripts/build-genai-source-glbs.mjs --repo-root . --output-dir blender/genai/scene/source_models
+blender --background --python blender/genai/build_genai_scene.py -- --stage both
+```
+
+Если нужно только обновить inventory из существующей Blender-сцены:
 
 ```bash
 blender --background blender/genai/scene/GradeOptimizer_AI_Scene.blend --python blender/genai/inspect_ai_scene.py -- --inventory
