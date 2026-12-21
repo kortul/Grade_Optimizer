@@ -4,6 +4,8 @@ Interactive 3D ski-resort viewer with terrain optimization tools, terrain-follow
 
 **Live site:** https://kortul.github.io/Grade_Optimizer/
 
+**AI development entrypoint:** [AGENTS.md](AGENTS.md) · [AI project map](docs/AI_START_HERE.md) · [AI task queue](docs/AI_TASKS.md)
+
 **WebGPU test copy:** https://kortul.github.io/Grade_Optimizer/webgpu-test.html (isolated copy of the current viewer on Three.js r187; does not replace the production WebGL site).
 
 
@@ -71,19 +73,20 @@ Interactive 3D ski-resort viewer with terrain optimization tools, terrain-follow
 
 ## Active runtime
 
-- `index.html` loads the current versioned browser entrypoint.
-- Current app: `app.v295.js` (Overview ruler picking covers all visible imported geometry, including Stage 1 Geo; the legacy Maya +21.21 m elevation offset is removed from ruler and optimizer height labels, ruler labels retain fixed 95% opacity, and piste difficulty uses the unified 8.5° / 14° / 21.8° scale).
-- Skier physics: `skier-controller.v110.js` resolves swept, height-aware X/Z obstacle collisions and slides along cube edges instead of passing through lift supports. Horizontal mouse look while riding a lift now follows the normal skier left/right direction; vertical pitch is unchanged.
-- Multiplayer: `multiplayer.v19.js` keeps shared ruler labels at the same fixed 95% opacity and displays raw point heights without the legacy Maya offset.
-- Weather: `weather-system.v9.js`; layered procedural clouds, directional horizon scattering, a color-varied star field, snowfall and wind streaks render through the scene weather layers.
-- Camera optics: `camera-optics.v2.js` with GLSL regression checks and direct-render fallback.
-- Scene Look is part of the Scene Editor and uses six category-card tabs: General, Environment, Camera, Color, Materials, and Render. Camera includes lens character and optical processing. Depth of field starts disabled.
-- Skier: `skier-controller.v98.js`, with a 75 kg skier-equipment point-mass reference, mass-scaled pole / jump impulses, 3D ballistic take-off inheriting slope velocity and terrain-aware landing, grounded ski-snow friction, speed-limited edge force, calculated inside / outside ski loads, load-aware stance animation and first / third-person cameras. Third-person camera orbit is independent of physical skier / ski heading; switching from the drone starts the first-person view aligned with the skis. When an imported `Slopes_Stage1` asset is present, skier physics uses that group and selects the highest skiable point with downhill clearance, including when switching from drone. Skier-mode preparation is non-modal and keeps the current view interactive. Forest placement uses cached terrain vertices to avoid large synchronous raycast batches. Terrain contact queries use a 192×192 triangle lookup with a Raycaster fallback; live counters and timings are available through `window.__GRADE_OPTIMIZER_MODE_API.diagnostics().terrainPerformance`.
-- Drone: `drone-controller.v76.js`.
-- Three.js 0.160.0 is loaded through the import map. The site is static; there is no bundler or server runtime for the viewer. The optional public multiplayer relay lives in `server/` and uses one shared Cloudflare Durable Object. Imported client models support binary GLB and FBX files. FBX materials are consolidated by their source Maya shader name; the Stage 1 Maya export maps copied Slopes aliases and its technical OpenPBR fallback into two scene-wide material instances shared by all 22 mesh components. The Scene Editor Materials tab lists unique asset-wide materials, so editing Slopes or Angled changes every corresponding material group across the FBX.
+The production page is a static WebGPU application.
 
-For a new release, create new versioned app / controller files, update `index.html`, and keep the previous files for rollback.
+- index.html declares the production module in gradeOptimizerAppModuleBootstrap. At the 2026-12-21 verification it loads app.webgpu.v60.js?v=1; always re-read index.html before changing or documenting the active version.
+- Three.js 0.187.0 WebGPU and TSL are loaded through the import map. Production has no WebGL fallback.
+- Active systems at that verification: skier-route-queue.v3.js, skier-controller.v123.js, drone-controller.v79.js, weather-system.webgpu.v8.js, ski-lifts.webgpu.v9.js, camera-optics.webgpu.v7.js, multiplayer.v22.js, project-annotations.v2.js, plus the optimizer, terrain, material and slope-label helpers imported by the active app.
+- app.v295.js is an archived WebGL parity/reference source used by selected regression checks. It is not loaded by production.
+- webgpu-test.html is a separate preview copy with its own historical module versions. Do not treat it as the production entrypoint.
+- The app is static HTML + ES modules; there is no production bundler/server runtime for the viewer. The optional multiplayer relay lives separately in server/.
 
+For a new release, preserve rollback files, create the next versioned production app / controller when appropriate, and update the exact imports and cache-busting tokens. scripts/validate-project.mjs resolves the active app from index.html and syntax-checks it. Run:
+
+    node scripts/validate-project.mjs
+
+For AI-assisted work, start with [AGENTS.md](AGENTS.md), then read [docs/AI_START_HERE.md](docs/AI_START_HERE.md) and [docs/AI_TASKS.md](docs/AI_TASKS.md).
 ## Slope analysis overlays
 
 Maya exports only dense samples of central NURBS curve geometry in project-world metres to `slopeCurves` in the client `scene.json`; it does not calculate grades, difficulty, labels or colors. The browser derives 20 m section angles and classifies them with one shared scale: green through 8.5°, blue through 14°, red through 21.8°, and black above 21.8°. Angle labels use the local section category. The overall piste centerline uses the weighted mean grade converted to degrees and the existing rule that tolerates at most 20% of harder sections before promoting the route color. This logic is shared by raw and precomputed curve payloads. The browser-side calculation is separate from the Maya exporter. The three overlays have independent switches in the **Layers** panel and are hidden in skier and drone modes. The viewer uses Three.js line segments and CSS2D labels rather than mesh geometry. Maya reuses unchanged raw curve samples by geometry / transform fingerprint.
