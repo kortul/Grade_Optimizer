@@ -7,6 +7,7 @@ const readText = path => readFileSync(resolve(root, path), 'utf8');
 const readJson = path => JSON.parse(readText(path));
 const builderPath = 'blender/genai/build_genai_scene.py';
 const builder = readText(builderPath);
+const sourcePrep = readText('scripts/build-genai-source-glbs.mjs');
 const guide = readText('blender/genai/README_RU.md');
 const prompt = readText('blender/genai/PROMPT_TEMPLATE_RU.md');
 const inspector = readText('blender/genai/inspect_ai_scene.py');
@@ -41,27 +42,24 @@ for (const asset of [stage1, stage2]) {
 }
 assert.ok(existsSync(resolve(root, 'clients/alpine-resort/models/skicenter.fbx')));
 
-assert.ok(builder.includes('scene.unit_settings.system = "NONE"') &&
-  builder.includes('scene.unit_settings.scale_length = 1.0'),
-  'FBX import must preserve raw Maya numeric coordinates so manifest unit/CAD Bridge conversion is applied exactly once.');
-assert.ok(builder.includes('(vertex.co.x - offset[0]) * scale') &&
-  builder.includes('(vertex.co.y - offset[1]) * scale') &&
-  builder.includes('(vertex.co.z - offset[2]) * scale'),
-  'CAD Bridge restoration must match Grade Optimizer vertex restoration.');
-assert.ok(builder.includes('root.scale = (metres, metres, metres)') &&
-  builder.includes('root["go_asset_id"] = "real_terrain"') &&
+assert.ok(sourcePrep.includes('new FBXLoader()') &&
+  sourcePrep.includes('new GLTFExporter()') &&
+  sourcePrep.includes('transformCadBridgeGeometry'),
+  'Maya FBX must be converted through the production Three.js loader and exporter.');
+assert.ok(sourcePrep.includes('(x - offset[0]) * scale') &&
+  sourcePrep.includes('(y - offset[1]) * scale') &&
+  sourcePrep.includes('(z - offset[2]) * scale') &&
+  sourcePrep.includes('root.scale.multiplyScalar(metres)') &&
+  sourcePrep.includes('applyManifestTransform(root, item.transform || {})'),
+  'Three.js source preprocessing must match the browser CAD Bridge and manifest transform sequence.');
+assert.ok(builder.includes('import_glb_asset') &&
+  builder.includes('bpy.ops.import_scene.gltf') &&
+  builder.includes('source_models') &&
+  builder.includes('real_terrain.glb'),
+  'Blender must consume prepared world-space GLB assets instead of independently reinterpreting FBX transforms.');
+assert.ok(builder.includes('root["go_asset_id"] = "real_terrain"') &&
   builder.includes('root["go_category"] = "terrain"'),
-  'Canonical terrain must be a named AI asset and convert declared Maya units to metres.');
-assert.ok(builder.includes('apply_manifest_transform(root, item.get("transform") or {})'),
-  'Client assets must apply their saved scene.json transforms.');
-assert.ok(builder.includes('hasattr(bpy.ops.wm, "fbx_import")') &&
-  builder.includes('importer = bpy.ops.wm.fbx_import') &&
-  builder.includes('importer = bpy.ops.import_scene.fbx') &&
-  builder.includes('if key in available_options') &&
-  builder.includes('"global_scale": 100.0') &&
-  builder.includes('"use_anim": False') &&
-  builder.includes('material.use_nodes = False'),
-  'The GenAI staging kit must use Blender 5 native FBX import with a legacy fallback, without recreating texture/PBR look development.');
+  'Canonical terrain must be a named AI asset in the Blender inventory.');
 assert.ok(builder.includes('configure_clay_reference_render(scene)'),
   'The saved .blend must retain the clay reference display setup.');
 assert.ok(builder.includes('write_scene_inventory(inventory_path, scene)') &&
@@ -114,6 +112,10 @@ assert.ok(spatialApi.includes('go_category') && spatialApi.includes('is_effectiv
 assert.ok(inspector.includes('--sample-xy') && inspector.includes('--sample-go-xz') && inspector.includes('sample_surface_at_go_xz') && inspector.includes('--inventory'));
 assert.ok(prompt.includes('реальные world-space размеры'));
 assert.ok(prompt.includes('Не перемещай существующие горы'));
+assert.ok(workflow.includes('npm install --no-save') &&
+  workflow.includes('three@0.187.0') &&
+  workflow.includes('node scripts/build-genai-source-glbs.mjs'),
+  'GitHub Actions must preprocess Maya FBX with the production Three.js r187 pipeline before Blender.');
 assert.ok(workflow.includes('apt-get install -y blender') &&
   workflow.includes('--python-exit-code 1') &&
   workflow.includes('GradeOptimizer_AI_Scene.blend') &&
