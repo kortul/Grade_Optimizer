@@ -96,12 +96,13 @@ def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
     previous_unit_system = scene.unit_settings.system
     previous_scale_length = scene.unit_settings.scale_length
     try:
-        # Blender's FBX importer normally applies the FBX UnitScaleFactor
-        # (Maya centimetres) against the current scene scale. Temporarily set
-        # scale_length=0.01 so UnitScaleFactor=1 remains raw FBX centimetres.
-        # The explicit Grade Optimizer manifest transforms are applied later.
-        scene.unit_settings.system = "METRIC"
-        scene.unit_settings.scale_length = 0.01
+        # Import numeric FBX coordinates without Blender's automatic
+        # centimetre-to-metre conversion. Grade Optimizer then applies the exact
+        # Maya linear-unit factor and CAD Bridge transforms from the manifest.
+        # Importing as metric here would apply 0.01 once in Blender and again in
+        # the explicit source transform, shrinking terrain / slopes 100x.
+        scene.unit_settings.system = "NONE"
+        scene.unit_settings.scale_length = 1.0
         if hasattr(bpy.ops.wm, "fbx_import"):
             # Blender 5.0+ ships the new C++ FBX importer. The old
             # bpy.ops.import_scene.fbx add-on is legacy and broken in 5.0.1.
