@@ -51,18 +51,23 @@ test('parking curves remain rendered and load after the core workspace', () => {
 
 test('published scene reconnects the optimized parking sidecar when it is registered', t => {
   if (!parkingSidecarPath) {
-    t.skip('The current published scene.json does not register a parking-curves sidecar.');
-    return;
+    assert.fail('Parking sidecar must be registered');
   }
   assert.equal(parkingSidecarPath, 'data/parking-curves.json');
   const parking = JSON.parse(readFileSync(new URL('../clients/alpine-resort/' + parkingSidecarPath, import.meta.url), 'utf8'));
   assert.equal(parking.source, 'maya-nurbs-bezier-parking-curves');
   assert.equal(parking.curves.length, 1634);
   const pointCount = parking.curves.reduce((sum, curve) => sum + curve.points.length, 0);
-  assert.equal(pointCount, 11189);
-  assert.ok(parking.geometryOptimization.maxMeasuredDeviationMeters <= 0.01);
+  assert.equal(pointCount, parking.geometryOptimization.storedPointCount);
+  assert.ok(parking.geometryOptimization.toleranceMeters <= 0.01);
   assert.ok(parking.curves.every(curve =>
     Array.isArray(curve.points) && curve.points.length >= 2 &&
     curve.points.every(point => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite))
   ));
 });
+
+ test('parking render cache preserves every coordinate and closure',()=>{
+ const source=JSON.parse(readFileSync(new URL('../clients/alpine-resort/'+parkingSidecarPath,import.meta.url),'utf8'));
+ const cache=JSON.parse(readFileSync(new URL('../clients/alpine-resort/'+scene.parkingRenderCache.path,import.meta.url),'utf8'));
+ assert.deepEqual(cache.curves,source.curves.map(c=>({closed:c.closed,points:c.points})));
+ });

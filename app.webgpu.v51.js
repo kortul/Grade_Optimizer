@@ -1267,12 +1267,18 @@ async function loadDeferredParkingCurves(manifest,slug,sequence){
   try{
     let payload=manifest?.parkingCurves??null;
     const relative=manifest?.dataFiles?.parkingCurves;
+    const compactRelative=manifest?.parkingRenderCache?.source===relative?manifest.parkingRenderCache.path:null;
     if(payload==null){
       if(!relative)return;
       if(typeof relative!=='string'||!/^data\/[A-Za-z0-9_.-]+\.json$/i.test(relative)){
         throw new Error('Недопустимый путь sidecar-файла parkingCurves: '+String(relative));
       }
-      payload=await withStartupTimeout(
+      if(typeof compactRelative==='string'&&/^data\/[A-Za-z0-9_.-]+\.json$/i.test(compactRelative)){
+        try{payload=await withStartupTimeout(loadJSON('./clients/'+slug+'/'+compactRelative),15000,'Parking render cache timeout');
+          if(!Array.isArray(payload?.curves))payload=null;
+        }catch(error){console.warn('Parking render cache unavailable; using CAD source',error);}
+      }
+      if(payload==null)payload=await withStartupTimeout(
         loadJSON('./clients/'+slug+'/'+relative+bust()),
         60000,
         'Контуры парковок не загрузились'
