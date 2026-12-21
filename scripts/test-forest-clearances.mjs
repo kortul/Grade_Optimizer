@@ -4,17 +4,19 @@ import { test } from 'node:test';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from '../forest-clearance.v1.js';
 
 const root = new URL('../', import.meta.url);
-const [app, index, sceneText, liftsText] = await Promise.all([
-  readFile(new URL('../app.webgpu.v64.js', import.meta.url), 'utf8'),
+const [index, sceneText, liftsText] = await Promise.all([
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../clients/alpine-resort/scene.json', import.meta.url), 'utf8'),
   readFile(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8')
 ]);
+const activeAppMatch = index.match(/data-module-url=["']\.\/([^?"']+\.js)\?v=\d+["']/i);
+assert.ok(activeAppMatch, 'production HTML must declare an active, cache-busted WebGPU module');
+const app = await readFile(new URL('../' + activeAppMatch[1], import.meta.url), 'utf8');
 const scene = JSON.parse(sceneText);
 const lifts = JSON.parse(liftsText);
 
 test('the active WebGPU app uses the Stage 2 and ski-lift forest exclusions', () => {
-  assert.match(index, /app\.webgpu\.v64\.js\?v=1/);
+  assert.match(index, /data-module-url=["']\.\/app\.webgpu\.v\d+\.js\?v=\d+["']/);
   assert.match(app, /from '\.\/forest-clearance\.v1\.js\?v=2'/);
 
   const stageTwo = scene.assets.find(asset => asset.id === 'stage_2');

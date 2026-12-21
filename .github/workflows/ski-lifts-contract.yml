@@ -11,12 +11,16 @@ on:
       - "ski-lifts.webgpu.v6.js"
       - "ski-lifts.webgpu.v7.js"
       - "ski-lifts.webgpu.v8.js"
+      - "ski-lifts.webgpu.v11.js"
+      - "ski-lifts.webgpu.v11.js"
       - "ski-lift-lod.v2.js"
       - "app.webgpu.v6.js"
       - "app.webgpu.v7.js"
       - "app.webgpu.v9.js"
       - "app.webgpu.v45.js"
       - "app.webgpu.v46.js"
+      - "app.webgpu.v66.js"
+      - "app.webgpu.v66.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
@@ -27,6 +31,8 @@ on:
       - "scripts/test-ski-lift-published-chair.mjs"
       - "scripts/test-ski-lift-maya-export-pipeline.mjs"
       - "scripts/test-ski-lifts-runtime.mjs"
+      - "scripts/test-ski-lift-station-side-placement.mjs"
+      - "scripts/test-ski-lift-station-side-placement.mjs"
       - "scripts/test-ski-lift-passenger.mjs"
       - "scripts/test-ski-lift-passenger-wiring.mjs"
       - "scripts/test-webgpu-preview.mjs"
@@ -93,12 +99,14 @@ jobs:
           node --input-type=module --check < ski-lifts.webgpu.v6.js
           node --input-type=module --check < ski-lifts.webgpu.v7.js
           node --input-type=module --check < ski-lifts.webgpu.v8.js
+          node --input-type=module --check < ski-lifts.webgpu.v11.js
           node --input-type=module --check < ski-lift-lod.v2.js
           node --input-type=module --check < app.webgpu.v6.js
           node --input-type=module --check < app.webgpu.v7.js
           node --input-type=module --check < app.webgpu.v9.js
           node --input-type=module --check < app.webgpu.v45.js
           node --input-type=module --check < app.webgpu.v46.js
+          node --input-type=module --check < app.webgpu.v66.js
       - name: Test Maya Lift Builder to low-poly chair export pipeline
         run: node scripts/test-ski-lift-maya-export-pipeline.mjs
       - name: Test low-poly-only chair geometry budget and fail-closed behavior
@@ -109,6 +117,8 @@ jobs:
         run: npm install --no-save --no-package-lock three@0.160.0
       - name: Test moving lift chairs, cable branches and grounding
         run: node --test scripts/test-ski-lifts-runtime.mjs
+      - name: Test published lift station House side placement against Maya matrices
+        run: node --test scripts/test-ski-lift-station-side-placement.mjs
       - name: Validate Maya exporter integration
         run: node scripts/validate-maya-exporter.mjs
       - name: Test Maya lift branch ranges and per-pair count export
