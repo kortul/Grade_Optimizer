@@ -6496,16 +6496,16 @@ def show():
     cmds.columnLayout(adjustableColumn=True, rowSpacing=7)
     cmds.button(
         WINDOW + "_building_export",
-        label="ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ",
+        label="ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ СКИ-ЦЕНТР",
         height=40,
         backgroundColor=(0.24, 0.40, 0.58),
         command=export_ski_center_building
     )
     cmds.text(
         label=(
-            "Выдели в Outliner общий root здания и нажми кнопку. Будет создан отдельный FBX "
-            "с category=building и phase=always — здание останется видимым в Queue 1, Queue 2 "
-            "и последующих очередях, независимо от назначения склонов."
+            "Выдели общий root ски-центра в Outliner и нажми кнопку. Если asset skicenter "
+            "уже существует, будет заменена его геометрия без сброса размещения; иначе "
+            "создастся новая запись category=building / phase=always для всех очередей."
         ),
         align="left",
         height=46,
@@ -6524,8 +6524,8 @@ def show():
     cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
     cmds.text(
         label=(
-            "Сначала размести импортированную модель SPA внутри MAYA_WORKING_SCENE "
-            "(в той же CAD Bridge-группе, что и ски-центр). Выдели её единственный root."
+            "1. Импортируй и размести SPA внутри той же MAYA_WORKING_SCENE / CAD Bridge, "
+            "где находится ски-центр. 2. Выдели единственный root модели и создай управляющую группу."
         ),
         align="left",
         height=44,
@@ -6547,10 +6547,9 @@ def show():
     )
     cmds.text(
         label=(
-            "Подготовка создаёт GO_BUILDING_SPA с постоянным goAssetId=spa и сохраняет "
-            "положение исходной модели. Первый экспорт создаёт models/spa.fbx; следующие "
-            "экспорты заменяют эту же модель и сохраняют её ID / category / phase / размещение. "
-            "SPA появится в списке моделей под категорией «Здания»."
+            "После подготовки появится GO_BUILDING_SPA с постоянным ID spa. Затем нажми экспорт: "
+            "первый раз создаётся models/spa.fbx, далее обновляется тот же asset. Размещение, "
+            "масштаб и поворот в scene.json при обновлении сохраняются. SPA появится в списке «Здания»."
         ),
         align="left",
         height=58,
