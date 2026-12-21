@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -621,6 +622,7 @@ def main():
     scene["render_intent"] = "AI spatial reference and concept staging; neutral clay; no production materials or textures."
     scene["units"] = "metres"
     scene["coordinate_system"] = "Blender right-handed Z-up; Grade Optimizer source mapped from Y-up as [x,y,z] -> [x,-z,y]."
+    scene["source_git_sha"] = os.environ.get("GITHUB_SHA", "")
     scene["ai_concept_collection"] = "99_AI_CONCEPT_WORKSPACE"
     scene["source_geometry_read_only"] = True
     scene["lift_cable_guide_count"] = lift_guide_count
