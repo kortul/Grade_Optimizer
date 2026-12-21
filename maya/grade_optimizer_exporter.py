@@ -29,8 +29,11 @@ SLOPE_QUEUE2_NAME_PREFIX = "S2_"
 # S2_ is an internal identity/queue marker; public slope labels always omit it.
 
 # Engine-agnostic Maya building collection. Each child is exported as its own asset.
-BUILDINGS_COLLECTION_NAME = "GO_BUILDINGS_GRP"
-BUILDING_ROOT_PREFIX = "GO_BUILDING_"
+BUILDINGS_COLLECTION_NAME = "BUILDINGS_GRP"
+BUILDING_ROOT_PREFIX = "BUILDING_"
+# Previous scene files may still contain these names; normalize them on registration.
+LEGACY_BUILDINGS_COLLECTION_NAME = "GO_BUILDINGS_GRP"
+LEGACY_BUILDING_ROOT_PREFIX = "GO_BUILDING_"
 BUILDING_COLLECTION_ATTRIBUTE = "goCollectionType"
 BUILDING_ID_ATTRIBUTE = "goAssetId"
 BUILDING_CATEGORY_ATTRIBUTE = "goAssetCategory"
@@ -4110,6 +4113,79 @@ def _building_collection_ancestor(node):
     return None
 
 
+def _building_rename_legacy_root(root):
+    """Remove the old GO_ prefix from a previously managed building root."""
+    paths = cmds.ls(root, long=True) or []
+    if len(paths) != 1:
+        raise RuntimeError("Не удалось однозначно определить root здания для переименования.")
+    root = paths[0]
+    leaf = root.rsplit("|", 1)[-1]
+    namespace, separator, short_name = leaf.rpartition(":")
+    if not separator:
+        short_name = leaf
+        namespace = ""
+    if not short_name.startswith(LEGACY_BUILDING_ROOT_PREFIX):
+        return root
+
+    asset_id = _building_node_id(root)
+    if not asset_id:
+        return root
+    target_leaf = BUILDING_ROOT_PREFIX + re.sub(r"[^A-Za-z0-9_]+", "_", asset_id).upper()
+    target_name = (namespace + ":" if namespace else "") + target_leaf
+    conflicts = [item for item in (cmds.ls(target_name, long=True) or []) if item != root]
+    if conflicts:
+        raise RuntimeError(
+            "Нельзя переименовать старую группу здания в %s: это имя уже занято. "
+            "Переименуй конфликтующий узел и повтори регистрацию." % target_name
+        )
+    node_uuid = (cmds.ls(root, uuid=True) or [""])[0]
+    if not node_uuid:
+        raise RuntimeError("Не удалось получить UUID старой группы здания.")
+    cmds.rename(root, target_name)
+    resolved = cmds.ls(node_uuid, long=True) or []
+    if len(resolved) != 1:
+        raise RuntimeError("Не удалось найти группу здания после переименования.")
+    return resolved[0]
+
+
+def _normalize_buildings_collection_names(collection):
+    """Normalize legacy Outliner labels while preserving all Maya nodes and transforms."""
+    paths = cmds.ls(collection, long=True) or []
+    if len(paths) != 1:
+        raise RuntimeError("Не удалось однозначно определить общую группу Buildings.")
+    collection = paths[0]
+    leaf = collection.rsplit("|", 1)[-1]
+    namespace, separator, short_name = leaf.rpartition(":")
+    if not separator:
+        short_name = leaf
+        namespace = ""
+
+    if short_name == LEGACY_BUILDINGS_COLLECTION_NAME:
+        target_name = (namespace + ":" if namespace else "") + BUILDINGS_COLLECTION_NAME
+        conflicts = [item for item in (cmds.ls(target_name, long=True) or []) if item != collection]
+        if conflicts:
+            raise RuntimeError(
+                "Нельзя переименовать старую коллекцию Buildings в %s: имя уже занято. "
+                "Освободи это имя и повтори добавление здания." % target_name
+            )
+        collection_uuid = (cmds.ls(collection, uuid=True) or [""])[0]
+        if not collection_uuid:
+            raise RuntimeError("Не удалось получить UUID старой коллекции Buildings.")
+        cmds.rename(collection, target_name)
+        resolved = cmds.ls(collection_uuid, long=True) or []
+        if len(resolved) != 1:
+            raise RuntimeError("Не удалось найти коллекцию Buildings после переименования.")
+        collection = resolved[0]
+
+    children = cmds.listRelatives(collection, children=True, type="transform", fullPath=True) or []
+    for child in children:
+        asset_id = _building_node_id(child)
+        category = str(_building_attr(child, BUILDING_CATEGORY_ATTRIBUTE, "building") or "building").lower()
+        if asset_id and category == "building":
+            _building_rename_legacy_root(child)
+    return collection
+
+
 def _managed_building_roots():
     """Return all independently managed building roots, regardless of Outliner parent."""
     result = []
@@ -4155,11 +4231,11 @@ def _ensure_buildings_collection(working_group):
     ]
     if len(matches) > 1:
         raise RuntimeError(
-            "В одной MAYA_WORKING_SCENE найдено несколько GO_BUILDINGS_GRP. "
+            "В одной MAYA_WORKING_SCENE найдено несколько BUILDINGS_GRP. "
             "Оставь одну общую группу Buildings."
         )
     if matches:
-        return matches[0], False
+        return _normalize_buildings_collection_names(matches[0]), False
 
     if cmds.objExists(BUILDINGS_COLLECTION_NAME):
         raise RuntimeError(
@@ -4177,7 +4253,7 @@ def _ensure_buildings_collection(working_group):
     _building_set_string(collection, "goExportMode", "individual-assets")
     paths = cmds.ls(collection, long=True) or []
     if len(paths) != 1:
-        raise RuntimeError("Не удалось создать однозначную группу GO_BUILDINGS_GRP.")
+        raise RuntimeError("Не удалось создать однозначную группу BUILDINGS_GRP.")
     return paths[0], True
 
 
@@ -4261,7 +4337,7 @@ def _building_find_selected_root():
 
 def add_selected_building_to_collection(*_):
     """
-    Register one selected building beneath GO_BUILDINGS_GRP.
+    Register one selected building beneath BUILDINGS_GRP.
     Existing SPA-only tagged roots are migrated, not recreated.
     """
     previous_selection = cmds.ls(selection=True, long=True) or []
@@ -4334,7 +4410,7 @@ def add_selected_building_to_collection(*_):
             refresh_buildings_status()
             cmds.confirmDialog(
                 title="Grade Optimizer · Buildings",
-                message="Это здание уже зарегистрировано в GO_BUILDINGS_GRP.\n\nID: %s" % asset_id,
+                message="Это здание уже зарегистрировано в BUILDINGS_GRP.\n\nID: %s" % asset_id,
                 button=["OK"]
             )
             return
@@ -4352,7 +4428,7 @@ def add_selected_building_to_collection(*_):
             resolved = cmds.ls(source_uuid, long=True) or []
             if len(resolved) != 1:
                 raise RuntimeError("После переноса старого building root Maya не смогла найти исходный узел.")
-            source_root = resolved[0]
+            source_root = _building_rename_legacy_root(resolved[0])
         else:
             wrapper_name = BUILDING_ROOT_PREFIX + re.sub(r"[^A-Za-z0-9_]+", "_", asset_id).upper()
             if cmds.objExists(wrapper_name):
@@ -4408,7 +4484,7 @@ def add_selected_building_to_collection(*_):
             for before, after in zip(world_before, world_after)
         ):
             raise RuntimeError(
-                "При помещении здания в GO_BUILDINGS_GRP изменился world transform. "
+                "При помещении здания в BUILDINGS_GRP изменился world transform. "
                 "Операция отменена."
             )
 
@@ -4418,7 +4494,7 @@ def add_selected_building_to_collection(*_):
             title="Grade Optimizer · Здание добавлено",
             message=(
                 "Здание зарегистрировано в общей структуре Buildings.\n\n"
-                "GO_BUILDINGS_GRP\n"
+                "BUILDINGS_GRP\n"
                 "  └── %s\n\n"
                 "Постоянный ID: %s\n"
                 "World transform исходной модели сохранён.\n\n"
@@ -4472,9 +4548,9 @@ def refresh_buildings_status(*_):
         for root in roots:
             asset_id = _building_node_id(root)
             if _building_collection_ancestor(root):
-                state = "в GO_BUILDINGS_GRP"
+                state = "в BUILDINGS_GRP"
             else:
-                state = "нужно перенести в GO_BUILDINGS_GRP"
+                state = "нужно перенести в BUILDINGS_GRP"
             records.append({
                 "root": root,
                 "id": asset_id,
@@ -4500,11 +4576,11 @@ def refresh_buildings_status(*_):
 
         if not records:
             lines = [
-                "GO_BUILDINGS_GRP ещё не создана.",
+                "BUILDINGS_GRP ещё не создана.",
                 "Выдели корневую группу первого здания и нажми «ДОБАВИТЬ В BUILDINGS»."
             ]
         else:
-            lines = ["GO_BUILDINGS_GRP · %d зданий в Maya" % sum(1 for item in records if item["state"] == "в GO_BUILDINGS_GRP")]
+            lines = ["BUILDINGS_GRP · %d зданий в Maya" % sum(1 for item in records if item["state"] == "в BUILDINGS_GRP")]
             for item in records:
                 published = manifest_by_id.get(item["id"])
                 if published and str(published.get("category") or "") == "building":
@@ -4535,7 +4611,7 @@ def export_selected_building(*_):
         collection = _building_collection_ancestor(root)
         if not collection:
             raise RuntimeError(
-                "Это здание ещё не находится в GO_BUILDINGS_GRP. "
+                "Это здание ещё не находится в BUILDINGS_GRP. "
                 "Выбери его root и нажми «ДОБАВИТЬ В BUILDINGS»."
             )
         components, working_group = _building_working_group_context(root)
@@ -4554,7 +4630,7 @@ def export_selected_building(*_):
             "rootUuid": root_uuid,
             "collection": collection.rsplit("|", 1)[-1],
             "workingGroup": working_group,
-            "geometrySource": "Maya GO_BUILDINGS_GRP child asset",
+            "geometrySource": "Maya BUILDINGS_GRP child asset",
             "coordinateHandling": "maya-working-world; CAD Bridge inverse baked by Maya Exporter",
             "managedSchemaVersion": "1.0",
             "engineNeutral": True,
@@ -6762,8 +6838,8 @@ def show():
     cmds.columnLayout(adjustableColumn=True, rowSpacing=7)
     cmds.text(
         label=(
-            "В Maya все здания находятся внутри одной группы GO_BUILDINGS_GRP. "
-            "Каждый дочерний GO_BUILDING_* — отдельное здание со своим постоянным ID "
+            "В Maya все здания находятся внутри одной группы BUILDINGS_GRP. "
+            "Каждый дочерний BUILDING_* — отдельное здание со своим постоянным ID "
             "и отдельным FBX для Grade Optimizer / будущего Unreal."
         ),
         align="left",
@@ -6780,8 +6856,8 @@ def show():
     cmds.text(
         label=(
             "Один раз для каждого здания: выдели в Outliner всю корневую группу SkiCenter, SPA "
-            "или другого здания. Группа GO_BUILDINGS_GRP создастся автоматически. "
-            "Для нового здания Exporter спросит постоянный ID; старый SPA-root будет перенесён, "
+            "или другого здания. Группа BUILDINGS_GRP создастся автоматически. "
+            "Для нового здания Exporter спросит постоянный ID; старый root SPA будет перенесён, "
             "а не создан заново."
         ),
         align="left",
@@ -6812,9 +6888,9 @@ def show():
     )
     cmds.text(
         label=(
-            "Выбери GO_BUILDING_* в Outliner и нажми экспорт. Обновляется только это здание; "
+            "Выбери BUILDING_* в Outliner и нажми экспорт. Обновляется только это здание; "
             "ID, размещение, масштаб, поворот и настройки опубликованного asset сохраняются. "
-            "Не выбирай GO_BUILDINGS_GRP целиком: здания экспортируются по одному."
+            "Не выбирай BUILDINGS_GRP целиком: здания экспортируются по одному."
         ),
         align="left",
         height=52,
