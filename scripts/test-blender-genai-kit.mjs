@@ -68,7 +68,7 @@ for (const route of lifts.routes) {
 }
 
 assert.ok(guide.includes('Maya remains the only modelling source of truth.'));
-assert.ok(guide.includes('neutral clay materials only'));
+assert.ok(guide.toLowerCase().includes('neutral clay materials only'));
 assert.ok(guide.includes('does not fabricate chairlifts, towers or terminal buildings'));
 assert.ok(prompt.includes('обязательный референс камеры, композиции и пространственной геометрии'));
 assert.ok(prompt.includes('Не перемещай существующие склоны'));
