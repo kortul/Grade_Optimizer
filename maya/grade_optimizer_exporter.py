@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.3"
+VERSION = "0.13.4"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -4065,8 +4065,30 @@ def export_scene(*_):
 
 
 def export_ski_center_building(*_):
-    """Export the selected ski-center building as a shared all-queues asset."""
-    _export_scene(asset_category="building", asset_phase="always")
+    """Create or replace the canonical ski-center building asset."""
+    try:
+        repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        if not os.path.isdir(repo):
+            raise RuntimeError("Укажи существующий локальный Git-репозиторий Grade_Optimizer.")
+        _, _, _, assets = _read_client_scene(repo)
+        matches = [
+            item for item in assets
+            if isinstance(item, dict) and str(item.get("id") or "") == "skicenter"
+        ]
+        if len(matches) > 1:
+            raise RuntimeError("В scene.json найдено несколько моделей с ID skicenter.")
+        if matches:
+            if str(matches[0].get("category") or "") != "building":
+                raise RuntimeError("ID skicenter занят объектом, который не относится к категории building.")
+            _export_scene(replace_asset_id="skicenter")
+        else:
+            _export_scene(asset_category="building", asset_phase="always")
+    except Exception as exc:
+        cmds.confirmDialog(
+            title="Grade Optimizer · Ski Center",
+            message=str(exc),
+            button=["OK"]
+        )
 
 
 def _spa_managed_roots():
@@ -6349,7 +6371,7 @@ def refresh_lift_diagnostics_status(*_):
 
 
 def show():
-    """Open the streamlined Maya exporter focused on the three active workflows."""
+    """Open the tabbed Maya exporter grouped by project workflow."""
     if cmds.window(WINDOW, exists=True):
         cmds.deleteUI(WINDOW)
 
@@ -6359,7 +6381,7 @@ def show():
         WINDOW,
         title="Grade Optimizer · Maya Exporter " + VERSION,
         sizeable=True,
-        widthHeight=(700, 900)
+        widthHeight=(760, 820)
     )
     cmds.scrollLayout(WINDOW + "_scroll", childResizable=True)
     cmds.columnLayout(
@@ -6436,6 +6458,203 @@ def show():
     cmds.setParent("..")
     cmds.setParent("..")
 
+
+    # A single tab workspace keeps the exporter compact; only the active workflow is shown.
+    tabs = cmds.tabLayout(
+        WINDOW + "_tabs",
+        innerMarginWidth=8,
+        innerMarginHeight=8
+    )
+
+    # TAB 1 — BUILDINGS (the main current workflow).
+    cmds.setParent(tabs)
+    buildings_tab = cmds.columnLayout(
+        WINDOW + "_tab_buildings",
+        adjustableColumn=True,
+        rowSpacing=9,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label=(
+            "ЗДАНИЯ КУРОРТА\n"
+            "Ски-центр и термо-спа экспортируются как общие объекты категории «Здания». "
+            "Они остаются в сцене во всех очередях и не привязаны к Stage 1 / Stage 2."
+        ),
+        align="left",
+        height=54,
+        wordWrap=True,
+        font="smallPlainLabelFont"
+    )
+    cmds.frameLayout(
+        WINDOW + "_buildings_actions_frame",
+        label="01 · ЭКСПОРТ ЗДАНИЙ",
+        collapsable=False,
+        marginWidth=10,
+        marginHeight=9,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=7)
+    cmds.button(
+        WINDOW + "_building_export",
+        label="ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ",
+        height=40,
+        backgroundColor=(0.24, 0.40, 0.58),
+        command=export_ski_center_building
+    )
+    cmds.text(
+        label=(
+            "Выдели в Outliner общий root здания и нажми кнопку. Будет создан отдельный FBX "
+            "с category=building и phase=always — здание останется видимым в Queue 1, Queue 2 "
+            "и последующих очередях, независимо от назначения склонов."
+        ),
+        align="left",
+        height=46,
+        wordWrap=True
+    )
+
+    cmds.frameLayout(
+        WINDOW + "_spa_building_frame",
+        label="SPA · ЗДАНИЕ · УПРАВЛЯЕМАЯ МОДЕЛЬ",
+        collapsable=True,
+        collapse=False,
+        marginWidth=8,
+        marginHeight=7,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
+    cmds.text(
+        label=(
+            "Сначала размести импортированную модель SPA внутри MAYA_WORKING_SCENE "
+            "(в той же CAD Bridge-группе, что и ски-центр). Выдели её единственный root."
+        ),
+        align="left",
+        height=44,
+        wordWrap=True
+    )
+    cmds.button(
+        WINDOW + "_spa_prepare_root",
+        label="СОЗДАТЬ OUTLINER ROOT SPA",
+        height=38,
+        backgroundColor=(0.24, 0.40, 0.58),
+        command=prepare_spa_export_root
+    )
+    cmds.button(
+        WINDOW + "_spa_export",
+        label="ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA",
+        height=42,
+        backgroundColor=(0.20, 0.45, 0.32),
+        command=export_spa_building
+    )
+    cmds.text(
+        label=(
+            "Подготовка создаёт GO_BUILDING_SPA с постоянным goAssetId=spa и сохраняет "
+            "положение исходной модели. Первый экспорт создаёт models/spa.fbx; следующие "
+            "экспорты заменяют эту же модель и сохраняют её ID / category / phase / размещение. "
+            "SPA появится в списке моделей под категорией «Здания»."
+        ),
+        align="left",
+        height=58,
+        wordWrap=True
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+    cmds.frameLayout(
+        WINDOW + "_buildings_inventory_frame",
+        label="ОПУБЛИКОВАННЫЕ МОДЕЛИ · ЗАМЕНА / УДАЛЕНИЕ",
+        collapsable=True,
+        collapse=True,
+        marginWidth=10,
+        marginHeight=8,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
+    cmds.text(
+        label=(
+            "Здесь перечислены опубликованные модели всех категорий. Раскрой «Здания», "
+            "выбери Ski Center или SPA и нажми «ЗАМЕНИТЬ». Удаление доступно только "
+            "для незаблокированных объектов."
+        ),
+        align="left",
+        height=42,
+        wordWrap=True
+    )
+    cmds.treeView(
+        WINDOW + "_git_asset_tree",
+        height=230,
+        width=650,
+        allowMultiSelection=False,
+        allowDragAndDrop=False,
+        selectCommand=_git_asset_tree_select,
+        selectionChangedCommand=_update_git_asset_details
+    )
+    cmds.text(
+        WINDOW + "_git_asset_status",
+        label="Список моделей ещё не загружен.",
+        align="left",
+        height=42,
+        wordWrap=True
+    )
+    cmds.text(
+        WINDOW + "_git_asset_info",
+        label="Выбери опубликованную модель для просмотра деталей и замены.",
+        align="left",
+        height=42,
+        wordWrap=True,
+        font="smallPlainLabelFont"
+    )
+    cmds.rowLayout(
+        numberOfColumns=2,
+        adjustableColumn=1,
+        columnWidth2=(420, 215)
+    )
+    cmds.button(
+        WINDOW + "_replace_asset",
+        label="ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA",
+        height=42,
+        backgroundColor=(0.57, 0.31, 0.20),
+        enable=False,
+        command=replace_selected_scene_asset
+    )
+    cmds.button(
+        WINDOW + "_delete_asset",
+        label="УДАЛИТЬ ВЫБРАННУЮ МОДЕЛЬ",
+        height=42,
+        backgroundColor=(0.52, 0.20, 0.18),
+        enable=False,
+        command=delete_selected_scene_asset
+    )
+    cmds.setParent("..")
+    cmds.text(
+        label=(
+            "Выбери модель в списке, затем нажми «ЗАМЕНИТЬ» или «УДАЛИТЬ». "
+            "Удаление спрашивает подтверждение и убирает FBX / GLB вместе с записью scene.json. "
+            "Основной рельеф, Stage 1 и шаблоны подъёмников защищены."
+        ),
+        align="left",
+        height=46,
+        wordWrap=True
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+    # TAB 2 — SLOPES.
+    cmds.setParent(tabs)
+    slopes_tab = cmds.columnLayout(
+        WINDOW + "_tab_slopes",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label="СКЛОНЫ · ЦЕНТРАЛЬНЫЕ ЛИНИИ И ГРАНИЦЫ ОПТИМИЗАЦИИ",
+        align="left",
+        height=25,
+        font="smallBoldLabelFont"
+    )
     # 01 — slope centerlines.
     cmds.frameLayout(
         WINDOW + "_slope_frame",
@@ -6647,7 +6866,24 @@ def show():
     )
     cmds.setParent("..")
     cmds.setParent("..")
+    cmds.setParent("..")
 
+    # TAB 3 — CAD AND GENERAL PLAN.
+    cmds.setParent(tabs)
+    cad_tab = cmds.columnLayout(
+        WINDOW + "_tab_cad",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label=(
+            "CAD / ГЕНПЛАН · ИСХОДНЫЕ КОНТУРЫ БЕЗ ИЗМЕНЕНИЯ ГЕОМЕТРИИ"
+        ),
+        align="left",
+        height=25,
+        font="smallBoldLabelFont"
+    )
     # CAD parking contours — shared Overview overlay.
     cmds.frameLayout(
         WINDOW + "_parking_curves_frame",
@@ -6730,7 +6966,26 @@ def show():
     )
     cmds.setParent("..")
     cmds.setParent("..")
+    cmds.setParent("..")
 
+    # TAB 4 — OTHER SCENE OBJECTS.
+    cmds.setParent(tabs)
+    models_tab = cmds.columnLayout(
+        WINDOW + "_tab_models",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label=(
+            "ОБЪЕКТЫ СЦЕНЫ · ДОБАВЛЕНИЕ ПРОИЗВОЛЬНЫХ FBX / GLB. "
+            "Для зданий используй отдельные команды на вкладке «Здания»."
+        ),
+        align="left",
+        height=38,
+        wordWrap=True,
+        font="smallPlainLabelFont"
+    )
     # 03 — scene assets: new export and replacement share one compact workflow.
     cmds.frameLayout(
         WINDOW + "_asset_frame",
@@ -6795,131 +7050,23 @@ def show():
         command=refresh_git_asset_list
     )
     cmds.setParent("..")
-
-    cmds.button(
-        WINDOW + "_building_export",
-        label="ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ",
-        height=40,
-        backgroundColor=(0.24, 0.40, 0.58),
-        command=export_ski_center_building
-    )
-    cmds.text(
-        label=(
-            "Выдели в Outliner общий root здания и нажми кнопку. Будет создан отдельный FBX "
-            "с category=building и phase=always — здание останется видимым в Queue 1, Queue 2 "
-            "и последующих очередях, независимо от назначения склонов."
-        ),
-        align="left",
-        height=46,
-        wordWrap=True
-    )
-
-    cmds.frameLayout(
-        WINDOW + "_spa_building_frame",
-        label="SPA · ЗДАНИЕ · УПРАВЛЯЕМАЯ МОДЕЛЬ",
-        collapsable=True,
-        collapse=False,
-        marginWidth=8,
-        marginHeight=7,
-        borderStyle="etchedIn"
-    )
-    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
-    cmds.text(
-        label=(
-            "Сначала размести импортированную модель SPA внутри MAYA_WORKING_SCENE "
-            "(в той же CAD Bridge-группе, что и ски-центр). Выдели её единственный root."
-        ),
-        align="left",
-        height=44,
-        wordWrap=True
-    )
-    cmds.button(
-        WINDOW + "_spa_prepare_root",
-        label="СОЗДАТЬ OUTLINER ROOT SPA",
-        height=38,
-        backgroundColor=(0.24, 0.40, 0.58),
-        command=prepare_spa_export_root
-    )
-    cmds.button(
-        WINDOW + "_spa_export",
-        label="ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ SPA",
-        height=42,
-        backgroundColor=(0.20, 0.45, 0.32),
-        command=export_spa_building
-    )
-    cmds.text(
-        label=(
-            "Подготовка создаёт GO_BUILDING_SPA с постоянным goAssetId=spa и сохраняет "
-            "положение исходной модели. Первый экспорт создаёт models/spa.fbx; следующие "
-            "экспорты заменяют эту же модель и сохраняют её ID / category / phase / размещение. "
-            "SPA появится в списке моделей под категорией «Здания»."
-        ),
-        align="left",
-        height=58,
-        wordWrap=True
-    )
     cmds.setParent("..")
     cmds.setParent("..")
 
-    cmds.treeView(
-        WINDOW + "_git_asset_tree",
-        height=230,
-        width=650,
-        allowMultiSelection=False,
-        allowDragAndDrop=False,
-        selectCommand=_git_asset_tree_select,
-        selectionChangedCommand=_update_git_asset_details
+    # TAB 5 — FOREST / SURVEY.
+    cmds.setParent(tabs)
+    forest_tab = cmds.columnLayout(
+        WINDOW + "_tab_forest",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
     )
     cmds.text(
-        WINDOW + "_git_asset_status",
-        label="Список моделей ещё не загружен.",
+        label="ЛЕС · МАРКЕРЫ ПОСАДКИ TORO / QGIS",
         align="left",
-        height=42,
-        wordWrap=True
+        height=25,
+        font="smallBoldLabelFont"
     )
-    cmds.text(
-        WINDOW + "_git_asset_info",
-        label="Выбери опубликованную модель для просмотра деталей и замены.",
-        align="left",
-        height=42,
-        wordWrap=True,
-        font="smallPlainLabelFont"
-    )
-    cmds.rowLayout(
-        numberOfColumns=2,
-        adjustableColumn=1,
-        columnWidth2=(420, 215)
-    )
-    cmds.button(
-        WINDOW + "_replace_asset",
-        label="ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA",
-        height=42,
-        backgroundColor=(0.57, 0.31, 0.20),
-        enable=False,
-        command=replace_selected_scene_asset
-    )
-    cmds.button(
-        WINDOW + "_delete_asset",
-        label="УДАЛИТЬ ВЫБРАННУЮ МОДЕЛЬ",
-        height=42,
-        backgroundColor=(0.52, 0.20, 0.18),
-        enable=False,
-        command=delete_selected_scene_asset
-    )
-    cmds.setParent("..")
-    cmds.text(
-        label=(
-            "Выбери модель в списке, затем нажми «ЗАМЕНИТЬ» или «УДАЛИТЬ». "
-            "Удаление спрашивает подтверждение и убирает FBX / GLB вместе с записью scene.json. "
-            "Основной рельеф, Stage 1 и шаблоны подъёмников защищены."
-        ),
-        align="left",
-        height=46,
-        wordWrap=True
-    )
-    cmds.setParent("..")
-    cmds.setParent("..")
-
     # 03 — survey markers; intentionally collapsed until needed.
     cmds.frameLayout(
         WINDOW + "_tree_marker_frame",
@@ -6964,7 +7111,22 @@ def show():
     )
     cmds.setParent("..")
     cmds.setParent("..")
+    cmds.setParent("..")
 
+    # TAB 6 — SKI LIFTS.
+    cmds.setParent(tabs)
+    lifts_tab = cmds.columnLayout(
+        WINDOW + "_tab_lifts",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label="ПОДЪЁМНИКИ · ШАБЛОНЫ FBX И ДАННЫЕ МАРШРУТОВ",
+        align="left",
+        height=25,
+        font="smallBoldLabelFont"
+    )
     # 05 — ski lift templates and route data.
     cmds.frameLayout(
         WINDOW + "_ski_lifts_frame",
@@ -7019,6 +7181,16 @@ def show():
         wordWrap=True
     )
     cmds.setParent("..")
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+    cmds.tabLayout(tabs, edit=True, tabLabel=(buildings_tab, "Здания"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(slopes_tab, "Склоны"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(cad_tab, "CAD / Генплан"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(models_tab, "Модели"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(forest_tab, "Лес"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(lifts_tab, "Подъёмники"))
+    cmds.tabLayout(tabs, edit=True, selectTabIndex=1)
     cmds.setParent("..")
 
     cmds.separator(height=7, style="in")
