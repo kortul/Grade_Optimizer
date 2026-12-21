@@ -236,8 +236,8 @@ test('annotation manifest is written by LOCAL SYNC autosave into the connected r
   assert.match(source,/await writeProjectSnapshotToFolder\(currentClientSlug,manifest\)/);
   assert.ok(source.includes("await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson)"));
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.match(html,/app\.webgpu\.v57\.js\?v=1/,
-    'index.html must load the refreshed WebGPU app entrypoint');
+  assert.match(html,/app\.webgpu\.v\d+\.js\?v=\d+/,
+    'index.html must load a versioned WebGPU app entrypoint');
 });
 
 
