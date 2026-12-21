@@ -328,6 +328,8 @@ jobs:
         run: node --input-type=module -e 'import { SkyMesh } from "three/addons/objects/SkyMesh.js"; const sky = new SkyMesh(); if (!sky.isSkyMesh || !sky.sunPosition || !sky.cloudCoverage) throw new Error("SkyMesh r187 API mismatch"); console.log("Native Three.js r187 SkyMesh is available");'
       - name: Test ski-lift distance-based geometry LOD
         run: node --test scripts/test-ski-lift-lod.mjs
+      - name: Test station House placement against per-instance Maya matrices
+        run: node --test scripts/test-ski-lift-station-side-placement.mjs
       - name: Restore legacy Three.js version for remaining QA
         run: npm install --no-save --no-package-lock three@0.160.0
       - name: Test shared imported material consolidation
