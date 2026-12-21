@@ -60,8 +60,14 @@ test('published ski-lift Houses preserve each Maya station-relative side and mir
       if (item.houseMirrored) {
         const expected = new THREE.Matrix4().fromArray(item.houseWorldMatrixMeters).multiply(unitScale);
         const error = maxMatrixError(placedHouse.matrixWorld, expected);
+        const sample = record.groundingDiagnostics.houseGeometrySamples.find(item => item.side === side);
+        const placedStationRoot = wrapper.children.find(node => node.name === 'Lift_' + side.toUpperCase() + '_Station');
         assert.ok(error < 1e-4,
           route.name + ' ' + side + ' mirrored House must match its Maya instance transform; max matrix error=' + error +
+          '; placementSource=' + sample?.placementSource +
+          '; HouseParent=' + placedHouse.parent?.name +
+          '; stationWorld=' + JSON.stringify(placedStationRoot?.matrixWorld.elements) +
+          '; HouseLocal=' + JSON.stringify(placedHouse.matrix.elements) +
           '; actual=' + JSON.stringify(placedHouse.matrixWorld.elements) +
           '; expected=' + JSON.stringify(expected.elements));
         const stationFrame = new THREE.Matrix4().fromArray(item.worldMatrixMeters).multiply(unitScale);
