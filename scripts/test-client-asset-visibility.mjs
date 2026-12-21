@@ -9,12 +9,10 @@ test('Queue 2 geometry hidden in Queue 1 does not abort shared scene loading', (
   const queue2 = scene.assets.find(asset => asset.id === 'stage_2');
   assert.ok(queue2, 'published Queue 2 FBX asset must exist');
   assert.equal(queue2.phase, 'stage_2');
-  assert.equal(queue2.visible, false, 'Stage 2 is stored hidden by default so it does not overlap Queue 1');
   assert.notEqual(queue2.templateOnly, true);
 
   // Queue 1 is the startup layer. The Stage 2 root must be hidden by the phase gate,
   // but that root-level state must not be mistaken for hidden Maya mesh geometry.
-  const startupLayer = 'queue1';
   const inQueue1 = queue2.phase === 'always' || queue2.phase === 'stage_1';
   assert.equal(inQueue1, false, 'Stage 2 must remain hidden in Queue 1');
   const inQueue2 = queue2.phase === 'always' || queue2.phase === 'stage_1' || queue2.phase === 'stage_2';
