@@ -4556,7 +4556,11 @@ def export_selected_building(*_):
             "workingGroup": working_group,
             "geometrySource": "Maya GO_BUILDINGS_GRP child asset",
             "coordinateHandling": "maya-working-world; CAD Bridge inverse baked by Maya Exporter",
-            "exportTargets": ["grade_optimizer", "unreal"]
+            "managedSchemaVersion": "1.0",
+            "engineNeutral": True,
+            "exportUnit": "one-building-root",
+            "collision": bool(_building_attr(root, "goCollision", True)),
+            "forestBlocker": bool(_building_attr(root, "goForestBlocker", True))
         }
 
         repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
