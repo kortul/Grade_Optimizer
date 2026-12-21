@@ -96,11 +96,11 @@ def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
     previous_unit_system = scene.unit_settings.system
     previous_scale_length = scene.unit_settings.scale_length
     try:
-        # Import numeric FBX coordinates without Blender's automatic
-        # centimetre-to-metre conversion. Grade Optimizer then applies the exact
-        # Maya linear-unit factor and CAD Bridge transforms from the manifest.
-        # Importing as metric here would apply 0.01 once in Blender and again in
-        # the explicit source transform, shrinking terrain / slopes 100x.
+        # The Blender 5 FBX importer applies the FBX centimetre UnitScaleFactor
+        # even when the scene unit system is NONE. global_scale=100 below cancels
+        # that importer conversion so the Maya vertices remain in their exported
+        # numeric units. The Grade Optimizer manifest then applies CAD Bridge and
+        # the explicit centimetre-to-metre factor exactly once.
         scene.unit_settings.system = "NONE"
         scene.unit_settings.scale_length = 1.0
         if hasattr(bpy.ops.wm, "fbx_import"):
@@ -109,7 +109,7 @@ def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
             importer = bpy.ops.wm.fbx_import
             requested_options = {
                 "filepath": str(path),
-                "global_scale": 1.0,
+                "global_scale": 100.0,
                 "import_colors": "SRGB",
                 "use_custom_normals": True,
                 "use_custom_props": True,
@@ -125,7 +125,7 @@ def import_fbx_asset(path: Path, collection, asset_id: str, label: str):
             importer = bpy.ops.import_scene.fbx
             requested_options = {
                 "filepath": str(path),
-                "global_scale": 1.0,
+                "global_scale": 100.0,
                 "use_manual_orientation": False,
                 "bake_space_transform": False,
                 "use_custom_normals": True,
