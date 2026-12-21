@@ -62,6 +62,10 @@ assert.ok(builder.includes('configure_clay_reference_render(scene)'),
 assert.ok(builder.includes('write_scene_inventory(inventory_path, scene)') &&
   builder.includes('OUTPUT_DIR = SCRIPT_PATH.parent / "scene"'),
   'The build must save a tracked scene and machine-readable inventory beside it.');
+assert.ok(builder.includes('root.hide_viewport = not asset_visible') &&
+  builder.includes('root.hide_render = not asset_visible') &&
+  builder.includes('stage_mode == "both"'),
+  'Both Stage 1 and Stage 2 must be visible in the default AI spatial scene using Blender visibility properties.');
 assert.ok(builder.includes('new_collection("99_AI_CONCEPT_WORKSPACE")') &&
   builder.includes('scene["source_geometry_read_only"] = True'),
   'AI concept objects must have their own workspace collection while Maya source geometry stays read-only.');
