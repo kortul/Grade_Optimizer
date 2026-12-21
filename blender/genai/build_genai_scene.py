@@ -600,6 +600,9 @@ def main():
         stage2_collection.hide_render = False
 
     scene.camera = cameras.get("CAM_AI_OVERVIEW_A1") or next(iter(cameras.values()), None)
+    # The saved .blend is ready for a neutral clay F12 render even when the
+    # optional batch render flag was not requested during scene generation.
+    configure_clay_reference_render(scene)
     scene["grade_optimizer_genai_scene"] = True
     scene["source_of_truth"] = "Maya source scene + Grade Optimizer published Maya exports"
     scene["source_terrain_manifest_updated_at"] = str(terrain_manifest.get("updatedAt") or "")
