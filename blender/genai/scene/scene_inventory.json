@@ -10,7 +10,7 @@
     "note": "All *_m fields are world-space metres in Blender coordinates."
   },
   "design_phase": "both",
-  "source_git_sha": "fc60c1b72ef37ee1fd6dedcc742180282471dc87",
+  "source_git_sha": "eb953d83360cfe44ac015815bed08f3794b8f04a",
   "source_terrain_manifest_updated_at": "2026-11-24T09:55:05Z",
   "source_client_manifest_updated_at": "2026-12-21T20:27:25Z",
   "scene_bounds": {
