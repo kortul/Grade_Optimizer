@@ -13,6 +13,7 @@ on:
       - "ski-lifts.webgpu.v8.js"
       - "ski-lifts.webgpu.v11.js"
       - "ski-lifts.webgpu.v12.js"
+      - "ski-lifts.webgpu.v13.js"
       - "ski-lift-lod.v2.js"
       - "app.webgpu.v6.js"
       - "app.webgpu.v7.js"
@@ -21,6 +22,7 @@ on:
       - "app.webgpu.v46.js"
       - "app.webgpu.v66.js"
       - "app.webgpu.v67.js"
+      - "app.webgpu.v68.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
@@ -47,6 +49,7 @@ on:
       - "ski-lifts.webgpu.v8.js"
       - "ski-lifts.webgpu.v11.js"
       - "ski-lifts.webgpu.v12.js"
+      - "ski-lifts.webgpu.v13.js"
       - "ski-lift-lod.v2.js"
       - "app.webgpu.v6.js"
       - "app.webgpu.v7.js"
@@ -55,6 +58,7 @@ on:
       - "app.webgpu.v46.js"
       - "app.webgpu.v66.js"
       - "app.webgpu.v67.js"
+      - "app.webgpu.v68.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
@@ -105,6 +109,7 @@ jobs:
           node --input-type=module --check < ski-lifts.webgpu.v8.js
           node --input-type=module --check < ski-lifts.webgpu.v11.js
           node --input-type=module --check < ski-lifts.webgpu.v12.js
+          node --input-type=module --check < ski-lifts.webgpu.v13.js
           node --input-type=module --check < ski-lift-lod.v2.js
           node --input-type=module --check < app.webgpu.v6.js
           node --input-type=module --check < app.webgpu.v7.js
@@ -113,6 +118,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v46.js
           node --input-type=module --check < app.webgpu.v66.js
           node --input-type=module --check < app.webgpu.v67.js
+          node --input-type=module --check < app.webgpu.v68.js
       - name: Test Maya Lift Builder to low-poly chair export pipeline
         run: node scripts/test-ski-lift-maya-export-pipeline.mjs
       - name: Test low-poly-only chair geometry budget and fail-closed behavior

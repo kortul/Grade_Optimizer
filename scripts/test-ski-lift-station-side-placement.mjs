@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three/webgpu';
-import { SkiLiftSystem } from '../ski-lifts.webgpu.v12.js';
+import { SkiLiftSystem } from '../ski-lifts.webgpu.v13.js';
 
 const readJson = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 
