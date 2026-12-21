@@ -176,7 +176,7 @@ assert.ok(maya.includes('def export_ski_center_building(*_):') &&
           'Maya exporter must provide a dedicated all-queues ski-center building export');
 assert.ok(maya.includes('"forestBlocker": category in ("slope", "building", "infrastructure", "lift")'),
           'new building assets must block forest placement by default');
-assert.ok(maya.includes('ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ') &&
+assert.ok(maya.includes('ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ СКИ-ЦЕНТР') &&
           maya.includes('phase=always'),
           'Maya exporter UI must expose the dedicated all-queues building action');
 
