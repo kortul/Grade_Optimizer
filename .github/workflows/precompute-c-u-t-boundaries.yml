@@ -52,7 +52,7 @@ jobs:
           const path = 'clients/alpine-resort/slope-optimization.json';
           const payload = JSON.parse(readFileSync(path, 'utf8'));
           const targets = (process.env.GO_PRECOMPUTE_TARGETS || 'C,T1,U1,U2').split(',').map(x => x.trim().toUpperCase());
-          const records = payload.slopes.filter(item => targets.includes(String(item.centerlineName || item.name || '').trim().toUpperCase()));
+          const records = payload.slopes.filter(item => item.queue!=='queue2' && targets.includes(String(item.centerlineName || item.name || '').trim().toUpperCase()));
           if (records.length !== targets.length) {
             throw new Error('Expected ' + targets.join(', ') + '; found ' + records.map(x => x.centerlineName).join(', '));
           }

@@ -190,7 +190,7 @@ function existingRecord(curve) {
     ...(Array.isArray(existingSidecar?.slopes) ? existingSidecar.slopes : []),
     ...(Array.isArray(manifest.slopeOptimization?.slopes) ? manifest.slopeOptimization.slopes : [])
   ];
-  return records.find(record =>
+  return records.filter(record => record.queue !== 'queue2').find(record =>
     String(record.centerlineId || record.id || '') === String(curve.id || '') ||
     String(record.centerlineName || record.name || '').toLowerCase() === String(curve.name || '').toLowerCase()
   ) || null;
@@ -543,6 +543,7 @@ const output = {
   units: 'meters',
   coordinateFrame: 'project-world',
   source: {
+    ...existingSidecar.source,
     stageOneModel: 'models/slopes_stage1.fbx',
     centerlines: 'scene.json#slopeCurves',
     generator: 'findCenterlineSlopeBoundariesByOwnership+findCenterlineSlopeBoundaries',
@@ -551,7 +552,7 @@ const output = {
   updatedAt: new Date().toISOString(),
   slopes: [
     ...(Array.isArray(existingSidecar?.slopes) ? existingSidecar.slopes : [])
-      .filter(record => !targetSlopes.includes(targetIdentity(record))),
+      .filter(record => record.queue==='queue2' || !targetSlopes.includes(targetIdentity(record))),
     ...outputRecords
   ]
 };

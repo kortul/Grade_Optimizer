@@ -32,10 +32,10 @@ test('the U1 full-corridor override does not disable Stage 1 ground sampling or 
     'the core earthwork eligibility mask must remain active');
 });
 
-test('other slopes keep the normal automatic Stage 1 stop-at-fill behavior', () => {
-  const overridden = optimizer.slopes.filter(item => item.optimizerSettings?.allowExistingFillOverlap === true);
+test('other Stage 1 slopes keep the normal automatic Stage 1 stop-at-fill behavior', () => {
+  const overridden = optimizer.slopes.filter(item => item.queue!=='queue2' && item.optimizerSettings?.allowExistingFillOverlap === true);
   assert.deepEqual(overridden.map(item => item.centerlineName), ['U1'],
-    'only U1 may bypass the existing-fill corridor stop');
+    'only U1 in Stage 1 may bypass the existing-fill corridor stop');
   assert.match(app, /firstFillStation=fillScan\.firstFillStation/,
     'all non-overridden pistes must still stop before existing Stage 1 fill');
 });

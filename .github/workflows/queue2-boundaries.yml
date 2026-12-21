@@ -1,0 +1,25 @@
+name: Queue 2 real slope boundaries
+on:
+  push:
+    branches: [feature/queue2-stage2, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock three@0.160.0
+      - name: Measure all 27 routes and compare with the committed sidecar
+        run: node scripts/precompute-queue2-slope-boundaries.mjs --check
+      - name: Verify ownership, geometry, masks and cut/fill
+        run: |
+          node --test scripts/test-queue2-optimizer.mjs scripts/test-slope-queue-ownership.mjs scripts/test-optimizer-slope-switch.mjs scripts/test-optimizer-existing-fill-mask.mjs scripts/test-optimizer-earthwork-volumes.mjs scripts/test-optimizer-u1-stage1-overlap.mjs
+          node scripts/validate-maya-exporter.mjs
+          node scripts/validate-project.mjs

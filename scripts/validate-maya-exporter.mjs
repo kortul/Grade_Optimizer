@@ -198,7 +198,9 @@ assert.ok(maya.includes('def _slope_boundary_label_parts(') && maya.includes('de
 assert.ok(maya.includes('A1_Left') && maya.includes('A1_Right') && maya.toLowerCase().includes('legacy a1 / left / right'), 'Maya exporter documentation must describe combined side names and retain the legacy hierarchy');
 assert.ok(app.includes("const selectedQueue=state.sceneLayer==='queue2'?'queue2':'queue1';") && app.includes('const centerline=findSlopeOptimizationCenterlineForQueue(item,sharedCurves,selectedQueue)') && app.includes('centerline:findSlopeOptimizationCenterlineForQueue(record,sharedCurves,selectedQueue)') && app.includes('const hasLeft=Array.isArray(item.left?.points)&&item.left.points.length>=2;') && app.includes('const hasRight=Array.isArray(item.right?.points)&&item.right.points.length>=2;') && app.includes('const ready=!!centerlineName&&!!centerline&&') && app.includes('hasLeft&&hasRight') && !app.includes('Queue 2 · ожидают границы Left / Right') && !app.includes('pendingQueueTwoNames'), 'web optimizer must list only real complete Left/Right pairs for the selected queue, without borrowing another queue\'s boundaries or displaying placeholder tracks');
 const staticBoundaries = JSON.parse(read('clients/alpine-resort/slope-optimization.json'));
-const staticBoundaryNames = staticBoundaries.slopes.map(item=>item.centerlineName).sort();
+assert.equal(staticBoundaries.slopes.length,49);
+assert.deepEqual(staticBoundaries.slopes.filter(item=>item.queue==='queue2').map(item=>item.centerlineId).sort(),[...(await import('./queue2-geometry.mjs')).ids].sort());
+const staticBoundaryNames = staticBoundaries.slopes.filter(item=>item.queue!=='queue2').map(item=>item.centerlineName).sort();
 assert.deepEqual(staticBoundaryNames,['A1','A2','A3','A4','A5','A6','B1','B2','B3','C','G1','G2','G3','G4','H1','H2','H3','H4','H5','T1','U1','U2'],'published static sidecar must contain A1-A6, B1-B3, C, G1-G4, H1-H5, T1, U1 and U2 boundaries');
 assert.ok(staticBoundaries.slopes.every(item=>
   Array.isArray(item.left?.points)&&item.left.points.length>=2&&
