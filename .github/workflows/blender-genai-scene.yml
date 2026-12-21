@@ -57,8 +57,9 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends blender
-          blender --background --factory-startup --python-expr "import bpy, sys; print('Blender:', bpy.app.version_string); print('Blender Python:', sys.version); print('glTF importer:', hasattr(bpy.ops.import_scene, 'gltf'))"
+          sudo apt-get install -y --no-install-recommends blender python3-numpy
+          echo "PYTHONPATH=/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
+          blender --background --factory-startup --python-expr "import bpy, sys, numpy; print('Blender:', bpy.app.version_string); print('Blender Python:', sys.version); print('NumPy:', numpy.__version__); print('glTF importer:', hasattr(bpy.ops.import_scene, 'gltf')); assert hasattr(bpy.ops.import_scene, 'gltf')"
 
       - name: Check Blender Python scripts
         run: |
