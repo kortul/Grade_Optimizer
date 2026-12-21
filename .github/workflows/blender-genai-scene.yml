@@ -13,6 +13,7 @@ on:
       - 'blender/genai/ai_scene_api.py'
       - 'blender/genai/inspect_ai_scene.py'
       - 'scripts/test-blender-genai-kit.mjs'
+      - 'scripts/build-genai-source-glbs.mjs'
       - '.github/workflows/blender-genai-scene.yml'
   workflow_dispatch:
 
@@ -43,6 +44,9 @@ jobs:
 
       - name: Install Three.js r187
         run: npm install --no-save --package-lock=false --no-audit --no-fund three@0.187.0
+
+      - name: Check Three.js source-preparation script
+        run: node --check scripts/build-genai-source-glbs.mjs
 
       - name: Convert current Maya FBX using the same Three.js pipeline as the browser
         run: |
