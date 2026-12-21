@@ -53,6 +53,9 @@ assert.ok(builder.includes('pointsMeters') && builder.includes('y_up_to_blender(
   'Lift paths must be sourced from exported world-space cable points.');
 assert.ok(builder.includes('templateOnly') && builder.includes('continue\n'),
   'Unplaced Maya template assets must not be scattered into the staging scene.');
+assert.ok(builder.includes('visual_settings.get("cameraFov", 56.0)') &&
+  builder.includes('bpy.context.view_layer.update()'),
+  'Overview camera FOV must follow project visual settings and geometry bounds must be evaluated before camera framing.');
 assert.ok(builder.includes('data.sensor_fit = "VERTICAL"') &&
   builder.includes('data.lens = data.sensor_height / (2.0 * math.tan(math.radians(fov_degrees) * 0.5))'),
   'Blender cameras must preserve the viewer camera vertical field of view.');
