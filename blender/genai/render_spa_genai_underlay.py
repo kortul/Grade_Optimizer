@@ -70,7 +70,7 @@ def add_site_plan_curves(path, collection, spa_center, radius=1100.0):
     curve_data = bpy.data.curves.new("AI_SITE_PLAN_CURVES_DATA", type="CURVE")
     curve_data.dimensions = "3D"
     curve_data.resolution_u = 1
-    curve_data.bevel_depth = 0.16
+    curve_data.bevel_depth = 0.85
     curve_data.bevel_resolution = 0
     kept, point_count = 0, 0
     cx, cy = spa_center[0], spa_center[1]
@@ -96,8 +96,8 @@ def add_site_plan_curves(path, collection, spa_center, radius=1100.0):
     obj["curve_count_in_source"] = len(data.get("curves", []))
     obj["curve_count_imported_local"] = kept
     obj["points_imported"] = point_count
-    curve_data.materials.append(make_material("MAT_AI_SITE_PLAN_GUIDES", (0.035,0.055,0.052,1.0), 0.95,
-                                               emission=(0.035,0.055,0.052,1.0)))
+    curve_data.materials.append(make_material("MAT_AI_SITE_PLAN_GUIDES", (0.008,0.012,0.010,1.0), 0.95,
+                                               emission=(0.008,0.012,0.010,1.0)))
     return obj, {
         "source_curve_count": len(data.get("curves", [])),
         "source_point_count": sum(len(c.get("points", [])) for c in data.get("curves", [])),
@@ -348,7 +348,11 @@ def main():
             "context_hides":["slopes_stage1","stage_2"],
             "reason":"Development-stage slope meshes are separate terrain phases and are hidden in the immediate SPA context view, while the actual original terrain remains visible."
         },
-        "site_plan":curve_stats,
+        "site_plan":{
+            **curve_stats,
+            "display_bevel_radius_m":0.85,
+            "source_control_points_modified":False
+        },
         "limitations":[
             "No authoritative water-surface mesh or water polygon exists in the published spatial scene; no water has been invented.",
             "No placed forest/tree assets exist in the published scene; vegetation is intentionally left to the image generator.",
