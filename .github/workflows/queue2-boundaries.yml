@@ -21,6 +21,6 @@ jobs:
       - name: Verify ownership, geometry, masks and cut/fill
         run: |
           node --test scripts/test-queue2-optimizer.mjs scripts/test-slope-queue-ownership.mjs scripts/test-optimizer-slope-switch.mjs scripts/test-optimizer-existing-fill-mask.mjs scripts/test-optimizer-earthwork-volumes.mjs scripts/test-optimizer-u1-stage1-overlap.mjs
-          node --test scripts/test-queue2-real-ground.mjs
+          node --test scripts/test-queue2-natural-ground.mjs scripts/test-queue2-real-ground.mjs
           node scripts/validate-maya-exporter.mjs
           node scripts/validate-project.mjs

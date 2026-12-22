@@ -388,7 +388,8 @@ jobs:
           node --input-type=module --check < app.webgpu.v59.js
           node --input-type=module --check < app.webgpu.v60.js
           node --input-type=module --check < app.webgpu.v70.js
-          node --test scripts/test-queue2-optimizer.mjs
+          node --input-type=module --check < app.webgpu.v71.js
+          node --test scripts/test-queue2-optimizer.mjs scripts/test-queue2-natural-ground.mjs
           node --input-type=module --check < app.webgpu.v63.js
           node --input-type=module --check < app.webgpu.v64.js
           node --input-type=module --check < forest-clearance.v1.js
