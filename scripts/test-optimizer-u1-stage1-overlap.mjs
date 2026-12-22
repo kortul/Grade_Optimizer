@@ -24,8 +24,8 @@ test('U1 keeps its full optimizer corridor when it overlaps existing Stage 1 fil
 });
 
 test('the U1 full-corridor override does not disable Stage 1 ground sampling or earthwork masking', () => {
-  assert.match(app, /v=resolveOptimizerGroundHeight\(original,stageOne\)/,
-    'Stage 1 remains the optimizer working ground where it is raised');
+  assert.match(app, /v=optimizerWorkingGroundHeight\(this\.optimizerQueue,original,stageOne\)/,
+    'the queue-specific working-ground selector must preserve Stage 1 for Queue 1 and natural terrain for Queue 2');
   assert.match(app, /this\.earthworkFraction\(\[/,
     'existing Stage 1 fill must still be excluded from earthwork volumes');
   assert.match(app, /this\.coreEarthworkWeights/,
