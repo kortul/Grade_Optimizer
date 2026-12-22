@@ -45,4 +45,8 @@ test('active production Engine does not load or sample Stage 2 as its working gr
   const executableSampleMethod = sampleMethod.split('\n').filter(line => !line.trim().startsWith('//')).join('\n');
   assert.doesNotMatch(executableSampleMethod, /stage_2|stageTwo/i,
     'Stage 2 may be documented in comments but must not be sampled by the runtime method');
+  assert.match(app, /secondQueue&&best\.cut===0&&best\.fill===0/,
+    'Queue 2 empty-result diagnostic must use the current queue flag');
+  assert.doesNotMatch(app, /\btwo\s*&&best\.cut===0/,
+    'the removed `two` variable must not remain in the active app');
 });
