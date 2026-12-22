@@ -2,7 +2,7 @@ name: Grade Optimizer quality checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/queue2-stage2]
   pull_request:
   workflow_dispatch:
 
@@ -387,6 +387,8 @@ jobs:
           node --input-type=module --check < app.webgpu.v57.js
           node --input-type=module --check < app.webgpu.v59.js
           node --input-type=module --check < app.webgpu.v60.js
+          node --input-type=module --check < app.webgpu.v70.js
+          node --test scripts/test-queue2-optimizer.mjs
           node --input-type=module --check < app.webgpu.v63.js
           node --input-type=module --check < app.webgpu.v64.js
           node --input-type=module --check < forest-clearance.v1.js

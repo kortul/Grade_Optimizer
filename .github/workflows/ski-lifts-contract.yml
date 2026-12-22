@@ -2,7 +2,7 @@ name: Ski lift integration contract
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/queue2-stage2]
     paths:
       - "maya/grade_optimizer_exporter.py"
       - "scene-manifest.schema.json"
@@ -25,6 +25,7 @@ on:
       - "app.webgpu.v67.js"
       - "app.webgpu.v68.js"
       - "app.webgpu.v69.js"
+      - "app.webgpu.v70.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
@@ -63,6 +64,7 @@ on:
       - "app.webgpu.v67.js"
       - "app.webgpu.v68.js"
       - "app.webgpu.v69.js"
+      - "app.webgpu.v70.js"
       - "index.html"
       - "clients/alpine-resort/data/ski-lifts.json"
       - "clients/alpine-resort/scene.json"
@@ -125,6 +127,7 @@ jobs:
           node --input-type=module --check < app.webgpu.v67.js
           node --input-type=module --check < app.webgpu.v68.js
           node --input-type=module --check < app.webgpu.v69.js
+          node --input-type=module --check < app.webgpu.v70.js
       - name: Test Maya Lift Builder to low-poly chair export pipeline
         run: node scripts/test-ski-lift-maya-export-pipeline.mjs
       - name: Test low-poly-only chair geometry budget and fail-closed behavior

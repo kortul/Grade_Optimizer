@@ -20,7 +20,7 @@ test('precomputes explicit piste targets while keeping G as the default batch',(
 test('targeted precompute preserves every existing non-target boundary and range',()=>{
   assert.match(source,/const existingSidecar = JSON\.parse\(readFileSync\(sidecarPath, 'utf8'\)\)/);
   assert.match(source,/Prefer the complete published sidecar/);
-  assert.match(source,/filter\(record => !targetSlopes\.includes\(targetIdentity\(record\)\)\)/);
+  assert.match(source,/filter\(record => record.queue==='queue2' \|\| !targetSlopes\.includes\(targetIdentity\(record\)\)\)/);
   assert.match(source,/all target pistes/);
   assert.match(source,/centerlineRange: \{/);
 });
