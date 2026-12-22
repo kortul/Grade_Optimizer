@@ -1,0 +1,24 @@
+{
+  "H1": {
+    "sourceID": "layer_a-mass_added_curveshape7967_4f1d106e4e",
+    "floors": 4,
+    "provisional": true,
+    "design_level_m": null,
+    "misses": 0,
+    "samples": 8601,
+    "min_m": 21.867401123046875,
+    "max_m": 22.3232421875,
+    "range_m": 0.455841064453125
+  },
+  "H2": {
+    "sourceID": "layer_a-mass_added_curveshape7968_7b14d16849",
+    "floors": 4,
+    "provisional": true,
+    "design_level_m": null,
+    "misses": 0,
+    "samples": 8588,
+    "min_m": 20.627777099609375,
+    "max_m": 22.567413330078125,
+    "range_m": 1.93963623046875
+  }
+}
