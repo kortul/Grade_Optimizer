@@ -277,15 +277,12 @@ def main():
     bg.inputs["Color"].default_value = bg_color
     bg.inputs["Strength"].default_value = bg_strength
 
-    setup_depth_compositor(scene)
-    render_to(scene,out/"03_SPA_AR03_DEPTH_GUIDE.png")
-    scene.use_nodes = False
-
     # Top orthographic reference with the unmodified CAD plan curves.
+    # Keep this as a direct render pass; no compositor-version dependency.
     top = add_camera("CAM_AI_SPA_AR03_SITEPLAN_TOP",(center[0],center[1],1250.0),(center[0],center[1],center[2]),ortho_scale=1050.0)
     scene.camera = top
     site_obj.hide_render = False
-    render_to(scene,out/"04_SPA_AR03_SITEPLAN_TOP.png")
+    render_to(scene,out/"03_SPA_AR03_SITEPLAN_TOP.png")
 
     scene.camera = hero
     site_obj.hide_render = True
@@ -323,8 +320,7 @@ def main():
         "images":[
             "01_SPA_AR03_REAL_GEOMETRY_CLAY.png",
             "02_SPA_AR03_SILHOUETTE_MASK.png",
-            "03_SPA_AR03_DEPTH_GUIDE.png",
-            "04_SPA_AR03_SITEPLAN_TOP.png"
+            "03_SPA_AR03_SITEPLAN_TOP.png"
         ]
     }
     (out/"UNDERLAY_REPORT.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
@@ -332,8 +328,7 @@ def main():
 
 Главный пространственный референс: 01_SPA_AR03_REAL_GEOMETRY_CLAY.png.
 Обязательная маска неизменяемого здания: 02_SPA_AR03_SILHOUETTE_MASK.png.
-Карта глубины и взаимного расположения: 03_SPA_AR03_DEPTH_GUIDE.png.
-Генплан с исходными CAD-кривыми: 04_SPA_AR03_SITEPLAN_TOP.png.
+Генплан с исходными CAD-кривыми: 03_SPA_AR03_SITEPLAN_TOP.png.
 
 ## Не менять
 - Геометрию, пропорции, контур, ориентацию и местоположение SPA.
