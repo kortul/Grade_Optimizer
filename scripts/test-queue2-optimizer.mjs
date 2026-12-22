@@ -171,9 +171,10 @@ test('active loadSlopeList and loadOptimizerData exercise all buttons and return
 
 import {
   activeEarthworkFraction,
+  normalizeStageOneHeightForEarthwork,
   resolveExistingFillScanDirection,
 } from '../optimizer-existing-fill-mask.v1.js';
-test('a Stage 2 crossing masks work but preserves the shared H1 corridor endpoint', () => {
+test('a Stage 2 crossing neither masks Queue 2 work nor shortens the shared H1 corridor', () => {
   const html = readFileSync('index.html', 'utf8');
   const app = readFileSync(html.match(/data-module-url="([^"?]+)/)[1], 'utf8');
   const start = app.indexOf('  prepare(centre,left,right,');
@@ -193,10 +194,12 @@ test('a Stage 2 crossing masks work but preserves the shared H1 corridor endpoin
   engine.stageTwoSurface = { cells: true, y: (z) => (z >= 5 && z < 215 ? 105 : null) };
   engine.originalS = () => 100;
   engine.stageOneHeightAt = (x, z) =>
-    existingHeight(engine.stageOneSurface, engine.stageTwoSurface, x, z, sampleStageOneSurfaceHeight);
+    normalizeStageOneHeightForEarthwork(sampleStageOneSurfaceHeight(engine.stageOneSurface, x, z));
   const line = (x) => Array.from({ length: 230 }, (_, z) => [x, 100, z]);
-  assert.equal(activeEarthworkFraction([engine.stageOneHeightAt(0, 6)], [100]), 0);
-  assert.equal(engine.prepare(line(0), line(-5), line(5)), 220);
+  assert.equal(activeEarthworkFraction([engine.stageOneHeightAt(0, 6)], [100]), 1,
+    'Stage 2 is not an existing-fill mask for Queue 2 work');
+  assert.equal(engine.prepare(line(0), line(-5), line(5)), 220,
+    'the H1 corridor still ends at the earlier Stage 1 embankment');
   engine.stageTwoSurface = null;
   assert.equal(engine.prepare(line(0), line(-5), line(5)), 220);
 });
