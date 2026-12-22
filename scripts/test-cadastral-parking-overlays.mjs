@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -68,19 +69,19 @@ test('published scene reconnects the optimized parking sidecar when it is regist
     return;
   }
   assert.equal(parkingSidecarPath, 'data/parking-curves.json');
-  assert.equal(parking.source, 'maya-nurbs-bezier-parking-curves');
-  assert.equal(parking.curves.length, 1634);
+  assert.equal(parking.source, 'genplan-2026-10-05');
+  assert.equal(parking.curves.length, 5179);
   const pointCount = parking.curves.reduce((sum, curve) => sum + curve.points.length, 0);
-  assert.equal(pointCount, 11215);
-  assert.equal(parking.geometryOptimization.algorithm, 'Ramer-Douglas-Peucker 3D');
-  assert.equal(parking.geometryOptimization.toleranceMeters, 0.01);
+  assert.equal(pointCount, 27028);
+  assert.equal(parking.geometryOptimization.algorithm, 'CAD paths + adaptive Bezier sampling');
+  assert.equal(parking.geometryOptimization.storedPointCount, pointCount);
   assert.ok(parking.curves.every(curve =>
     Array.isArray(curve.points) && curve.points.length >= 2 &&
     curve.points.every(point => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite))
   ));
 });
 
-test('parking sidecar losslessly stores repeated Maya paths in lookup tables', t => {
+test('parking sidecar losslessly stores repeated CAD paths in lookup tables', t => {
   if (!parkingSidecarPath) {
     t.skip('The current published scene.json does not register a parking-curves sidecar.');
     return;
@@ -88,7 +89,7 @@ test('parking sidecar losslessly stores repeated Maya paths in lookup tables', t
   assert.equal(parking.schemaVersion, '1.1');
   const encoding = parking.metadataEncoding;
   assert.equal(encoding?.format, 'path-table-v1');
-  assert.equal(encoding.sourcePaths.length, 62);
+  assert.equal(encoding.sourcePaths.length, 36);
   assert.equal(encoding.workingGroups.length, 1);
 
   for (const curve of parking.curves) {
@@ -99,7 +100,7 @@ test('parking sidecar losslessly stores repeated Maya paths in lookup tables', t
     assert.ok(typeof curve.sourceShapeName === 'string' && curve.sourceShapeName.length > 0);
     assert.ok(!curve.sourceShapeName.includes('|'));
 
-    // These are the exact original Maya fields reconstructed from the compact references.
+    // These are the exact CAD fields reconstructed from the compact references.
     const sourcePath = encoding.sourcePaths[curve.sourcePathRef];
     const sourceName = sourcePath.split('|').pop();
     const sourceShapePath = sourcePath + '|' + curve.sourceShapeName;
@@ -127,10 +128,37 @@ test('parking sidecar keeps the established geometry payload and compact transfe
     return;
   }
   const pointCount = parking.curves.reduce((sum, curve) => sum + curve.points.length, 0);
-  assert.equal(pointCount, 11215);
-  assert.deepEqual(parking.curves[0].points[0], [511.85936, 29.03945, -597.02474]);
-  assert.deepEqual(parking.curves[0].points[4], [511.85936, 29.03945, -597.02474]);
+  assert.equal(pointCount, 27028);
+  assert.deepEqual(parking.curves[0].points[0], [234.3505, 29.05, -805.7211]);
+  assert.deepEqual(parking.curves[0].points[13], [234.3505, 29.05, -805.7211]);
   const sidecarText = readFileSync(new URL('../clients/alpine-resort/' + parkingSidecarPath, import.meta.url), 'utf8');
-  assert.ok(Buffer.byteLength(sidecarText, 'utf8') < 1050000,
-    'the compact parking sidecar should remain below 1.05 MB in UTF-8');
+  assert.ok(gzipSync(sidecarText).length < 650000, 'compressed transfer budget');
+  assert.ok(Buffer.byteLength(sidecarText, 'utf8') < 2400000,
+    'the compact parking sidecar should remain below 2.40 MB for the full plan in UTF-8');
+});
+
+test('GP26 preserves the two existing buildings, replaces the oversized SPA and adds separate context',()=>{
+  const keys=new Set(parking.curves.map(c=>c.id));
+  assert.equal(keys.size,parking.curves.length);
+  const bays=parking.curves.filter(c=>c.name==='ГП_Парковочные места снаружи');
+  assert.equal(bays.length,1344);
+  assert.equal(new Set(bays.map(c=>c.id.split('_')[2])).size,1326);
+  for(const id of ['GP26_SPA','GP26_38_21_0','GP26_38_24_0',...[8,9,10,11].map(i=>'GP26_30_'+i+'_0')]) assert.ok(keys.has(id));
+  for (const id of ['GP26_38_10_0','GP26_38_31_0']) assert.ok(!keys.has(id));
+  const footprint=JSON.parse(readFileSync(new URL('../Spa/Genplan/AR05.json',import.meta.url)));
+  assert.equal(footprint.length,14);
+  const spa=parking.curves.find(c=>c.id==='GP26_SPA');
+  assert.equal(spa.points.length,footprint.length);
+  spa.points.forEach(([x,y,z],i)=>assert.ok(Math.hypot(x-footprint[i][0],z-footprint[i][1])<.001));
+  for (const id of ['spa','skicenter','gp26']) {
+    const models=scene.assets.filter(a=>a.id===id);
+    assert.equal(models.length,1);
+    assert.equal(models[0].file,'models/'+id+'.fbx');
+  }
+  const proxy=scene.assets.find(a=>a.id==='gp26');
+  assert.deepEqual(proxy.transform.scale,[.01,.01,.01]);
+  assert.equal(proxy.collision,false);
+  assert.equal(proxy.activeTerrain,false);
+  const data=readFileSync(new URL('../clients/alpine-resort/'+proxy.file,import.meta.url));
+  assert.equal(data.subarray(0,18).toString(),'Kaydara FBX Binary');
 });

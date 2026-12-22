@@ -1,0 +1,7 @@
+Z, rise (m) 15.147 4.617
+CAM-03 normalized from top left 0.41613 0.40631 depth 137.6
+CAM-05 normalized from top left 0.32055 0.60666 depth 375.1
+Z, rise (m) 14.1547 3.6247
+CAM-03 normalized from top left 0.68342 0.40021 depth 118.69
+CAM-05 normalized from top left 0.43666 0.57613 depth 395.26
+GP26 QA 5179 93 9.1552734375e-05

@@ -1,0 +1,16 @@
+✔ cadastral boundary is a bright-red ribbon at twice its previous width (6.564127ms)
+✔ cadastral ribbon is depth-tested and tagged for ungraded display (0.380684ms)
+✔ parking curves remain rendered and load after the core workspace (0.254137ms)
+✔ parking CAD overlays remain visible in Queue 1 and Queue 2 overview (0.219766ms)
+✔ published scene reconnects the optimized parking sidecar when it is registered (25.721747ms)
+✔ parking sidecar losslessly stores repeated CAD paths in lookup tables (100.063654ms)
+✔ parking sidecar keeps the established geometry payload and compact transfer size (156.132631ms)
+✔ GP26 preserves the two existing buildings, replaces the oversized SPA and adds separate context (19.601087ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 785.488842
