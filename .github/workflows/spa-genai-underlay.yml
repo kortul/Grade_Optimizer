@@ -61,7 +61,7 @@ jobs:
             --output-dir Spa/Visualization/GenAI-Underlay \
             --curves-json clients/alpine-resort/data/parking-curves.json \
             --inventory-json blender/genai/scene/scene_inventory.json \
-            --width 2560 --height 1440
+            --width 1920 --height 1080
 
       - name: Validate render outputs
         run: |
