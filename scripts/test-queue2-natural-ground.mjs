@@ -42,5 +42,7 @@ test('active production Engine does not load or sample Stage 2 as its working gr
   assert.doesNotMatch(app, /queueTwoLookup\('stage_2'\)/);
   const sampleMethod = app.slice(app.indexOf('  stageOneHeightAt(x,z){'), app.indexOf('  earthworkFraction(points){'));
   assert.match(sampleMethod, /sampleStageOneLookupHeight\(this\.stageOneSurface,x,z,sampleStageOneSurfaceHeight\)/);
-  assert.doesNotMatch(sampleMethod, /stage_2|Stage 2|stageTwo/i);
+  const executableSampleMethod = sampleMethod.replace(/\\/\\/.*$/gm, '');
+  assert.doesNotMatch(executableSampleMethod, /stage_2|stageTwo/i,
+    'Stage 2 may be documented in comments but must not be sampled by the runtime method');
 });
