@@ -1,6 +1,6 @@
 # Grade Optimizer — AI Start Here
 
-**Проверено:** 21 декабря 2026  
+**Проверено:** 22 декабря 2026  
 **Репозиторий:** https://github.com/kortul/Grade_Optimizer  
 **Production:** https://kortul.github.io/Grade_Optimizer/
 
@@ -10,14 +10,14 @@
 
 В index.html есть module bootstrap с id gradeOptimizerAppModuleBootstrap. На момент проверки:
 
-- data-module-url="./app.webgpu.v60.js?v=1";
-- внутри bootstrap динамически импортируется ./app.webgpu.v60.js?v=1;
+- data-module-url="./app.webgpu.v70.js?v=1";
+- внутри bootstrap динамически импортируется ./app.webgpu.v70.js?v=1;
 - import map загружает Three.js **0.187.0 WebGPU** и TSL;
 - production не использует WebGL fallback.
 
 **Не путать:**
 
-- app.webgpu.v60.js — активное production-приложение на момент этой проверки.
+- app.webgpu.v70.js — активное production-приложение на момент этой проверки.
 - app.v295.js — архивная WebGL parity/reference-версия. Некоторые проверки используют её как сравнительный источник общих возможностей; это не значит, что она запускается на сайте.
 - webgpu-test.html / app.webgpu.v6.js — отдельная тестовая копия со своими историческими версиями.
 - В scripts/test-webgpu-preview.mjs часть тестовых фикстур и ссылок относится к старой preview-копии, но production HTML и active app этот тест читает отдельно, динамически. При анализе всегда смотри, какой именно файл проверяется.
@@ -26,16 +26,16 @@
 
 ## 2. Активные runtime-модули на дату проверки
 
-Текущий app.webgpu.v60.js непосредственно импортирует:
+Текущий app.webgpu.v70.js непосредственно импортирует:
 
 | Зона | Активный модуль |
 |---|---|
-| Основное приложение | app.webgpu.v60.js |
+| Основное приложение | app.webgpu.v70.js |
 | Маршруты и владение кривыми очередей | skier-route-queue.v3.js |
 | Лыжник | skier-controller.v123.js |
 | Дрон | drone-controller.v79.js |
 | Погода / облака / снег | weather-system.webgpu.v8.js |
-| Подъёмники | ski-lifts.webgpu.v9.js |
+| Подъёмники | ski-lifts.webgpu.v14.js |
 | Камера и оптика | camera-optics.webgpu.v7.js |
 | Угловые подписи склонов | slope-angle-mesh-labels.v1.js |
 | LOD линий анализа склонов | slope-line-lod.v1.js |
@@ -48,7 +48,7 @@
 | Multiplayer | multiplayer.v22.js |
 | Аннотации проекта | project-annotations.v2.js |
 
-Смотри точные query-string версии импортов в самом app.webgpu.v60.js: cache token (?v=...) тоже часть фактической ссылки.
+Смотри точные query-string версии импортов в самом app.webgpu.v70.js: cache token (?v=...) тоже часть фактической ссылки.
 
 ## 3. Архитектура
 
@@ -87,12 +87,12 @@
 
 ## 5. Очереди склонов и оптимизатор — важные факты
 
-Состояние файлов данных при проверке 21.12.2026:
+Состояние файлов данных при проверке 22.12.2026:
 
 - slope-curves.json: **49** центральных линий всего.
 - Из них **27** центральных линий Queue 2 (queue: "queue2" и/или источник под Projected_Slope_Curves_GRP/Queue_2, с Maya-именами S2_*).
-- slope-optimization.json: **22** записи с границами, созданные в существующем Stage 1 workflow.
-- Для приблизительно **17 общих по имени трасс** второй очереди есть сопоставляемые готовые границы. Это не означает, что 27 индивидуальных склонов Queue 2 готовы к оптимизации.
+- slope-optimization.json содержит 49 записей. Доступны 22 трассы в Queue 1 и 44 в Queue 2, включая 17 общих.
+- Генератор и WebGPU используют общий выбор высоты в optimizer-queue2.v2.js. Детали и результаты FBX-проверки приведены в [QUEUE2_GEOMETRY.md](QUEUE2_GEOMETRY.md).
 
 У Queue 2 есть собственные линии с повторяющимися display names (A1, A2, B1, C и т. п.). Поэтому сопоставление только по name опасно. Проверяй id, queue, sourcePath и S2_-метаданные. Для этого есть skier-route-queue.v3.js и scripts/test-slope-queue-ownership.mjs.
 
@@ -106,7 +106,7 @@
 - Проверять station coverage, пропуски, пересечения Left/Right, непрерывность ширины и полное покрытие трассы.
 - Сохранять общие трассы и уже работающие Queue 1 расчёты.
 
-Подробная незавершённая работа записана в [AI_TASKS.md](AI_TASKS.md). Для полноценной реализации Queue 2 используй отдельное пошаговое задание [TASK_QUEUE2_OPTIMIZER_ALL_SLOPES.md](TASK_QUEUE2_OPTIMIZER_ALL_SLOPES.md): там зафиксированы точные 27 IDs Queue 2, 17 shared трасс, Stage 2 transform/material risks, критерии sidecar и browser QA.
+Рабочая очередь записана в [AI_TASKS.md](AI_TASKS.md). Исходное задание [TASK_QUEUE2_OPTIMIZER_ALL_SLOPES.md](TASK_QUEUE2_OPTIMIZER_ALL_SLOPES.md): там зафиксированы точные 27 IDs Queue 2, 17 shared трасс, Stage 2 transform/material risks, критерии sidecar и browser QA.
 
 ## 6. С чего начинать исследование и тестирование
 

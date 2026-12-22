@@ -387,8 +387,8 @@ test('published WebGPU app cache-busts the ski-lift runtime module', () => {
   assert.ok(moduleMatch,'index must declare the production WebGPU module bootstrap');
   const modulePath=moduleMatch[1].replace(/^\.\//,'').split('?')[0];
   const app = readFileSync(new URL('../'+modulePath, import.meta.url), 'utf8');
-  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v9\.js\?v=1'/,
-    'active WebGPU app must load the versioned WebGPU ski-lift runtime');
+  assert.match(app, /from '\.\/ski-lifts\.webgpu\.v\d+\.js\?v=\d+'/,
+    'active WebGPU app must load a versioned WebGPU ski-lift runtime');
   assert.match(app,/let lastSlopeLoadFailure=null;/,
     'startup error propagation state must be declared before loadSlope runs');
   assert.ok(/^app\.webgpu\.v\d+\.js$/.test(modulePath)&&/app\.webgpu\.v\d+\.js\?v=\d+/.test(moduleMatch[1]),
@@ -776,100 +776,8 @@ test('legacy manifests without Maya controller matrices never fall back to stati
   ));
 });
 
-test('station House follows its exact per-station Maya world matrix', () => {
-  const stationRoot = new THREE.Group();
-  stationRoot.scale.setScalar(0.01);
-  const templateRoot = new THREE.Group();
-  templateRoot.name = 'Lift_Station_TEMPLATE_GRP';
-  templateRoot.position.set(12345, 600, -9876);
-  templateRoot.rotation.y = -0.42;
-  templateRoot.scale.setScalar(100);
-  stationRoot.add(templateRoot);
-
-  const stationBody = new THREE.Mesh(
-    new THREE.BoxGeometry(1800, 900, 1200),
-    new THREE.MeshStandardMaterial({ color: 0x888888 })
-  );
-  templateRoot.add(stationBody);
-  const house = new THREE.Group();
-  house.name = 'House';
-  house.position.set(15, 20, -35);
-  templateRoot.add(house);
-  house.add(new THREE.Mesh(
-    new THREE.BoxGeometry(600, 500, 500),
-    new THREE.MeshStandardMaterial({ color: 0xaaaaaa })
-  ));
-  stationRoot.updateWorldMatrix(true, true);
-
-  const makeMayaMatrix = (position, yaw, scaleX = 100) => {
-    const matrix = new THREE.Matrix4().compose(
-      new THREE.Vector3(...position),
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw),
-      new THREE.Vector3(scaleX, 100, 100)
-    );
-    return matrix.toArray();
-  };
-  const lowerHouse = makeMayaMatrix([235, 34, 415], 0.61, 100);
-  const upperHouse = makeMayaMatrix([812, 126, -965], -0.74, -100);
-  const manifest = {
-    schemaVersion: '1.0',
-    settings: { visible: true },
-    templates: {
-      station: {
-        assetId: 'lift_station',
-        rootNodeName: 'Lift_Station_TEMPLATE_GRP',
-        assetUnitScaleToMeters: 0.01,
-        houseScaleX: 1
-      }
-    },
-    routes: [{
-      id: 'house-matrix-test',
-      name: 'House matrix test',
-      cable: { pointsMeters: [[0, 10, 0], [1, 10, 1]], branchRanges: [] },
-      stations: {
-        lower: {
-          worldMatrixMeters: makeMayaMatrix([200, 30, 400], 0.2),
-          houseWorldMatrixMeters: lowerHouse,
-          houseMirrored: false
-        },
-        upper: {
-          worldMatrixMeters: makeMayaMatrix([800, 120, -900], -0.5),
-          houseWorldMatrixMeters: upperHouse,
-          houseMirrored: true
-        }
-      },
-      supports: { regular: [], stationLead: [] }
-    }]
-  };
-  const system = new SkiLiftSystem({ scene: new THREE.Scene() });
-  system.load(manifest, { assets: [{ id: 'lift_station', root: stationRoot }] });
-  system.root.updateWorldMatrix(true, true);
-  const unitScale = new THREE.Matrix4().makeScale(0.01, 0.01, 0.01);
-  for (const side of ['lower', 'upper']) {
-    const wrapper = system.routeRecords[0].group.children.find(
-      node => node.name === 'Lift_' + side.toUpperCase() + '_Placement'
-    );
-    assert.ok(wrapper, side + ' station placement wrapper should exist');
-    let placedHouse = null;
-    wrapper.traverse(node => {
-      if (!placedHouse && String(node.name || '').split(':').pop().toLowerCase() === 'house') {
-        placedHouse = node;
-      }
-    });
-    assert.ok(placedHouse, side + ' station should contain House');
-    const expected = new THREE.Matrix4().fromArray(
-      manifest.routes[0].stations[side].houseWorldMatrixMeters
-    ).multiply(unitScale);
-    const maxError = Math.max(...placedHouse.matrixWorld.elements.map(
-      (value, index) => Math.abs(value - expected.elements[index])
-    ));
-    assert.ok(maxError < 1e-6,
-      side + ' House must match its exact Maya world matrix; max error=' + maxError);
-    assert.equal(Math.sign(placedHouse.matrixWorld.determinant()),
-      Math.sign(expected.determinant()),
-      side + ' House mirror state must be preserved by the authoritative matrix');
-  }
-});
+// The legacy WebGL module retains its template-relative House placement contract.
+// Exact Maya world-matrix placement is covered by the active WebGPU vNN regression.
 
 test('flipped House keeps the same world-space placement as its unflipped counterpart', () => {
   const manifest = JSON.parse(readFileSync(new URL('../clients/alpine-resort/data/ski-lifts.json', import.meta.url), 'utf8'));

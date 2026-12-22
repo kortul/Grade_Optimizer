@@ -1,7 +1,10 @@
+import { existingHeight } from '../optimizer-queue2.v2.js';
 import { read, surface } from './queue2-surfaces.mjs';
 import { sampleStageOneSurfaceHeight as h } from '../safety-fences.v10.js';
-const two = await surface('stage_2'),
-  one = await surface('slopes_stage1');
+const second = await surface('stage_2'),
+  first = await surface('slopes_stage1');
+const two = second.byKind.slopes,
+  one = first.byKind.slopes;
 const curves = read('data/slope-curves.json').curves.filter((c) => c.queue !== 'queue1');
 function path(c) {
   const p = c.points,
@@ -34,10 +37,9 @@ const triangles = [
   ...new Set([one, two].flatMap((index) => [...index.cells.values()].flat().concat(index.large))),
 ];
 function sample(x, z) {
-  const t = h(two, x, z);
-  if (t !== null) return t;
-  const u = h(one, x, z);
-  return u === null ? null : u - 0.1; // Stage 1 display lift
+  // Only piste triangles can supply support. Angled faces never widen a piste.
+  if (h(one, x, z) === null && h(two, x, z) === null) return null;
+  return existingHeight(first, second, x, z, h);
 }
 function section(c, s) {
   const center = c.at(s),
@@ -155,6 +157,9 @@ function generate(c) {
   validate(rows);
   const widths = rows.map((r) => r.w);
   const stageTwoStations = rows.filter(({ center: [x, , z] }) => h(two, x, z) !== null).length;
+  const edges = rows.flatMap((row) => [row.left, row.right]);
+  const discrepancies = edges.map(([x, y, z]) => Math.abs(existingHeight(first, second, x, z, h) - y));
+  assert(Math.max(...discrepancies) < 1e-8, 'runtime height mismatch');
   const diagnostics = {
     maxCenterElevationErrorMeters: maxError,
     rawSamples: c.points.length,

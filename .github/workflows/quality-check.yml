@@ -47,6 +47,7 @@ jobs:
           node scripts/test-forest-spruce-v18.mjs
           node scripts/test-forest-spruce-v19.mjs
           node scripts/test-forest-spruce-v20.mjs
+          node --test scripts/test-forest-clearances.mjs
           node --input-type=module --check < webgpu-forest-atmosphere.v2.js
           node --input-type=module --check < webgpu-forest-atmosphere.v3.js
           node --input-type=module --check < webgpu-forest-atmosphere.v4.js
@@ -327,6 +328,8 @@ jobs:
         run: node --input-type=module -e 'import { SkyMesh } from "three/addons/objects/SkyMesh.js"; const sky = new SkyMesh(); if (!sky.isSkyMesh || !sky.sunPosition || !sky.cloudCoverage) throw new Error("SkyMesh r187 API mismatch"); console.log("Native Three.js r187 SkyMesh is available");'
       - name: Test ski-lift distance-based geometry LOD
         run: node --test scripts/test-ski-lift-lod.mjs
+      - name: Test station House placement against per-instance Maya matrices
+        run: node --test scripts/test-ski-lift-station-side-placement.mjs
       - name: Restore legacy Three.js version for remaining QA
         run: npm install --no-save --no-package-lock three@0.160.0
       - name: Test shared imported material consolidation
@@ -384,8 +387,11 @@ jobs:
           node --input-type=module --check < app.webgpu.v57.js
           node --input-type=module --check < app.webgpu.v59.js
           node --input-type=module --check < app.webgpu.v60.js
-          node --input-type=module --check < app.webgpu.v61.js
+          node --input-type=module --check < app.webgpu.v70.js
           node --test scripts/test-queue2-optimizer.mjs
+          node --input-type=module --check < app.webgpu.v63.js
+          node --input-type=module --check < app.webgpu.v64.js
+          node --input-type=module --check < forest-clearance.v1.js
           node --input-type=module --check < skier-route-queue.v3.js
           node --test scripts/test-optimizer-u1-stage1-overlap.mjs
       - name: Test soil-balance auto-pick objective and retained earthwork

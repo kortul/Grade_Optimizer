@@ -9,8 +9,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { SlopeAngleMeshLabelSystem } from './slope-angle-mesh-labels.v1.js?v=8';
-import { findSlopeOptimizationCenterlineForQueue, existingHeight, boundaryKey } from './optimizer-queue2.v1.js';
-import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './skier-route-queue.v3.js?v=1';
+import { findSlopeOptimizationCenterlineForQueue, getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './skier-route-queue.v3.js?v=1';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
@@ -1321,7 +1320,8 @@ async function buildSlopeAnalysisFromManifest(manifest){
         // The published sidecar is authoritative for precomputed A/B, even if
         // an older scene.json already contains unrelated optimizer records.
         const merged=new Map();
-        const keyFor=boundaryKey;
+        const keyFor=item=>String(item.centerlineName||item.name||item.centerlineId||item.id||'')
+          .trim().toLowerCase().replace(/[^a-z0-9]/g,'');
         for(const item of (Array.isArray(manifestOptimization?.slopes)?manifestOptimization.slopes:[])){
           const key=keyFor(item);if(key)merged.set(key,item);
         }
@@ -1399,7 +1399,7 @@ function disposeParkingCurveOverlays(){
 function syncParkingCurvesLayerVisibility(){
   const root=state.parkingCurvesGroup;
   if(root){
-    root.visible=state.parkingCurvesVisible&&state.sceneLayer==='queue1'&&state.mode==='overview'&&!state.optimizeMode;
+    root.visible=state.parkingCurvesVisible&&(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&state.mode==='overview'&&!state.optimizeMode;
   }
   const input=document.getElementById('layerParkingCurvesVisible');
   if(input){
@@ -1749,7 +1749,7 @@ function renderSlopeAnalysisOverlays(data){
         if(!Array.isArray(point)||point.length<3)continue;
         // Small positive lift keeps the centerline clear of the terrain while depth testing stays enabled.
         curvePositions.push(Number(point[0]),Number(point[1])+0.45,Number(point[2]));
-
+        
       }
 
       // Angle labels are placed only at the midpoint of complete 20 m sections.
@@ -2672,7 +2672,7 @@ function syncSafetyFenceControls(){
       :(state.safetyFenceCount
         ?state.safetyFenceCount.toLocaleString('ru-RU')+' секций · A/B/C/G/U/T/H'
         :(hasSources
-          ?'A/B/C/G/U/T/H найдена. Stage 1: '+(stageOne.meta?.name||stageOne.name||stageOne.id)+'. '+(state.safetyFenceStatus||'Сетки ещё не построены.')
+          ?'A/B/C/G/U/T/H найдена. Stage 1: '+(stageOne.meta?.name||stageOne.name||stageOne.id)+'. '+(state.safetyFenceStatus||'Сетки ещё не построены.') 
           :'A/B/C/G/U/T/H: '+preview+'. Stage 1: '+(stageOne?(stageOne.meta?.name||stageOne.name||stageOne.id):'не найден')+'.'));
   }
 }
@@ -6510,11 +6510,11 @@ class Engine{
     // buildStageOneSlopeSurfaceLookup returns { byKind: { slopes, angled }, stats }.
     // sampleStageOneSurfaceHeight accepts one byKind index, not the wrapper object.
     this._stageOneSurfaceSampleCount++;
-    const height=this.stageTwoSurface
-      ?existingHeight(this.stageOneSurface,this.stageTwoSurface,x,z,sampleStageOneSurfaceHeight)
-      :normalizeStageOneHeightForEarthwork(sampleStageOneLookupHeight(this.stageOneSurface,x,z,sampleStageOneSurfaceHeight));
-    if(Number.isFinite(height))this._stageOneSurfaceHitCount++;
-
+    const sampled=sampleStageOneLookupHeight(
+      this.stageOneSurface,x,z,sampleStageOneSurfaceHeight
+    );
+    if(Number.isFinite(sampled))this._stageOneSurfaceHitCount++;
+    const height=normalizeStageOneHeightForEarthwork(sampled);
     this._stageOneHeightCache.set(key,height);
     return height;
   }
@@ -6665,9 +6665,9 @@ class Engine{
       this.G.push(row);this.TG.push(trow);this.u.push(urow);
     }
     if(this.stageOneSurface){
-      dbg('Выборки '+(this.stageTwoSurface?'Stage 2 / Stage 1':'Stage 1')+': найдено '+this._stageOneSurfaceHitCount+' из '+this._stageOneSurfaceSampleCount+
+      dbg('Выборки Stage 1: найдено '+this._stageOneSurfaceHitCount+' из '+this._stageOneSurfaceSampleCount+
         ' запрошенных точек по индексам Slopes / AngledSlopes.');
-      dbg((this.stageTwoSurface?'Stage 2 / Stage 1':'Stage 1')+' включён в рабочую поверхность вместо Original Terrain на '+this._stageOneGroundSampleCount+
+      dbg('Stage 1 включён в рабочую поверхность вместо Original Terrain на '+this._stageOneGroundSampleCount+
         ' точках; максимальный подъём базовой поверхности '+this._stageOneMaxRaisedMeters.toFixed(2)+' м. '+
         'Для проверки существующей насыпи кубатура по-прежнему сравнивается с Original Terrain.');
     }else{
@@ -7064,23 +7064,6 @@ function optimizerHasRenderedGeometry(){
 }
 
 let optimizerRebuildSequence=0;
-const queueTwoLookups=new WeakMap();
-async function queueTwoLookup(id){
-  const root=state.importedAssets.find(asset=>asset.id===id)?.root;
-  if(!root)throw new Error('Queue 2 — отсутствует модель '+id);
-  const signature=stageOneRootTransformSignature(root);
-  const cached=queueTwoLookups.get(root);
-  if(cached?.signature===signature)return cached.lookup;
-  // Index a detached copy, independent of the user's layer visibility.
-  const copy=root.clone(true);
-  copy.matrixAutoUpdate=false;
-  copy.matrix.copy(root.matrixWorld);
-  copy.visible=true;
-  const lookup=await buildStageOneSlopeSurfaceLookup(THREE,copy,{cellSize:3,yieldEveryTriangles:14000});
-  if(!lookup?.stats?.byKind?.slopes?.triangles)throw new Error('Queue 2 — нет поверхности склонов '+id);
-  queueTwoLookups.set(root,{signature,lookup});
-  return lookup;
-}
 async function rebuild(){
   const rebuildSequence=++optimizerRebuildSequence;
   if(!state.terrain||!state.curves) return;
@@ -7115,13 +7098,7 @@ async function rebuild(){
     fill_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang)),
     cut_n:1/Math.tan(THREE.MathUtils.degToRad(state.ang))
   };
-  const secondQueue=state.optimizerQueue==='queue2';
-  const [one,two]=secondQueue
-    ?await Promise.all(['slopes_stage1','stage_2'].map(queueTwoLookup))
-    :[slopeOptimizerStageOneSurfaceLookup,null];
-  if(rebuildSequence!==optimizerRebuildSequence||cv!==state.curves)return;
-  const eng=new Engine(P,terrainUp,one,heightLookup);
-  eng.stageTwoSurface=two;
+  const eng=new Engine(P,terrainUp,slopeOptimizerStageOneSurfaceLookup,heightLookup);
   let C=cv.centre.map(p=>[p[0],p[1],p[2]]);
   let L=alignDir(C,cv.left.map(p=>[p[0],p[1],p[2]]));
   let R=alignDir(C,cv.right.map(p=>[p[0],p[1],p[2]]));
@@ -7198,8 +7175,8 @@ async function rebuild(){
   dbg('Лучей: '+eng.rays.length+' · лучей, ограниченных торцевой плоскостью перед насыпью: '+endCapRayCount);
   const best=state.optimize===true?eng.optimize():eng.evaluate(state.off,state.cross/100,P.fill_n,P.cut_n);
   dbg('РАЗБИВКА КУБАТУРЫ: ядро — срезано '+best.coreCut.toFixed(2)+' м³ / насыпано '+best.coreFill.toFixed(2)+' м³; внешний откос — срезано '+best.skirtCut.toFixed(2)+' м³ / насыпано '+best.skirtFill.toFixed(2)+' м³.');
-  if(one){
-    dbg('Готовая насыпь '+(two?'Stage 2 / Stage 1':'Stage 1')+' выше Original Terrain исключена из объёмного расчёта: '+best.fullyMaskedCoreCells+
+  if(slopeOptimizerStageOneSurfaceLookup){
+    dbg('Готовая насыпь Stage 1 выше Original Terrain исключена из объёмного расчёта: '+best.fullyMaskedCoreCells+
       ' ячеек полностью, '+best.maskedCoreCells+' частично и '+best.maskedSkirtSegments+' сегментов внешнего откоса.');
   }else{
     dbg('Поверхность Stage 1 для маски насыпи не найдена; расчёт выполнен без исключения готовых участков.');
@@ -7390,7 +7367,6 @@ async function rebuild(){
   const fBalance=v=>Math.abs(v)<0.05?'0.0':(v>0?'+':'')+f(v);
   document.getElementById('stats').innerHTML=
     '<div class="stats-section">'+
-    (two&&best.cut===0&&best.fill===0&&best.fullyMaskedCoreCells===(n-1)*(m-1)?'Весь коридор занят готовой насыпью.<br>':'')+
     'Срезано: <b>'+f(best.cut)+'</b> м³<br>'+
     'Пригодно к использованию: <b>'+f(best.usable)+'</b> м³ ('+state.usable+'%)<br>'+
     'Насыпано: <b>'+f(best.fill)+'</b> м³'+
@@ -7684,7 +7660,7 @@ async function loadOptimizerData(id,isCurrent=()=>true){
         centerline:findSlopeOptimizationCenterlineForQueue(record,sharedCurves,selectedQueue)
       }))
       .filter(entry=>!!entry.centerline);
-    if(mappedBoundaries.length>1)throw new Error('Для «'+id+'» найдено несколько наборов границ '+selectedQueue+'.');
+    if(mappedBoundaries.length>1)throw new Error('Для «'+id+'» найдено несколько наборов границ Queue 1.');
     const selected=mappedBoundaries[0]||null;
     const centerline=selected?.centerline||null;
     const boundaries=selected?.record||null;
@@ -7710,10 +7686,6 @@ async function loadOptimizerData(id,isCurrent=()=>true){
           Number(boundaryDiagnostics.validStations)===left.length);
       state.curves={
         centre,left,right,limit:limit||undefined,
-        ...(boundaries.queue==='queue2'?{
-          centre_stations:resampleByHorizontalLength(centre,left.length),
-          left_stations:left,right_stations:right
-        }:{}),
         boundaryStationAlignment:hasSharedStationSamples?'centerline-station-index':null,
         allowExistingFillOverlap:boundaries.optimizerSettings?.allowExistingFillOverlap===true
       };
@@ -7738,7 +7710,6 @@ async function loadOptimizerData(id,isCurrent=()=>true){
     if(centerline&&!boundaries){
       throw new Error('Для '+id+' найдена центральная линия, но ещё не экспортированы Left / Right.');
     }
-    if(selectedQueue==='queue2')throw new Error('Queue 2 — нет проверенных границ для '+id);
     const cv=await loadJSON('./assets/'+id+'.curves.json'+bust());
     if(!isCurrent())return;
     state.curves=cv;

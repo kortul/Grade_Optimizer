@@ -25,14 +25,18 @@ export function findSlopeOptimizationCenterlineForQueue(record, curves, queue) {
     : null;
 }
 
-// Existing fill is anchored to the Stage 1 footprint. Stage 2 can raise
-// that surface but cannot lower it or mask a new piste outside Stage 1.
-// Include angled earthworks here, never in the skiable boundary generator.
+// Compare physical elevations. Only the Stage 1 web model has a display lift.
+export function compositeHeight(displayOne, physicalTwo) {
+  const first = normalizeStageOneHeightForEarthwork(displayOne);
+  if (!Number.isFinite(physicalTwo)) return first;
+  return first === null ? physicalTwo : Math.max(first, physicalTwo);
+}
+
 export function existingHeight(one, two, x, z, sample) {
-  const first = normalizeStageOneHeightForEarthwork(sampleStageOneLookupHeight(one, x, z, sample));
-  if (first === null) return null;
-  const second = sampleStageOneLookupHeight(two, x, z, sample);
-  return Number.isFinite(second) && second > first ? second : first;
+  return compositeHeight(
+    sampleStageOneLookupHeight(one, x, z, sample),
+    sampleStageOneLookupHeight(two, x, z, sample),
+  );
 }
 
 // Legacy Stage 1 records can carry a historical id belonging to the other

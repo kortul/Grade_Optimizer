@@ -1,0 +1,1715 @@
+{
+  "schema_version": "1.0",
+  "purpose": "AI spatial reference and concept staging; not an authoritative modelling source.",
+  "source_of_truth": "Maya scene and published Grade Optimizer Maya exports.",
+  "units": "metres",
+  "coordinate_system": {
+    "blender": "right-handed, Z-up",
+    "grade_optimizer": "right-handed, Y-up",
+    "source_to_blender": "[x, y, z] -> [x, -z, y]",
+    "note": "All *_m fields are world-space metres in Blender coordinates."
+  },
+  "design_phase": "both",
+  "source_git_sha": "3749eada4f0abeb354d4e9ae3086e39f78606689",
+  "source_terrain_manifest_updated_at": "2026-11-24T09:55:05Z",
+  "source_client_manifest_updated_at": "2026-12-22T06:07:27.256Z",
+  "scene_bounds": {
+    "min_m": [
+      -2656.992432,
+      -654.700928,
+      15.285089
+    ],
+    "max_m": [
+      1866.257446,
+      3746.830322,
+      204.308762
+    ],
+    "size_m": [
+      4523.25,
+      4401.53125,
+      189.023666
+    ],
+    "center_m": [
+      -395.367493,
+      1546.064697,
+      109.796928
+    ]
+  },
+  "assets": [
+    {
+      "asset_id": "real_terrain",
+      "name": "GO_ASSET_ROOT_real_terrain",
+      "phase": "always",
+      "category": "terrain",
+      "queue": "",
+      "source_file": "assets/real-terrain.fbx",
+      "source_scene": "",
+      "cad_bridge_restored": false,
+      "mesh_count": 1,
+      "vertex_count": 433971,
+      "bounds": {
+        "min_m": [
+          -2656.992432,
+          -654.700928,
+          15.285089
+        ],
+        "max_m": [
+          1866.257446,
+          3746.830322,
+          134.729233
+        ],
+        "size_m": [
+          4523.25,
+          4401.53125,
+          119.444145
+        ],
+        "center_m": [
+          -395.367493,
+          1546.064697,
+          75.007164
+        ]
+      }
+    },
+    {
+      "asset_id": "skicenter",
+      "name": "GO_ASSET_ROOT_skicenter",
+      "phase": "always",
+      "category": "building",
+      "queue": "",
+      "source_file": "clients/alpine-resort/models/skicenter.fbx",
+      "source_scene": "Slope_ToGaea_Land_344_CADScale.ma",
+      "cad_bridge_restored": true,
+      "mesh_count": 1,
+      "vertex_count": 4908,
+      "bounds": {
+        "min_m": [
+          411.851227,
+          810.963135,
+          24.267124
+        ],
+        "max_m": [
+          525.757507,
+          923.736572,
+          30.766457
+        ],
+        "size_m": [
+          113.906281,
+          112.773438,
+          6.499332
+        ],
+        "center_m": [
+          468.804382,
+          867.349854,
+          27.51679
+        ]
+      }
+    },
+    {
+      "asset_id": "slopes_stage1",
+      "name": "GO_ASSET_ROOT_slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "source_scene": "Slope_ToGaea_Land_344_CADScale.ma",
+      "cad_bridge_restored": true,
+      "mesh_count": 20,
+      "vertex_count": 85791,
+      "bounds": {
+        "min_m": [
+          -59.398743,
+          124.32251,
+          21.745508
+        ],
+        "max_m": [
+          1668.413696,
+          2037.91626,
+          162.140869
+        ],
+        "size_m": [
+          1727.8125,
+          1913.59375,
+          140.395355
+        ],
+        "center_m": [
+          804.507446,
+          1081.119385,
+          91.943192
+        ]
+      }
+    },
+    {
+      "asset_id": "spa",
+      "name": "GO_ASSET_ROOT_spa",
+      "phase": "always",
+      "category": "building",
+      "queue": "",
+      "source_file": "clients/alpine-resort/models/spa.fbx",
+      "source_scene": "Slope_ToGaea_Land_344_CADScale.ma",
+      "cad_bridge_restored": true,
+      "mesh_count": 5,
+      "vertex_count": 16371,
+      "bounds": {
+        "min_m": [
+          186.069992,
+          722.252197,
+          21.725847
+        ],
+        "max_m": [
+          295.601257,
+          805.72876,
+          37.123947
+        ],
+        "size_m": [
+          109.531265,
+          83.476562,
+          15.3981
+        ],
+        "center_m": [
+          240.835632,
+          763.990479,
+          29.424896
+        ]
+      }
+    },
+    {
+      "asset_id": "stage_2",
+      "name": "GO_ASSET_ROOT_stage_2",
+      "phase": "stage_2",
+      "category": "slope",
+      "queue": "Queue 2",
+      "source_file": "clients/alpine-resort/models/stage_2.fbx",
+      "source_scene": "Slope_ToGaea_Land_344_CADScale.ma",
+      "cad_bridge_restored": true,
+      "mesh_count": 1,
+      "vertex_count": 55620,
+      "bounds": {
+        "min_m": [
+          111.695007,
+          424.127167,
+          22.935219
+        ],
+        "max_m": [
+          1517.163696,
+          1936.939697,
+          204.308762
+        ],
+        "size_m": [
+          1405.46875,
+          1512.8125,
+          181.373535
+        ],
+        "center_m": [
+          814.429321,
+          1180.533447,
+          113.621994
+        ]
+      }
+    }
+  ],
+  "objects": [
+    {
+      "name": "real_terrain__GO_EXPORT_Original_TopoGeo_001",
+      "type": "MESH",
+      "asset_id": "real_terrain",
+      "phase": "always",
+      "category": "terrain",
+      "queue": "None",
+      "source_file": "assets/real-terrain.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          -2656.992432,
+          -654.700928,
+          15.285089
+        ],
+        "max_m": [
+          1866.257446,
+          3746.830322,
+          134.729233
+        ],
+        "size_m": [
+          4523.25,
+          4401.53125,
+          119.444145
+        ],
+        "center_m": [
+          -395.367493,
+          1546.064697,
+          75.007164
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 433971,
+      "faces": 144657,
+      "triangles": 144657,
+      "collections": [
+        "00_ORIGINAL_MAYA_TERRAIN"
+      ]
+    },
+    {
+      "name": "slopes_stage1__G1Slope_Mesh_30m",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          -59.398743,
+          1372.525635,
+          24.545801
+        ],
+        "max_m": [
+          273.882507,
+          2019.79126,
+          111.223045
+        ],
+        "size_m": [
+          333.28125,
+          647.265625,
+          86.677246
+        ],
+        "center_m": [
+          107.241882,
+          1696.158447,
+          67.884422
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 3042,
+      "faces": 1014,
+      "triangles": 1014,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__H4Slope_Mesh_30m",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          878.570007,
+          374.830292,
+          27.573145
+        ],
+        "max_m": [
+          1404.194946,
+          717.213135,
+          119.211327
+        ],
+        "size_m": [
+          525.624939,
+          342.382843,
+          91.638184
+        ],
+        "center_m": [
+          1141.382446,
+          546.021729,
+          73.392235
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 2682,
+      "faces": 894,
+      "triangles": 894,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__pasted__sweep44_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          432.319977,
+          999.283386,
+          25.81045
+        ],
+        "max_m": [
+          529.351257,
+          1137.91626,
+          58.517967
+        ],
+        "size_m": [
+          97.031281,
+          138.632874,
+          32.70752
+        ],
+        "center_m": [
+          480.835632,
+          1068.599854,
+          42.164207
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 498,
+      "faces": 166,
+      "triangles": 166,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__pasted__sweep46_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          443.413727,
+          911.236572,
+          23.596094
+        ],
+        "max_m": [
+          592.007507,
+          1187.369385,
+          88.674217
+        ],
+        "size_m": [
+          148.593781,
+          276.132812,
+          65.078125
+        ],
+        "center_m": [
+          517.710632,
+          1049.302979,
+          56.135155
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 1536,
+      "faces": 512,
+      "triangles": 512,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__pasted__sweep54_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          360.913727,
+          993.970886,
+          23.08584
+        ],
+        "max_m": [
+          737.320007,
+          1302.838135,
+          115.217186
+        ],
+        "size_m": [
+          376.406281,
+          308.867249,
+          92.131348
+        ],
+        "center_m": [
+          549.116882,
+          1148.404541,
+          69.151512
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 1827,
+      "faces": 609,
+      "triangles": 609,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__polySurface848",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          57.632504,
+          1324.16626,
+          22.346094
+        ],
+        "max_m": [
+          361.851227,
+          1732.838135,
+          108.859764
+        ],
+        "size_m": [
+          304.218719,
+          408.671875,
+          86.513672
+        ],
+        "center_m": [
+          209.741867,
+          1528.502197,
+          65.602928
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 1977,
+      "faces": 659,
+      "triangles": 659,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__polySurface849",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          72.6325,
+          1275.41626,
+          21.745508
+        ],
+        "max_m": [
+          593.882507,
+          1807.76001,
+          103.976952
+        ],
+        "size_m": [
+          521.25,
+          532.34375,
+          82.231445
+        ],
+        "center_m": [
+          333.257507,
+          1541.588135,
+          62.861229
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 3129,
+      "faces": 1043,
+      "triangles": 1043,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__Stage1_40M7",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          315.132507,
+          124.32251,
+          21.957911
+        ],
+        "max_m": [
+          1320.601196,
+          1590.26001,
+          161.955475
+        ],
+        "size_m": [
+          1005.468689,
+          1465.9375,
+          139.997559
+        ],
+        "center_m": [
+          817.866821,
+          857.29126,
+          91.956696
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 34023,
+      "faces": 11341,
+      "triangles": 11341,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__Stage1_40mNew_Slopes3",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          -29.867493,
+          396.549042,
+          21.753176
+        ],
+        "max_m": [
+          1668.413696,
+          2037.91626,
+          162.140869
+        ],
+        "size_m": [
+          1698.28125,
+          1641.367188,
+          140.387695
+        ],
+        "center_m": [
+          819.273071,
+          1217.232666,
+          91.947021
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 17496,
+      "faces": 5832,
+      "triangles": 5832,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep43_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          381.382477,
+          975.142761,
+          23.107813
+        ],
+        "max_m": [
+          541.226257,
+          1057.486572,
+          48.268944
+        ],
+        "size_m": [
+          159.843781,
+          82.343811,
+          25.161131
+        ],
+        "center_m": [
+          461.304382,
+          1016.314697,
+          35.688377
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 813,
+      "faces": 271,
+      "triangles": 271,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep45_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          475.757477,
+          876.549072,
+          23.959864
+        ],
+        "max_m": [
+          764.507507,
+          1261.900635,
+          115.734764
+        ],
+        "size_m": [
+          288.750031,
+          385.351562,
+          91.774902
+        ],
+        "center_m": [
+          620.132507,
+          1069.224854,
+          69.847313
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 2067,
+      "faces": 689,
+      "triangles": 689,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep47_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          545.288757,
+          807.174072,
+          24.111231
+        ],
+        "max_m": [
+          679.038757,
+          1052.056885,
+          70.729881
+        ],
+        "size_m": [
+          133.75,
+          244.882812,
+          46.618652
+        ],
+        "center_m": [
+          612.163757,
+          929.615479,
+          47.420555
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 1476,
+      "faces": 492,
+      "triangles": 492,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep48_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          576.382507,
+          795.806885,
+          26.625879
+        ],
+        "max_m": [
+          724.507507,
+          938.814636,
+          55.627342
+        ],
+        "size_m": [
+          148.125,
+          143.007751,
+          29.001463
+        ],
+        "center_m": [
+          650.445007,
+          867.310791,
+          41.12661
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 966,
+      "faces": 322,
+      "triangles": 322,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep49_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          360.757477,
+          1035.10376,
+          23.073633
+        ],
+        "max_m": [
+          715.445007,
+          1348.85376,
+          113.420311
+        ],
+        "size_m": [
+          354.687531,
+          313.75,
+          90.34668
+        ],
+        "center_m": [
+          538.101257,
+          1191.97876,
+          68.246971
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 2172,
+      "faces": 724,
+      "triangles": 724,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep51_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          108.413757,
+          1292.60376,
+          23.320215
+        ],
+        "max_m": [
+          431.069977,
+          1684.47876,
+          111.61367
+        ],
+        "size_m": [
+          322.656219,
+          391.875,
+          88.293457
+        ],
+        "center_m": [
+          269.741882,
+          1488.54126,
+          67.466942
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 1596,
+      "faces": 532,
+      "triangles": 532,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep52_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          874.195007,
+          423.267792,
+          27.614649
+        ],
+        "max_m": [
+          1558.726196,
+          1088.931885,
+          113.723045
+        ],
+        "size_m": [
+          684.531189,
+          665.664062,
+          86.108398
+        ],
+        "center_m": [
+          1216.460571,
+          756.099854,
+          70.668846
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 4710,
+      "faces": 1570,
+      "triangles": 1570,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep53_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          1218.726196,
+          622.017822,
+          65.305077
+        ],
+        "max_m": [
+          1400.913696,
+          764.63501,
+          120.490623
+        ],
+        "size_m": [
+          182.1875,
+          142.617188,
+          55.185547
+        ],
+        "center_m": [
+          1309.819946,
+          693.326416,
+          92.89785
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 1011,
+      "faces": 337,
+      "triangles": 337,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep55_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          570.132507,
+          781.119385,
+          25.097559
+        ],
+        "max_m": [
+          929.663757,
+          1204.01001,
+          119.943748
+        ],
+        "size_m": [
+          359.53125,
+          422.890625,
+          94.846191
+        ],
+        "center_m": [
+          749.898132,
+          992.564697,
+          72.520653
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 1995,
+      "faces": 665,
+      "triangles": 665,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep56_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          575.913757,
+          847.838135,
+          26.083887
+        ],
+        "max_m": [
+          908.726257,
+          1215.72876,
+          119.709373
+        ],
+        "size_m": [
+          332.8125,
+          367.890625,
+          93.625488
+        ],
+        "center_m": [
+          742.320007,
+          1031.783447,
+          72.896629
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 2070,
+      "faces": 690,
+      "triangles": 690,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "slopes_stage1__sweep57_Topo_Intersection",
+      "type": "MESH",
+      "asset_id": "slopes_stage1",
+      "phase": "stage_1",
+      "category": "slope",
+      "queue": "Queue 1",
+      "source_file": "clients/alpine-resort/models/slopes_stage1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          1204.819946,
+          721.82251,
+          75.954491
+        ],
+        "max_m": [
+          1356.226196,
+          827.213135,
+          121.203514
+        ],
+        "size_m": [
+          151.40625,
+          105.390625,
+          45.249023
+        ],
+        "center_m": [
+          1280.523071,
+          774.517822,
+          98.579002
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.1
+      ],
+      "vertices": 705,
+      "faces": 235,
+      "triangles": 235,
+      "collections": [
+        "10_STAGE_1_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "stage_2__GO_EXPORT_STAGE_2_001",
+      "type": "MESH",
+      "asset_id": "stage_2",
+      "phase": "stage_2",
+      "category": "slope",
+      "queue": "Queue 2",
+      "source_file": "clients/alpine-resort/models/stage_2.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          111.695007,
+          424.127167,
+          22.935219
+        ],
+        "max_m": [
+          1517.163696,
+          1936.939697,
+          204.308762
+        ],
+        "size_m": [
+          1405.46875,
+          1512.8125,
+          181.373535
+        ],
+        "center_m": [
+          814.429321,
+          1180.533447,
+          113.621994
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 55620,
+      "faces": 18540,
+      "triangles": 18540,
+      "collections": [
+        "11_STAGE_2_MAYA_GEOMETRY"
+      ]
+    },
+    {
+      "name": "skicenter__polySurface852",
+      "type": "MESH",
+      "asset_id": "skicenter",
+      "phase": "always",
+      "category": "building",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/skicenter.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          411.851227,
+          810.963135,
+          24.267124
+        ],
+        "max_m": [
+          525.757507,
+          923.736572,
+          30.766457
+        ],
+        "size_m": [
+          113.906281,
+          112.773438,
+          6.499332
+        ],
+        "center_m": [
+          468.804382,
+          867.349854,
+          27.51679
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 4908,
+      "faces": 1636,
+      "triangles": 1636,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
+      "name": "spa__Cushions",
+      "type": "MESH",
+      "asset_id": "spa",
+      "phase": "always",
+      "category": "building",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/spa.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          213.882492,
+          731.119385,
+          32.681099
+        ],
+        "max_m": [
+          288.257507,
+          785.57251,
+          37.075344
+        ],
+        "size_m": [
+          74.375015,
+          54.453125,
+          4.394245
+        ],
+        "center_m": [
+          251.070007,
+          758.345947,
+          34.87822
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 2088,
+      "faces": 696,
+      "triangles": 696,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
+      "name": "spa__Deck",
+      "type": "MESH",
+      "asset_id": "spa",
+      "phase": "always",
+      "category": "building",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/spa.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          186.069992,
+          722.29126,
+          21.725847
+        ],
+        "max_m": [
+          295.445007,
+          805.72876,
+          32.458347
+        ],
+        "size_m": [
+          109.375015,
+          83.4375,
+          10.7325
+        ],
+        "center_m": [
+          240.757507,
+          764.01001,
+          27.092098
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 378,
+      "faces": 126,
+      "triangles": 126,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
+      "name": "spa__Frame",
+      "type": "MESH",
+      "asset_id": "spa",
+      "phase": "always",
+      "category": "building",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/spa.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          186.069992,
+          722.252197,
+          21.928349
+        ],
+        "max_m": [
+          295.601257,
+          805.72876,
+          37.123947
+        ],
+        "size_m": [
+          109.531265,
+          83.476562,
+          15.195599
+        ],
+        "center_m": [
+          240.835632,
+          763.990479,
+          29.526148
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 11994,
+      "faces": 3998,
+      "triangles": 3998,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
+      "name": "spa__Glazing",
+      "type": "MESH",
+      "asset_id": "spa",
+      "phase": "always",
+      "category": "building",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/spa.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          187.944992,
+          723.345947,
+          21.928349
+        ],
+        "max_m": [
+          294.351257,
+          804.283447,
+          31.486349
+        ],
+        "size_m": [
+          106.406265,
+          80.9375,
+          9.558001
+        ],
+        "center_m": [
+          241.148132,
+          763.814697,
+          26.707348
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 84,
+      "faces": 28,
+      "triangles": 28,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
+      "name": "spa__Oak",
+      "type": "MESH",
+      "asset_id": "spa",
+      "phase": "always",
+      "category": "building",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/spa.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          186.069992,
+          722.29126,
+          21.941675
+        ],
+        "max_m": [
+          295.445007,
+          805.72876,
+          32.458347
+        ],
+        "size_m": [
+          109.375015,
+          83.4375,
+          10.516672
+        ],
+        "center_m": [
+          240.757507,
+          764.01001,
+          27.200012
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 1827,
+      "faces": 609,
+      "triangles": 609,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
+      "name": "AI_GUIDE_LIFT_CABLE_Stage1_Center_Left",
+      "type": "CURVE",
+      "asset_id": null,
+      "phase": null,
+      "category": null,
+      "queue": null,
+      "source_file": null,
+      "is_guide": true,
+      "bounds": {
+        "min_m": [
+          402.476959,
+          1011.768616,
+          28.719877
+        ],
+        "max_m": [
+          894.646057,
+          1379.942505,
+          166.311951
+        ],
+        "size_m": [
+          492.169098,
+          368.173889,
+          137.592072
+        ],
+        "center_m": [
+          648.561523,
+          1195.855591,
+          97.515915
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 0,
+      "faces": 0,
+      "triangles": 0,
+      "collections": [
+        "30_LIFT_CABLE_GUIDES"
+      ]
+    },
+    {
+      "name": "AI_GUIDE_LIFT_CABLE_Stage1_Center_Right",
+      "type": "CURVE",
+      "asset_id": null,
+      "phase": null,
+      "category": null,
+      "queue": null,
+      "source_file": null,
+      "is_guide": true,
+      "bounds": {
+        "min_m": [
+          578.243713,
+          829.608337,
+          31.206051
+        ],
+        "max_m": [
+          972.708862,
+          1336.903687,
+          167.478256
+        ],
+        "size_m": [
+          394.465149,
+          507.295349,
+          136.272202
+        ],
+        "center_m": [
+          775.476318,
+          1083.255981,
+          99.342155
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 0,
+      "faces": 0,
+      "triangles": 0,
+      "collections": [
+        "30_LIFT_CABLE_GUIDES"
+      ]
+    },
+    {
+      "name": "AI_GUIDE_LIFT_CABLE_Stage1_Right",
+      "type": "CURVE",
+      "asset_id": null,
+      "phase": null,
+      "category": null,
+      "queue": null,
+      "source_file": null,
+      "is_guide": true,
+      "bounds": {
+        "min_m": [
+          904.211548,
+          426.454681,
+          35.369255
+        ],
+        "max_m": [
+          1502.895752,
+          862.57605,
+          167.731049
+        ],
+        "size_m": [
+          598.684204,
+          436.121368,
+          132.361786
+        ],
+        "center_m": [
+          1203.553711,
+          644.515381,
+          101.550156
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 0,
+      "faces": 0,
+      "triangles": 0,
+      "collections": [
+        "30_LIFT_CABLE_GUIDES"
+      ]
+    },
+    {
+      "name": "AI_GUIDE_LIFT_CABLE_Stage1_Left",
+      "type": "CURVE",
+      "asset_id": null,
+      "phase": null,
+      "category": null,
+      "queue": null,
+      "source_file": null,
+      "is_guide": true,
+      "bounds": {
+        "min_m": [
+          86.460983,
+          1323.346191,
+          27.860268
+        ],
+        "max_m": [
+          481.799225,
+          1871.285767,
+          158.256531
+        ],
+        "size_m": [
+          395.338257,
+          547.939575,
+          130.396271
+        ],
+        "center_m": [
+          284.130096,
+          1597.315918,
+          93.058395
+        ]
+      },
+      "location_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "vertices": 0,
+      "faces": 0,
+      "triangles": 0,
+      "collections": [
+        "30_LIFT_CABLE_GUIDES"
+      ]
+    }
+  ],
+  "cameras": [
+    {
+      "name": "CAM_AI_OVERVIEW_A1",
+      "position_m": [
+        377.993622,
+        477.358276,
+        504.766296
+      ],
+      "view_direction": [
+        0.422441,
+        0.69051,
+        -0.587145
+      ],
+      "vertical_fov_degrees": 56.0,
+      "focal_length_mm": 22.5687,
+      "clip_start_m": 0.1,
+      "clip_end_m": 20000.0
+    },
+    {
+      "name": "CAM_AI_OVERVIEW_A3",
+      "position_m": [
+        414.309784,
+        516.546875,
+        327.749451
+      ],
+      "view_direction": [
+        0.369402,
+        0.762617,
+        -0.530997
+      ],
+      "vertical_fov_degrees": 56.0,
+      "focal_length_mm": 22.5687,
+      "clip_start_m": 0.1,
+      "clip_end_m": 20000.0
+    },
+    {
+      "name": "CAM_AI_STAGE_FOCUS",
+      "position_m": [
+        2438.714111,
+        2388.484863,
+        2074.075195
+      ],
+      "view_direction": [
+        -0.569803,
+        -0.455842,
+        -0.683764
+      ],
+      "vertical_fov_degrees": 56.0,
+      "focal_length_mm": 22.5687,
+      "clip_start_m": 0.1,
+      "clip_end_m": 20000.0
+    },
+    {
+      "name": "CAM_AI_FULL_TERRAIN",
+      "position_m": [
+        3191.232422,
+        4487.07666,
+        4558.257324
+      ],
+      "view_direction": [
+        -0.555993,
+        -0.455915,
+        -0.694992
+      ],
+      "vertical_fov_degrees": 60.0,
+      "focal_length_mm": 20.7846,
+      "clip_start_m": 0.1,
+      "clip_end_m": 25388.2676
+    }
+  ],
+  "collections": [
+    {
+      "name": "00_ORIGINAL_MAYA_TERRAIN",
+      "object_count": 3,
+      "mesh_count": 1,
+      "visible_in_viewport": true,
+      "visible_in_render": true
+    },
+    {
+      "name": "10_STAGE_1_MAYA_GEOMETRY",
+      "object_count": 22,
+      "mesh_count": 20,
+      "visible_in_viewport": true,
+      "visible_in_render": true
+    },
+    {
+      "name": "11_STAGE_2_MAYA_GEOMETRY",
+      "object_count": 3,
+      "mesh_count": 1,
+      "visible_in_viewport": true,
+      "visible_in_render": true
+    },
+    {
+      "name": "20_BUILDINGS_AND_SCENE_ASSETS",
+      "object_count": 11,
+      "mesh_count": 6,
+      "visible_in_viewport": true,
+      "visible_in_render": true
+    },
+    {
+      "name": "30_LIFT_CABLE_GUIDES",
+      "object_count": 4,
+      "mesh_count": 0,
+      "visible_in_viewport": true,
+      "visible_in_render": true
+    },
+    {
+      "name": "90_AI_CAMERAS",
+      "object_count": 4,
+      "mesh_count": 0,
+      "visible_in_viewport": true,
+      "visible_in_render": true
+    },
+    {
+      "name": "99_AI_CONCEPT_WORKSPACE",
+      "object_count": 0,
+      "mesh_count": 0,
+      "visible_in_viewport": true,
+      "visible_in_render": true
+    }
+  ],
+  "counts": {
+    "mesh_objects": 28,
+    "geometry_objects": 32,
+    "cameras": 4,
+    "assets": 5
+  }
+}

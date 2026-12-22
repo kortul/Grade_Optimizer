@@ -63,7 +63,7 @@ function applyStageOneSurfaceMaterials(root) {
   return shareStageOneMaterialsByKind(root, { defaultKind: 'slopes' });
 }
 
-function restoreCadBridgeWorkingCoordinates(root, mayaExport) {
+export function restoreCadBridgeWorkingCoordinates(root, mayaExport) {
   const bridge = mayaExport?.cadBridge;
   if (bridge?.inverseApplied !== true) return null;
   const record = (bridge.workingGroups || []).find(
@@ -184,5 +184,5 @@ export async function surface(id) {
     yieldControl: async () => {},
   });
   console.log(stats);
-  return byKind.slopes;
+  return {byKind,stats};
 }

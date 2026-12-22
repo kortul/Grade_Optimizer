@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.2"
+VERSION = "0.13.6"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -27,6 +27,19 @@ MAYA_LINEAR_UNIT_TO_METERS = {
 PROJECTED_SLOPE_OUTPUT_ROOT = "Projected_Slope_Curves_GRP"
 SLOPE_QUEUE2_NAME_PREFIX = "S2_"
 # S2_ is an internal identity/queue marker; public slope labels always omit it.
+
+# Engine-agnostic Maya building collection. Each child is exported as its own asset.
+BUILDINGS_COLLECTION_NAME = "BUILDINGS_GRP"
+BUILDING_ROOT_PREFIX = "BUILDING_"
+# Previous scene files may still contain these names; normalize them on registration.
+LEGACY_BUILDINGS_COLLECTION_NAME = "GO_BUILDINGS_GRP"
+LEGACY_BUILDING_ROOT_PREFIX = "GO_BUILDING_"
+BUILDING_COLLECTION_ATTRIBUTE = "goCollectionType"
+BUILDING_ID_ATTRIBUTE = "goAssetId"
+BUILDING_CATEGORY_ATTRIBUTE = "goAssetCategory"
+BUILDING_NAME_ATTRIBUTE = "goAssetDisplayName"
+BUILDING_PHASE_ATTRIBUTE = "goAssetPhase"
+BUILDING_MANAGED_ATTRIBUTE = "goExporterManaged"
 
 # The Git working-copy path is remembered between Script Editor / Shelf launches.
 OPTION_REPO = "gradeOptimizerRepoPath"
@@ -397,6 +410,8 @@ def remember_export_settings(*_):
             refresh_slope_curve_list()
         if cmds.control(WINDOW + "_slope_optimization_status", exists=True):
             refresh_slope_optimization_status()
+        if cmds.control(WINDOW + "_buildings_status", exists=True):
+            refresh_buildings_status()
     except Exception:
         pass
 
@@ -988,7 +1003,9 @@ def refresh_git_asset_list(*_):
 
 def prepare_client_asset_export(repo, components, node_metadata, replace_asset_id=None,
                                 source_root_name_override=None, asset_category_override=None,
-                                asset_phase_override=None):
+                                asset_phase_override=None, asset_id_override=None,
+                                asset_name_override=None, asset_collision_override=None,
+                                managed_asset_metadata=None):
     client_slug, scene_path, manifest, assets = _read_client_scene(repo)
     client_dir = os.path.dirname(scene_path)
     selected = _selected_transforms()
@@ -1023,17 +1040,32 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
         format_conversion = "GLB → FBX" if source_relative_file.lower().endswith(".glb") else ""
 
     else:
-        asset_name = source_root_name
-        base_id = _safe_asset_id(asset_name)
+        asset_name = str(asset_name_override or source_root_name)
+        base_id = _safe_asset_id(asset_id_override or asset_name)
         occupied_ids = {str(item.get("id") or "") for item in assets if isinstance(item, dict)}
-        suffix = 1
-        while True:
-            asset_id = base_id if suffix == 1 else base_id + "_" + str(suffix)
+        if asset_id_override:
+            # Managed assets use a fixed, explicit identity instead of deriving
+            # their ID from a renameable Maya DAG node name.
+            if base_id in occupied_ids:
+                raise RuntimeError("Постоянный ID модели уже занят в scene.json: " + base_id)
+            asset_id = base_id
             relative_file = "models/" + asset_id + ".fbx"
             model_path = os.path.join(client_dir, *relative_file.split("/"))
-            if asset_id not in occupied_ids and not os.path.exists(model_path):
-                break
-            suffix += 1
+            if os.path.exists(model_path):
+                raise RuntimeError(
+                    "Файл %s уже существует, но запись с ID %s отсутствует в scene.json. "
+                    "Экспорт остановлен, чтобы не перезаписать неизвестную модель."
+                    % (relative_file, asset_id)
+                )
+        else:
+            suffix = 1
+            while True:
+                asset_id = base_id if suffix == 1 else base_id + "_" + str(suffix)
+                relative_file = "models/" + asset_id + ".fbx"
+                model_path = os.path.join(client_dir, *relative_file.split("/"))
+                if asset_id not in occupied_ids and not os.path.exists(model_path):
+                    break
+                suffix += 1
 
     linear_unit = str(cmds.currentUnit(query=True, linear=True) or "").strip().lower()
     meters_per_unit = MAYA_LINEAR_UNIT_TO_METERS.get(linear_unit)
@@ -1083,7 +1115,8 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
     entry = dict(existing or {})
     if not existing:
         entry.update({
-            "category": category, "phase": phase, "visible": True, "collision": False,
+            "category": category, "phase": phase, "visible": True,
+            "collision": bool(asset_collision_override) if asset_collision_override is not None else False,
             "forestBlocker": category in ("slope", "building", "infrastructure", "lift"), "activeTerrain": False,
             "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0],
                           "scale": [meters_per_unit, meters_per_unit, meters_per_unit]},
@@ -1103,6 +1136,8 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
             "replacement": bool(existing), "components": components
         }
     })
+    if managed_asset_metadata:
+        entry["mayaExport"]["managedAsset"] = dict(managed_asset_metadata)
     if old_node_metadata:
         entry["nodeMetadata"] = old_node_metadata
 
@@ -4038,9 +4073,630 @@ def export_scene(*_):
         cmds.confirmDialog(title="Grade Optimizer · Export", message=str(exc), button=["OK"])
 
 
-def export_ski_center_building(*_):
-    """Export the selected ski-center building as a shared all-queues asset."""
-    _export_scene(asset_category="building", asset_phase="always")
+def _building_attr(node, attribute, default=None):
+    """Read an optional persistent building attribute without throwing."""
+    try:
+        if cmds.attributeQuery(attribute, node=node, exists=True):
+            return cmds.getAttr(node + "." + attribute)
+    except Exception:
+        pass
+    return default
+
+
+def _building_set_string(node, attribute, value):
+    if not cmds.attributeQuery(attribute, node=node, exists=True):
+        cmds.addAttr(node, longName=attribute, dataType="string")
+    cmds.setAttr(node + "." + attribute, str(value or ""), type="string")
+
+
+def _building_set_bool(node, attribute, value):
+    if not cmds.attributeQuery(attribute, node=node, exists=True):
+        cmds.addAttr(node, longName=attribute, attributeType="bool")
+    cmds.setAttr(node + "." + attribute, bool(value))
+
+
+def _building_node_id(node):
+    return str(_building_attr(node, BUILDING_ID_ATTRIBUTE, "") or "").strip().lower()
+
+
+def _building_node_is_collection(node):
+    return str(_building_attr(node, BUILDING_COLLECTION_ATTRIBUTE, "") or "").strip().lower() == "buildings"
+
+
+def _building_collection_ancestor(node):
+    current = str(node or "")
+    while current and cmds.objExists(current):
+        if _building_node_is_collection(current):
+            return current
+        parents = cmds.listRelatives(current, parent=True, fullPath=True) or []
+        current = parents[0] if parents else None
+    return None
+
+
+def _building_rename_legacy_root(root):
+    """Remove the old GO_ prefix from a previously managed building root."""
+    paths = cmds.ls(root, long=True) or []
+    if len(paths) != 1:
+        raise RuntimeError("Не удалось однозначно определить root здания для переименования.")
+    root = paths[0]
+    leaf = root.rsplit("|", 1)[-1]
+    namespace, separator, short_name = leaf.rpartition(":")
+    if not separator:
+        short_name = leaf
+        namespace = ""
+    if not short_name.startswith(LEGACY_BUILDING_ROOT_PREFIX):
+        return root
+
+    asset_id = _building_node_id(root)
+    if not asset_id:
+        return root
+    target_leaf = BUILDING_ROOT_PREFIX + re.sub(r"[^A-Za-z0-9_]+", "_", asset_id).upper()
+    target_name = (namespace + ":" if namespace else "") + target_leaf
+    conflicts = [item for item in (cmds.ls(target_name, long=True) or []) if item != root]
+    if conflicts:
+        raise RuntimeError(
+            "Нельзя переименовать старую группу здания в %s: это имя уже занято. "
+            "Переименуй конфликтующий узел и повтори регистрацию." % target_name
+        )
+    node_uuid = (cmds.ls(root, uuid=True) or [""])[0]
+    if not node_uuid:
+        raise RuntimeError("Не удалось получить UUID старой группы здания.")
+    cmds.rename(root, target_name)
+    resolved = cmds.ls(node_uuid, long=True) or []
+    if len(resolved) != 1:
+        raise RuntimeError("Не удалось найти группу здания после переименования.")
+    return resolved[0]
+
+
+def _normalize_buildings_collection_names(collection):
+    """Normalize legacy Outliner labels while preserving all Maya nodes and transforms."""
+    paths = cmds.ls(collection, long=True) or []
+    if len(paths) != 1:
+        raise RuntimeError("Не удалось однозначно определить общую группу Buildings.")
+    collection = paths[0]
+    leaf = collection.rsplit("|", 1)[-1]
+    namespace, separator, short_name = leaf.rpartition(":")
+    if not separator:
+        short_name = leaf
+        namespace = ""
+
+    if short_name == LEGACY_BUILDINGS_COLLECTION_NAME:
+        target_name = (namespace + ":" if namespace else "") + BUILDINGS_COLLECTION_NAME
+        conflicts = [item for item in (cmds.ls(target_name, long=True) or []) if item != collection]
+        if conflicts:
+            raise RuntimeError(
+                "Нельзя переименовать старую коллекцию Buildings в %s: имя уже занято. "
+                "Освободи это имя и повтори добавление здания." % target_name
+            )
+        collection_uuid = (cmds.ls(collection, uuid=True) or [""])[0]
+        if not collection_uuid:
+            raise RuntimeError("Не удалось получить UUID старой коллекции Buildings.")
+        cmds.rename(collection, target_name)
+        resolved = cmds.ls(collection_uuid, long=True) or []
+        if len(resolved) != 1:
+            raise RuntimeError("Не удалось найти коллекцию Buildings после переименования.")
+        collection = resolved[0]
+
+    children = cmds.listRelatives(collection, children=True, type="transform", fullPath=True) or []
+    for child in children:
+        asset_id = _building_node_id(child)
+        category = str(_building_attr(child, BUILDING_CATEGORY_ATTRIBUTE, "building") or "building").lower()
+        if asset_id and category == "building":
+            _building_rename_legacy_root(child)
+    return collection
+
+
+def _managed_building_roots():
+    """Return all independently managed building roots, regardless of Outliner parent."""
+    result = []
+    for node in cmds.ls(type="transform", long=True) or []:
+        asset_id = _building_node_id(node)
+        category = str(_building_attr(node, BUILDING_CATEGORY_ATTRIBUTE, "building") or "building").lower()
+        if asset_id and category == "building":
+            result.append(node)
+    return sorted(result, key=lambda value: (
+        str(_building_attr(value, BUILDING_NAME_ATTRIBUTE, "") or value.rsplit("|", 1)[-1]).casefold(),
+        _building_node_id(value)
+    ))
+
+
+def _building_working_group_context(root):
+    """Require all building meshes to share one valid CAD Bridge working scene."""
+    components = collect_meshes(selection_only=True, selection_roots=[root])
+    if not components:
+        raise RuntimeError("В выбранной модели не найдена polygon mesh-геометрия.")
+    working_groups = {
+        find_working_group(item.get("dagPath"))
+        for item in components
+    }
+    if None in working_groups or len(working_groups) != 1:
+        raise RuntimeError(
+            "Все меши одного здания должны находиться внутри одной MAYA_WORKING_SCENE. "
+            "Раздели модель или перемести её в общий рабочий CAD Bridge-контекст."
+        )
+    working_group = next(iter(working_groups))
+    if get_bridge_data(working_group) is None:
+        raise RuntimeError(
+            "У MAYA_WORKING_SCENE не найдены атрибуты CAD Bridge. "
+            "Экспорт остановлен, чтобы не записать здание в неверных координатах."
+        )
+    return components, working_group
+
+
+def _ensure_buildings_collection(working_group):
+    """Find or create exactly one semantic Buildings collection for a working scene."""
+    matches = [
+        node for node in (cmds.ls(type="transform", long=True) or [])
+        if _building_node_is_collection(node) and find_working_group(node) == working_group
+    ]
+    if len(matches) > 1:
+        raise RuntimeError(
+            "В одной MAYA_WORKING_SCENE найдено несколько BUILDINGS_GRP. "
+            "Оставь одну общую группу Buildings."
+        )
+    if matches:
+        return _normalize_buildings_collection_names(matches[0]), False
+
+    if cmds.objExists(BUILDINGS_COLLECTION_NAME):
+        raise RuntimeError(
+            "Имя %s уже занято узлом вне текущей MAYA_WORKING_SCENE. "
+            "Переименуй существующий узел, чтобы не смешать разные коллекции."
+            % BUILDINGS_COLLECTION_NAME
+        )
+    collection = cmds.createNode(
+        "transform",
+        name=BUILDINGS_COLLECTION_NAME,
+        parent=working_group
+    )
+    _building_set_string(collection, BUILDING_COLLECTION_ATTRIBUTE, "buildings")
+    _building_set_string(collection, "goCollectionSchemaVersion", "1.0")
+    _building_set_string(collection, "goExportMode", "individual-assets")
+    paths = cmds.ls(collection, long=True) or []
+    if len(paths) != 1:
+        raise RuntimeError("Не удалось создать однозначную группу BUILDINGS_GRP.")
+    return paths[0], True
+
+
+def _building_default_id(source_root_name):
+    """Suggest stable human-readable IDs for known names; otherwise sanitize the Maya name."""
+    leaf = str(source_root_name or "").rsplit("|", 1)[-1].split(":")[-1]
+    compact = re.sub(r"[^a-z0-9]+", "", leaf.lower())
+    if compact in ("spa", "spaar03", "thermalspa", "thermespa", "termalspa"):
+        return "spa"
+    if compact in (
+        "skicenter", "skicentergroup", "skicentergrp",
+        "skicentre", "skicentregroup", "skicentregrp"
+    ):
+        return "skicenter"
+    return _safe_asset_id(leaf)
+
+
+def _building_default_display_name(asset_id, source_root_name):
+    known = {
+        "spa": "SPA",
+        "skicenter": "Ski Center"
+    }
+    return known.get(str(asset_id or "").lower(), str(source_root_name or asset_id).rsplit("|", 1)[-1])
+
+
+def _building_prompt_asset_id(default_id):
+    response = cmds.promptDialog(
+        title="Grade Optimizer · Новое здание",
+        message=(
+            "Постоянный ID здания.\n"
+            "Используется для обновления этого же asset после переименования в Maya.\n"
+            "Примеры: skicenter, spa, hotel_main."
+        ),
+        button=["ДОБАВИТЬ", "ОТМЕНА"],
+        defaultButton="ДОБАВИТЬ",
+        cancelButton="ОТМЕНА",
+        dismissString="ОТМЕНА",
+        text=str(default_id or "building")
+    )
+    if response != "ДОБАВИТЬ":
+        return None
+    value = str(cmds.promptDialog(query=True, text=True) or "").strip()
+    asset_id = _safe_asset_id(value)
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$", asset_id):
+        raise RuntimeError("ID здания должен содержать латинские буквы, цифры, точку, дефис или подчёркивание.")
+    return asset_id
+
+
+def _building_find_selected_root():
+    """Resolve the one managed building root from any selected descendant."""
+    selection = cmds.ls(selection=True, long=True) or []
+    if not selection:
+        raise RuntimeError("Выдели здание или его root в Maya Outliner.")
+    matches = set()
+    for selected in selection:
+        node = str(selected).split(".", 1)[0]
+        try:
+            if cmds.nodeType(node) not in ("transform", "joint"):
+                parents = cmds.listRelatives(node, parent=True, fullPath=True) or []
+                node = parents[0] if parents else node
+        except Exception:
+            pass
+        current = node
+        while current and cmds.objExists(current):
+            if _building_node_id(current):
+                category = str(_building_attr(current, BUILDING_CATEGORY_ATTRIBUTE, "building") or "building").lower()
+                if category == "building":
+                    matches.add(current)
+                    break
+            parents = cmds.listRelatives(current, parent=True, fullPath=True) or []
+            current = parents[0] if parents else None
+    if len(matches) != 1:
+        if not matches:
+            raise RuntimeError(
+                "В выделении нет зарегистрированного building root. "
+                "Сначала выдели корневую группу здания и нажми «ДОБАВИТЬ В BUILDINGS»."
+            )
+        raise RuntimeError("Выделены объекты из нескольких зданий. Выбери только одно здание.")
+    return next(iter(matches))
+
+
+def add_selected_building_to_collection(*_):
+    """
+    Register one selected building beneath BUILDINGS_GRP.
+    Existing SPA-only tagged roots are migrated, not recreated.
+    """
+    previous_selection = cmds.ls(selection=True, long=True) or []
+    source_root = None
+    wrapper = None
+    collection = None
+    collection_created = False
+    source_uuid = ""
+    original_parent = None
+    try:
+        selected = _selected_transforms()
+        if len(previous_selection) != 1 or len(selected) != 1 or "." in str(previous_selection[0]):
+            raise RuntimeError(
+                "Выдели ровно одну корневую группу всего здания в Outliner. "
+                "Не выбирай отдельный mesh, faces или несколько объектов."
+            )
+        source_root = selected[0]
+        if cmds.nodeType(source_root) != "transform":
+            raise RuntimeError("Здание должно быть представлено одной transform-группой.")
+        source_leaf = source_root.rsplit("|", 1)[-1]
+        if _building_node_is_collection(source_root) or source_leaf.startswith("MAYA_WORKING_SCENE"):
+            raise RuntimeError(
+                "Нельзя регистрировать общий контейнер или всю MAYA_WORKING_SCENE как одно здание. "
+                "Выдели отдельную корневую группу Ski Center, SPA, гостиницы и т. п."
+            )
+
+        # A selected descendant of an already registered building is not a new building.
+        ancestor = _building_collection_ancestor(source_root)
+        ancestor_root = source_root
+        current = source_root
+        while current and cmds.objExists(current):
+            if _building_node_id(current):
+                ancestor_root = current
+                break
+            parents = cmds.listRelatives(current, parent=True, fullPath=True) or []
+            current = parents[0] if parents else None
+        if ancestor_root != source_root:
+            raise RuntimeError(
+                "Выбранный объект уже находится внутри здания %s. "
+                "Для обновления выбери его root; добавлять вложенный mesh как отдельное здание нельзя."
+                % _building_node_id(ancestor_root)
+            )
+
+        components, working_group = _building_working_group_context(source_root)
+        tagged_id = _building_node_id(source_root)
+        tagged_category = str(_building_attr(source_root, BUILDING_CATEGORY_ATTRIBUTE, "building") or "building").lower()
+        if tagged_id and tagged_category != "building":
+            raise RuntimeError("Выбранный root уже помечен как другой тип asset: " + tagged_category)
+
+        asset_id = tagged_id
+        if not asset_id:
+            default_id = _building_default_id(source_root.rsplit("|", 1)[-1])
+            asset_id = _building_prompt_asset_id(default_id)
+            if not asset_id:
+                return
+
+        duplicate_roots = [
+            node for node in _managed_building_roots()
+            if node != source_root and _building_node_id(node) == asset_id
+        ]
+        if duplicate_roots:
+            raise RuntimeError(
+                "ID '%s' уже назначен другому Maya root:\n%s"
+                % (asset_id, "\n".join(duplicate_roots))
+            )
+
+        # Keep a UUID because normalizing an old collection can rename this root.
+        source_uuid = (cmds.ls(source_root, uuid=True) or [""])[0]
+        if not source_uuid:
+            raise RuntimeError("Не удалось получить стабильный Maya UUID исходной группы здания.")
+
+        collection, collection_created = _ensure_buildings_collection(working_group)
+        resolved_source = cmds.ls(source_uuid, long=True) or []
+        if len(resolved_source) != 1:
+            raise RuntimeError("Не удалось найти выбранное здание после обновления имён коллекции.")
+        source_root = resolved_source[0]
+
+        if _building_collection_ancestor(source_root) == collection:
+            cmds.select(source_root, replace=True)
+            refresh_buildings_status()
+            cmds.confirmDialog(
+                title="Grade Optimizer · Buildings",
+                message="Это здание уже зарегистрировано в BUILDINGS_GRP.\n\nID: %s" % asset_id,
+                button=["OK"]
+            )
+            return
+
+        source_uuid = (cmds.ls(source_root, uuid=True) or [""])[0]
+        if not source_uuid:
+            raise RuntimeError("Не удалось получить стабильный Maya UUID исходной группы здания.")
+        parents = cmds.listRelatives(source_root, parent=True, fullPath=True) or []
+        original_parent = parents[0] if parents else None
+        world_before = cmds.xform(source_root, query=True, worldSpace=True, matrix=True)
+
+        if tagged_id:
+            # Backward-compatible migration of roots created by the old SPA-only workflow.
+            cmds.parent(source_root, collection, absolute=True)
+            resolved = cmds.ls(source_uuid, long=True) or []
+            if len(resolved) != 1:
+                raise RuntimeError("После переноса старого building root Maya не смогла найти исходный узел.")
+            source_root = _building_rename_legacy_root(resolved[0])
+        else:
+            wrapper_name = BUILDING_ROOT_PREFIX + re.sub(r"[^A-Za-z0-9_]+", "_", asset_id).upper()
+            if cmds.objExists(wrapper_name):
+                raise RuntimeError(
+                    "Имя управляющей группы %s уже занято. Переименуй существующий узел."
+                    % wrapper_name
+                )
+            wrapper = cmds.createNode("transform", name=wrapper_name, parent=collection)
+            cmds.parent(source_root, wrapper, absolute=True)
+            resolved = cmds.ls(source_uuid, long=True) or []
+            if len(resolved) != 1:
+                raise RuntimeError("После регистрации Maya потеряла исходную геометрию здания.")
+            source_root = resolved[0]
+
+            _building_set_string(wrapper, BUILDING_ID_ATTRIBUTE, asset_id)
+            _building_set_string(wrapper, BUILDING_CATEGORY_ATTRIBUTE, "building")
+            _building_set_string(
+                wrapper,
+                BUILDING_NAME_ATTRIBUTE,
+                _building_default_display_name(asset_id, source_root.rsplit("|", 1)[-1])
+            )
+            _building_set_string(wrapper, BUILDING_PHASE_ATTRIBUTE, "always")
+            _building_set_bool(wrapper, "goCollision", True)
+            _building_set_bool(wrapper, "goForestBlocker", True)
+            _building_set_bool(wrapper, BUILDING_MANAGED_ATTRIBUTE, True)
+            wrapper_paths = cmds.ls(wrapper, long=True) or []
+            if len(wrapper_paths) != 1:
+                raise RuntimeError("Не удалось разрешить новый building root.")
+            source_root = wrapper_paths[0]
+
+        # Add missing standard tags to old managed roots without overwriting existing identity.
+        _building_set_string(source_root, BUILDING_ID_ATTRIBUTE, asset_id)
+        _building_set_string(source_root, BUILDING_CATEGORY_ATTRIBUTE, "building")
+        _building_set_string(
+            source_root,
+            BUILDING_NAME_ATTRIBUTE,
+            _building_attr(source_root, BUILDING_NAME_ATTRIBUTE, _building_default_display_name(asset_id, source_root))
+        )
+        _building_set_string(source_root, BUILDING_PHASE_ATTRIBUTE, "always")
+        if _building_attr(source_root, "goCollision", None) is None:
+            _building_set_bool(source_root, "goCollision", True)
+        if _building_attr(source_root, "goForestBlocker", None) is None:
+            _building_set_bool(source_root, "goForestBlocker", True)
+        _building_set_bool(source_root, BUILDING_MANAGED_ATTRIBUTE, True)
+
+        root_uuid = (cmds.ls(source_root, uuid=True) or [""])[0]
+        source_after = cmds.ls(source_uuid, long=True) or []
+        if not source_after:
+            raise RuntimeError("Не удалось повторно найти исходный корень после регистрации.")
+        world_after = cmds.xform(source_after[0], query=True, worldSpace=True, matrix=True)
+        if len(world_before) != 16 or len(world_after) != 16 or any(
+            abs(float(before) - float(after)) > 1e-5
+            for before, after in zip(world_before, world_after)
+        ):
+            raise RuntimeError(
+                "При помещении здания в BUILDINGS_GRP изменился world transform. "
+                "Операция отменена."
+            )
+
+        cmds.select(source_root, replace=True)
+        refresh_buildings_status()
+        cmds.confirmDialog(
+            title="Grade Optimizer · Здание добавлено",
+            message=(
+                "Здание зарегистрировано в общей структуре Buildings.\n\n"
+                "BUILDINGS_GRP\n"
+                "  └── %s\n\n"
+                "Постоянный ID: %s\n"
+                "World transform исходной модели сохранён.\n\n"
+                "Теперь нажми «ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВЫБРАННОЕ ЗДАНИЕ»."
+            ) % (source_root.rsplit("|", 1)[-1], asset_id),
+            button=["OK"]
+        )
+    except Exception as exc:
+        # Best-effort rollback: restore original DAG parent and remove a newly created wrapper.
+        try:
+            resolved = cmds.ls(source_uuid, long=True) if source_uuid else []
+            if resolved and original_parent and cmds.objExists(original_parent):
+                cmds.parent(resolved[0], original_parent, absolute=True)
+        except Exception:
+            pass
+        try:
+            if wrapper and cmds.objExists(wrapper):
+                cmds.delete(wrapper)
+        except Exception:
+            pass
+        try:
+            if collection_created and collection and cmds.objExists(collection):
+                children = cmds.listRelatives(collection, children=True, fullPath=True) or []
+                if not children:
+                    cmds.delete(collection)
+        except Exception:
+            pass
+        try:
+            valid = [node for node in previous_selection if cmds.objExists(node)]
+            if valid:
+                cmds.select(valid, replace=True)
+            else:
+                cmds.select(clear=True)
+        except Exception:
+            pass
+        cmds.confirmDialog(
+            title="Grade Optimizer · Ошибка регистрации здания",
+            message=str(exc),
+            button=["OK"]
+        )
+
+
+def refresh_buildings_status(*_):
+    """Show the current Maya Buildings collection and its Grade Optimizer sync status."""
+    control = WINDOW + "_buildings_status"
+    if not cmds.control(control, exists=True):
+        return
+    try:
+        roots = _managed_building_roots()
+        records = []
+        for root in roots:
+            asset_id = _building_node_id(root)
+            if _building_collection_ancestor(root):
+                state = "в BUILDINGS_GRP"
+            else:
+                state = "нужно перенести в BUILDINGS_GRP"
+            records.append({
+                "root": root,
+                "id": asset_id,
+                "name": str(_building_attr(root, BUILDING_NAME_ATTRIBUTE, root.rsplit("|", 1)[-1]) or root.rsplit("|", 1)[-1]),
+                "state": state
+            })
+
+        manifest_by_id = {}
+        repo = ""
+        try:
+            repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        except Exception:
+            pass
+        if repo and os.path.isdir(repo):
+            try:
+                _, _, _, assets = _read_client_scene(repo)
+                manifest_by_id = {
+                    str(item.get("id") or ""): item
+                    for item in assets if isinstance(item, dict)
+                }
+            except Exception:
+                pass
+
+        if not records:
+            lines = [
+                "BUILDINGS_GRP ещё не создана.",
+                "Выдели корневую группу первого здания и нажми «ДОБАВИТЬ В BUILDINGS»."
+            ]
+        else:
+            lines = ["BUILDINGS_GRP · %d зданий в Maya" % sum(1 for item in records if item["state"] == "в BUILDINGS_GRP")]
+            for item in records:
+                published = manifest_by_id.get(item["id"])
+                if published and str(published.get("category") or "") == "building":
+                    sync_state = "экспортировано"
+                elif published:
+                    sync_state = "ID занят другой категорией"
+                else:
+                    sync_state = "ещё не экспортировано"
+                lines.append(
+                    "• %s  [%s]  ·  %s  ·  %s"
+                    % (item["name"], item["id"], item["state"], sync_state)
+                )
+        cmds.text(
+            control,
+            edit=True,
+            label="\n".join(lines),
+            height=max(46, min(130, 20 * len(lines)))
+        )
+    except Exception as exc:
+        cmds.text(control, edit=True, label="Не удалось прочитать Buildings: " + str(exc).split("\n")[0], height=42)
+
+
+def export_selected_building(*_):
+    """Export or replace the one selected managed building as an independent scene asset."""
+    previous_selection = cmds.ls(selection=True, long=True) or []
+    try:
+        root = _building_find_selected_root()
+        collection = _building_collection_ancestor(root)
+        if not collection:
+            raise RuntimeError(
+                "Это здание ещё не находится в BUILDINGS_GRP. "
+                "Выбери его root и нажми «ДОБАВИТЬ В BUILDINGS»."
+            )
+        components, working_group = _building_working_group_context(root)
+        asset_id = _building_node_id(root)
+        display_name = str(
+            _building_attr(root, BUILDING_NAME_ATTRIBUTE, _building_default_display_name(asset_id, root))
+            or asset_id
+        )
+        root_name = root.rsplit("|", 1)[-1]
+        root_uuid = (cmds.ls(root, uuid=True) or [""])[0]
+        managed_metadata = {
+            "assetId": asset_id,
+            "category": "building",
+            "phase": "always",
+            "rootName": root_name,
+            "rootUuid": root_uuid,
+            "collection": collection.rsplit("|", 1)[-1],
+            "workingGroup": working_group,
+            "geometrySource": "Maya BUILDINGS_GRP child asset",
+            "coordinateHandling": "maya-working-world; CAD Bridge inverse baked by Maya Exporter",
+            "managedSchemaVersion": "1.0",
+            "engineNeutral": True,
+            "exportUnit": "one-building-root",
+            "collision": bool(_building_attr(root, "goCollision", True)),
+            "forestBlocker": bool(_building_attr(root, "goForestBlocker", True))
+        }
+
+        repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        if not os.path.isdir(repo):
+            raise RuntimeError("Укажи существующий локальный Git-репозиторий Grade_Optimizer.")
+        _inspect_git_worktree(repo)
+        client_slug, scene_path, manifest, assets = _read_client_scene(repo)
+        matches = [
+            item for item in assets
+            if isinstance(item, dict) and str(item.get("id") or "") == asset_id
+        ]
+        if len(matches) > 1:
+            raise RuntimeError("В clients/%s/scene.json найдено несколько записей с ID '%s'." % (client_slug, asset_id))
+        if matches and str(matches[0].get("category") or "") != "building":
+            raise RuntimeError(
+                "ID '%s' уже занят объектом категории %s. Замена запрещена."
+                % (asset_id, str(matches[0].get("category") or "unknown"))
+            )
+
+        cmds.select(root, replace=True)
+        if matches:
+            _export_scene(
+                replace_asset_id=asset_id,
+                managed_asset_metadata=managed_metadata
+            )
+        else:
+            _export_scene(
+                asset_category="building",
+                asset_phase="always",
+                asset_id_override=asset_id,
+                asset_name_override=display_name,
+                asset_collision_override=bool(_building_attr(root, "goCollision", True)),
+                managed_asset_metadata=managed_metadata
+            )
+        refresh_buildings_status()
+    except Exception as exc:
+        cmds.confirmDialog(
+            title="Grade Optimizer · Экспорт здания",
+            message=str(exc),
+            button=["OK"]
+        )
+    finally:
+        try:
+            valid = [node for node in previous_selection if cmds.objExists(node)]
+            if valid:
+                cmds.select(valid, replace=True)
+            else:
+                cmds.select(clear=True)
+        except Exception:
+            pass
 
 
 def _terrain_mesh_shape_path(component):
@@ -4869,7 +5525,9 @@ def delete_selected_scene_asset(*_):
         )
 
 
-def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None):
+def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None,
+                  asset_id_override=None, asset_name_override=None,
+                  asset_collision_override=None, managed_asset_metadata=None):
     repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
     remember_export_settings()
 
@@ -4947,7 +5605,10 @@ def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None):
         export_info = prepare_client_asset_export(
             repo, components, node_metadata, replace_asset_id=replace_asset_id,
             source_root_name_override=source_root_override,
-            asset_category_override=asset_category, asset_phase_override=asset_phase
+            asset_category_override=asset_category, asset_phase_override=asset_phase,
+            asset_id_override=asset_id_override, asset_name_override=asset_name_override,
+            asset_collision_override=asset_collision_override,
+            managed_asset_metadata=managed_asset_metadata
         )
         target_entry = next(
             item for item in export_info["manifest"]["assets"]
@@ -5122,7 +5783,7 @@ def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None):
         if size >= 90 * 1024 * 1024:
             message += "\n\nВНИМАНИЕ: размер достиг 90 MiB — обычный Git не подходит."
         if asset_category == "building":
-            message += "\n\nЗДАНИЕ СКИ-ЦЕНТРА: category=building · phase=always · visible=true. Объект показывается во всех очередях; Forest blocker включён."
+            message += "\n\nЗДАНИЕ: category=building · phase=always · visible=true. Объект показывается во всех очередях; Forest blocker включён."
         if material_conversion_summary:
             message += "\n\nСовместимость материалов: %d неподдерживаемых shader узлов временно переведены в Lambert. Назначения faces и исходные материалы Maya восстановлены." % len(material_conversion_summary)
         if 'temporary_export_roots' in locals() and temporary_export_roots:
@@ -6062,7 +6723,7 @@ def refresh_lift_diagnostics_status(*_):
 
 
 def show():
-    """Open the streamlined Maya exporter focused on the three active workflows."""
+    """Open the tabbed Maya exporter grouped by project workflow."""
     if cmds.window(WINDOW, exists=True):
         cmds.deleteUI(WINDOW)
 
@@ -6072,7 +6733,7 @@ def show():
         WINDOW,
         title="Grade Optimizer · Maya Exporter " + VERSION,
         sizeable=True,
-        widthHeight=(700, 900)
+        widthHeight=(760, 820)
     )
     cmds.scrollLayout(WINDOW + "_scroll", childResizable=True)
     cmds.columnLayout(
@@ -6149,6 +6810,199 @@ def show():
     cmds.setParent("..")
     cmds.setParent("..")
 
+
+    # A single tab workspace keeps the exporter compact; only the active workflow is shown.
+    tabs = cmds.tabLayout(
+        WINDOW + "_tabs",
+        innerMarginWidth=8,
+        innerMarginHeight=8
+    )
+
+    # TAB 1 — BUILDINGS (the main current workflow).
+    cmds.setParent(tabs)
+    buildings_tab = cmds.columnLayout(
+        WINDOW + "_tab_buildings",
+        adjustableColumn=True,
+        rowSpacing=9,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label=(
+            "ЗДАНИЯ КУРОРТА\n"
+            "Ски-центр и термо-спа экспортируются как общие объекты категории «Здания». "
+            "Они остаются в сцене во всех очередях и не привязаны к Stage 1 / Stage 2."
+        ),
+        align="left",
+        height=54,
+        wordWrap=True,
+        font="smallPlainLabelFont"
+    )
+    cmds.frameLayout(
+        WINDOW + "_buildings_actions_frame",
+        label="01 · ОБЩАЯ СТРУКТУРА ЗДАНИЙ",
+        collapsable=False,
+        marginWidth=10,
+        marginHeight=9,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=7)
+    cmds.text(
+        label=(
+            "В Maya все здания находятся внутри одной группы BUILDINGS_GRP. "
+            "Каждый дочерний BUILDING_* — отдельное здание со своим постоянным ID "
+            "и отдельным FBX для Grade Optimizer / будущего Unreal."
+        ),
+        align="left",
+        height=54,
+        wordWrap=True
+    )
+    cmds.button(
+        WINDOW + "_building_add",
+        label="ДОБАВИТЬ ВЫДЕЛЕННУЮ МОДЕЛЬ В BUILDINGS",
+        height=42,
+        backgroundColor=(0.24, 0.40, 0.58),
+        command=add_selected_building_to_collection
+    )
+    cmds.text(
+        label=(
+            "Один раз для каждого здания: выдели в Outliner всю корневую группу SkiCenter, SPA "
+            "или другого здания. Группа BUILDINGS_GRP создастся автоматически. "
+            "Для нового здания Exporter спросит постоянный ID; старый root SPA будет перенесён, "
+            "а не создан заново."
+        ),
+        align="left",
+        height=60,
+        wordWrap=True
+    )
+    cmds.separator(height=5, style="in")
+    cmds.button(
+        WINDOW + "_buildings_refresh",
+        label="ОБНОВИТЬ СПИСОК ЗДАНИЙ",
+        height=30,
+        command=refresh_buildings_status
+    )
+    cmds.text(
+        WINDOW + "_buildings_status",
+        label="Список зданий ещё не прочитан.",
+        align="left",
+        height=70,
+        wordWrap=True,
+        font="smallPlainLabelFont"
+    )
+    cmds.button(
+        WINDOW + "_buildings_export",
+        label="ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВЫБРАННОЕ ЗДАНИЕ",
+        height=44,
+        backgroundColor=(0.20, 0.45, 0.32),
+        command=export_selected_building
+    )
+    cmds.text(
+        label=(
+            "Выбери BUILDING_* в Outliner и нажми экспорт. Обновляется только это здание; "
+            "ID, размещение, масштаб, поворот и настройки опубликованного asset сохраняются. "
+            "Не выбирай BUILDINGS_GRP целиком: здания экспортируются по одному."
+        ),
+        align="left",
+        height=52,
+        wordWrap=True
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+    cmds.frameLayout(
+        WINDOW + "_buildings_inventory_frame",
+        label="ОПУБЛИКОВАННЫЕ МОДЕЛИ · ЗАМЕНА / УДАЛЕНИЕ",
+        collapsable=True,
+        collapse=True,
+        marginWidth=10,
+        marginHeight=8,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=6)
+    cmds.text(
+        label=(
+            "Здесь перечислены опубликованные модели всех категорий. Раскрой «Здания», "
+            "выбери Ski Center или SPA и нажми «ЗАМЕНИТЬ». Удаление доступно только "
+            "для незаблокированных объектов."
+        ),
+        align="left",
+        height=42,
+        wordWrap=True
+    )
+    cmds.treeView(
+        WINDOW + "_git_asset_tree",
+        height=230,
+        width=650,
+        allowMultiSelection=False,
+        allowDragAndDrop=False,
+        selectCommand=_git_asset_tree_select,
+        selectionChangedCommand=_update_git_asset_details
+    )
+    cmds.text(
+        WINDOW + "_git_asset_status",
+        label="Список моделей ещё не загружен.",
+        align="left",
+        height=42,
+        wordWrap=True
+    )
+    cmds.text(
+        WINDOW + "_git_asset_info",
+        label="Выбери опубликованную модель для просмотра деталей и замены.",
+        align="left",
+        height=42,
+        wordWrap=True,
+        font="smallPlainLabelFont"
+    )
+    cmds.rowLayout(
+        numberOfColumns=2,
+        adjustableColumn=1,
+        columnWidth2=(420, 215)
+    )
+    cmds.button(
+        WINDOW + "_replace_asset",
+        label="ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA",
+        height=42,
+        backgroundColor=(0.57, 0.31, 0.20),
+        enable=False,
+        command=replace_selected_scene_asset
+    )
+    cmds.button(
+        WINDOW + "_delete_asset",
+        label="УДАЛИТЬ ВЫБРАННУЮ МОДЕЛЬ",
+        height=42,
+        backgroundColor=(0.52, 0.20, 0.18),
+        enable=False,
+        command=delete_selected_scene_asset
+    )
+    cmds.setParent("..")
+    cmds.text(
+        label=(
+            "Выбери модель в списке, затем нажми «ЗАМЕНИТЬ» или «УДАЛИТЬ». "
+            "Удаление спрашивает подтверждение и убирает FBX / GLB вместе с записью scene.json. "
+            "Основной рельеф, Stage 1 и шаблоны подъёмников защищены."
+        ),
+        align="left",
+        height=46,
+        wordWrap=True
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+    # TAB 2 — SLOPES.
+    cmds.setParent(tabs)
+    slopes_tab = cmds.columnLayout(
+        WINDOW + "_tab_slopes",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label="СКЛОНЫ · ЦЕНТРАЛЬНЫЕ ЛИНИИ И ГРАНИЦЫ ОПТИМИЗАЦИИ",
+        align="left",
+        height=25,
+        font="smallBoldLabelFont"
+    )
     # 01 — slope centerlines.
     cmds.frameLayout(
         WINDOW + "_slope_frame",
@@ -6360,7 +7214,24 @@ def show():
     )
     cmds.setParent("..")
     cmds.setParent("..")
+    cmds.setParent("..")
 
+    # TAB 3 — CAD AND GENERAL PLAN.
+    cmds.setParent(tabs)
+    cad_tab = cmds.columnLayout(
+        WINDOW + "_tab_cad",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label=(
+            "CAD / ГЕНПЛАН · ИСХОДНЫЕ КОНТУРЫ БЕЗ ИЗМЕНЕНИЯ ГЕОМЕТРИИ"
+        ),
+        align="left",
+        height=25,
+        font="smallBoldLabelFont"
+    )
     # CAD parking contours — shared Overview overlay.
     cmds.frameLayout(
         WINDOW + "_parking_curves_frame",
@@ -6443,7 +7314,26 @@ def show():
     )
     cmds.setParent("..")
     cmds.setParent("..")
+    cmds.setParent("..")
 
+    # TAB 4 — OTHER SCENE OBJECTS.
+    cmds.setParent(tabs)
+    models_tab = cmds.columnLayout(
+        WINDOW + "_tab_models",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label=(
+            "ОБЪЕКТЫ СЦЕНЫ · ДОБАВЛЕНИЕ ПРОИЗВОЛЬНЫХ FBX / GLB. "
+            "Для зданий используй отдельные команды на вкладке «Здания»."
+        ),
+        align="left",
+        height=38,
+        wordWrap=True,
+        font="smallPlainLabelFont"
+    )
     # 03 — scene assets: new export and replacement share one compact workflow.
     cmds.frameLayout(
         WINDOW + "_asset_frame",
@@ -6508,84 +7398,23 @@ def show():
         command=refresh_git_asset_list
     )
     cmds.setParent("..")
-
-    cmds.button(
-        WINDOW + "_building_export",
-        label="ЭКСПОРТИРОВАТЬ ЗДАНИЕ СКИ-ЦЕНТРА · ВО ВСЕ ОЧЕРЕДИ",
-        height=40,
-        backgroundColor=(0.24, 0.40, 0.58),
-        command=export_ski_center_building
-    )
-    cmds.text(
-        label=(
-            "Выдели в Outliner общий root здания и нажми кнопку. Будет создан отдельный FBX "
-            "с category=building и phase=always — здание останется видимым в Queue 1, Queue 2 "
-            "и последующих очередях, независимо от назначения склонов."
-        ),
-        align="left",
-        height=46,
-        wordWrap=True
-    )
-
-    cmds.treeView(
-        WINDOW + "_git_asset_tree",
-        height=230,
-        width=650,
-        allowMultiSelection=False,
-        allowDragAndDrop=False,
-        selectCommand=_git_asset_tree_select,
-        selectionChangedCommand=_update_git_asset_details
-    )
-    cmds.text(
-        WINDOW + "_git_asset_status",
-        label="Список моделей ещё не загружен.",
-        align="left",
-        height=42,
-        wordWrap=True
-    )
-    cmds.text(
-        WINDOW + "_git_asset_info",
-        label="Выбери опубликованную модель для просмотра деталей и замены.",
-        align="left",
-        height=42,
-        wordWrap=True,
-        font="smallPlainLabelFont"
-    )
-    cmds.rowLayout(
-        numberOfColumns=2,
-        adjustableColumn=1,
-        columnWidth2=(420, 215)
-    )
-    cmds.button(
-        WINDOW + "_replace_asset",
-        label="ЗАМЕНИТЬ ВЫБРАННУЮ МОДЕЛЬ ИЗ MAYA",
-        height=42,
-        backgroundColor=(0.57, 0.31, 0.20),
-        enable=False,
-        command=replace_selected_scene_asset
-    )
-    cmds.button(
-        WINDOW + "_delete_asset",
-        label="УДАЛИТЬ ВЫБРАННУЮ МОДЕЛЬ",
-        height=42,
-        backgroundColor=(0.52, 0.20, 0.18),
-        enable=False,
-        command=delete_selected_scene_asset
-    )
-    cmds.setParent("..")
-    cmds.text(
-        label=(
-            "Выбери модель в списке, затем нажми «ЗАМЕНИТЬ» или «УДАЛИТЬ». "
-            "Удаление спрашивает подтверждение и убирает FBX / GLB вместе с записью scene.json. "
-            "Основной рельеф, Stage 1 и шаблоны подъёмников защищены."
-        ),
-        align="left",
-        height=46,
-        wordWrap=True
-    )
     cmds.setParent("..")
     cmds.setParent("..")
 
+    # TAB 5 — FOREST / SURVEY.
+    cmds.setParent(tabs)
+    forest_tab = cmds.columnLayout(
+        WINDOW + "_tab_forest",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label="ЛЕС · МАРКЕРЫ ПОСАДКИ TORO / QGIS",
+        align="left",
+        height=25,
+        font="smallBoldLabelFont"
+    )
     # 03 — survey markers; intentionally collapsed until needed.
     cmds.frameLayout(
         WINDOW + "_tree_marker_frame",
@@ -6630,7 +7459,22 @@ def show():
     )
     cmds.setParent("..")
     cmds.setParent("..")
+    cmds.setParent("..")
 
+    # TAB 6 — SKI LIFTS.
+    cmds.setParent(tabs)
+    lifts_tab = cmds.columnLayout(
+        WINDOW + "_tab_lifts",
+        adjustableColumn=True,
+        rowSpacing=8,
+        columnAttach=("both", 8)
+    )
+    cmds.text(
+        label="ПОДЪЁМНИКИ · ШАБЛОНЫ FBX И ДАННЫЕ МАРШРУТОВ",
+        align="left",
+        height=25,
+        font="smallBoldLabelFont"
+    )
     # 05 — ski lift templates and route data.
     cmds.frameLayout(
         WINDOW + "_ski_lifts_frame",
@@ -6686,6 +7530,16 @@ def show():
     )
     cmds.setParent("..")
     cmds.setParent("..")
+    cmds.setParent("..")
+
+    cmds.tabLayout(tabs, edit=True, tabLabel=(buildings_tab, "Здания"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(slopes_tab, "Склоны"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(cad_tab, "CAD / Генплан"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(models_tab, "Модели"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(forest_tab, "Лес"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(lifts_tab, "Подъёмники"))
+    cmds.tabLayout(tabs, edit=True, selectTabIndex=1)
+    cmds.setParent("..")
 
     cmds.separator(height=7, style="in")
     cmds.text(
@@ -6703,6 +7557,7 @@ def show():
     cmds.showWindow(WINDOW)
     remember_export_settings()
     refresh_git_asset_list()
+    refresh_buildings_status()
     refresh_slope_curve_list()
     refresh_slope_optimization_status()
     refresh_lift_diagnostics_status()

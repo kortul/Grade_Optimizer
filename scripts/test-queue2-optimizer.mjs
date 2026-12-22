@@ -5,7 +5,7 @@ import { checkCurves, shared, span, validate, source } from './queue2-geometry.m
 import {
   findSlopeOptimizationCenterlineForQueue as resolve,
   existingHeight,
-} from '../optimizer-queue2.v1.js';
+} from '../optimizer-queue2.v2.js';
 import { resampleByHorizontalLength } from '../optimizer-boundary-resampling.v1.js';
 const read = (p) => JSON.parse(readFileSync('clients/alpine-resort/' + p));
 const curves = read('data/slope-curves.json').curves;
@@ -83,17 +83,29 @@ test('merged surface, jump, reverse and skipped station', () => {
   [reverse.left, reverse.right] = [reverse.right, reverse.left];
   assert.throws(() => validate([row(0, 20), reverse]), /reversed/);
 });
-test('existing ground removes only the Stage 1 display lift and never sums overlays', () => {
-  const a = { cells: true, y: 100.1 },
-    b = { cells: true, y: 98 },
-    sample = (i) => i.y;
-  assert.equal(existingHeight(a, null, 0, 0, sample), 100);
-  assert.equal(existingHeight(a, b, 0, 0, sample), 100);
-  assert.equal(existingHeight(a, { cells: true, y: 102 }, 0, 0, sample), 102);
-  assert.equal(existingHeight(null, { cells: true, y: 102 }, 0, 0, sample), null);
-  assert.equal(existingHeight(a, { cells: true, y: null }, 0, 0, sample), 100);
+test('physical maximum and coverage at a single XY, including the 10 cm display lift', () => {
+  const lookup = (y) => (y === null ? null : { cells: true, y });
+  for (const [one, two, expected] of [
+    [100.1, 105, 105],
+    [105.1, 100, 105],
+    [100.1, null, 100],
+    [null, 105, 105],
+    [null, null, null],
+    [100.1, 100.05, 100.05],
+    [0.1, 0, 0],
+  ]) {
+    assert.equal(
+      existingHeight(lookup(one), lookup(two), 0, 0, (i) => i.y),
+      expected,
+    );
+  }
+  const first = { byKind: { slopes: lookup(100.1), angled: lookup(103.1) } };
+  assert.equal(
+    existingHeight(first, lookup(102), 0, 0, (i) => i.y),
+    103,
+  );
 });
-import { boundaryKey } from '../optimizer-queue2.v1.js';
+import { boundaryKey } from '../optimizer-queue2.v2.js';
 test('the browser manifest merge preserves both queues for all five name collisions', () => {
   const map = new Map();
   for (const r of [...slopes, ...slopes]) map.set(boundaryKey(r), r);
