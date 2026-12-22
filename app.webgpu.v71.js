@@ -7496,7 +7496,7 @@ async function rebuild(){
   const fBalance=v=>Math.abs(v)<0.05?'0.0':(v>0?'+':'')+f(v);
   document.getElementById('stats').innerHTML=
     '<div class="stats-section">'+
-    (two&&best.cut===0&&best.fill===0&&best.fullyMaskedCoreCells===(n-1)*(m-1)?'Весь коридор занят готовой насыпью.<br>':'')+
+    (secondQueue&&best.cut===0&&best.fill===0&&best.fullyMaskedCoreCells===(n-1)*(m-1)?'Весь коридор занят готовой насыпью.<br>':'')+
     'Срезано: <b>'+f(best.cut)+'</b> м³<br>'+
     'Пригодно к использованию: <b>'+f(best.usable)+'</b> м³ ('+state.usable+'%)<br>'+
     'Насыпано: <b>'+f(best.fill)+'</b> м³'+
