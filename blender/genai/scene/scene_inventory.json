@@ -10,9 +10,9 @@
     "note": "All *_m fields are world-space metres in Blender coordinates."
   },
   "design_phase": "both",
-  "source_git_sha": "eb953d83360cfe44ac015815bed08f3794b8f04a",
+  "source_git_sha": "3749eada4f0abeb354d4e9ae3086e39f78606689",
   "source_terrain_manifest_updated_at": "2026-11-24T09:55:05Z",
-  "source_client_manifest_updated_at": "2026-12-21T20:27:25Z",
+  "source_client_manifest_updated_at": "2026-12-22T06:07:27.256Z",
   "scene_bounds": {
     "min_m": [
       -2656.992432,
@@ -1589,14 +1589,14 @@
     {
       "name": "CAM_AI_OVERVIEW_A1",
       "position_m": [
-        474.384735,
-        199.9095,
-        446.701965
+        377.993622,
+        477.358276,
+        504.766296
       ],
       "view_direction": [
-        0.327722,
-        0.812125,
-        -0.482753
+        0.422441,
+        0.69051,
+        -0.587145
       ],
       "vertical_fov_degrees": 56.0,
       "focal_length_mm": 22.5687,
