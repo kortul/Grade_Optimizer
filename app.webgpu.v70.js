@@ -6654,7 +6654,11 @@ class Engine{
         for(const t of crossFractions){
           const x=left[i][0]+(right[i][0]-left[i][0])*t;
           const z=left[i][2]+(right[i][2]-left[i][2])*t;
-          stageHeights.push(this.stageOneHeightAt(x,z));
+          // Shared corridors retain their Queue 1 endpoint. Stage 2 can
+          // mask earthwork inside that corridor, but must not cut H1 short.
+          stageHeights.push(this.stageTwoSurface
+            ?existingHeight(this.stageOneSurface,null,x,z,sampleStageOneSurfaceHeight)
+            :this.stageOneHeightAt(x,z));
           originalHeights.push(this.originalS(x,z));
         }
         raisedFractions.push(1-activeEarthworkFraction(stageHeights,originalHeights));

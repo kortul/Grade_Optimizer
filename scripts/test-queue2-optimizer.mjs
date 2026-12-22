@@ -168,3 +168,35 @@ test('active loadSlopeList and loadOptimizerData exercise all buttons and return
     }
   }
 });
+
+import {
+  activeEarthworkFraction,
+  resolveExistingFillScanDirection,
+} from '../optimizer-existing-fill-mask.v1.js';
+test('a Stage 2 crossing masks work but preserves the shared H1 corridor endpoint', () => {
+  const html = readFileSync('index.html', 'utf8');
+  const app = readFileSync(html.match(/data-module-url="([^"?]+)/)[1], 'utf8');
+  const start = app.indexOf('  prepare(centre,left,right,');
+  const end = app.indexOf('    this.previewLeft=', start);
+  assert(start >= 0 && end > start);
+  const sampleStageOneSurfaceHeight = (surface, x, z) => surface.y(z);
+  const engine = runInNewContext('({' + app.slice(start, end) + 'return n;}})', {
+    dbg() {},
+    p2: (p) => [p[0], p[2]],
+    hyp: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]),
+    sampleStageOneSurfaceHeight,
+    existingHeight,
+    activeEarthworkFraction,
+    resolveExistingFillScanDirection,
+  });
+  engine.stageOneSurface = { cells: true, y: (z) => (z < 220 ? 100.1 : 102.1) };
+  engine.stageTwoSurface = { cells: true, y: (z) => (z >= 5 && z < 215 ? 105 : null) };
+  engine.originalS = () => 100;
+  engine.stageOneHeightAt = (x, z) =>
+    existingHeight(engine.stageOneSurface, engine.stageTwoSurface, x, z, sampleStageOneSurfaceHeight);
+  const line = (x) => Array.from({ length: 230 }, (_, z) => [x, 100, z]);
+  assert.equal(activeEarthworkFraction([engine.stageOneHeightAt(0, 6)], [100]), 0);
+  assert.equal(engine.prepare(line(0), line(-5), line(5)), 220);
+  engine.stageTwoSurface = null;
+  assert.equal(engine.prepare(line(0), line(-5), line(5)), 220);
+});
