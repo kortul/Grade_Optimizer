@@ -1,5 +1,6 @@
 import {
   normalizeStageOneHeightForEarthwork,
+  resolveOptimizerGroundHeight,
   sampleStageOneLookupHeight,
 } from './optimizer-existing-fill-mask.v1.js';
 import { findSlopeOptimizationCenterlineForQueue as resolve } from './skier-route-queue.v3.js?v=1';
@@ -48,4 +49,13 @@ export function boundaryKey(item) {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
+}
+
+
+// Queue 1 keeps its established Stage 1 working-ground behavior. Queue 2 is
+// deliberately designed against natural terrain only; Stage 1 is passed
+// separately for prior-work masking, while Stage 2 is used only for boundaries.
+export function optimizerWorkingGroundHeight(queue, originalHeight, stageOneHeight) {
+  if (queue === 'queue2') return Number.isFinite(originalHeight) ? originalHeight : null;
+  return resolveOptimizerGroundHeight(originalHeight, stageOneHeight);
 }
