@@ -146,7 +146,7 @@ def configure_render(width, height):
     except Exception:
         scene.view_settings.view_transform = "Standard"
     try:
-        scene.eevee.taa_render_samples = 64
+        scene.eevee.taa_render_samples = 32
     except Exception:
         pass
     try:
