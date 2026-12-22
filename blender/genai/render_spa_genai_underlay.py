@@ -130,8 +130,10 @@ def setup_world_and_lighting():
 
 def configure_render(width, height):
     scene = bpy.context.scene
-    engines = {i.identifier for i in scene.bl_rna.properties["render"].fixed_type.properties["engine"].enum_items}
-    scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
+    try:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    except Exception:
+        scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x, scene.render.resolution_y = width, height
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
@@ -139,8 +141,10 @@ def configure_render(width, height):
     scene.render.image_settings.color_depth = "8"
     scene.render.image_settings.compression = 10
     scene.render.film_transparent = False
-    views = {i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items}
-    scene.view_settings.view_transform = "AgX" if "AgX" in views else "Standard"
+    try:
+        scene.view_settings.view_transform = "AgX"
+    except Exception:
+        scene.view_settings.view_transform = "Standard"
     try:
         scene.eevee.taa_render_samples = 64
     except Exception:
