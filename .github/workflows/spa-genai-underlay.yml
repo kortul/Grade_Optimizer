@@ -65,9 +65,10 @@ jobs:
 
       - name: Validate render outputs
         run: |
-          test -s Spa/Visualization/GenAI-Underlay/01_SPA_AR03_REAL_GEOMETRY_CLAY.png
-          test -s Spa/Visualization/GenAI-Underlay/02_SPA_AR03_SILHOUETTE_MASK.png
-          test -s Spa/Visualization/GenAI-Underlay/03_SPA_AR03_SITEPLAN_TOP.png
+          test -s Spa/Visualization/GenAI-Underlay/01_SPA_AR03_REAL_TERRAIN_CONTEXT.png
+          test -s Spa/Visualization/GenAI-Underlay/02_SPA_AR03_ARCHITECTURE_CLOSE.png
+          test -s Spa/Visualization/GenAI-Underlay/03_SPA_AR03_SILHOUETTE_MASK.png
+          test -s Spa/Visualization/GenAI-Underlay/04_SPA_AR03_SITEPLAN_TOP.png
           test -s Spa/Visualization/GenAI-Underlay/SPA_AR03_GenAI_Underlay.blend
           test -s Spa/Visualization/GenAI-Underlay/UNDERLAY_REPORT.json
           file Spa/Visualization/GenAI-Underlay/*.png
