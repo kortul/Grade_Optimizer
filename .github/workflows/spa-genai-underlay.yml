@@ -1,0 +1,82 @@
+name: Build SPA AR-03 geometry GenAI underlay
+
+on:
+  push:
+    branches:
+      - task/spa-genai-geometry-underlay-20261222
+    paths:
+      - 'blender/genai/render_spa_genai_underlay.py'
+      - '.github/workflows/spa-genai-underlay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spa-ar03-genai-underlay
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the exact spatial scene and source curves
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends blender
+          blender --version
+
+      - name: Validate source scene and input data
+        run: |
+          test -s blender/genai/scene/GradeOptimizer_AI_Scene.blend
+          test -s blender/genai/scene/scene_inventory.json
+          test -s clients/alpine-resort/data/parking-curves.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          inv = json.loads(Path("blender/genai/scene/scene_inventory.json").read_text())
+          curves = json.loads(Path("clients/alpine-resort/data/parking-curves.json").read_text())
+          spa = next(x for x in inv["assets"] if x["asset_id"] == "spa")
+          terrain = next(x for x in inv["assets"] if x["asset_id"] == "real_terrain")
+          assert spa["mesh_count"] == 5
+          assert terrain["vertex_count"] == 433971
+          assert len(curves["curves"]) == 1634
+          assert inv["source_git_sha"] == "3749eada4f0abeb354d4e9ae3086e39f78606689"
+          print("Validated source revision", inv["source_git_sha"])
+          print("SPA bounds (m):", spa["bounds"]["size_m"])
+          print("Terrain vertices:", terrain["vertex_count"])
+          print("CAD plan curves:", len(curves["curves"]))
+          PY
+
+      - name: Render geometry-based SPA underlay and spatial passes
+        run: |
+          mkdir -p Spa/Visualization/GenAI-Underlay
+          blender --background --python-exit-code 1 \
+            blender/genai/scene/GradeOptimizer_AI_Scene.blend \
+            --python blender/genai/render_spa_genai_underlay.py -- \
+            --output-dir Spa/Visualization/GenAI-Underlay \
+            --curves-json clients/alpine-resort/data/parking-curves.json \
+            --inventory-json blender/genai/scene/scene_inventory.json \
+            --width 2560 --height 1440
+
+      - name: Validate render outputs
+        run: |
+          test -s Spa/Visualization/GenAI-Underlay/01_SPA_AR03_REAL_GEOMETRY_CLAY.png
+          test -s Spa/Visualization/GenAI-Underlay/02_SPA_AR03_SILHOUETTE_MASK.png
+          test -s Spa/Visualization/GenAI-Underlay/03_SPA_AR03_DEPTH_GUIDE.png
+          test -s Spa/Visualization/GenAI-Underlay/04_SPA_AR03_SITEPLAN_TOP.png
+          test -s Spa/Visualization/GenAI-Underlay/SPA_AR03_GenAI_Underlay.blend
+          test -s Spa/Visualization/GenAI-Underlay/UNDERLAY_REPORT.json
+          file Spa/Visualization/GenAI-Underlay/*.png
+
+      - name: Upload geometry underlay bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: spa-ar03-geometry-genai-underlay
+          path: Spa/Visualization/GenAI-Underlay/
+          if-no-files-found: error
+          retention-days: 90
