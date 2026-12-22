@@ -30,6 +30,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends blender libegl1 libgl1
           blender --version
 
+      - name: Syntax-check the Blender render script
+        run: python3 -m py_compile blender/genai/render_spa_genai_underlay.py
+
       - name: Validate source scene and input data
         run: |
           test -s blender/genai/scene/GradeOptimizer_AI_Scene.blend
