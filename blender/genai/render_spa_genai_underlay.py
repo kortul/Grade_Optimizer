@@ -229,46 +229,54 @@ def main():
     setup_world_and_lighting()
     configure_render(args.width,args.height)
 
-    # README camera in project Y-up coordinates converted once into Blender Z-up.
-    hero_position = (104.0,411.0,140.0)
-    hero_target = tuple(center)
-    hero = add_camera("CAM_AI_SPA_AR03_FROM_LAKE",hero_position,hero_target,lens=33.0)
-    hero.data.dof.use_dof = False
-    scene.camera = hero
-
+    # Import the full CAD plan geometry once; its coordinates are preserved exactly.
     site_obj, curve_stats = add_site_plan_curves(args.curves_json,plan_collection,center,1100.0)
+
+    # A. Landscape context: only the real natural terrain, current SPA, and the published Ski Center.
+    # Artificial Stage 1/2 slope meshes are deliberately excluded from this SPA context frame:
+    # they are separate development phases and visually overwhelm the immediate building site.
+    context_position = (104.0,411.0,58.0)
+    context_camera = add_camera("CAM_AI_SPA_AR03_TERRAIN_CONTEXT",context_position,tuple(center),lens=32.0)
+    context_camera.data.dof.use_dof = False
+    scene.camera = context_camera
     site_obj.hide_render = True
+    for obj in meshes:
+        is_context_mesh = (
+            obj.name.startswith("real_terrain__")
+            or obj.name.startswith("spa__")
+            or obj.name.startswith("skicenter__")
+        )
+        obj.hide_render = not is_context_mesh
     for obj in scene.objects:
         if obj.type == "CURVE" and obj is not site_obj:
             obj.hide_render = True
-        if obj.type == "MESH":
-            obj.hide_render = False
-    scene.use_nodes = False
-    render_to(scene,out/"01_SPA_AR03_REAL_GEOMETRY_CLAY.png")
+    render_to(scene,out/"01_SPA_AR03_REAL_TERRAIN_CONTEXT.png")
 
-    # Silhouette mask: exact SPA source meshes only, no re-created footprint.
+    # B. Close architectural view: exact five Maya SPA meshes, viewed close to façade level.
+    # Do not generate any footprint, roof, dome or façade geometry here.
+    close_position = (155.0,590.0,43.0)
+    close_camera = add_camera("CAM_AI_SPA_AR03_ARCHITECTURE_CLOSE",close_position,tuple(center),lens=50.0)
+    close_camera.data.dof.use_dof = False
+    scene.camera = close_camera
+    for obj in meshes:
+        obj.hide_render = obj not in spa
+    render_to(scene,out/"02_SPA_AR03_ARCHITECTURE_CLOSE.png")
+
+    # C. Silhouette mask from the same low architectural camera.
     bg = scene.world.node_tree.nodes.get("Background")
     bg_color = bg.inputs["Color"].default_value[:]
     bg_strength = bg.inputs["Strength"].default_value
     original_materials = {o.name:[m for m in o.data.materials] for o in spa}
-    for obj in meshes:
-        obj.hide_render = obj not in spa
     mask_mat = white_emission_material()
     for obj in spa:
         assign_single_material(obj,mask_mat)
     bg.inputs["Color"].default_value = (0,0,0,1)
     bg.inputs["Strength"].default_value = 0.0
-    render_to(scene,out/"02_SPA_AR03_SILHOUETTE_MASK.png")
+    render_to(scene,out/"03_SPA_AR03_SILHOUETTE_MASK.png")
 
-    # Restore the published meshes and clay materials.
-    for obj in meshes:
-        obj.hide_render = False
+    # Restore the intended SPA clay materials.
     for obj in spa:
         obj.data.materials.clear()
-        for mat in original_materials[obj.name]:
-            obj.data.materials.append(mat)
-    # Re-apply intended clay materials to avoid the temporary white mask.
-    for obj in spa:
         if obj.name.startswith("spa__Deck"): assign_single_material(obj,mats["deck"])
         elif obj.name.startswith("spa__Oak"): assign_single_material(obj,mats["oak"])
         elif obj.name.startswith("spa__Frame"): assign_single_material(obj,mats["frame"])
@@ -277,14 +285,26 @@ def main():
     bg.inputs["Color"].default_value = bg_color
     bg.inputs["Strength"].default_value = bg_strength
 
-    # Top orthographic reference with the unmodified CAD plan curves.
-    # Keep this as a direct render pass; no compositor-version dependency.
-    top = add_camera("CAM_AI_SPA_AR03_SITEPLAN_TOP",(center[0],center[1],1250.0),(center[0],center[1],center[2]),ortho_scale=1050.0)
+    # D. Clean topographic/site-plan reference. Keep original CAD polylines, the exact SPA
+    # and Ski Center only; hide terrain and slope meshes so CAD linework stays legible.
+    top = add_camera(
+        "CAM_AI_SPA_AR03_SITEPLAN_TOP",
+        (center[0],center[1],1500.0),
+        (center[0],center[1],center[2]),
+        ortho_scale=2200.0
+    )
     scene.camera = top
     site_obj.hide_render = False
-    render_to(scene,out/"03_SPA_AR03_SITEPLAN_TOP.png")
+    for obj in meshes:
+        obj.hide_render = not (obj in spa or obj.name.startswith("skicenter__"))
+    bg.inputs["Color"].default_value = (0.93,0.94,0.91,1.0)
+    bg.inputs["Strength"].default_value = 0.8
+    render_to(scene,out/"04_SPA_AR03_SITEPLAN_TOP.png")
 
-    scene.camera = hero
+    # Restore a useful editable source-derived scene before saving the derivative.
+    bg.inputs["Color"].default_value = bg_color
+    bg.inputs["Strength"].default_value = bg_strength
+    scene.camera = context_camera
     site_obj.hide_render = True
     for obj in meshes:
         obj.hide_render = False
@@ -303,12 +323,30 @@ def main():
             "spa_bounds_m":spa_asset["bounds"],
             "terrain_bounds_m":terrain_asset["bounds"]
         },
-        "camera":{
-            "name":hero.name,
-            "position_blender_m":list(hero_position),
-            "target_blender_m":list(hero_target),
-            "focal_length_mm":33.0,
+        "cameras":{
+            "terrain_context":{
+                "name":context_camera.name,
+                "position_blender_m":list(context_position),
+                "target_blender_m":list(center),
+                "focal_length_mm":32.0
+            },
+            "architecture_close":{
+                "name":close_camera.name,
+                "position_blender_m":list(close_position),
+                "target_blender_m":list(center),
+                "focal_length_mm":50.0
+            },
+            "siteplan_top":{
+                "name":top.name,
+                "projection":"orthographic",
+                "ortho_scale_m":2200.0
+            },
             "resolution":[args.width,args.height]
+        },
+        "visualization_policy":{
+            "context_keeps":["real_terrain","spa","skicenter"],
+            "context_hides":["slopes_stage1","stage_2"],
+            "reason":"Development-stage slope meshes are separate terrain phases and are hidden in the immediate SPA context view, while the actual original terrain remains visible."
         },
         "site_plan":curve_stats,
         "limitations":[
@@ -318,24 +356,26 @@ def main():
             "Clay materials are visualization aids and are not approved production PBR materials."
         ],
         "images":[
-            "01_SPA_AR03_REAL_GEOMETRY_CLAY.png",
-            "02_SPA_AR03_SILHOUETTE_MASK.png",
-            "03_SPA_AR03_SITEPLAN_TOP.png"
+            "01_SPA_AR03_REAL_TERRAIN_CONTEXT.png",
+            "02_SPA_AR03_ARCHITECTURE_CLOSE.png",
+            "03_SPA_AR03_SILHOUETTE_MASK.png",
+            "04_SPA_AR03_SITEPLAN_TOP.png"
         ]
     }
     (out/"UNDERLAY_REPORT.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     (out/"PROMPT_FOR_IMAGE_GENERATOR_RU.md").write_text("""# Инструкция для генератора — SPA AR-03
 
-Главный пространственный референс: 01_SPA_AR03_REAL_GEOMETRY_CLAY.png.
-Обязательная маска неизменяемого здания: 02_SPA_AR03_SILHOUETTE_MASK.png.
-Генплан с исходными CAD-кривыми: 03_SPA_AR03_SITEPLAN_TOP.png.
+Контекст с реальным естественным Terrain и точным SPA: 01_SPA_AR03_REAL_TERRAIN_CONTEXT.png.
+Ближний фасадный вид той же Maya-геометрии: 02_SPA_AR03_ARCHITECTURE_CLOSE.png.
+Обязательная маска неизменяемого здания с того же ракурса: 03_SPA_AR03_SILHOUETTE_MASK.png.
+Генплан с исходными CAD-кривыми: 04_SPA_AR03_SITEPLAN_TOP.png.
 
 ## Не менять
 - Геометрию, пропорции, контур, ориентацию и местоположение SPA.
 - Форму фасада, плоскую основную кровлю, форму и взаимное положение двух куполов.
-- Положение существующего Terrain, уклоны, гребни и искусственные склоны.
-- Положение и масштаб Ski Center.
-
+- Положение существующего Terrain, уклоны и гребни.
+- Положение и масштаб Ski Center. Искусственные склоны Queue 1/2 не отображаются в локальном SPA-контекстном кадре, чтобы не смешивать разные стадии проекта.
+ 
 ## Можно добавить
 - Материалы стекла, дерева, ETFE и камня.
 - Лесную растительность умеренной зоны Ленинградской области, не закрывая здание.
