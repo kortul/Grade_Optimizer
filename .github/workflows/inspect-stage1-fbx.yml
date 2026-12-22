@@ -64,6 +64,9 @@ jobs:
       - name: Inspect Queue 2 FBX and compare it with Queue 1
         run: node .github/scripts/inspect-stage2-composition.mjs
       - name: Precompute all G-piste optimizer boundaries from Stage1
+        env:
+          GO_PRECOMPUTE_TARGETS: G1,G2,G3,G4
+          GO_PRECOMPUTE_EMIT_JSON: '0'
         run: node scripts/precompute-slope-boundaries.mjs
       - name: Upload precomputed A/B + H + G boundaries
         uses: actions/upload-artifact@v4

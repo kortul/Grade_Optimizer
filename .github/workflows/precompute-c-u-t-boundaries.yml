@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -83,6 +85,12 @@ jobs:
 
       - name: Commit generated optimizer boundaries
         run: |
+          # A reviewed sidecar shipped with this change. Validate the legacy
+          # batch above, but do not replace those reviewed records on push.
+          if [ "$GITHUB_EVENT_NAME" = push ] && ! git diff --quiet HEAD^ HEAD -- clients/alpine-resort/slope-optimization.json; then
+            echo "Keeping the sidecar supplied in the release commit."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add clients/alpine-resort/slope-optimization.json
