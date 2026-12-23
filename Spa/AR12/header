@@ -1,0 +1,17 @@
+from reportlab.pdfgen.canvas import Canvas
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.colors import HexColor
+import ezdxf
+from ezdxf import zoom
+for n,s in [('R',''),('B','-Bold')]:pdfmetrics.registerFont(TTFont(n,'/usr/share/fonts/truetype/dejavu/DejaVuSans'+s+'.ttf'))
+D='./';c=Canvas(D+'SPA-AR12.pdf',pagesize=(1440,1000));c.setTitle('Скайлайты терм • АР–12')
+navy='112F42';teal='007878';grey='4B6471';rule='CDDADE';gold='C28A54';white='FFFFFF'
+def tx(x,y,t,s=14,k=navy,b=0):
+ c.setFillColor(HexColor('#'+k));c.setFont('B' if b else 'R',s);c.drawString(x,y,t)
+def line(p,k=navy,f=None,w=.8):
+ q=c.beginPath();q.moveTo(*p[0])
+ for j in p[1:]:q.lineTo(*j)
+ if f:q.close();c.setFillColor(HexColor('#'+f))
+ c.setStrokeColor(HexColor('#'+k));c.setLineWidth(w);c.drawPath(q,stroke=1,fill=bool(f))
+def rect(x,y,w,h,k):line([(x,y),(x+w,y),(x+w,y+h),(x,y+h)],k,k,.1)
