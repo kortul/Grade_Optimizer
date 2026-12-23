@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.6"
+VERSION = "0.13.7"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -3752,6 +3752,75 @@ def refresh_slope_optimization_status(*_):
         cmds.text(control, edit=True, label="Не удалось прочитать границы оптимизации: " + str(exc))
 
 
+def _terrace_source(path):
+    selection = om2.MSelectionList()
+    selection.add(path)
+    dag = selection.getDagPath(0)
+    mesh = om2.MFnMesh(dag)
+    points = [[p.x / 100., p.y / 100., p.z / 100.]
+              for p in mesh.getPoints(om2.MSpace.kWorld)]
+    counts, indices = mesh.getVertices()
+    per_face, triangles = mesh.getTriangles()
+    if not points or not counts or list(per_face) != [n - 2 for n in counts]:
+        raise RuntimeError("Пустой меш, отверстие в полигоне или ошибка триангуляции: " + path)
+    return dict(sourcePath=path, workingGroup=find_working_group(path),
+                vertices=points, faceCounts=list(counts), faceIndices=list(indices),
+                trianglesPerFace=list(per_face), triangleIndices=list(triangles))
+
+
+def _write_terrace_sources(target, paths):
+    import tempfile
+    if not paths:
+        raise RuntimeError("Выдели полигональные объекты или группы в Outliner.")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False,
+                                     dir=os.path.dirname(target)) as out:
+        temp = out.name
+    try:
+        with open(temp, "w", encoding="utf-8") as out:
+            out.write('{"schema":"terrace-input-v1","space":"mayaWorld","unit":"m","up":"Y","meshes":[')
+            for i, path in enumerate(sorted(set(paths))):
+                if i:
+                    out.write(",")
+                json.dump(_terrace_source(path), out, allow_nan=False, separators=(",", ":"))
+            out.write("]}\n")
+        if os.path.getsize(temp) >= 100 * 1024 ** 2:
+            raise RuntimeError("Размер файла превышает лимит GitHub. Выбери меньший участок.")
+        os.replace(temp, target)
+    finally:
+        if os.path.exists(temp):
+            os.remove(temp)
+
+
+def export_terrace_sources(*_):
+    try:
+        repo = cmds.textFieldButtonGrp(WINDOW + "_repo", query=True, text=True).strip()
+        _inspect_git_worktree(repo)
+        _, scene, _, _ = _read_client_scene(repo, load_data_keys=())
+        if cmds.upAxis(query=True, axis=True).lower() != "y":
+            raise RuntimeError("Для совмещения с Terrain требуется сцена Y-up.")
+        roots = cmds.ls(selection=True, long=True) or []
+        if not roots or any("." in root for root in roots):
+            raise RuntimeError("Выдели целые объекты или группы в Outliner.")
+        paths = sorted(set(cmds.ls(roots, dag=True, long=True, type="mesh",
+                                   noIntermediate=True) or []))
+        if not paths:
+            raise RuntimeError("В выделении нет полигональных мешей.")
+        target = os.path.join(os.path.dirname(scene), "terrace-input.json")
+        message = "Мешей: %d (включая скрытые в группах)\n%s\n%s" % (
+            len(paths), "\n".join(paths[:6]), target)
+        action = "Заменить файл" if os.path.exists(target) else "Записать"
+        if cmds.confirmDialog(title="Исходники террас", message=message,
+                              button=[action, "Отмена"], cancelButton="Отмена",
+                              dismissString="Отмена") != action:
+            return
+        _write_terrace_sources(target, paths)
+        cmds.confirmDialog(title="Экспорт завершён", message=(
+            "Мешей: %d\n%s\nСделай Commit и Push в GitHub Desktop." % (len(paths), target)))
+    except Exception as exc:
+        cmds.warning(str(exc))
+        cmds.confirmDialog(title="Ошибка экспорта террас", message=str(exc))
+
+
 def export_slope_optimization_boundaries(*_):
     """
     Export per-slope Left/Right corridor edges and an optional closed outer Limit.
@@ -7003,6 +7072,14 @@ def show():
         height=25,
         font="smallBoldLabelFont"
     )
+    cmds.frameLayout(label="ИСХОДНИКИ ТЕРРАС", collapsable=True, collapse=True)
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=5)
+    cmds.text(label="Выдели площадку вершины и полотна до стыка с рельефом. Без Terrain и откосов.",
+              wordWrap=True, height=36)
+    cmds.button(label="ЭКСПОРТИРОВАТЬ МЕШИ ДЛЯ ТЕРРАС", height=40,
+                command=export_terrace_sources)
+    cmds.setParent("..")
+    cmds.setParent("..")
     # 01 — slope centerlines.
     cmds.frameLayout(
         WINDOW + "_slope_frame",
