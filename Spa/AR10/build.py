@@ -1,0 +1,81 @@
+import bpy as b,os,json,math,bmesh
+from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
+import numpy as np
+D=os.path.dirname(os.path.abspath(__file__))+'/'
+b.ops.wm.read_factory_settings(use_empty=True)
+s=b.context.scene;s.unit_settings.system='METRIC';s.unit_settings.scale_length=1
+import sys;sys.path.insert(0,D);from form10 import cams
+g={k:np.asarray(v) for k,v in json.load(open(D+'geometry.json')).items()}
+def mat(n,col,metal=0):
+ m=b.data.materials.new(n);m.diffuse_color=(*col,1);m.use_nodes=True;p=m.node_tree.nodes.get('Principled BSDF');p.inputs[0].default_value=m.diffuse_color;p.inputs['Roughness'].default_value=.32;p.inputs['Metallic'].default_value=metal;return m
+pearl=mat('Porcelain',(.9,.92,.94));dark=mat('Graphite',(.035,.054,.072),.6);wood=mat('Oak',(.62,.31,.12));silver=mat('Satin',(.63,.78,.83),.6);ice=mat('ETFE',(.12,.49,.68),.24);glass=mat('Glazing',(.07,.15,.2),.27)
+for m in [ice,glass]:m.node_tree.nodes.get('Principled BSDF').inputs['Transmission Weight'].default_value=.45
+def mesh(n,v,f,m,solid=False):
+ me=b.data.meshes.new(n);me.from_pydata(v,[],f);me.materials.append(m);me.update();assert not me.validate()
+ bm=bmesh.new();bm.from_mesh(me);bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=.00001)
+ if solid:assert all(e.is_manifold for e in bm.edges),n
+ bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]);bm.to_mesh(me);bm.free()
+ o=b.data.objects.new(n,me);s.collection.objects.link(o);return o
+def ring(n,z,h,m,inset=0):
+ a=g['outline'].copy();a[:,:2]*=1-inset
+ p=[a,g['hole']];v=[Vector((x,y,z)) for q in p for x,y,_ in q];N=len(v);A=len(a)
+ f=list(tessellate_polygon([v[:A],v[A:]]));assert len(f)==N
+ f+= [tuple(i+N for i in t[::-1]) for t in f]
+ for l,r in [(0,A),(A,N)]:
+  for i in range(l,r):
+   j=i+1 if i+1<r else l;f.append((i,j,j+N,i+N))
+ return mesh(n,v+[q-Vector((0,0,h)) for q in v],f,m,True)
+roof=ring('01 White eave',10.53,1.92,pearl)
+mod=roof.modifiers.new('Soft lip','BEVEL');mod.width=.48;mod.segments=5;mod.angle_limit=.6
+lip=roof.vertex_groups.new(name="Outer");lip.add([v.index for v in roof.data.vertices if np.linalg.norm(g["hole"][:,:2]-tuple(v.co)[:2],axis=1).min()>.01],1,"REPLACE");mod.limit_method="VGROUP";mod.vertex_group=lip.name
+ring('02 Shadow seam',8.61,.15,dark,.004);ring('03 Soffit',8.46,.33,wood)
+def batch(n,items,m,solid=True):
+ v=[];f=[]
+ for a,t in items:
+  f.extend([tuple(i+len(v) for i in r) for r in t]);v.extend(a)
+ return mesh(n,v,f,m,solid)
+def beam(a,c,r,w=None):
+ a,c=Vector(a),Vector(c);v=(c-a).normalized();u=v.cross(Vector((0,0,1)))
+ if u.length<.001:u=Vector((1,0,0))
+ u.normalize();l=v.cross(u);u*=r;l*=w or r
+ return [p+i*u+j*l for p in (a,c) for i,j in [(1,1),(-1,1),(-1,-1),(1,-1)]],[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)]
+shell=batch('04 Twin peaks',[(p,[(0,1,2)]) for p in g['faces']],ice,False)
+if sum(p.normal.z for p in shell.data.polygons)<0:shell.data.flip_normals()
+assert all(p.normal.z>0 for p in shell.data.polygons)
+batch('05 Main ribs',[beam(a,c,.062) for a,c in g['ribs']],silver)
+batch('06 Cells',[beam(a,c,.026) for a,c in g['panels']],silver)
+G=g['glass'];up=np.array([0,0,8.13]);windows=[];bars=[]
+for a,c in zip(G,np.roll(G,-1,0)):
+ windows.append(([a,c,c+up,a+up],[(0,1,2,3)]))
+ for p in np.linspace(a,c,max(1,round(math.dist(a,c)/1.7)),endpoint=False):bars.append(beam(p,p+up,.057))
+ bars.append(beam(a+up/3,c+up/3,.065))
+batch('07 Curtain wall',windows,glass,False);batch('08 Mullions',bars,dark)
+batch('09 V columns',[beam(np.mean(q[:2],axis=0),np.mean(q[2:],axis=0),.43,.52) for q in g['oak']],wood)
+floor=[Vector(p) for p in G];mesh('10 Floor',floor,tessellate_polygon([floor]),wood)
+import sys
+sys.path.insert(0,D)
+from form10 import cams
+batch('11 Lintels',[beam(a+[0,0,6],c+[0,0,6],.065) for a,c in zip(G,np.roll(G,-1,0))],dark)
+batch('12 Sign',[beam([2,-16.8,4.3],[12,-16.8,4.3],.12,1.92)],dark)
+logo=[(-4,3.45),(-2.7,3.95),(-.75,5.35),(.55,4.41),(2,3.68)]
+batch('13 Crest',[beam([x+7,-16.98,z],[y+7,-16.98,h],.06) for L in [logo,[(.55,4.41),(1.76,5.02),(4,3.64)]] for (x,z),(y,h) in zip(L,L[1:])],pearl)
+b.ops.mesh.primitive_uv_sphere_add(segments=16,ring_count=8,radius=.31,location=(3.65,-17,5.18));b.context.object.data.materials.append(wood)
+dg=b.context.evaluated_depsgraph_get()
+items=[]
+for o in s.objects:
+ me=o.evaluated_get(dg).data;me.calc_loop_triangles()
+ items.append([o.name, [list(o.matrix_world@v.co) for v in me.vertices],[list(t.vertices) for t in me.loop_triangles]])
+json.dump(items,open(D+'mesh.json','w'))
+b.ops.object.select_all(action='SELECT')
+b.ops.export_scene.fbx(filepath=D+'SPA-AR10.fbx',use_selection=True,axis_forward='-Z',axis_up='Y',apply_unit_scale=True,add_leaf_bones=False,bake_anim=False)
+for i,(eye,aim,lens) in enumerate(cams):
+ b.ops.object.camera_add(location=eye);o=b.context.object;o.name=['Corner','Lake','Right','Back','Roof'][i];o.rotation_euler=(Vector(aim)-o.location).to_track_quat('-Z','Y').to_euler();o.data.lens=lens;o.data.clip_end=1000
+s.objects['Roof'].data.type='ORTHO';s.objects['Roof'].data.ortho_scale=156
+s.camera=s.objects['Corner'];s.render.resolution_x=1536;s.render.resolution_y=864
+for ar in b.context.screen.areas:
+ if ar.type=='VIEW_3D':
+  sp=ar.spaces.active;sp.overlay.show_overlays=False;sp.shading.color_type='MATERIAL';sp.region_3d.view_perspective='CAMERA'
+b.ops.wm.save_as_mainfile(filepath=D+'SPA-AR10.blend',compress=True)
+b.ops.wm.read_factory_settings(use_empty=True);b.ops.import_scene.fbx(filepath=D+'SPA-AR10.fbx')
+o=b.data.objects['04 Twin peaks'];p=np.array([list(o.matrix_world@v.co) for v in o.data.vertices]);print('FBX CHECK',len(p),p.max(0));assert all(np.min(np.linalg.norm(p-v,axis=1))<.001 for v in g['faces'].reshape(-1,3))
