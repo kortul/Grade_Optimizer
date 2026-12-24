@@ -87,3 +87,15 @@ _Avoid_: Construction phase, queue, version number used only for software releas
 **Variant Comparison**:
 The evaluation of two or more **Design Variants** using consistent geometry, measurements, analytical methods, and stated assumptions.
 _Avoid_: Visual toggle without comparable data.
+
+**Earthwork Balance**:
+The difference between the amount of material excavated (**Cut**) and the amount required for embankments (**Fill**). A balance close to zero means the design can reuse excavated material to satisfy fill demand with little surplus to remove or deficit to import, subject to material suitability and practical constraints.
+_Avoid_: Total earthwork volume, excavation volume alone.
+
+**Surplus Material**:
+Excavated material that remains after the planned fill demand has been met and would otherwise need to be stockpiled, reused elsewhere, or removed from the site.
+_Avoid_: Cut volume, negative balance without stating the convention.
+
+**Material Deficit**:
+The amount by which fill demand exceeds the excavated material available for reuse and would otherwise require imported material or a design adjustment.
+_Avoid_: Fill volume, positive balance without stating the convention.
