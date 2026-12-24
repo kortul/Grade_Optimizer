@@ -1569,6 +1569,12 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 <div id="sceneBar">
   <div class="sceneMode">
     <button id="optimizerToggle" type="button" aria-expanded="false">ОПТИМИЗАЦИЯ СКЛОНОВ</button>
+    <button id="moundAnalysisToggle" class="mound-analysis-icon-button" type="button" aria-label="АНАЛИЗ" title="АНАЛИЗ" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 20h18M5 17l4-5 3 2 6-9"/>
+        <circle cx="18" cy="5" r="1.4"/>
+      </svg>
+    </button>
     <button id="overviewMode" class="active" type="button">ОБЗОР</button>
     <div class="mode-pair" role="group" aria-label="Режим лыжника">
       <button id="skierMode" type="button" aria-label="Режим лыжника" title="Режим лыжника"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
@@ -1577,12 +1583,6 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
-      </svg>
-    </button>
-    <button id="moundAnalysisToggle" class="mound-analysis-icon-button" type="button" aria-label="Анализ насыпи H" title="Анализ насыпи H" aria-expanded="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 20h18M5 17l4-5 3 2 6-9"/>
-        <circle cx="18" cy="5" r="1.4"/>
       </svg>
     </button>
     <button id="toolbarMoreToggle" class="toolbar-more-toggle" type="button" aria-label="Показать дополнительные инструменты" title="Показать дополнительные инструменты" aria-expanded="false">
@@ -1759,20 +1759,17 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   <div id="weatherStatus" aria-live="polite">Ясно · лёгкие облака</div>
 </div>
 
-<div id="moundAnalysisPanel" role="region" aria-label="Анализ насыпи H" hidden>
+<div id="moundAnalysisPanel" role="region" aria-label="АНАЛИЗ" hidden>
   <div class="mound-analysis-header">
     <div>
       <span class="mound-analysis-eyebrow">PROJECT COMPARISON</span>
-      <strong>АНАЛИЗ НАСЫПИ H</strong>
+      <strong>АНАЛИЗ</strong>
     </div>
     <button id="moundAnalysisClose" type="button" aria-label="Закрыть анализ">×</button>
   </div>
   <p class="mound-analysis-intro">Сравнение опубликованной геометрии с альтернативными вариантами Astra. Выбранная модель накладывается на текущую сцену.</p>
   <div class="mound-analysis-section-title">ВЕРСИЯ ГЕОМЕТРИИ</div>
   <div class="mound-analysis-variants" role="group" aria-label="Выбор версии насыпи">
-    <button type="button" data-mound-variant="current" class="active" aria-pressed="true">
-      <strong>Текущая</strong><small>Опубликованная сцена</small>
-    </button>
     <button type="button" data-mound-variant="1" aria-pressed="false">
       <strong>Вариант 1</strong><small data-variant-status>Проверка модели…</small>
     </button>
@@ -1785,8 +1782,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   </div>
   <div id="moundAnalysisGeometrySummary" class="mound-analysis-summary">Текущая опубликованная сцена. Альтернативная геометрия скрыта.</div>
   <div class="mound-analysis-opacity">
-    <label for="moundAnalysisOpacity">Прозрачность варианта <strong id="moundAnalysisOpacityValue">78%</strong></label>
-    <input id="moundAnalysisOpacity" type="range" min="15" max="100" step="1" value="78" disabled/>
+    <label for="moundAnalysisOpacity">Непрозрачность варианта <strong id="moundAnalysisOpacityValue">100%</strong></label>
+    <input id="moundAnalysisOpacity" type="range" min="15" max="100" step="1" value="100" disabled/>
   </div>
   <button id="moundAnalysisFocus" class="mound-analysis-focus" type="button">ЦЕНТРИРОВАТЬ НА НАСЫПИ</button>
   <div class="mound-analysis-section-title mound-analysis-h-title">СКЛОНЫ H1–H6</div>
@@ -1796,7 +1793,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <tbody id="moundAnalysisSlopeRows"></tbody>
     </table>
   </div>
-  <p class="mound-analysis-footnote">H1–H5: средний угол по опубликованным центральным линиям. H6: сейчас доступен только максимальный уклон из метаданных FBX варианта 1; средний угол и длина линии ещё не рассчитаны.</p>
+  <p class="mound-analysis-footnote">Углы и длины H2–H6 пересчитываются непосредственно по осям X_H2_Axis…X_H6_Axis из FBX варианта 1 с интервалом 20 м. Ось H1 в этом FBX отсутствует.</p>
   <div id="moundAnalysisNote" class="mound-analysis-note" role="status">Выбери вариант для наложения на текущую сцену.</div>
 </div>
 
