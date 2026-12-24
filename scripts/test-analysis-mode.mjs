@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const app = readFileSync(path.join(root, 'app.webgpu.v72.js'), 'utf8');
+const html = readFileSync(path.join(root, 'index.html'), 'utf8');
+const analysisTab = readFileSync(path.join(root, 'mound-analysis-tab.v2.js'), 'utf8');
+const annotations = readFileSync(path.join(root, 'project-annotations.v2.js'), 'utf8');
+const manifest = JSON.parse(readFileSync(path.join(root, 'clients/alpine-resort/scene.json'), 'utf8'));
+const asset = manifest.assets.find(item => item.id === 'analysis_h_variant_1');
+
+assert.ok(asset, 'Alpine Resort manifest must contain Analysis Variant 1');
+assert.equal(asset.phase, 'analysis', 'Analysis Variant 1 must use its own phase');
+assert.equal(asset.visible, true, 'Analysis Variant 1 must be available when its mode is entered');
+assert.match(app, /phase==='analysis'\)return !!state\.moundAnalysisMode/, 'Analysis assets must be phase-gated');
+assert.match(app, /async function loadMoundAnalysisAssets/, 'Analysis FBX must have a dedicated on-demand loader');
+assert.ok(app.includes("if(/^analysis_h_variant_\\d+$/i.test(String(item?.id||''))"), 'Analysis variants must be excluded from the regular scene loader');
+assert.match(app, /unloadMoundAnalysisAssets/, 'Analysis FBX must be disposed on exit');
+assert.match(app, /hasAvailableVariants:\(\)=>state\.moundAnalysisAssets\.length>0/, 'Analysis tab must remain available before its FBX is loaded');
+assert.match(app, /!state\.moundAnalysisMode&&!DEMO_TREES_DISABLED&&state\.treesVisible/, 'Trees must be hidden in Analysis');
+assert.match(app, /!state\.moundAnalysisMode&&designedQueue&&!state\.optimizeMode&&state\.safetyFencesVisible/, 'Safety fences must be hidden in Analysis');
+assert.match(app, /!state\.moundAnalysisMode&&state\.parkingCurvesVisible/, 'Parking lines must be hidden in Analysis');
+assert.match(annotations, /isAnalysisMode:\(\)=>state\.moundAnalysisMode/, 'Project annotations must receive Analysis mode state');
+assert.match(app, /hideBuildingForAnalysis=state\.moundAnalysisMode&&String\(asset\.id\|\|''\)==='spa'/, 'Only SPA is hidden; Ski Center remains visible');
+assert.ok(app.includes('if(state.moundAnalysisMode)moundAnalysisTab.close();'), 'Overview, Skier and Drone transitions must exit Analysis');
+assert.ok(app.includes('if(state.moundAnalysisMode&&layer!==state.sceneLayer)moundAnalysisTab.close();'), 'Queue changes must exit Analysis');
+assert.ok(app.includes("overviewModeButton.classList.toggle('active',state.mode==='overview'&&!state.moundAnalysisMode)"), 'Overview tab must not remain active during Analysis');
+for (const axis of ['X_H2_Axis','X_H3_Axis','X_H4_Axis','X_H5_Axis','X_H6_Axis','X_H45_Common_Axis']) {
+  assert.ok(analysisTab.includes(axis), 'FBX analysis must use axis ' + axis);
+}
+assert.match(analysisTab, /ANALYSIS_SURFACE_COLOR = 0xdff8ff/, 'Analysis surface must be bright white-blue');
+assert.match(analysisTab, /selectedOpacity = 1/, 'Analysis variant must open at 100% opacity');
+assert.match(analysisTab, /await setAnalysisMode\?\.\(true\)/, 'Panel must wait until its FBX has finished loading');
+assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-level tab label must be АНАЛИЗ');
+assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
+assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
+assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
+assert.match(html, /app\.webgpu\.v72\.js\?v=1/, 'Production bootstrap must use app.webgpu.v72.js');
+console.log('✓ Analysis mode regression checks passed');

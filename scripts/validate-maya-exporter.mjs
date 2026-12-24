@@ -539,8 +539,8 @@ assert.ok(moundSceneAssetIds.has('slopes_stage1') && moundSceneAssetIds.has('ana
           'Alpine resort scene must include the current Stage 1 geometry and the uploaded H mound Variant 1');
 assert.ok(html.includes('id="moundAnalysisToggle"') &&
           html.includes('id="moundAnalysisPanel"') &&
-          html.includes('id="moundVariantOpacity"') &&
-          html.includes('id="moundSlopeStats"') &&
+          html.includes('id="moundAnalysisOpacity"') &&
+          html.includes('id="moundAnalysisSlopeRows"') &&
           html.includes('H1–H6'),
           'Resort viewer must expose the dedicated Mound H analysis panel, comparison opacity control and H1–H6 slope summary');
 assert.ok(app.includes('window.__GRADE_OPTIMIZER_MOUND_ANALYSIS_API') &&
