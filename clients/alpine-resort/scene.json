@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-24T18:46:52.891Z",
+  "updatedAt": "2026-12-24T21:54:54Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -809,6 +809,147 @@
           }
         ],
         "modelSizeBytes": 2813008,
+        "fbxMaterialConversions": [
+          {
+            "sourceMaterial": "openPBR_shader1",
+            "sourceType": "openPBRSurface",
+            "exportMaterial": "GO_FBX_openPBR_shader1_MAT",
+            "colorAttribute": "baseColor"
+          }
+        ]
+      }
+    },
+    {
+      "category": "slope",
+      "phase": "analysis",
+      "visible": true,
+      "collision": false,
+      "forestBlocker": true,
+      "activeTerrain": false,
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          0.01,
+          0.01,
+          0.01
+        ]
+      },
+      "nodeVisibility": [],
+      "nodeMetadata": [],
+      "id": "analysis_h_variant_2",
+      "name": "Насыпь H — Вариант 2",
+      "file": "models/analysis_h_variant_2.fbx",
+      "sourceFile": "Slope_ToGaea_Land_345_CADScale.ma",
+      "mayaExport": {
+        "pluginVersion": "0.13.10",
+        "sourceScene": "Slope_ToGaea_Land_345_CADScale.ma",
+        "mayaVersion": "2027",
+        "linearUnit": "cm",
+        "metersPerUnit": 0.01,
+        "meshComponentCount": 11,
+        "exportedRootName": "OPTION_AA_Summit_And_Runs",
+        "replacement": false,
+        "components": [
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Summit_H2_H3_H4_H5_H6",
+            "name": "AA_Summit_H2_H3_H4_H5_H6",
+            "shape": "polySurfaceShape3551",
+            "materials": [
+              "AA_Summit_H2_H3_H4_H5_H6_Color"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Horizontal_Terraces",
+            "name": "AA_Horizontal_Terraces",
+            "shape": "polySurfaceShape3552",
+            "materials": [
+              "AA_Horizontal_Terraces_Color",
+              "AA_Level_Benches"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Station_Volume",
+            "name": "AA_Station_Volume",
+            "shape": "polySurfaceShape3553",
+            "materials": [
+              "openPBR_shader1"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Station_Volume",
+            "name": "AA_Station_Volume",
+            "shape": "polySurfaceShape3554",
+            "materials": [
+              "openPBR_shader1"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Station_Volume",
+            "name": "AA_Station_Volume",
+            "shape": "polySurfaceShape3555",
+            "materials": [
+              "openPBR_shader1"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Station_Volume",
+            "name": "AA_Station_Volume",
+            "shape": "polySurfaceShape3556",
+            "materials": [
+              "openPBR_shader1"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Station_Volume",
+            "name": "AA_Station_Volume",
+            "shape": "polySurfaceShape3557",
+            "materials": [
+              "openPBR_shader1"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Station_Volume",
+            "name": "AA_Station_Volume",
+            "shape": "polySurfaceShape3558",
+            "materials": [
+              "openPBR_shader1"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Station_Volume",
+            "name": "AA_Station_Volume",
+            "shape": "polySurfaceShape3559",
+            "materials": [
+              "openPBR_shader1"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Station_Volume",
+            "name": "AA_Station_Volume",
+            "shape": "polySurfaceShape3560",
+            "materials": [
+              "openPBR_shader1"
+            ]
+          },
+          {
+            "dagPath": "|OPTION_AA_Summit_And_Runs|AA_Clear_Unload_20x18",
+            "name": "AA_Clear_Unload_20x18",
+            "shape": "polySurfaceShape3561",
+            "materials": [
+              "AA_Clear_Unload_20x18_Color"
+            ]
+          }
+        ],
+        "modelSizeBytes": 2713216,
         "fbxMaterialConversions": [
           {
             "sourceMaterial": "openPBR_shader1",
