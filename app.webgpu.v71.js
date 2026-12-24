@@ -177,6 +177,10 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   }
 };
 
+// Temporary presentation overrides used only by the Mound H analysis panel.
+const moundAnalysisVisibilityOverrides=new Map();
+const moundAnalysisMaterialSnapshots=new WeakMap();
+
 if(STRAIGHT_SLOPES_DEMO_MODE){
   state.labelsVisible=true;
   state.terrainLabelsVisible=true;
@@ -10890,6 +10894,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     refreshEditorAssetList();
     updateTerrainResetControl();
     clientWorkspaceReady=true;
+    window.dispatchEvent(new Event('grade-optimizer-mound-analysis-updated'));
     resumeSafetyFenceBuildAfterAssetsReady('client-workspace-assets');
     state.savedOverviewCameras=normalizeOverviewCameraMap(manifest.overviewCameras);
     if(updateUrl)window.history.replaceState({},'','?project='+encodeURIComponent(slug));
@@ -12817,7 +12822,11 @@ function syncGlobalSceneLayerVisibility(){
     const isActiveTerrain=meta.category==='terrain'&&meta.activeTerrain===true;
     // Optimizer is a combined comparison view and temporarily includes Queue 2
     // even while the global scene layer remains on Queue 1.
-    const visible=!original&&(isStageTwoQueueAsset||meta.visible!==false)&&!meta.templateOnly&&
+    const analysisVisibility=moundAnalysisVisibilityOverrides.get(asset.id);
+    const baseVisibility=analysisVisibility===undefined
+      ?(isStageTwoQueueAsset||meta.visible!==false)
+      :analysisVisibility;
+    const visible=!original&&baseVisibility&&!meta.templateOnly&&
       (isStageTwoQueueAsset||isImportedAssetInScenePhase(meta,state.sceneLayer))&&
       (meta.category!=='terrain'||isActiveTerrain);
     asset.root.visible=visible;
@@ -13946,6 +13955,175 @@ window.__GRADE_OPTIMIZER_MODE_API=Object.freeze({
   respawnSpawn(slot){return respawnSkierAtSpawnSlot(String(slot));},
   diagnostics(){return {mode:state.mode,sceneLayer:state.sceneLayer,terrain:!!state.terrain,baseTerrain:!!state.baseTerrain,optimizerTerrainResolution:state.optimizerTerrainResolutionDiagnostics||null,lastModeSwitchError,treeAreaCount:state.treeAreas.length,treeAreas:normalizeTreeAreas(state.treeAreas),forestEdgeSpriteCount:state.forestEdgeSpriteCount,forestEdgeDensity:state.forestEdgeDensity,treeAreaDrawing,skierSpawns:normalizeSkierSpawnMap(state.skierSpawns),skierSpawnDrawing:skierSpawnPlacementStep,root:!!state.root,skierTerrainName:skierController.terrain?.name||null,skierSpawn:skierController.lastSpawnInfo,startError:skierController.lastStartError,start:skierController.lastStartDiagnostics,skierModePreparing,controlsEnabled:controls.enabled,sceneLoadingVisible:sceneLoadingEl.getClientRects().length>0,terrainPerformance:skierController.getTerrainPerformanceDiagnostics(),slopeLabels:{total:slopeAnalysisAngleLabelRecords.length,active:slopeAnalysisActiveAngleLabels.size,spatialCells:slopeAnalysisAngleLabelIndex.cells.size,maxDistanceMeters:state.slopeAnalysisAngleMaxDistanceMeters,culling:'camera-frustum',renderer:'instanced-polygon-mesh',glyphTypes:slopeAngleMeshLabelSystem.stats.glyphTypes,glyphInstances:slopeAngleMeshLabelSystem.stats.glyphInstances,drawCalls:slopeAngleMeshLabelSystem.stats.drawCalls},skiTrails:skierSnowTrails.getStats(),pisteTitle:{indexedCurves:pisteCenterlineSpatialIndex.curveCount,indexedSegments:pisteCenterlineSpatialIndex.segmentCount,activeName:trackedPisteName,pendingName:pendingPisteName},skierInput:skierController.diagnostics(),renderPipeline:{maxFps:RENDER_FPS_LIMIT,targetFrameMs:RENDER_FRAME_INTERVAL_MS,maxRenderWidth:MAX_RENDER_WIDTH,maxRenderHeight:MAX_RENDER_HEIGHT,postProcessing:!!cameraOptics?.enabled&&!cameraOptics?.composerFailed,quality:cameraOptics?.quality??null,postProcessingPixelRatio:typeof cameraOptics?.qualityPixelRatio==='function'?cameraOptics.qualityPixelRatio():renderer.getPixelRatio(),bloom:!!cameraOptics?.bloomPass?.enabled,volumetricClouds:weatherSystem.cloudVolume.visible,shadows:renderer.shadowMap.enabled,sunCastsShadows:!!sun.castShadow,shadowMapSize:sun.shadow.mapSize.x,shadowHalfSpanMeters:activeShadowHalfSpan,pixelRatio:renderer.getPixelRatio(),drawingBufferSize:renderer.getDrawingBufferSize(new THREE.Vector2()).toArray(),devicePixelRatio:window.devicePixelRatio||1,skierResolutionProfile:!!skierPerformanceRestore,slopeOverlayVisible:!!state.slopeAnalysisGroup?.visible,activeAngleLabels:slopeAnalysisActiveAngleLabels.size},sceneRenderBreakdown:collectRenderSceneBreakdown(),renderObjectDiagnostics:getRendererObjectDrawDiagnostics(),frameTimingSummary:summarizeFramePerformance(),importedAssets:collectImportedAssetDiagnostics(),multiplayer:multiplayerClient.diagnostics(),parkingCurves:{curveCount:state.parkingCurvesData?.curves?.length||0,visible:!!state.parkingCurvesGroup?.visible,userEnabled:state.parkingCurvesVisible!==false},cadastralBoundary:{curveCount:state.cadastralBoundaryData?.curves?.length||0,visible:!!state.cadastralBoundaryGroup?.visible,userEnabled:state.cadastralBoundaryVisible!==false},skiLiftLayer:{userEnabled:state.skiLiftsLayerVisible!==false,displayEnabled:skiLiftSystem.displayEnabled,effectiveVisible:skiLiftSystem.root.visible,routeCount:skiLiftSystem.routeRecords.length,visibleRoutes:skiLiftSystem.routeRecords.filter(record=>record.group.visible).length,hiddenRoutes:skiLiftSystem.routeRecords.filter(record=>!record.group.visible).length},skiLifts:skiLiftSystem.diagnostics(),runtimePerformance:{...runtimePerformance}};}
 });
+
+function findMoundAnalysisAsset(id){
+  return (state.importedAssets||[]).find(asset=>String(asset?.id||'')===String(id||''))||null;
+}
+function moundAnalysisAssetSummary(asset,id){
+  if(!asset?.root?.isObject3D)return {id:String(id||''),available:false};
+  const root=asset.root;
+  root.updateWorldMatrix(true,true);
+  const bounds=new THREE.Box3().setFromObject(root);
+  const size=bounds.isEmpty()?new THREE.Vector3():bounds.getSize(new THREE.Vector3());
+  let meshCount=0,vertexCount=0;
+  root.traverse(node=>{
+    if(!node.isMesh||!node.geometry?.attributes?.position)return;
+    meshCount++;
+    vertexCount+=node.geometry.attributes.position.count||0;
+  });
+  const visibilityOverride=moundAnalysisVisibilityOverrides.get(asset.id);
+  return {
+    id:asset.id,
+    name:asset.name||asset.meta?.name||asset.id,
+    available:true,
+    visible:visibilityOverride===undefined?!!root.visible:!!visibilityOverride,
+    rendered:!!root.visible,
+    meshCount,
+    vertexCount,
+    exportedMeshComponentCount:Number(asset.meta?.mayaExport?.meshComponentCount)||null,
+    file:asset.sourcePath||asset.meta?.sourceFile||'',
+    sizeMeters:bounds.isEmpty()?null:size.toArray().map(value=>Number(value.toFixed(2)))
+  };
+}
+function moundAnalysisFindMetadataNumber(root,key){
+  let found=null;
+  root?.traverse?.(node=>{
+    if(found!==null)return;
+    const sources=[node.userData,node.geometry?.userData];
+    for(const source of sources){
+      if(!source||typeof source!=='object')continue;
+      for(const [name,value] of Object.entries(source)){
+        if(name.toLowerCase()!==key.toLowerCase())continue;
+        const numeric=Number(value);
+        if(Number.isFinite(numeric)){found=numeric;return;}
+      }
+    }
+  });
+  return found;
+}
+function moundAnalysisHasNamedNode(root,pattern){
+  let found=false;
+  root?.traverse?.(node=>{
+    if(pattern.test(String(node.name||'')))found=true;
+  });
+  return found;
+}
+function getMoundAnalysisData(){
+  const baseline=findMoundAnalysisAsset('slopes_stage1');
+  const variants=[1,2,3].map(number=>{
+    const id='analysis_h_variant_'+number;
+    return moundAnalysisAssetSummary(findMoundAnalysisAsset(id),id);
+  });
+  const analysisCurves=Array.isArray(state.slopeAnalysisData?.curves)?state.slopeAnalysisData.curves:[];
+  const rawCurves=Array.isArray(state.slopeCurvesData?.curves)?state.slopeCurvesData.curves:[];
+  const slopes=['H1','H2','H3','H4','H5','H6'].map(name=>{
+    const key=name.toLowerCase();
+    const analysis=analysisCurves.find(curve=>
+      String(curve?.name||curve?.displayName||curve?.id||'').trim().toLowerCase()===key
+    )||null;
+    const source=rawCurves.find(curve=>
+      String(curve?.name||curve?.displayName||curve?.id||'').trim().toLowerCase()===key
+    )||null;
+    return {
+      name,
+      analyzed:!!analysis,
+      centerlineExported:!!source,
+      averageAngleDegrees:Number.isFinite(Number(analysis?.averageSlopeAngleDegrees))
+        ?Number(analysis.averageSlopeAngleDegrees):null,
+      totalLengthMeters:Number.isFinite(Number(analysis?.totalLengthMeters))
+        ?Number(analysis.totalLengthMeters):null,
+      sectionCount:Array.isArray(analysis?.sections)?analysis.sections.length:0
+    };
+  });
+  const variantOne=findMoundAnalysisAsset('analysis_h_variant_1');
+  const maxGradeH6Degrees=moundAnalysisFindMetadataNumber(variantOne?.root,'maxGradeH6deg');
+  const h6AxisAvailable=moundAnalysisHasNamedNode(
+    variantOne?.root,/(?:H6[_ ]Axis|Axis[_ ]H6|Access[_ ]H6|H6[_ ]Access)/i
+  );
+  return {
+    clientId:currentClientSlug,
+    ready:!!clientWorkspaceReady,
+    baseline:moundAnalysisAssetSummary(baseline,'slopes_stage1'),
+    variants,
+    slopes,
+    h6AxisAvailable,
+    maxGradeH6Degrees
+  };
+}
+function setMoundAnalysisAssetVisible(id,visible){
+  const asset=findMoundAnalysisAsset(id);
+  if(!asset?.root)return {ok:false,reason:'Модель ещё не загружена.'};
+  moundAnalysisVisibilityOverrides.set(asset.id,!!visible);
+  syncGlobalSceneLayerVisibility();
+  return {ok:true,id:asset.id,visible:!!asset.root.visible};
+}
+function setMoundAnalysisAssetOpacity(id,value){
+  const asset=findMoundAnalysisAsset(id);
+  if(!asset?.root)return {ok:false,reason:'Модель ещё не загружена.'};
+  const opacity=THREE.MathUtils.clamp(Number(value),0,1);
+  asset.root.traverse(node=>{
+    if(!node.isMesh||!node.material)return;
+    let snapshot=moundAnalysisMaterialSnapshots.get(node);
+    if(opacity>=0.999){
+      if(!snapshot)return;
+      node.material=snapshot.original;
+      (Array.isArray(snapshot.copy)?snapshot.copy:[snapshot.copy]).forEach(material=>material?.dispose?.());
+      moundAnalysisMaterialSnapshots.delete(node);
+      return;
+    }
+    if(!snapshot){
+      const original=node.material;
+      const copy=Array.isArray(original)
+        ?original.map(material=>material?.clone?.()||material)
+        :(original?.clone?.()||original);
+      snapshot={original,copy};
+      moundAnalysisMaterialSnapshots.set(node,snapshot);
+    }
+    node.material=snapshot.copy;
+    (Array.isArray(snapshot.copy)?snapshot.copy:[snapshot.copy]).forEach(material=>{
+      if(!material)return;
+      material.opacity=opacity;
+      material.transparent=true;
+      material.depthWrite=false;
+      material.needsUpdate=true;
+    });
+  });
+  return {ok:true,id:asset.id,opacity};
+}
+async function focusMoundAnalysisAsset(id){
+  const asset=findMoundAnalysisAsset(id);
+  if(!asset?.root)return false;
+  if(state.mode!=='overview')await setSceneMode('overview');
+  if(state.optimizeMode)await setOptimizerOpen(false);
+  moundAnalysisVisibilityOverrides.set(asset.id,true);
+  syncGlobalSceneLayerVisibility();
+  if(!asset.root.visible)return false;
+  focusSceneObject(asset.root);
+  return true;
+}
+function resetMoundAnalysisOverrides(){
+  moundAnalysisVisibilityOverrides.clear();
+  (state.importedAssets||[]).forEach(asset=>{
+    asset.root?.traverse?.(node=>{
+      const snapshot=moundAnalysisMaterialSnapshots.get(node);
+      if(!snapshot)return;
+      node.material=snapshot.original;
+      (Array.isArray(snapshot.copy)?snapshot.copy:[snapshot.copy]).forEach(material=>material?.dispose?.());
+      moundAnalysisMaterialSnapshots.delete(node);
+    });
+  });
+  syncGlobalSceneLayerVisibility();
+  return true;
+}
+window.__GRADE_OPTIMIZER_MOUND_ANALYSIS_API=Object.freeze({
+  get:getMoundAnalysisData,
+  setVisible:setMoundAnalysisAssetVisible,
+  setOpacity:setMoundAnalysisAssetOpacity,
+  focus:focusMoundAnalysisAsset,
+  reset:resetMoundAnalysisOverrides
+});
+window.dispatchEvent(new Event('grade-optimizer-mound-analysis-ready'));
+
 document.getElementById('sceneLayerOriginal').addEventListener('click',()=>setGlobalSceneLayer('original'));
 const queue1SwitcherButton=document.getElementById('sceneLayerQueue1');
 queue1SwitcherButton.addEventListener('click',event=>{
