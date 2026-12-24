@@ -10,9 +10,9 @@
     "note": "All *_m fields are world-space metres in Blender coordinates."
   },
   "design_phase": "both",
-  "source_git_sha": "3749eada4f0abeb354d4e9ae3086e39f78606689",
+  "source_git_sha": "2fcbfe996e32a3335b8ecc936312cd9accadab63",
   "source_terrain_manifest_updated_at": "2026-11-24T09:55:05Z",
-  "source_client_manifest_updated_at": "2026-12-22T06:07:27.256Z",
+  "source_client_manifest_updated_at": "2026-12-24T16:47:52Z",
   "scene_bounds": {
     "min_m": [
       -2656.992432,
@@ -36,6 +36,40 @@
     ]
   },
   "assets": [
+    {
+      "asset_id": "analysis_h_variant_1",
+      "name": "GO_ASSET_ROOT_analysis_h_variant_1",
+      "phase": "always",
+      "category": "slope",
+      "queue": "",
+      "source_file": "clients/alpine-resort/models/analysis_h_variant_1.fbx",
+      "source_scene": "Slope_ToGaea_Land_345_CADScale.ma",
+      "cad_bridge_restored": false,
+      "mesh_count": 4,
+      "vertex_count": 400839,
+      "bounds": {
+        "min_m": [
+          1345.45752,
+          670.520508,
+          95.695915
+        ],
+        "max_m": [
+          1638.75769,
+          1079.843262,
+          169.551453
+        ],
+        "size_m": [
+          293.300171,
+          409.322754,
+          73.855537
+        ],
+        "center_m": [
+          1492.107666,
+          875.181885,
+          132.623688
+        ]
+      }
+    },
     {
       "asset_id": "real_terrain",
       "name": "GO_ASSET_ROOT_real_terrain",
@@ -1413,6 +1447,178 @@
       ]
     },
     {
+      "name": "analysis_h_variant_1__X_Clear_Unload_20x18",
+      "type": "MESH",
+      "asset_id": "analysis_h_variant_1",
+      "phase": "always",
+      "category": "slope",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/analysis_h_variant_1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          1490.351685,
+          819.335876,
+          162.070801
+        ],
+        "max_m": [
+          1516.994873,
+          845.437134,
+          162.070801
+        ],
+        "size_m": [
+          26.643188,
+          26.101257,
+          0.0
+        ],
+        "center_m": [
+          1503.67334,
+          832.386475,
+          162.070801
+        ]
+      },
+      "location_m": [
+        1480.0,
+        870.0,
+        120.0
+      ],
+      "vertices": 6,
+      "faces": 2,
+      "triangles": 2,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
+      "name": "analysis_h_variant_1__X_Horizontal_Terraces",
+      "type": "MESH",
+      "asset_id": "analysis_h_variant_1",
+      "phase": "always",
+      "category": "slope",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/analysis_h_variant_1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          1345.45752,
+          670.520508,
+          95.695915
+        ],
+        "max_m": [
+          1638.75769,
+          1079.843262,
+          162.015808
+        ],
+        "size_m": [
+          293.300171,
+          409.322754,
+          66.319893
+        ],
+        "center_m": [
+          1492.107666,
+          875.181885,
+          128.855865
+        ]
+      },
+      "location_m": [
+        1475.0,
+        940.0,
+        128.0
+      ],
+      "vertices": 171069,
+      "faces": 57023,
+      "triangles": 57023,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
+      "name": "analysis_h_variant_1__X_Station_Volume",
+      "type": "MESH",
+      "asset_id": "analysis_h_variant_1",
+      "phase": "always",
+      "category": "slope",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/analysis_h_variant_1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          1470.43811,
+          807.645264,
+          161.903915
+        ],
+        "max_m": [
+          1494.997437,
+          828.907837,
+          169.551453
+        ],
+        "size_m": [
+          24.559326,
+          21.262573,
+          7.647537
+        ],
+        "center_m": [
+          1482.717773,
+          818.27655,
+          165.727692
+        ]
+      },
+      "location_m": [
+        1476.592041,
+        814.151917,
+        162.015793
+      ],
+      "vertices": 221004,
+      "faces": 73668,
+      "triangles": 73668,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
+      "name": "analysis_h_variant_1__X_Summit_H2_H3_H4_H5_H6",
+      "type": "MESH",
+      "asset_id": "analysis_h_variant_1",
+      "phase": "always",
+      "category": "slope",
+      "queue": "None",
+      "source_file": "clients/alpine-resort/models/analysis_h_variant_1.fbx",
+      "is_guide": false,
+      "bounds": {
+        "min_m": [
+          1345.45752,
+          708.459045,
+          96.638474
+        ],
+        "max_m": [
+          1631.089966,
+          1077.527954,
+          162.015808
+        ],
+        "size_m": [
+          285.632446,
+          369.068909,
+          65.377335
+        ],
+        "center_m": [
+          1488.273682,
+          892.99353,
+          129.327148
+        ]
+      },
+      "location_m": [
+        1480.0,
+        870.0,
+        120.0
+      ],
+      "vertices": 8760,
+      "faces": 2920,
+      "triangles": 2920,
+      "collections": [
+        "20_BUILDINGS_AND_SCENE_ASSETS"
+      ]
+    },
+    {
       "name": "AI_GUIDE_LIFT_CABLE_Stage1_Center_Left",
       "type": "CURVE",
       "asset_id": null,
@@ -1679,8 +1885,8 @@
     },
     {
       "name": "20_BUILDINGS_AND_SCENE_ASSETS",
-      "object_count": 11,
-      "mesh_count": 6,
+      "object_count": 28,
+      "mesh_count": 10,
       "visible_in_viewport": true,
       "visible_in_render": true
     },
@@ -1707,9 +1913,9 @@
     }
   ],
   "counts": {
-    "mesh_objects": 28,
-    "geometry_objects": 32,
+    "mesh_objects": 32,
+    "geometry_objects": 36,
     "cameras": 4,
-    "assets": 5
+    "assets": 6
   }
 }
