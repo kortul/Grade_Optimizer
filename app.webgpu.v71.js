@@ -6405,7 +6405,7 @@ function addTreeAreaOverlay(group,area,index,{draft=false}={}){
 }
 function updateTreeAreaOverlayVisibility(){
   if(!state.treeAreaGroup)return;
-  state.treeAreaGroup.visible=state.sceneLayer==='queue1'&&(treeAreaDrawing||
+  state.treeAreaGroup.visible=!state.moundAnalysisMode&&state.sceneLayer==='queue1'&&(treeAreaDrawing||
     (state.mode==='overview'&&appRoot.classList.contains('editor-open')&&activeSceneLookTab==='trees'));
 }
 function renderTreeAreaOverlays(){
