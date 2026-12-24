@@ -47,3 +47,7 @@ _Avoid_: Full competitor workspace, analytical terrain model.
 **Resort Activation**:
 The explicit user action that switches attention from the **Primary Resort** to a **Comparison Resort** and loads that resort's detailed data or capabilities on demand.
 _Avoid_: Automatic eager loading, new Grade Optimizer project.
+
+**Comparison Resort Geometry**:
+The geometry data for a **Comparison Resort**, including its slope surfaces and piste centerlines. It is a resort-specific dataset positioned in the common coordinate frame of the **Resort Region**.
+_Avoid_: Photogrammetry-only representation, generic terrain backdrop.
