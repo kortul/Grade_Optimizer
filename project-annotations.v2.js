@@ -372,7 +372,7 @@ function addTable(root,headers,rows){
   const body=el('tbody');rows.forEach(row=>{const tr=el('tr');row.forEach(v=>tr.appendChild(el('td','',v)));body.appendChild(tr);});table.appendChild(body);root.appendChild(table);
 }
 
-export function createProjectAnnotationSystem({THREE,scene,camera,controls,renderer,view,getAssets=()=>[],getLifts=()=>null,getClientSlug=()=>'',getMode=()=> 'overview',isOptimizationOpen=()=>false,getActiveQueue=()=> 'queue1',setActiveQueue=async()=>true,getOriginalTerrainRoot=()=>null,getEarthworkContext=async()=>null,onChange=()=>{}}={}){
+export function createProjectAnnotationSystem({THREE,scene,camera,controls,renderer,view,getAssets=()=>[],getLifts=()=>null,getClientSlug=()=>'',getMode=()=> 'overview',isOptimizationOpen=()=>false,isAnalysisMode=()=>false,getActiveQueue=()=> 'queue1',setActiveQueue=async()=>true,getOriginalTerrainRoot=()=>null,getEarthworkContext=async()=>null,onChange=()=>{}}={}){
   if(!THREE||!scene||!camera||!controls||!renderer||!view)throw new Error('ProjectAnnotationSystem: missing Three.js scene dependencies.');
   const annotationsRoot=new THREE.Group();annotationsRoot.name='GradeOptimizerProjectAnnotations';scene.add(annotationsRoot);
   const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2(),sprites=new Map();
@@ -934,7 +934,7 @@ export function createProjectAnnotationSystem({THREE,scene,camera,controls,rende
         const opened=config.annotations.find(item=>item.id===selectedId);
         if(card&&!card.hidden&&!filterProjectAnnotationsForActiveQueue(opened?[opened]:[],activeQueue).length)card.hidden=true;
       }
-      const overview=getMode()==='overview'&&!isOptimizationOpen();annotationsRoot.visible=overview;
+      const overview=getMode()==='overview'&&!isOptimizationOpen()&&!isAnalysisMode();annotationsRoot.visible=overview;
       if(!overview&&card&&!card.hidden)card.hidden=true;
       if(tween){tween.elapsed+=Math.max(0,finite(dt));const raw=Math.min(1,tween.elapsed/tween.duration),t=raw*raw*(3-2*raw);
         camera.position.lerpVectors(tween.fromPosition,tween.toPosition,t);controls.target.lerpVectors(tween.fromTarget,tween.toTarget,t);camera.lookAt(controls.target);camera.updateMatrixWorld(true);if(raw>=1)tween=null;}
