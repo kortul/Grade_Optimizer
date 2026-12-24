@@ -436,6 +436,19 @@ export function createMoundAnalysisTab({
       toggle.classList.remove('active');
       toggle.setAttribute('aria-expanded', 'false');
       setAnalysisMode?.(false);
+      if (previousSceneLayer && getSceneLayer?.() !== previousSceneLayer) {
+        const layerToRestore = previousSceneLayer;
+        previousSceneLayer = null;
+        Promise.resolve(setSceneLayer?.(layerToRestore)).catch(restoreError => console.warn('[Mound Analysis] Could not restore the previous scene layer:', restoreError));
+      }
+      if (previousCameraPose) {
+        camera.position.copy(previousCameraPose.position);
+        controls.target.copy(previousCameraPose.target);
+        camera.lookAt(controls.target);
+        controls.update();
+        camera.updateMatrixWorld(true);
+        previousCameraPose = null;
+      }
       if (note) note.textContent = 'Не удалось открыть анализ: ' + (error?.message || String(error));
       syncSelectionUI();
       return false;
