@@ -10418,6 +10418,7 @@ async function setMoundAnalysisMode(enabled){
   }catch(error){
     state.moundAnalysisMode=false;
     ++state.moundAnalysisTransitionId;
+    resetMoundAnalysisOverrides();
     unloadMoundAnalysisAssets();
     applySlopeAnalysisLayerVisibility();
     syncGlobalSceneLayerVisibility();
@@ -10849,7 +10850,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     const backupBuffers=useBrowserBackup?localBackup.assetBuffers:null;
     if(useBrowserBackup&&remoteManifest){
       const manifestAssets=Array.isArray(manifest.assets)?manifest.assets:(manifest.assets=[]);
-      const publishedAnalysisAssets=(remoteManifest.assets||[]).filter(item=>/^analysis_h_variant_\\d+$/i.test(String(item?.id||'')));
+      const publishedAnalysisAssets=(remoteManifest.assets||[]).filter(item=>/^analysis_h_variant_\d+$/i.test(String(item?.id||'')));
       for(const publishedAsset of publishedAnalysisAssets){
         const index=manifestAssets.findIndex(item=>String(item?.id||'')===String(publishedAsset.id));
         if(index>=0)manifestAssets[index]={...manifestAssets[index],...publishedAsset,phase:'analysis'};
@@ -10857,7 +10858,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       }
     }
     state.moundAnalysisAssets=(manifest.assets||[])
-      .filter(item=>/^analysis_h_variant_\\d+$/i.test(String(item?.id||'')))
+      .filter(item=>/^analysis_h_variant_\d+$/i.test(String(item?.id||'')))
       .map(item=>({...item,phase:'analysis'}));
     state.moundAnalysisAssetBuffers=new Map();
     if(useBrowserBackup){
@@ -10887,7 +10888,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     clearImportedClientAssets();
     let activeTerrain=null,loaded=0,totalMeshCount=0,totalVisibleMeshCount=0,totalVertexCount=0;
     for(const item of manifest.assets){
-      if(/^analysis_h_variant_\\d+$/i.test(String(item?.id||''))||String(item?.phase||'').trim().toLowerCase()==='analysis')continue;
+      if(/^analysis_h_variant_\d+$/i.test(String(item?.id||''))||String(item?.phase||'').trim().toLowerCase()==='analysis')continue;
       if(STRAIGHT_SLOPES_DEMO_MODE&&item.id!=='slopes_stage1'&&
         !(item.category==='terrain'&&item.activeTerrain))continue;
       if(typeof item.file!=='string'||!/^models\/[A-Za-z0-9_.-]+\.(glb|fbx)$/i.test(item.file)){
