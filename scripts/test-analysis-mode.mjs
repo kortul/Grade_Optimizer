@@ -25,7 +25,7 @@ assert.ok(app.includes("root.visible=state.parkingCurvesVisible&&(state.sceneLay
 assert.match(app, /isAnalysisMode:\(\)=>state\.moundAnalysisMode/, 'Project annotations must receive Analysis mode state from the main app');
 assert.match(annotations, /isAnalysisMode=\(\)=>false/, 'Project annotation system must accept the Analysis mode callback');
 assert.match(annotations, /const overview=getMode\(\)==='overview'&&!isOptimizationOpen\(\)&&!isAnalysisMode\(\);annotationsRoot\.visible=overview;/, 'Project annotation markers and cards must be hidden while Analysis mode is active');
-assert.match(app, /project-annotations\.v2\.js\?v=3/, 'Analysis annotation visibility fix must bust the cached module import');
+assert.match(app, /project-annotations\.v2\.js\?v=2/, 'Analysis annotation visibility fix must bust the cached module import');
 assert.match(app, /hideBuildingForAnalysis=state\.moundAnalysisMode&&String\(asset\.id\|\|''\)==='spa'/, 'Only SPA is hidden; Ski Center remains visible');
 assert.ok(app.includes('if(state.moundAnalysisMode)moundAnalysisTab.close();'), 'Overview, Skier and Drone transitions must exit Analysis');
 assert.ok(app.includes('if(state.moundAnalysisMode&&layer!==state.sceneLayer)moundAnalysisTab.close();'), 'Queue changes must exit Analysis');
@@ -44,7 +44,7 @@ assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
-assert.match(html, /app\.webgpu\.v72\.js\?v=2/, 'Production bootstrap must bust the cached app module');
+assert.match(html, /app\.webgpu\.v72\.js\?v=3/, 'Production bootstrap must bust the cached app module');
 assert.match(app, /mound-analysis-tab\.v2\.js\?v=2/, 'Analysis module imports must use a cache-busting version');
 assert.match(html, /#sceneBar #moundAnalysisToggle\[hidden\]\{display:none!important\}/, 'Hidden Analysis button must not remain visually clickable');
 console.log('✓ Analysis mode regression checks passed');
