@@ -2702,10 +2702,10 @@ function syncSafetyFenceControls(){
 }
 function shouldRenderSafetyFences(){
   const designedQueue=state.sceneLayer==='queue1'||state.sceneLayer==='queue2';
-  return !state.moundAnalysisMode&&designedQueue&&!state.optimizeMode&&state.safetyFencesVisible&&['overview','skier','drone'].includes(state.mode);
+  return designedQueue&&!state.optimizeMode&&state.safetyFencesVisible&&['overview','skier','drone'].includes(state.mode);
 }
 function syncSafetyFenceModeVisibility(){
-  if(state.safetyFenceGroup)state.safetyFenceGroup.visible=shouldRenderSafetyFences();
+  if(state.safetyFenceGroup)state.safetyFenceGroup.visible=shouldRenderSafetyFences()&&!state.moundAnalysisMode;
 }
 function applySafetyFencesVisibility(enabled){
   state.safetyFencesVisible=!!enabled;
