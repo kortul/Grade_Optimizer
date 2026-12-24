@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.9"
+VERSION = "0.13.10"
 
 ANALYSIS_H_MOUND_VARIANTS = {
     "Вариант 1": ("analysis_h_variant_1", "Насыпь H — Вариант 1"),
@@ -1104,7 +1104,7 @@ def prepare_client_asset_export(repo, components, node_metadata, replace_asset_i
     phase = str(asset_phase_override or inferred_phase).strip().lower()
     if category not in ("terrain", "slope", "forest", "building", "lift", "infrastructure", "vegetation", "prop", "lighting"):
         raise RuntimeError("Недопустимая категория модели: " + category)
-    if phase not in ("always", "stage_1", "stage_2"):
+    if phase not in ("always", "stage_1", "stage_2", "analysis"):
         raise RuntimeError("Недопустимая фаза модели: " + phase)
 
     # Merge Maya-authored Role / Tags with existing Web Editor node flags.
@@ -4194,17 +4194,18 @@ def export_analysis_h_mound_variant(*_):
                     "Исходная запись не будет перезаписана."
                     % (variant_label, existing.get("category") or "не указана")
                 )
-            if str(existing.get("phase") or "always").lower() != "always":
+            existing_phase = str(existing.get("phase") or "always").strip().lower()
+            if existing_phase not in ("always", "analysis"):
                 raise RuntimeError(
-                    "Слот %s уже существует с фазой %s. "
-                    "Проверь scene.json перед заменой."
-                    % (variant_label, existing.get("phase"))
+                    "Слот %s имеет фазу %s и не является вариантом анализа H. "
+                    "Исходная запись не будет перезаписана."
+                    % (variant_label, existing_phase)
                 )
             _export_scene(replace_asset_id=asset_id)
         else:
             _export_scene(
                 asset_category="slope",
-                asset_phase="always",
+                asset_phase="analysis",
                 asset_id_override=asset_id,
                 asset_name_override=asset_name,
                 asset_collision_override=False
@@ -7425,9 +7426,9 @@ def show():
     )
     cmds.text(
         label=(
-            "Первый экспорт выбранного номера создаёт отдельную модель. Повторный экспорт "
-            "того же номера заменяет только её FBX. Все три варианта регистрируются как "
-            "геометрия склонов во всех очередях; ID и названия вариантов постоянные."
+            "Первый экспорт выбранного номера создаёт отдельную модель в фазе analysis. "
+            "Повторный экспорт того же номера заменяет только её FBX. Варианты H загружаются "
+            "только во вкладке Анализ; ID и названия вариантов постоянные."
         ),
         align="left",
         height=60,
