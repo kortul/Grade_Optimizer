@@ -37,4 +37,7 @@ assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysis
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
 assert.match(html, /app\.webgpu\.v72\.js\?v=1/, 'Production bootstrap must use app.webgpu.v72.js');
+assert.ok(app.includes("if(state.moundAnalysisMode)moundAnalysisTab.close();"), 'Overview, Skier and Drone transitions must exit Analysis');
+assert.ok(app.includes("if(state.moundAnalysisMode&&layer!==state.sceneLayer)moundAnalysisTab.close();"), 'Queue changes must exit Analysis');
+assert.ok(app.includes("overviewModeButton.classList.toggle('active',state.mode==='overview'&&!state.moundAnalysisMode)"), 'Overview tab must not remain active during Analysis');
 console.log('✓ Analysis mode regression checks passed');
