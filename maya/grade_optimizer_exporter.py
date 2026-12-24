@@ -158,10 +158,48 @@ def _inspect_git_worktree(repo):
     }
 
 
+def _prepare_v75_export(repo, paths):
+    """Publish optional viewer data alongside a successfully exported scene."""
+    script = os.path.join(repo, "scripts", "pack-startup-v75.mjs")
+    if not os.path.isfile(script):
+        return [], ""
+    node = shutil.which("node")
+    if not node:
+        candidate = os.path.join(os.environ.get("ProgramFiles", ""), "nodejs", "node.exe")
+        if os.path.isfile(candidate):
+            node = candidate
+    added = []
+    for filename in paths:
+        if os.path.basename(filename) != "scene.json" or not os.path.isfile(filename):
+            continue
+        folder = os.path.dirname(os.path.abspath(filename))
+        if os.path.dirname(folder) != os.path.abspath(os.path.join(repo, "clients")):
+            continue
+        if not node:
+            return added, "v75: Node.js недоступен, сохранена обычная загрузка FBX и JSON."
+        try:
+            result = subprocess.run(
+                [node, script, os.path.abspath(filename)], cwd=repo, timeout=90,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            )
+            if result.returncode:
+                raise RuntimeError(result.stderr.decode("utf-8", "replace")[-450:])
+            for relative in ("startup-v75.json", "data/centerlines-v75.bin"):
+                target = os.path.join(folder, relative)
+                if os.path.isfile(target):
+                    added.append(target)
+        except Exception as exc:
+            return added, "v75: ошибка подготовки, исходный экспорт сохранён. " + str(exc)
+    return added, ""
+
+
+
 def _git_changes_for_paths(repo, paths):
     """Return precise status entries for the FBX and scene manifest just exported."""
+    extra, startup_warning = _prepare_v75_export(repo, paths)
     relative_paths = []
-    for path in paths:
+    for path in list(paths) + extra:
         relative = os.path.relpath(os.path.abspath(path), os.path.abspath(repo)).replace("\\", "/")
         if relative == ".." or relative.startswith("../"):
             raise RuntimeError("Экспортируемый файл оказался вне выбранного Git root: " + path)
@@ -179,7 +217,7 @@ def _git_changes_for_paths(repo, paths):
         ignored_code, ignored_output, _ = _run_git(repo, ["check-ignore", "-v", "--", relative])
         if ignored_code == 0 and ignored_output:
             ignored.append(ignored_output)
-    return {"paths": relative_paths, "changes": changes, "ignored": ignored}
+    return {"paths": relative_paths, "changes": changes, "ignored": ignored, "startup_warning": startup_warning}
 
 
 def _format_git_export_report(git_info, git_result):
@@ -188,6 +226,8 @@ def _format_git_export_report(git_info, git_result):
         "Branch: " + git_info["branch"],
         "Origin: " + git_info["origin"]
     ]
+    if git_result.get("startup_warning"):
+        lines.append(git_result["startup_warning"])
     if not git_info["origin_matches"]:
         lines.append("ВНИМАНИЕ: origin не совпадает с kortul/Grade_Optimizer.")
     if git_result["changes"]:

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "scene": "ec2b1f10afe6afd85f5d3a1870713d5ac6769f33b422179be484b542217d121e",
+  "files": {
+    "models/slopes_stage1.fbx": "6ebcc33532a4580d5dc056e370d40525e6ad8c46f4a2cab594c3cb76d30be9cb",
+    "models/skicenter.fbx": "3ee44f70f15e38169b44ad7e8ac89671e87ec40670729f7f1b077da510a22646",
+    "models/stage_2.fbx": "42c098098dd7646fcda2508ba40e660f2d7ba583554cb39cd4bfb92e90093784",
+    "models/lift_station.fbx": "7a316d0cc060c7d667c88fd214163ae86d932c52c1511375938441b413df75b8",
+    "models/lift_support.fbx": "3758a7e035d7557cf46abb08f0c689289be1b515be9572f867b340eebca472e7",
+    "models/lift_chair.fbx": "7894b48218e760398fabee30fffce69735012d9d95e33dcc00a79336af9b5772",
+    "models/spa.fbx": "17a71ff2353991896da98837b15f25e8d674812724261be9b1aa94dc04d331c1",
+    "models/analysis_h_variant_1.fbx": "8d5729a2bf0ca854259d55bea958e23315ec0f78f676c9be52a0670c299083bb",
+    "models/analysis_h_variant_2.fbx": "2fb066edc0c3b7abb8a7fdfc1d0deb3f7856d33575cb4c70f93352de4fe6a814",
+    "data/slope-curves.json": "96bf099b27addbfa18af1f13e2adae8dc22d45071966ea86af0a652f0c3bb5ce",
+    "data/slope-analysis.json": "e61395c242d018c5c00fda4d405315569de71a342fb8d2a1ff3281c8ecacfba0",
+    "data/ski-lifts.json": "bdeadc4383f8d600bc5b3a080a29fe80f29d3d752e8e19600b14558b884dc9bb",
+    "data/parking-curves.json": "37e273d4147a2bcdb43c7176a3c6e441690b8080e095b9115c87ce632c425db2",
+    "data/cadastral-boundary.json": "9f470ee137a70ddc42f750627a8c977236ca32e9174f025e86d2e706317a41d4",
+    "slope-optimization.json": "c88c6e89da0f5810597d149457aca79a1f3452b7b3ad208ddd6d1ec835d64df9",
+    "data/centerlines-v75.bin": "35e5641d0e68650b61be705ee64fd82c1fa71191b3c18143f522e2728eaeb4d0"
+  },
+  "forest": {
+    "signature": "8f241c338b869dfcd5283496db189ed6127b8de88cedd8b989f2c35fc0fdb298",
+    "bounds": [
+      {
+        "minX": 110.195009765625,
+        "maxX": 1518.66375,
+        "minZ": -1938.4396875,
+        "maxZ": -422.6271875,
+        "meshName": "GO_EXPORT_STAGE_2_001"
+      }
+    ]
+  },
+  "pack": "data/centerlines-v75.bin"
+}
