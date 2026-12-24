@@ -1,0 +1,3 @@
+# Keep competitor resort context lightweight until explicitly activated
+
+Neighbouring **Comparison Resorts** should appear as lightweight photogrammetry models in the shared **Overview** scene, while their detailed analytics and resort-specific capabilities remain unloaded until the user explicitly activates one from the viewport. This chooses an on-demand model over eagerly loading every resort's full data and runtime, preserving a fast overview and clear separation from the **Primary Resort**. The direction is intentionally future-facing: it records a boundary for later design and does not authorize building competitor activation or skier simulation now.
