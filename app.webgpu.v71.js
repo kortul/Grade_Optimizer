@@ -48,6 +48,7 @@ import { SkiLiftSystem } from './ski-lifts.webgpu.v14.js?v=1';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=1';
+import { createMoundAnalysisTab } from './mound-analysis-tab.v1.js?v=1';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
@@ -2382,6 +2383,20 @@ controls.minDistance = 30;
 controls.maxDistance = 4000;
 controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+const moundAnalysisTab=createMoundAnalysisTab({
+  THREE,camera,controls,
+  getAssets:()=>state.importedAssets,
+  getAnalysisData:()=>state.slopeAnalysisData,
+  syncVisibility:()=>syncGlobalSceneLayerVisibility(),
+  focusSceneObject,
+  setSceneMode,
+  getSceneMode:()=>state.mode,
+  setSceneLayer:layer=>setGlobalSceneLayer(layer,{preserveEditor:true}),
+  getSceneLayer:()=>state.sceneLayer,
+  isOptimizerOpen:()=>state.optimizeMode,
+  closeOptimizer:()=>setOptimizerOpen(false)
+});
+
 
 const hemisphere = new THREE.HemisphereLight(0xbfd4ff, 0x3a3a2f, 0.9);
 scene.add(hemisphere);
@@ -10886,6 +10901,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     clearTestForest();
     renderTreeAreaOverlays();
     if(state.baseTerrain)buildTestForest();
+    moundAnalysisTab.refresh();
     syncGlobalSceneLayerVisibility();
     refreshEditorAssetList();
     updateTerrainResetControl();
