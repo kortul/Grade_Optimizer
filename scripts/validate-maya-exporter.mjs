@@ -227,8 +227,8 @@ assert.ok(maya.includes('cmds.tabLayout(') &&
           maya.includes('tabLabel=(models_tab, "Модели")') &&
           maya.includes('tabLabel=(forest_tab, "Лес")') &&
           maya.includes('tabLabel=(lifts_tab, "Подъёмники")') &&
-          maya.includes('selectTabIndex=1'),
-          'Maya Exporter must group workflows into seven tabs, including Analysis, and open on Buildings by default');
+          maya.includes('selectTabIndex=3'),
+          'Maya Exporter must group workflows into seven tabs, including Analysis, and open on the Analysis tab by default');
 assert.ok(maya.includes('WINDOW + "_buildings_inventory_frame"') &&
           maya.includes('collapse=True') &&
           maya.includes('ОПУБЛИКОВАННЫЕ МОДЕЛИ · ЗАМЕНА / УДАЛЕНИЕ'),
