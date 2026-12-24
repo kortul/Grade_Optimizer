@@ -4058,9 +4058,10 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
     if(text!==undefined)node.textContent=String(text);
     return node;
   };
-  const formatLength=value=>Number.isFinite(Number(value))
+  const hasFiniteValue=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value));
+  const formatLength=value=>hasFiniteValue(value)
     ?Math.round(Number(value)).toLocaleString('ru-RU')+' м':'—';
-  const formatAngle=value=>Number.isFinite(Number(value))
+  const formatAngle=value=>hasFiniteValue(value)
     ?Number(value).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+'°':'—';
   let lastData=null;
   let appliedDefaultOpacity=false;
@@ -4086,7 +4087,7 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
       let detail='Центральная линия не экспортирована';
       if(record.analyzed)detail=formatLength(record.totalLengthMeters)+' · '+Number(record.sectionCount||0)+' участков';
       else if(name==='H6'&&data?.h6AxisAvailable){
-        detail=Number.isFinite(Number(data.maxGradeH6Degrees))
+        detail=hasFiniteValue(data.maxGradeH6Degrees)
           ?'Макс. уклон FBX: '+formatAngle(data.maxGradeH6Degrees)+' · не средний'
           :'Ось найдена в FBX · средний угол не рассчитан';
       }else if(record.centerlineExported)detail='Ось есть · требуется анализ';
