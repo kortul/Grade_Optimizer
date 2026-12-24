@@ -19,3 +19,19 @@ _Avoid_: Source geometry.
 **Engineering Analysis**:
 A class of project capabilities intended to evaluate engineering properties such as geotechnical suitability, soil stability, and structural safety. Results must be grounded in traceable inputs and clearly identified methods, assumptions, and limits.
 _Avoid_: Visual inspection, unqualified geometry metrics.
+
+**Resort Region**:
+The geographical destination or valley represented by the single Grade Optimizer project on this website. It contains the primary resort and may also contain neighbouring resorts represented for comparison.
+_Avoid_: Independent Grade Optimizer project, single ski resort.
+
+**Resort**:
+A distinct ski-area entity within a **Resort Region**, with its own terrain, slopes, infrastructure, and derived analysis data.
+_Avoid_: Project, region.
+
+**Primary Resort**:
+The resort within the **Resort Region** that is owned by the project team and receives the main design, planning, and optimization work.
+_Avoid_: Competitor, reference resort.
+
+**Comparison Resort**:
+A neighbouring resort represented inside the same **Resort Region** to compare terrain, pistes, slope angles, and other resort characteristics with the **Primary Resort**. It is reference context, not a separate Grade Optimizer project.
+_Avoid_: Separate project, client workspace.
