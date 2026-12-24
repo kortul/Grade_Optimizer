@@ -7786,7 +7786,7 @@ def show():
     cmds.tabLayout(tabs, edit=True, tabLabel=(models_tab, "Модели"))
     cmds.tabLayout(tabs, edit=True, tabLabel=(forest_tab, "Лес"))
     cmds.tabLayout(tabs, edit=True, tabLabel=(lifts_tab, "Подъёмники"))
-    cmds.tabLayout(tabs, edit=True, selectTabIndex=1)
+    cmds.tabLayout(tabs, edit=True, selectTabIndex=3)
     cmds.setParent("..")
 
     cmds.separator(height=7, style="in")
