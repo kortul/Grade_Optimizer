@@ -32,7 +32,7 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.13.7"'), 'Maya exporter version must include the terrace source export');
+assert.ok(maya.includes('VERSION = "0.13.8"'), 'Maya exporter version must include the terrace source export');
 assert.ok(maya.includes('def _turn_angle_degrees_3d(') &&
           maya.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
           maya.includes('preserve_turn_angle_degrees=CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES') &&
@@ -511,3 +511,10 @@ assert.ok(skiLifts.includes('function buildTerrainHeightSampler(') &&
           'Lift runtime must render the saved support / clearing widths on the terrain using indexed height sampling');
 console.log('✓ Ski lifts: Maya Base anchors, non-deforming transforms and 5 m / 20 m terrain corridors');
 
+
+assert.ok(maya.includes('def _selected_scene_asset_category_override():') &&
+          maya.includes('"Рельеф / склоны": "slope"') &&
+          maya.includes('asset_category=category_override, asset_phase=phase_override') &&
+          maya.includes('WINDOW + "_asset_category"') &&
+          maya.includes('label="Категория новой модели"'),
+          'Maya exporter must let the user explicitly classify a newly added Astra / H mound variant as slope geometry without relying on its Maya root name');
