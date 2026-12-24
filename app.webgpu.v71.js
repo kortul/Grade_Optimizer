@@ -13993,7 +13993,7 @@ function moundAnalysisFindMetadataNumber(root,key){
     for(const source of sources){
       if(!source||typeof source!=='object')continue;
       for(const [name,value] of Object.entries(source)){
-        if(name.toLowerCase()!==key.toLowerCase())continue;
+        if(name.toLowerCase()!==key.toLowerCase()||value===null||value===undefined||value==='')continue;
         const numeric=Number(value);
         if(Number.isFinite(numeric)){found=numeric;return;}
       }
