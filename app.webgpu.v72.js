@@ -1405,7 +1405,8 @@ function disposeParkingCurveOverlays(){
 function syncParkingCurvesLayerVisibility(){
   const root=state.parkingCurvesGroup;
   if(root){
-    root.visible=!state.moundAnalysisMode&&state.parkingCurvesVisible&&(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&state.mode==='overview'&&!state.optimizeMode;
+    root.visible=state.parkingCurvesVisible&&(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&state.mode==='overview'&&!state.optimizeMode;
+    if(state.moundAnalysisMode)root.visible=false;
   }
   const input=document.getElementById('layerParkingCurvesVisible');
   if(input){
