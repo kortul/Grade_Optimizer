@@ -61,6 +61,7 @@ export function createMoundAnalysisTab({
 
   let selectedVariantId = null;
   let previousCameraPose = null;
+  let previousSceneLayer = null;
   let isOpen = false;
   let selectedOpacity = Number(opacityInput?.value || 78) / 100;
   const materialCopies = new WeakMap();
@@ -284,6 +285,7 @@ export function createMoundAnalysisTab({
 
   async function open() {
     if (isOpen) return true;
+    previousSceneLayer = getSceneLayer?.() || null;
     if (getSceneMode?.() !== 'overview') await setSceneMode?.('overview');
     if (getSceneLayer?.() === 'original') await setSceneLayer?.('queue1');
     if (isOptimizerOpen?.()) await closeOptimizer?.();
@@ -320,6 +322,13 @@ export function createMoundAnalysisTab({
     panel.hidden = true;
     toggle.classList.remove('active');
     toggle.setAttribute('aria-expanded', 'false');
+    if (previousSceneLayer && getSceneLayer?.() !== previousSceneLayer) {
+      const layerToRestore = previousSceneLayer;
+      Promise.resolve(setSceneLayer?.(layerToRestore)).catch(error => {
+        console.warn('[Mound Analysis] Could not restore the previous scene layer:', error);
+      });
+    }
+    previousSceneLayer = null;
     if (previousCameraPose) {
       camera.position.copy(previousCameraPose.position);
       controls.target.copy(previousCameraPose.target);
