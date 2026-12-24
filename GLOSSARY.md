@@ -51,3 +51,19 @@ _Avoid_: Automatic eager loading, new Grade Optimizer project.
 **Comparison Resort Geometry**:
 The geometry data for a **Comparison Resort**, including its slope surfaces and piste centerlines. It is a resort-specific dataset positioned in the common coordinate frame of the **Resort Region**.
 _Avoid_: Photogrammetry-only representation, generic terrain backdrop.
+
+**Project Administrator**:
+The person responsible for managing the Region Workspace, its scene configuration, persistence, and publication.
+_Avoid_: Viewer, geometry author (unless the same person performs both roles).
+
+**Project Author**:
+A person responsible for creating and updating authored resort geometry in the designated modelling source and exporting it into Grade Optimizer.
+_Avoid_: Scene Editor, viewer.
+
+**Analyst**:
+A person who inspects project geometry, measurements, comparisons, and analytical outputs to inform project decisions.
+_Avoid_: Geometry author (unless the same person performs both roles).
+
+**Viewer**:
+A stakeholder who reviews the published resort scene and project information without changing the authored project.
+_Avoid_: Editor, project author.
