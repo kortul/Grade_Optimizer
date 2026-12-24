@@ -18,7 +18,13 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.8"
+VERSION = "0.13.9"
+
+ANALYSIS_H_MOUND_VARIANTS = {
+    "Вариант 1": ("analysis_h_variant_1", "Насыпь H — Вариант 1"),
+    "Вариант 2": ("analysis_h_variant_2", "Насыпь H — Вариант 2"),
+    "Вариант 3": ("analysis_h_variant_3", "Насыпь H — Вариант 3")
+}
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -4155,6 +4161,62 @@ def export_scene(*_):
         cmds.confirmDialog(title="Grade Optimizer · Export", message=str(exc), button=["OK"])
 
 
+def export_analysis_h_mound_variant(*_):
+    """Add or replace one of three stable H-mound comparison slots from the Maya selection."""
+    try:
+        variant_label = str(cmds.optionMenuGrp(
+            WINDOW + "_analysis_h_variant", query=True, value=True
+        ) or "").strip()
+        variant = ANALYSIS_H_MOUND_VARIANTS.get(variant_label)
+        if not variant:
+            raise RuntimeError("Выбери вариант насыпи H: 1, 2 или 3.")
+
+        asset_id, asset_name = variant
+        repo = cmds.textFieldButtonGrp(
+            WINDOW + "_repo", query=True, text=True
+        ).strip()
+        if not os.path.isdir(repo):
+            raise RuntimeError("Укажи существующую локальную папку репозитория Grade Optimizer.")
+
+        _, _, _, assets = _read_client_scene(repo)
+        matches = [
+            item for item in assets
+            if isinstance(item, dict) and str(item.get("id") or "") == asset_id
+        ]
+        if len(matches) > 1:
+            raise RuntimeError("ID выбранного варианта H не уникален в scene.json: " + asset_id)
+
+        if matches:
+            existing = matches[0]
+            if str(existing.get("category") or "").lower() != "slope":
+                raise RuntimeError(
+                    "Слот %s уже занят моделью другой категории (%s). "
+                    "Исходная запись не будет перезаписана."
+                    % (variant_label, existing.get("category") or "не указана")
+                )
+            if str(existing.get("phase") or "always").lower() != "always":
+                raise RuntimeError(
+                    "Слот %s уже существует с фазой %s. "
+                    "Проверь scene.json перед заменой."
+                    % (variant_label, existing.get("phase"))
+                )
+            _export_scene(replace_asset_id=asset_id)
+        else:
+            _export_scene(
+                asset_category="slope",
+                asset_phase="always",
+                asset_id_override=asset_id,
+                asset_name_override=asset_name,
+                asset_collision_override=False
+            )
+    except Exception as exc:
+        cmds.confirmDialog(
+            title="Grade Optimizer · Анализ насыпи H",
+            message=str(exc),
+            button=["OK"]
+        )
+
+
 def _building_attr(node, attribute, default=None):
     """Read an optional persistent building attribute without throwing."""
     try:
@@ -7306,7 +7368,77 @@ def show():
     cmds.setParent("..")
     cmds.setParent("..")
 
-    # TAB 3 — CAD AND GENERAL PLAN.
+    # TAB 3 — ANALYSIS: three independently addressable H-mound comparison variants.
+    cmds.setParent(tabs)
+    analysis_tab = cmds.columnLayout(
+        WINDOW + "_tab_analysis",
+        adjustableColumn=True,
+        rowSpacing=10,
+        columnAttach=("both", 10)
+    )
+    cmds.text(
+        label="АНАЛИЗ · СРАВНЕНИЕ ВАРИАНТОВ НАСЫПИ H",
+        align="left",
+        height=28,
+        font="smallBoldLabelFont"
+    )
+    cmds.frameLayout(
+        WINDOW + "_analysis_h_mound_frame",
+        label="НАСЫПЬ H · ИСХОДНАЯ + ДО 3 ВАРИАНТОВ",
+        collapsable=False,
+        marginWidth=12,
+        marginHeight=12,
+        borderStyle="etchedIn"
+    )
+    cmds.columnLayout(adjustableColumn=True, rowSpacing=9)
+    cmds.text(
+        label=(
+            "Выдели в Outliner одну корневую группу новой насыпи H — вместе со всеми "
+            "вложенными mesh-объектами. Выбери номер варианта и нажми кнопку экспорта. "
+            "Исходная Slopes_Stage1 и остальные варианты не изменяются."
+        ),
+        align="left",
+        height=58,
+        wordWrap=True
+    )
+    analysis_variant_menu = cmds.optionMenuGrp(
+        WINDOW + "_analysis_h_variant",
+        label="Вариант насыпи H",
+        columnWidth2=(145, 420)
+    )
+    for variant_label in ("Вариант 1", "Вариант 2", "Вариант 3"):
+        cmds.menuItem(
+            parent=analysis_variant_menu + "|OptionMenu",
+            label=variant_label
+        )
+    cmds.optionMenuGrp(
+        WINDOW + "_analysis_h_variant",
+        edit=True,
+        value="Вариант 1"
+    )
+    cmds.button(
+        WINDOW + "_analysis_h_export",
+        label="ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВАРИАНТ H",
+        height=48,
+        backgroundColor=(0.20, 0.45, 0.32),
+        command=export_analysis_h_mound_variant
+    )
+    cmds.text(
+        label=(
+            "Первый экспорт выбранного номера создаёт отдельную модель. Повторный экспорт "
+            "того же номера заменяет только её FBX. Все три варианта регистрируются как "
+            "геометрия склонов во всех очередях; ID и названия вариантов постоянные."
+        ),
+        align="left",
+        height=60,
+        wordWrap=True,
+        font="smallPlainLabelFont"
+    )
+    cmds.setParent("..")
+    cmds.setParent("..")
+    cmds.setParent("..")
+
+    # TAB 4 — CAD AND GENERAL PLAN.
     cmds.setParent(tabs)
     cad_tab = cmds.columnLayout(
         WINDOW + "_tab_cad",
@@ -7406,7 +7538,7 @@ def show():
     cmds.setParent("..")
     cmds.setParent("..")
 
-    # TAB 4 — OTHER SCENE OBJECTS.
+    # TAB 5 — OTHER SCENE OBJECTS.
     cmds.setParent(tabs)
     models_tab = cmds.columnLayout(
         WINDOW + "_tab_models",
@@ -7516,7 +7648,7 @@ def show():
     cmds.setParent("..")
     cmds.setParent("..")
 
-    # TAB 5 — FOREST / SURVEY.
+    # TAB 6 — FOREST / SURVEY.
     cmds.setParent(tabs)
     forest_tab = cmds.columnLayout(
         WINDOW + "_tab_forest",
@@ -7576,7 +7708,7 @@ def show():
     cmds.setParent("..")
     cmds.setParent("..")
 
-    # TAB 6 — SKI LIFTS.
+    # TAB 7 — SKI LIFTS.
     cmds.setParent(tabs)
     lifts_tab = cmds.columnLayout(
         WINDOW + "_tab_lifts",
@@ -7649,6 +7781,7 @@ def show():
 
     cmds.tabLayout(tabs, edit=True, tabLabel=(buildings_tab, "Здания"))
     cmds.tabLayout(tabs, edit=True, tabLabel=(slopes_tab, "Склоны"))
+    cmds.tabLayout(tabs, edit=True, tabLabel=(analysis_tab, "Анализ"))
     cmds.tabLayout(tabs, edit=True, tabLabel=(cad_tab, "CAD / Генплан"))
     cmds.tabLayout(tabs, edit=True, tabLabel=(models_tab, "Модели"))
     cmds.tabLayout(tabs, edit=True, tabLabel=(forest_tab, "Лес"))
