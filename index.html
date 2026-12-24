@@ -1454,6 +1454,76 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 #sceneEditorPanel .scene-effect-control-head+input[type=range]{margin-top:4px}
 </style>
 
+<style id="mound-analysis-tab-styles">
+#moundAnalysisToggle{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;
+  width:38px!important;min-width:38px!important;height:38px;min-height:38px;
+  margin:0;padding:7px!important;border:1px solid rgba(164,196,222,.22);
+  border-radius:10px;background:linear-gradient(145deg,rgba(43,65,84,.96),rgba(25,39,52,.96));
+  color:#c9deed;cursor:pointer
+}
+#moundAnalysisToggle svg{display:block;width:21px;height:21px}
+#moundAnalysisToggle:hover{border-color:rgba(143,204,238,.55);color:#f1f9ff}
+#moundAnalysisToggle.active,#moundAnalysisToggle[aria-expanded="true"]{
+  border-color:rgba(113,220,170,.58);background:linear-gradient(145deg,#245b49,#183e35);color:#bdffdc;
+  box-shadow:0 0 0 3px rgba(67,190,132,.09)
+}
+#moundAnalysisPanel{
+  position:absolute;z-index:18;top:112px;left:12px;bottom:14px;
+  width:min(390px,calc(100% - 24px));max-height:calc(100% - 126px);
+  overflow:auto;overscroll-behavior:contain;padding:15px;
+  border:1px solid rgba(158,197,225,.23);border-radius:15px;
+  background:linear-gradient(155deg,rgba(17,30,42,.97),rgba(9,18,28,.97));
+  color:#eaf3fa;box-shadow:0 18px 52px rgba(0,0,0,.46);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  scrollbar-width:thin;scrollbar-color:rgba(147,184,211,.3) transparent
+}
+#moundAnalysisPanel[hidden]{display:none!important}
+.mound-analysis-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:11px;border-bottom:1px solid rgba(173,205,228,.12)}
+.mound-analysis-header>div{display:grid;gap:4px}
+.mound-analysis-header strong{font-size:13px;font-weight:850;letter-spacing:.08em;color:#f0f7fc}
+.mound-analysis-eyebrow{font-size:8px;font-weight:850;letter-spacing:.2em;color:#7eabc6}
+#moundAnalysisClose{flex:0 0 31px;width:31px;height:31px;min-width:31px;margin:0;padding:0;border:1px solid rgba(180,208,228,.16);border-radius:8px;background:rgba(255,255,255,.05);color:#cddce8;font-size:20px;line-height:1}
+.mound-analysis-intro{margin:11px 0 14px;color:#a8bdcd;font-size:10px;line-height:1.55}
+.mound-analysis-section-title{margin:12px 0 7px;color:#82a8c1;font-size:8px;font-weight:850;letter-spacing:.16em}
+.mound-analysis-variants{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.mound-analysis-variants button{
+  display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;min-height:58px;
+  margin:0;padding:9px 10px;border:1px solid rgba(160,194,218,.15);border-radius:9px;
+  background:linear-gradient(145deg,rgba(106,145,174,.10),rgba(255,255,255,.025));
+  color:#d5e4ef;text-align:left;cursor:pointer
+}
+.mound-analysis-variants button strong{font-size:11px;font-weight:800}
+.mound-analysis-variants button small{font-size:8px;color:#829caf}
+.mound-analysis-variants button.active{
+  border-color:rgba(117,220,167,.62);background:linear-gradient(145deg,rgba(44,139,99,.27),rgba(39,93,76,.16));
+  color:#e5fff2;box-shadow:inset 0 0 0 1px rgba(103,218,156,.1)
+}
+.mound-analysis-variants button.active small{color:#9ed7b8}
+.mound-analysis-variants button:disabled{opacity:.42;cursor:not-allowed}
+.mound-analysis-summary{margin-top:9px;padding:9px 10px;border:1px solid rgba(135,180,210,.13);border-radius:8px;background:rgba(79,125,155,.08);color:#b4cad9;font-size:9px;line-height:1.5}
+.mound-analysis-opacity{margin-top:12px}
+.mound-analysis-opacity label{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:0;color:#a9bfce;font-size:9px}
+.mound-analysis-opacity label strong{color:#c5e8d5;font-size:10px;font-variant-numeric:tabular-nums}
+#moundAnalysisOpacity{display:block;width:100%;margin:7px 0 0;accent-color:#79d5a5}
+#moundAnalysisOpacity:disabled{opacity:.35}
+#moundAnalysisFocus{width:100%;min-height:36px;margin:10px 0 0;padding:8px 10px;border:1px solid rgba(131,190,220,.22);border-radius:8px;background:rgba(56,112,148,.22);color:#d7efff;font-size:9px;font-weight:850;letter-spacing:.08em}
+#moundAnalysisFocus:disabled{opacity:.4;cursor:not-allowed}
+.mound-analysis-h-title{margin-top:16px}
+.mound-analysis-table-wrap{overflow:hidden;border:1px solid rgba(154,190,214,.14);border-radius:9px}
+.mound-analysis-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.mound-analysis-table th,.mound-analysis-table td{padding:8px 9px;border-bottom:1px solid rgba(154,190,214,.09);font-size:9px;text-align:right;white-space:nowrap}
+.mound-analysis-table thead th{background:rgba(103,145,175,.09);color:#829daf;font-size:7px;font-weight:850;letter-spacing:.12em}
+.mound-analysis-table tbody tr:last-child th,.mound-analysis-table tbody tr:last-child td{border-bottom:0}
+.mound-analysis-table tbody th{width:24%;color:#e5f1f8;font-size:10px;font-weight:850;text-align:left}
+.mound-analysis-table tbody td{color:#b7d0df}
+.mound-analysis-table tbody td:nth-child(2){color:#c7f1d8;font-weight:800}
+.mound-analysis-footnote{margin:9px 1px 0;color:#8298a9;font-size:8px;line-height:1.55}
+.mound-analysis-note{margin-top:10px;padding:8px 9px;border-left:2px solid rgba(109,186,148,.6);background:rgba(76,139,103,.08);color:#a7c7b5;font-size:8px;line-height:1.5}
+#app.skier-mode #moundAnalysisPanel,#app.drone-mode #moundAnalysisPanel{display:none!important}
+@media(max-width:980px){#moundAnalysisPanel{top:148px;left:8px;width:min(390px,calc(100% - 16px));max-height:calc(100% - 160px)}}
+@media(max-width:700px){#moundAnalysisPanel{top:150px;left:8px;right:8px;bottom:8px;width:auto;max-height:calc(100% - 158px);padding:12px}}
+</style>
 </head>
 <body>
 <div id="app"><div id="panel">
@@ -1507,6 +1577,12 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
+      </svg>
+    </button>
+    <button id="moundAnalysisToggle" class="mound-analysis-icon-button" type="button" aria-label="Анализ насыпи H" title="Анализ насыпи H" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 20h18M5 17l4-5 3 2 6-9"/>
+        <circle cx="18" cy="5" r="1.4"/>
       </svg>
     </button>
     <button id="toolbarMoreToggle" class="toolbar-more-toggle" type="button" aria-label="Показать дополнительные инструменты" title="Показать дополнительные инструменты" aria-expanded="false">
@@ -1681,6 +1757,47 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   </div>
   <label class="weather-effects-toggle" for="weatherVolumetrics"><input id="weatherVolumetrics" type="checkbox" checked/> <span>Объёмные эффекты <small>облака · god rays</small></span></label>
   <div id="weatherStatus" aria-live="polite">Ясно · лёгкие облака</div>
+</div>
+
+<div id="moundAnalysisPanel" role="region" aria-label="Анализ насыпи H" hidden>
+  <div class="mound-analysis-header">
+    <div>
+      <span class="mound-analysis-eyebrow">PROJECT COMPARISON</span>
+      <strong>АНАЛИЗ НАСЫПИ H</strong>
+    </div>
+    <button id="moundAnalysisClose" type="button" aria-label="Закрыть анализ">×</button>
+  </div>
+  <p class="mound-analysis-intro">Сравнение опубликованной геометрии с альтернативными вариантами Astra. Выбранная модель накладывается на текущую сцену.</p>
+  <div class="mound-analysis-section-title">ВЕРСИЯ ГЕОМЕТРИИ</div>
+  <div class="mound-analysis-variants" role="group" aria-label="Выбор версии насыпи">
+    <button type="button" data-mound-variant="current" class="active" aria-pressed="true">
+      <strong>Текущая</strong><small>Опубликованная сцена</small>
+    </button>
+    <button type="button" data-mound-variant="1" aria-pressed="false">
+      <strong>Вариант 1</strong><small data-variant-status>Проверка модели…</small>
+    </button>
+    <button type="button" data-mound-variant="2" aria-pressed="false" disabled>
+      <strong>Вариант 2</strong><small data-variant-status>Ожидает FBX</small>
+    </button>
+    <button type="button" data-mound-variant="3" aria-pressed="false" disabled>
+      <strong>Вариант 3</strong><small data-variant-status>Ожидает FBX</small>
+    </button>
+  </div>
+  <div id="moundAnalysisGeometrySummary" class="mound-analysis-summary">Текущая опубликованная сцена. Альтернативная геометрия скрыта.</div>
+  <div class="mound-analysis-opacity">
+    <label for="moundAnalysisOpacity">Прозрачность варианта <strong id="moundAnalysisOpacityValue">78%</strong></label>
+    <input id="moundAnalysisOpacity" type="range" min="15" max="100" step="1" value="78" disabled/>
+  </div>
+  <button id="moundAnalysisFocus" class="mound-analysis-focus" type="button">ЦЕНТРИРОВАТЬ НА НАСЫПИ</button>
+  <div class="mound-analysis-section-title mound-analysis-h-title">СКЛОНЫ H1–H6</div>
+  <div class="mound-analysis-table-wrap">
+    <table class="mound-analysis-table">
+      <thead><tr><th>СКЛОН</th><th>УГОЛ</th><th>ДЛИНА</th></tr></thead>
+      <tbody id="moundAnalysisSlopeRows"></tbody>
+    </table>
+  </div>
+  <p class="mound-analysis-footnote">H1–H5: средний угол по опубликованным центральным линиям. H6: сейчас доступен только максимальный уклон из метаданных FBX варианта 1; средний угол и длина линии ещё не рассчитаны.</p>
+  <div id="moundAnalysisNote" class="mound-analysis-note" role="status">Выбери вариант для наложения на текущую сцену.</div>
 </div>
 
 <div id="sceneHierarchyPanel" aria-label="Scene hierarchy">
