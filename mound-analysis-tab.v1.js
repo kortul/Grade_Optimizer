@@ -1,5 +1,13 @@
 const ANALYSIS_VARIANT_PREFIX = 'analysis_h_variant_';
-const H6_MAX_GRADE_VARIANT_1 = 12.54405358032791;
+const VARIANT_AXIS_NAMES = Object.freeze({
+  H2: 'X_H2_Axis',
+  H3: 'X_H3_Axis',
+  H4: 'X_H4_Axis',
+  H5: 'X_H5_Axis',
+  H6: 'X_H6_Axis'
+});
+const ANALYSIS_SURFACE_COLOR = 0xdff8ff;
+const ANALYSIS_SURFACE_EMISSIVE = 0x55d8ff;
 
 function formatMeters(value) {
   const number = Number(value);
@@ -7,35 +15,28 @@ function formatMeters(value) {
     ? number.toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' м'
     : '—';
 }
-
 function formatDegrees(value) {
   const number = Number(value);
   return Number.isFinite(number)
     ? number.toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '°'
     : '—';
 }
-
 function getVariantNumber(asset) {
   const match = new RegExp('^' + ANALYSIS_VARIANT_PREFIX + '(\\d+)$', 'i').exec(String(asset?.id || ''));
   return match ? Number(match[1]) : null;
 }
 
-function slopeNumber(curve) {
-  const name = String(curve?.displayName || curve?.name || curve?.id || '').trim();
-  const match = /^H([1-6])$/i.exec(name);
-  if (match) return Number(match[1]);
-  const idMatch = /^h([1-6])$/i.exec(String(curve?.id || '').trim());
-  return idMatch ? Number(idMatch[1]) : null;
-}
-
 export function createMoundAnalysisTab({
   THREE,
+  CSS2DObject,
+  scene,
   camera,
   controls,
   getAssets,
-  getAnalysisData,
   syncVisibility,
   focusSceneObject,
+  analyzeCenterline,
+  setAnalysisMode,
   setSceneMode,
   getSceneMode,
   setSceneLayer,
@@ -63,51 +64,212 @@ export function createMoundAnalysisTab({
   let previousCameraPose = null;
   let previousSceneLayer = null;
   let isOpen = false;
-  let selectedOpacity = Number(opacityInput?.value || 78) / 100;
-  const materialCopies = new WeakMap();
+  let selectedOpacity = 1;
+  let analysisOverlayGroup = null;
+  let activeCurveResults = new Map();
+  let originalMaterialsByMesh = new WeakMap();
+  let analysisMaterials = [];
+  let originalAxisVisibility = new Map();
 
   function getVariantAssets() {
     return (getAssets() || []).filter(asset => getVariantNumber(asset) !== null);
   }
-
   function getVariantAsset(id) {
     return getVariantAssets().find(asset => String(asset.id) === String(id)) || null;
   }
 
-  function setVariantMaterialsOpacity(asset, opacity) {
+  function applyAnalysisMaterial(asset) {
     if (!asset?.root) return;
-    let copies = materialCopies.get(asset.root);
-    if (!copies) {
-      copies = new Map();
-      asset.root.traverse(object => {
-        if (!object.isMesh || !object.material) return;
-        const sourceMaterials = Array.isArray(object.material) ? object.material : [object.material];
-        const clonedMaterials = sourceMaterials.map(source => {
-          if (!source) return source;
-          let clone = copies.get(source);
-          if (!clone) {
-            clone = source.clone();
-            clone.userData = { ...(clone.userData || {}) };
-            clone.userData.moundAnalysisBaseOpacity = Number.isFinite(Number(source.opacity)) ? Number(source.opacity) : 1;
-            clone.userData.moundAnalysisBaseTransparent = !!source.transparent;
-            clone.userData.moundAnalysisBaseDepthWrite = source.depthWrite !== false;
-            copies.set(source, clone);
+    const materialClones = new Map();
+    asset.root.traverse(object => {
+      if (!object.isMesh || !object.material || originalMaterialsByMesh.has(object)) return;
+      originalMaterialsByMesh.set(object, object.material);
+      const sourceMaterials = Array.isArray(object.material) ? object.material : [object.material];
+      const clones = sourceMaterials.map(source => {
+        if (!source) return source;
+        let clone = materialClones.get(source);
+        if (!clone) {
+          clone = source.clone();
+          clone.userData = { ...(clone.userData || {}) };
+          clone.userData.moundAnalysisBaseOpacity = Number.isFinite(Number(source.opacity)) ? Number(source.opacity) : 1;
+          clone.userData.moundAnalysisBaseTransparent = !!source.transparent;
+          clone.userData.moundAnalysisBaseDepthWrite = source.depthWrite !== false;
+          if (clone.color?.setHex) clone.color.setHex(ANALYSIS_SURFACE_COLOR);
+          if (clone.emissive?.setHex) {
+            clone.emissive.setHex(ANALYSIS_SURFACE_EMISSIVE);
+            clone.emissiveIntensity = Math.max(Number(clone.emissiveIntensity) || 0, 0.22);
           }
-          return clone;
-        });
-        object.material = Array.isArray(object.material) ? clonedMaterials : clonedMaterials[0];
+          if ('roughness' in clone) clone.roughness = Math.min(Number(clone.roughness) || 0.7, 0.72);
+          if ('metalness' in clone) clone.metalness = Math.min(Number(clone.metalness) || 0, 0.08);
+          materialClones.set(source, clone);
+          analysisMaterials.push(clone);
+        }
+        return clone;
       });
-      materialCopies.set(asset.root, copies);
+      object.material = Array.isArray(object.material) ? clones : clones[0];
+    });
+    setVariantOpacity(asset, selectedOpacity);
+  }
+  function setVariantOpacity(asset, opacity) {
+    if (!asset?.root) return;
+    asset.root.traverse(object => {
+      if (!object.isMesh || !object.material) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!material?.userData || !Object.prototype.hasOwnProperty.call(material.userData, 'moundAnalysisBaseOpacity')) continue;
+        const baseOpacity = Number(material.userData.moundAnalysisBaseOpacity ?? 1);
+        material.opacity = baseOpacity * opacity;
+        material.transparent = !!material.userData.moundAnalysisBaseTransparent || opacity < 0.999;
+        material.depthWrite = opacity < 0.999 ? false : material.userData.moundAnalysisBaseDepthWrite !== false;
+        material.needsUpdate = true;
+      }
+    });
+  }
+  function restoreAnalysisMaterials() {
+    for (const asset of getVariantAssets()) {
+      if (!asset?.root) continue;
+      asset.root.traverse(object => {
+        if (!object.isMesh || !originalMaterialsByMesh.has(object)) return;
+        object.material = originalMaterialsByMesh.get(object);
+        originalMaterialsByMesh.delete(object);
+      });
     }
-    for (const material of copies.values()) {
-      const baseOpacity = Number(material.userData.moundAnalysisBaseOpacity ?? 1);
-      const baseTransparent = !!material.userData.moundAnalysisBaseTransparent;
-      const baseDepthWrite = material.userData.moundAnalysisBaseDepthWrite !== false;
-      material.opacity = baseOpacity * opacity;
-      material.transparent = baseTransparent || opacity < 0.999;
-      material.depthWrite = opacity < 0.999 ? false : baseDepthWrite;
-      material.needsUpdate = true;
+    for (const material of analysisMaterials) material?.dispose?.();
+    analysisMaterials = [];
+    originalMaterialsByMesh = new WeakMap();
+  }
+
+  function disposeAnalysisOverlay() {
+    if (!analysisOverlayGroup) return;
+    analysisOverlayGroup.traverse(object => {
+      if (object.geometry) object.geometry.dispose();
+      if (object.material) {
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach(material => material?.dispose?.());
+      }
+      if (object.isCSS2DObject && object.element?.parentNode) object.element.parentNode.removeChild(object.element);
+    });
+    analysisOverlayGroup.parent?.remove(analysisOverlayGroup);
+    analysisOverlayGroup = null;
+    activeCurveResults = new Map();
+  }
+
+  function axisPointsInWorld(axisObject, root) {
+    const geometry = axisObject?.geometry;
+    const position = geometry?.attributes?.position;
+    if (!position || position.count < 2) return [];
+    root.updateWorldMatrix(true, true);
+    axisObject.updateWorldMatrix(true, false);
+    const result = [];
+    const seen = new Set();
+    const indices = geometry.index;
+    const count = indices?.count || position.count;
+    for (let i = 0; i < count; i++) {
+      const index = indices ? indices.getX(i) : i;
+      const key = String(index);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const point = new THREE.Vector3().fromBufferAttribute(position, index).applyMatrix4(axisObject.matrixWorld);
+      if (![point.x, point.y, point.z].every(Number.isFinite)) continue;
+      const tuple = [point.x, point.y, point.z];
+      const previous = result[result.length - 1];
+      if (!previous || Math.hypot(tuple[0] - previous[0], tuple[1] - previous[1], tuple[2] - previous[2]) > 1e-5) {
+        result.push(tuple);
+      }
     }
+    return result;
+  }
+
+  function createCurveLabel(text, className, position) {
+    if (!CSS2DObject) return;
+    const element = document.createElement('div');
+    element.className = className;
+    element.textContent = text;
+    const label = new CSS2DObject(element);
+    label.position.set(position[0], position[1] + 1.25, position[2]);
+    analysisOverlayGroup.add(label);
+  }
+
+  function buildVariantCurveAnalysis(asset) {
+    disposeAnalysisOverlay();
+    activeCurveResults = new Map();
+    if (!asset?.root) return activeCurveResults;
+    const axisObjects = new Map();
+    asset.root.traverse(object => {
+      if (!object?.geometry?.attributes?.position) return;
+      const name = String(object.name || '').trim();
+      for (const [slopeName, axisName] of Object.entries(VARIANT_AXIS_NAMES)) {
+        if (name === axisName) axisObjects.set(slopeName, object);
+      }
+      if (/^X_(?:H[2-6]_Axis|H45_Common_Axis|Access_H[2-6])$/i.test(name)) {
+        if (!originalAxisVisibility.has(object)) originalAxisVisibility.set(object, object.visible);
+        object.visible = false;
+      }
+    });
+
+    analysisOverlayGroup = new THREE.Group();
+    analysisOverlayGroup.name = 'MoundAnalysis_Variant1_CurveAnalysis';
+    analysisOverlayGroup.userData.isMoundAnalysisOverlay = true;
+    scene.add(analysisOverlayGroup);
+
+    const axisRows = [];
+    for (const [slopeName, axisName] of Object.entries(VARIANT_AXIS_NAMES)) {
+      const axisObject = axisObjects.get(slopeName);
+      if (!axisObject) continue;
+      const points = axisPointsInWorld(axisObject, asset.root);
+      if (points.length < 2) continue;
+      const result = analyzeCenterline?.({ id: slopeName.toLowerCase(), name: slopeName, points });
+      if (!result || !Array.isArray(result.sections) || !result.sections.length) continue;
+      result.sourceAxis = axisName;
+      result.points = points;
+      activeCurveResults.set(slopeName, result);
+      axisRows.push({ name: slopeName, points, result });
+    }
+
+    for (const row of axisRows) {
+      const curveGeometry = new THREE.BufferGeometry().setFromPoints(
+        row.points.map(point => new THREE.Vector3(point[0], point[1] + 0.55, point[2]))
+      );
+      const curveMaterial = new THREE.LineBasicMaterial({
+        color: 0x48dcff, transparent: true, opacity: 0.98,
+        depthTest: true, depthWrite: false, toneMapped: false
+      });
+      const line = new THREE.Line(curveGeometry, curveMaterial);
+      line.name = 'MoundAnalysis_Centerline_' + row.name;
+      line.frustumCulled = false;
+      line.renderOrder = 1002;
+      analysisOverlayGroup.add(line);
+      createCurveLabel(row.name, 'mound-analysis-axis-name', row.result.namePosition || row.points[Math.floor(row.points.length / 2)]);
+      for (const section of row.result.sections) {
+        if (!Number.isFinite(Number(section.angleDegrees)) || !Array.isArray(section.labelPosition)) continue;
+        const sectionLength = Number(section.endMeters) - Number(section.startMeters);
+        if (sectionLength < 19.99) continue;
+        createCurveLabel(
+          formatDegrees(section.angleDegrees),
+          'mound-analysis-axis-angle',
+          section.labelPosition
+        );
+      }
+    }
+    console.info('[Mound Analysis] Variant centerline analysis:', {
+      assetId: asset.id,
+      axes: [...activeCurveResults.keys()],
+      results: [...activeCurveResults.values()].map(curve => ({
+        name: curve.name,
+        sourceAxis: curve.sourceAxis,
+        lengthMeters: curve.totalLengthMeters,
+        averageSlopeAngleDegrees: curve.averageSlopeAngleDegrees,
+        sectionCount: curve.sections.length
+      }))
+    });
+    return activeCurveResults;
+  }
+
+  function restoreAxisVisibility() {
+    for (const [object, visible] of originalAxisVisibility) {
+      if (object) object.visible = visible;
+    }
+    originalAxisVisibility.clear();
   }
 
   function updateVariantVisibility() {
@@ -118,79 +280,15 @@ export function createMoundAnalysisTab({
         asset.root.userData.moundAnalysisPreviewSelected = active;
         asset.root.visible = active;
       }
-      if (active) setVariantMaterialsOpacity(asset, selectedOpacity);
     }
     syncVisibility?.();
   }
 
-  function focusCurrentMound() {
-    const curves = getAnalysisData()?.curves;
-    const bounds = new THREE.Box3();
-    const point = new THREE.Vector3();
-    let count = 0;
-    for (const curve of Array.isArray(curves) ? curves : []) {
-      if (!/^H[1-6]$/i.test(String(curve?.name || curve?.displayName || curve?.id || ''))) continue;
-      for (const section of curve.sections || []) {
-        const points = section?.points;
-        if (!Array.isArray(points) || !points.length) continue;
-        const stride = Math.max(1, Math.ceil(points.length / 16));
-        for (let index = 0; index < points.length; index += stride) {
-          const value = points[index];
-          if (!Array.isArray(value) || value.length < 3) continue;
-          const x = Number(value[0]), y = Number(value[1]), z = Number(value[2]);
-          if (![x, y, z].every(Number.isFinite)) continue;
-          bounds.expandByPoint(point.set(x, y, z));
-          count++;
-        }
-        const last = points[points.length - 1];
-        if (Array.isArray(last) && last.length >= 3 && last.slice(0, 3).every(value => Number.isFinite(Number(value)))) {
-          bounds.expandByPoint(point.set(Number(last[0]), Number(last[1]), Number(last[2])));
-          count++;
-        }
-      }
-    }
-    if (count && !bounds.isEmpty()) {
-      const center = bounds.getCenter(new THREE.Vector3());
-      const size = bounds.getSize(new THREE.Vector3());
-      const radius = Math.max(size.length() * 0.5, 6);
-      const direction = new THREE.Vector3(1, 0.7, 1).normalize();
-      const distance = radius / Math.max(0.1, Math.sin(THREE.MathUtils.degToRad(camera.fov * 0.5))) * 1.28;
-      camera.position.copy(center).addScaledVector(direction, distance);
-      camera.near = 0.5;
-      camera.far = Math.max(camera.far || 0, 20000, distance + radius * 20);
-      camera.updateProjectionMatrix();
-      controls.target.copy(center);
-      camera.lookAt(center);
-      controls.update();
-      camera.updateMatrixWorld(true);
-      return true;
-    }
-    return false;
-  }
-
-  function focusSelection() {
-    if (selectedVariantId) {
-      const asset = getVariantAsset(selectedVariantId);
-      if (asset?.root) {
-        focusSceneObject?.(asset.root);
-        return;
-      }
-    }
-    if (!focusCurrentMound()) {
-      const fallback = getVariantAssets()[0];
-      if (fallback?.root) focusSceneObject?.(fallback.root);
-    }
-  }
-
   function updateGeometrySummary() {
     if (!summary) return;
-    if (!selectedVariantId) {
-      summary.textContent = 'Текущая опубликованная сцена. Альтернативная геометрия скрыта.';
-      return;
-    }
     const asset = getVariantAsset(selectedVariantId);
     if (!asset?.root) {
-      summary.textContent = 'Модель выбранного варианта ещё не загружена.';
+      summary.textContent = 'Модель варианта 1 не загружена.';
       return;
     }
     asset.root.updateWorldMatrix(true, true);
@@ -203,40 +301,31 @@ export function createMoundAnalysisTab({
       vertexCount += object.geometry.attributes.position.count;
     });
     summary.textContent =
-      'Геометрия варианта ' + getVariantNumber(asset) + ': ' +
+      'Геометрия варианта 1: ' +
       formatMeters(size.x) + ' × ' + formatMeters(size.y) + ' × ' + formatMeters(size.z) +
       ' · ' + meshCount + ' mesh · ' + vertexCount.toLocaleString('ru-RU') + ' вершин.';
   }
 
   function renderSlopeRows() {
-    const curves = getAnalysisData()?.curves;
-    const byNumber = new Map();
-    for (const curve of Array.isArray(curves) ? curves : []) {
-      const number = slopeNumber(curve);
-      if (number) byNumber.set(number, curve);
-    }
     slopeRows.replaceChildren();
     for (let number = 1; number <= 6; number++) {
-      const curve = byNumber.get(number);
+      const name = 'H' + number;
+      const curve = activeCurveResults.get(name);
       const row = document.createElement('tr');
       const nameCell = document.createElement('th');
       nameCell.scope = 'row';
-      nameCell.textContent = 'H' + number;
+      nameCell.textContent = name;
       const angleCell = document.createElement('td');
       const lengthCell = document.createElement('td');
       if (curve && Number.isFinite(Number(curve.averageSlopeAngleDegrees))) {
         angleCell.textContent = formatDegrees(curve.averageSlopeAngleDegrees);
         lengthCell.textContent = formatMeters(curve.totalLengthMeters);
-        angleCell.title = 'Средний угол по рассчитанной центральной линии';
-      } else if (number === 6 && selectedVariantId === ANALYSIS_VARIANT_PREFIX + '1') {
-        angleCell.textContent = formatDegrees(H6_MAX_GRADE_VARIANT_1) + ' max';
-        lengthCell.textContent = 'Нет расчёта';
-        angleCell.title = 'Максимальный уклон из FBX-данных варианта 1; это не средний угол.';
-      } else if (number === 6) {
-        angleCell.textContent = 'Ось есть в варианте 1';
-        lengthCell.textContent = 'Нет расчёта';
+        angleCell.title = 'Пересчитано из ' + curve.sourceAxis + ' по интервалам 20 м';
+      } else if (name === 'H1') {
+        angleCell.textContent = 'Нет оси в FBX';
+        lengthCell.textContent = '—';
       } else {
-        angleCell.textContent = 'Нет данных';
+        angleCell.textContent = 'Нет кривой';
         lengthCell.textContent = '—';
       }
       row.append(nameCell, angleCell, lengthCell);
@@ -247,38 +336,40 @@ export function createMoundAnalysisTab({
   function syncSelectionUI() {
     for (const button of variantButtons) {
       const value = button.dataset.moundVariant;
-      const active = (value === 'current' && !selectedVariantId) ||
-        (selectedVariantId && value === selectedVariantId.replace(ANALYSIS_VARIANT_PREFIX, ''));
+      const active = value === String(getVariantNumber(getVariantAsset(selectedVariantId)));
       button.classList.toggle('active', !!active);
       button.setAttribute('aria-pressed', String(!!active));
-      if (value !== 'current') {
-        const asset = getVariantAsset(ANALYSIS_VARIANT_PREFIX + value);
-        button.disabled = !asset;
-        const status = button.querySelector('[data-variant-status]');
-        if (status) status.textContent = asset ? 'Модель загружена' : 'Ожидает FBX';
-      }
+      const asset = getVariantAsset(ANALYSIS_VARIANT_PREFIX + value);
+      button.disabled = !asset;
+      const status = button.querySelector('[data-variant-status]');
+      if (status) status.textContent = asset ? 'Модель загружена' : 'Ожидает FBX';
     }
-    if (opacityInput) opacityInput.disabled = !selectedVariantId;
-    if (focusButton) focusButton.disabled = false;
+    if (opacityInput) {
+      opacityInput.disabled = !selectedVariantId;
+      opacityInput.value = String(Math.round(selectedOpacity * 100));
+    }
+    if (opacityValue) opacityValue.textContent = Math.round(selectedOpacity * 100) + '%';
+    if (focusButton) focusButton.disabled = !getVariantAsset(selectedVariantId);
     updateGeometrySummary();
     renderSlopeRows();
   }
 
+  function focusSelection() {
+    const asset = getVariantAsset(selectedVariantId);
+    if (asset?.root) focusSceneObject?.(asset.root);
+  }
+
   function selectVariant(value) {
-    if (value === 'current') {
-      selectedVariantId = null;
-    } else {
-      const id = ANALYSIS_VARIANT_PREFIX + String(value);
-      if (!getVariantAsset(id)) return false;
-      selectedVariantId = id;
-    }
+    const id = ANALYSIS_VARIANT_PREFIX + String(value);
+    const asset = getVariantAsset(id);
+    if (!asset) return false;
+    selectedVariantId = id;
+    selectedOpacity = 1;
     updateVariantVisibility();
+    applyAnalysisMaterial(asset);
+    buildVariantCurveAnalysis(asset);
     syncSelectionUI();
-    if (note) {
-      note.textContent = selectedVariantId
-        ? 'Альтернативная геометрия показана поверх текущей сцены. Изменяй прозрачность, чтобы сравнить поверхности.'
-        : 'Показана текущая опубликованная геометрия; альтернативные варианты скрыты.';
-    }
+    if (note) note.textContent = 'Вариант ' + value + ' показан отдельно. Углы пересчитаны по его FBX-осям с шагом 20 м.';
     focusSelection();
     return true;
   }
@@ -307,10 +398,12 @@ export function createMoundAnalysisTab({
     panel.hidden = false;
     toggle.classList.add('active');
     toggle.setAttribute('aria-expanded', 'true');
-    updateVariantVisibility();
-    syncSelectionUI();
-    if (note) note.textContent = 'Выбери вариант для наложения на текущую сцену.';
-    focusCurrentMound();
+    selectedOpacity = 1;
+    setAnalysisMode?.(true);
+    if (!selectVariant(1)) {
+      if (note) note.textContent = 'Вариант 1 пока не найден в scene.json. Экспортируй его из Maya Exporter.';
+      syncSelectionUI();
+    }
     return true;
   }
 
@@ -318,6 +411,10 @@ export function createMoundAnalysisTab({
     if (!isOpen) return false;
     isOpen = false;
     selectedVariantId = null;
+    disposeAnalysisOverlay();
+    restoreAxisVisibility();
+    restoreAnalysisMaterials();
+    setAnalysisMode?.(false);
     updateVariantVisibility();
     panel.hidden = true;
     toggle.classList.remove('active');
@@ -338,21 +435,22 @@ export function createMoundAnalysisTab({
       previousCameraPose = null;
     }
     syncSelectionUI();
+    if (note) note.textContent = 'Режим анализа закрыт. Обычная сцена восстановлена.';
     return true;
   }
 
   function refresh() {
     const variants = getVariantAssets();
-    for (const asset of variants) {
-      const active = isOpen && selectedVariantId === asset.id;
-      if (asset.root) {
-        asset.root.userData.moundAnalysisPreviewSelected = active;
-        asset.root.visible = active;
+    if (!isOpen) {
+      for (const asset of variants) {
+        if (asset.root) {
+          asset.root.userData.moundAnalysisPreviewSelected = false;
+          asset.root.visible = false;
+        }
       }
     }
-    if (variants.length) updateVariantVisibility();
-    else syncSelectionUI();
-    if (toggle) toggle.hidden = !getAssets?.();
+    syncSelectionUI();
+    if (toggle) toggle.hidden = !variants.length;
   }
 
   toggle.addEventListener('click', () => isOpen ? close() : void open());
@@ -367,19 +465,21 @@ export function createMoundAnalysisTab({
     selectedOpacity = Math.max(0.15, Math.min(1, Number(opacityInput.value) / 100));
     if (opacityValue) opacityValue.textContent = Math.round(selectedOpacity * 100) + '%';
     const asset = getVariantAsset(selectedVariantId);
-    if (asset) setVariantMaterialsOpacity(asset, selectedOpacity);
+    if (asset) setVariantOpacity(asset, selectedOpacity);
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && isOpen) close();
   });
 
-  if (opacityValue) opacityValue.textContent = Math.round(selectedOpacity * 100) + '%';
+  if (opacityInput) opacityInput.value = '100';
+  if (opacityValue) opacityValue.textContent = '100%';
   refresh();
   return {
     open,
     close,
     refresh,
     getSelectedVariantId: () => selectedVariantId,
-    isOpen: () => isOpen
+    isOpen: () => isOpen,
+    getCurveResults: () => [...activeCurveResults.values()]
   };
 }
