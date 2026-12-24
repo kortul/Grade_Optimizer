@@ -32,9 +32,10 @@ for (const axis of ['X_H2_Axis','X_H3_Axis','X_H4_Axis','X_H5_Axis','X_H6_Axis',
 }
 assert.match(analysisTab, /ANALYSIS_SURFACE_COLOR = 0xdff8ff/, 'Analysis surface must be bright white-blue');
 assert.match(analysisTab, /selectedOpacity = 1/, 'Analysis variant must open at 100% opacity');
-assert.match(analysisTab, /panel\.hidden = false;[\\s\\S]*?try \{/, 'Analysis panel must open immediately and show preparation feedback');
+assert.match(analysisTab, /panel\.hidden = false;[\s\S]*?try \{/, 'Analysis panel must open immediately and show preparation feedback');
 assert.match(analysisTab, /if \(getSceneMode\?\.\(\) !== 'overview'\)/, 'Scene preparation must run inside the guarded open flow');
 assert.match(analysisTab, /Не удалось открыть анализ:/, 'Analysis loading failures must be visible in the open panel');
+assert.match(analysisTab, /toggle\.addEventListener\('click', event => \{/, 'Analysis toolbar button must have an explicit click handler');
 assert.match(analysisTab, /await setAnalysisMode\?\.\(true\)/, 'Panel must wait until its FBX has finished loading');
 assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-level tab label must be АНАЛИЗ');
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
