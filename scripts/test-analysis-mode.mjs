@@ -15,6 +15,7 @@ assert.ok(asset, 'Alpine Resort manifest must contain Analysis Variant 1');
 assert.equal(asset.phase, 'analysis', 'Analysis Variant 1 must use its own phase');
 assert.equal(asset.visible, true, 'Analysis Variant 1 must be available when its mode is entered');
 assert.match(app, /phase==='analysis'\)return !!state\.moundAnalysisMode/, 'Analysis assets must be phase-gated');
+assert.match(app, /const isMoundAnalysisVariant=\/\^analysis_h_variant_\\d\+\$\/i\.test\(String\(asset\.id\|\|''\)\);/, 'Analysis visibility must identify variant assets before applying the base-slope filter');
 assert.match(app, /async function loadMoundAnalysisAssets/, 'Analysis FBX must have a dedicated on-demand loader');
 assert.ok(app.includes("if(/^analysis_h_variant_\\d+$/i.test(String(item?.id||''))"), 'Analysis variants must be excluded from the regular scene loader');
 assert.match(app, /unloadMoundAnalysisAssets/, 'Analysis FBX must be disposed on exit');
@@ -44,7 +45,7 @@ assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
-assert.match(html, /app\.webgpu\.v72\.js\?v=3/, 'Production bootstrap must bust the cached app module');
+assert.match(html, /app\.webgpu\.v72\.js\?v=4/, 'Production bootstrap must bust the cached app module');
 assert.match(app, /mound-analysis-tab\.v2\.js\?v=2/, 'Analysis module imports must use a cache-busting version');
 assert.match(html, /#sceneBar #moundAnalysisToggle\[hidden\]\{display:none!important\}/, 'Hidden Analysis button must not remain visually clickable');
 console.log('✓ Analysis mode regression checks passed');
