@@ -37,7 +37,7 @@ A neighbouring resort represented inside the same **Resort Region** to compare t
 _Avoid_: Separate project, client workspace.
 
 **Region Workspace**:
-The single Grade Optimizer workspace for the represented **Resort Region**. It contains the **Primary Resort** and any **Comparison Resorts**; it is not a workspace per resort.
+The one and only Grade Optimizer workspace on this website, representing the **Resort Region**. It contains the **Primary Resort** and any **Comparison Resorts**; it is not a workspace per resort. The existing `alpine-resort` identifier is an internal compatibility key, not the region's public name.
 _Avoid_: Client workspace, separate resort project.
 
 **Competitor Photogrammetry Model**:
