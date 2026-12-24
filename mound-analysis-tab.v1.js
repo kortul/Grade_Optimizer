@@ -161,14 +161,10 @@ export function createMoundAnalysisTab({
     root.updateWorldMatrix(true, true);
     axisObject.updateWorldMatrix(true, false);
     const result = [];
-    const seen = new Set();
     const indices = geometry.index;
     const count = indices?.count || position.count;
     for (let i = 0; i < count; i++) {
       const index = indices ? indices.getX(i) : i;
-      const key = String(index);
-      if (seen.has(key)) continue;
-      seen.add(key);
       const point = new THREE.Vector3().fromBufferAttribute(position, index).applyMatrix4(axisObject.matrixWorld);
       if (![point.x, point.y, point.z].every(Number.isFinite)) continue;
       const tuple = [point.x, point.y, point.z];
@@ -178,6 +174,25 @@ export function createMoundAnalysisTab({
       }
     }
     return result;
+  }
+
+  function reversePath(points) {
+    return points.slice().reverse().map(point => point.slice());
+  }
+  function joinAxisPaths(first, second) {
+    if (!first?.length) return second || [];
+    if (!second?.length) return first || [];
+    const candidates = [
+      { distance: distance3(first[first.length - 1], second[0]), points: first.concat(second.slice(1)) },
+      { distance: distance3(first[first.length - 1], second[second.length - 1]), points: first.concat(reversePath(second).slice(1)) },
+      { distance: distance3(first[0], second[0]), points: reversePath(first).concat(second.slice(1)) },
+      { distance: distance3(first[0], second[second.length - 1]), points: second.concat(first.slice(1)) }
+    ];
+    candidates.sort((a, b) => a.distance - b.distance);
+    return candidates[0].points;
+  }
+  function distance3(a, b) {
+    return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   }
 
   function createCurveLabel(text, className, position) {
@@ -195,12 +210,14 @@ export function createMoundAnalysisTab({
     activeCurveResults = new Map();
     if (!asset?.root) return activeCurveResults;
     const axisObjects = new Map();
+    let sharedH45AxisObject = null;
     asset.root.traverse(object => {
       if (!object?.geometry?.attributes?.position) return;
       const name = String(object.name || '').trim();
       for (const [slopeName, axisName] of Object.entries(VARIANT_AXIS_NAMES)) {
         if (name === axisName) axisObjects.set(slopeName, object);
       }
+      if (name === 'X_H45_Common_Axis') sharedH45AxisObject = object;
       if (/^X_(?:H[2-6]_Axis|H45_Common_Axis|Access_H[2-6])$/i.test(name)) {
         if (!originalAxisVisibility.has(object)) originalAxisVisibility.set(object, object.visible);
         object.visible = false;
@@ -216,11 +233,17 @@ export function createMoundAnalysisTab({
     for (const [slopeName, axisName] of Object.entries(VARIANT_AXIS_NAMES)) {
       const axisObject = axisObjects.get(slopeName);
       if (!axisObject) continue;
-      const points = axisPointsInWorld(axisObject, asset.root);
+      let points = axisPointsInWorld(axisObject, asset.root);
+      let sourceAxis = axisName;
+      if ((slopeName === 'H4' || slopeName === 'H5') && sharedH45AxisObject) {
+        const sharedPoints = axisPointsInWorld(sharedH45AxisObject, asset.root);
+        points = joinAxisPaths(points, sharedPoints);
+        sourceAxis = axisName + ' + X_H45_Common_Axis';
+      }
       if (points.length < 2) continue;
       const result = analyzeCenterline?.({ id: slopeName.toLowerCase(), name: slopeName, points });
       if (!result || !Array.isArray(result.sections) || !result.sections.length) continue;
-      result.sourceAxis = axisName;
+      result.sourceAxis = sourceAxis;
       result.points = points;
       activeCurveResults.set(slopeName, result);
       axisRows.push({ name: slopeName, points, result });
