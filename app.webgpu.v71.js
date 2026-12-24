@@ -14095,6 +14095,7 @@ async function focusMoundAnalysisAsset(id){
   if(!asset?.root)return false;
   if(state.mode!=='overview')await setSceneMode('overview');
   if(state.optimizeMode)await setOptimizerOpen(false);
+  if(state.sceneLayer==='original')await setGlobalSceneLayer('queue1',{preserveEditor:true});
   moundAnalysisVisibilityOverrides.set(asset.id,true);
   syncGlobalSceneLayerVisibility();
   if(!asset.root.visible)return false;
