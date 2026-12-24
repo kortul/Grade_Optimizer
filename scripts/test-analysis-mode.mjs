@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const app = readFileSync(path.join(root, 'app.webgpu.v72.js'), 'utf8');
+const app = readFileSync(path.join(root, 'app.webgpu.v73.js'), 'utf8');
 const html = readFileSync(path.join(root, 'index.html'), 'utf8');
-const analysisTab = readFileSync(path.join(root, 'mound-analysis-tab.v2.js'), 'utf8');
+const analysisTab = readFileSync(path.join(root, 'mound-analysis-tab.v3.js'), 'utf8');
 const annotations = readFileSync(path.join(root, 'project-annotations.v2.js'), 'utf8');
 const manifest = JSON.parse(readFileSync(path.join(root, 'clients/alpine-resort/scene.json'), 'utf8'));
 const asset = manifest.assets.find(item => item.id === 'analysis_h_variant_1');
@@ -31,9 +31,23 @@ assert.match(app, /hideBuildingForAnalysis=state\.moundAnalysisMode&&String\(ass
 assert.ok(app.includes('if(state.moundAnalysisMode)moundAnalysisTab.close();'), 'Overview, Skier and Drone transitions must exit Analysis');
 assert.ok(app.includes('if(state.moundAnalysisMode&&layer!==state.sceneLayer)moundAnalysisTab.close();'), 'Queue changes must exit Analysis');
 assert.ok(app.includes("overviewModeButton.classList.toggle('active',state.mode==='overview'&&!state.moundAnalysisMode)"), 'Overview tab must not remain active during Analysis');
-for (const axis of ['X_H2_Axis','X_H3_Axis','X_H4_Axis','X_H5_Axis','X_H6_Axis','X_H45_Common_Axis']) {
-  assert.ok(analysisTab.includes(axis), 'FBX analysis must use axis ' + axis);
+const { readAnalysisLines } = await import('../analysis-fbx-lines.v1.js');
+for (const [number, prefix] of [[1,'X'],[2,'AA']]) {
+  const model = manifest.assets.find(item => item.id === 'analysis_h_variant_' + number);
+  const bytes = readFileSync(path.join(root, 'clients/alpine-resort', model.file));
+  const lines = await readAnalysisLines(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  assert.ok(lines.size >= 6);
+  for (const [modelId, points] of lines) {
+    assert.ok(Number.isSafeInteger(modelId) && points.length >= 2);
+    assert.ok(points.every(point => point.length === 3 && point.every(Number.isFinite)));
+  }
+  for (const suffix of ['H2','H3','H4','H5','H6','H45_Common']) {
+    assert.ok(bytes.includes(prefix + '_' + suffix + '_Axis'));
+  }
+  assert.ok(analysisTab.includes("label: '" + prefix + "'"));
 }
+assert.ok(app.includes('!isMoundAnalysisVariant||asset.root.userData.moundAnalysisPreviewSelected===true'));
+assert.ok(analysisTab.includes("version.label + '_H45_Common_Axis'"));
 assert.match(analysisTab, /ANALYSIS_SURFACE_COLOR = 0xdff8ff/, 'Analysis surface must be bright white-blue');
 assert.match(analysisTab, /selectedOpacity = 1/, 'Analysis variant must open at 100% opacity');
 assert.match(analysisTab, /panel\.hidden = false;[\s\S]*?try \{/, 'Analysis panel must open immediately and show preparation feedback');
@@ -45,7 +59,9 @@ assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
-assert.match(html, /app\.webgpu\.v72\.js\?v=4/, 'Production bootstrap must bust the cached app module');
-assert.match(app, /mound-analysis-tab\.v2\.js\?v=2/, 'Analysis module imports must use a cache-busting version');
+assert.match(html, /app\.webgpu\.v73\.js\?v=1/, 'Production bootstrap must bust the cached app module');
+assert.match(app, /mound-analysis-tab\.v3\.js\?v=1/, 'Analysis module imports must use a cache-busting version');
 assert.match(html, /#sceneBar #moundAnalysisToggle\[hidden\]\{display:none!important\}/, 'Hidden Analysis button must not remain visually clickable');
 console.log('✓ Analysis mode regression checks passed');
+
+assert.ok(app.includes('const layerVisible=!state.moundAnalysisMode&&queue.active'));
