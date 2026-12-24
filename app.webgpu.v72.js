@@ -2045,7 +2045,9 @@ function updateSlopeAnalysisAngleLabelVisibility(force=false){
     slopeAnalysisAngleLabelViewCache.updatedAt=0;
   }
   const activeQueues=new Set();
-  if(state.sceneLayer==='queue1'&&state.slopeAnalysisQueues.queue1!==false){
+  if(state.analysisMode){
+    activeQueues.add('shared');
+  }else if(state.sceneLayer==='queue1'&&state.slopeAnalysisQueues.queue1!==false){
     activeQueues.add('queue1');
     activeQueues.add('shared');
   }else if(state.sceneLayer==='queue2'&&state.slopeAnalysisQueues.queue2===true){
@@ -10388,7 +10390,7 @@ function buildAnalysisModeSlopeAnalysis(){
   const selected=sourceCurves.filter(curve=>{
     const id=String(curve?.id||'').trim().toLowerCase();
     const name=String(curve?.name||curve?.displayName||'').trim().toUpperCase();
-    const sourcePath=String(curve?.sourcePath||curve?.projectedPath||'').replace(/\\/g,'/');
+    const sourcePath=String(curve?.sourcePath||curve?.projectedPath||'').replace(/[|\\]/g,'/');
     return expected.has(id)&&name===expected.get(id)&&
       String(curve?.queue||'').trim().toLowerCase()==='shared'&&
       sourcePath.toLowerCase().includes('/shared/mound_1_and_2_sides/'+expected.get(id).toLowerCase());
