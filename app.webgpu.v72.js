@@ -13008,6 +13008,7 @@ function syncGlobalSceneLayerVisibility(){
     const phase=String(meta.phase||'always').trim().toLowerCase();
     const isStageTwoQueueAsset=state.sceneLayer==='queue2'&&phase==='stage_2';
     const isActiveTerrain=meta.category==='terrain'&&meta.activeTerrain===true;
+    const isMoundAnalysisVariant=/^analysis_h_variant_\d+$/i.test(String(asset.id||''));
     // Optimizer is a combined comparison view and temporarily includes Queue 2
     // even while the global scene layer remains on Queue 1.
     const analysisVisibility=moundAnalysisVisibilityOverrides.get(asset.id);
