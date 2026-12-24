@@ -222,12 +222,13 @@ assert.ok(!maya.includes('SPA_ASSET_ID') &&
 assert.ok(maya.includes('cmds.tabLayout(') &&
           maya.includes('tabLabel=(buildings_tab, "Здания")') &&
           maya.includes('tabLabel=(slopes_tab, "Склоны")') &&
+          maya.includes('tabLabel=(analysis_tab, "Анализ")') &&
           maya.includes('tabLabel=(cad_tab, "CAD / Генплан")') &&
           maya.includes('tabLabel=(models_tab, "Модели")') &&
           maya.includes('tabLabel=(forest_tab, "Лес")') &&
           maya.includes('tabLabel=(lifts_tab, "Подъёмники")') &&
           maya.includes('selectTabIndex=1'),
-          'Maya Exporter must group workflows into six tabs and open on Buildings by default');
+          'Maya Exporter must group workflows into seven tabs, including Analysis, and open on Buildings by default');
 assert.ok(maya.includes('WINDOW + "_buildings_inventory_frame"') &&
           maya.includes('collapse=True') &&
           maya.includes('ОПУБЛИКОВАННЫЕ МОДЕЛИ · ЗАМЕНА / УДАЛЕНИЕ'),
