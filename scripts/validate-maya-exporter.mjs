@@ -531,3 +531,31 @@ assert.ok(maya.includes('ANALYSIS_H_MOUND_VARIANTS = {') &&
           maya.includes('tabLabel=(analysis_tab, "Анализ")') &&
           maya.includes('label="ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВАРИАНТ H"'),
           'Maya Exporter must expose a dedicated Analysis tab with three stable H-mound slots, adding each new slope asset once and replacing only the selected slot on subsequent exports');
+
+
+const moundSceneAssetIds = new Set((clientScene.assets || []).map(asset => String(asset.id || '')));
+assert.ok(moundSceneAssetIds.has('slopes_stage1') && moundSceneAssetIds.has('analysis_h_variant_1'),
+          'Alpine resort scene must include the current Stage 1 geometry and the uploaded H mound Variant 1');
+assert.ok(html.includes('id="moundAnalysisToggle"') &&
+          html.includes('id="moundAnalysisPanel"') &&
+          html.includes('id="moundVariantOpacity"') &&
+          html.includes('id="moundSlopeStats"') &&
+          html.includes('H1–H6'),
+          'Resort viewer must expose the dedicated Mound H analysis panel, comparison opacity control and H1–H6 slope summary');
+assert.ok(app.includes('window.__GRADE_OPTIMIZER_MOUND_ANALYSIS_API') &&
+          app.includes('setMoundAnalysisAssetVisible') &&
+          app.includes('setMoundAnalysisAssetOpacity') &&
+          app.includes('focusMoundAnalysisAsset') &&
+          app.includes('moundAnalysisVisibilityOverrides'),
+          'WebGPU runtime must expose isolated mound visibility, opacity and camera focus controls to the analysis panel');
+const moundSlopeCurves = JSON.parse(read('clients/alpine-resort/data/slope-curves.json'));
+const moundSlopeAnalysis = JSON.parse(read('clients/alpine-resort/data/slope-analysis.json'));
+const moundCurveNames = new Set((moundSlopeCurves.curves || []).map(curve => String(curve.name || curve.displayName || curve.id || '').toUpperCase()));
+const moundAnalysisNames = new Set((moundSlopeAnalysis.curves || []).map(curve => String(curve.name || curve.displayName || curve.id || '').toUpperCase()));
+assert.ok(['H1','H2','H3','H4','H5'].every(name => moundCurveNames.has(name) && moundAnalysisNames.has(name)),
+          'Mound H analysis must continue to use the published centerline and angle data for H1–H5');
+assert.ok(/\['H1','H2','H3','H4','H5','H6'\]/.test(html) &&
+          html.includes('maxGradeH6Degrees') &&
+          html.includes('не средний'),
+          'Mound H panel must explicitly show H6 without confusing FBX maximum grade with a calculated mean angle');
+console.log('✓ Resort viewer: Mound H comparison panel, isolated model controls, camera focus and H1–H6 data availability');
