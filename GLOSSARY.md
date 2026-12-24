@@ -29,9 +29,13 @@ A distinct ski-area entity within a **Resort Region**, with its own terrain, slo
 _Avoid_: Project, region.
 
 **Primary Resort**:
-The resort within the **Resort Region** that is owned by the project team and receives the main design, planning, and optimization work.
+The resort within the **Resort Region** that is owned by the project team and receives the main design, planning, and optimization work. Resort Peski and Korobitsyno Resort Kray are names for this same resort.
 _Avoid_: Competitor, reference resort.
 
 **Comparison Resort**:
 A neighbouring resort represented inside the same **Resort Region** to compare terrain, pistes, slope angles, and other resort characteristics with the **Primary Resort**. It is reference context, not a separate Grade Optimizer project.
 _Avoid_: Separate project, client workspace.
+
+**Region Workspace**:
+The single Grade Optimizer workspace for the represented **Resort Region**. It contains the **Primary Resort** and any **Comparison Resorts**; it is not a workspace per resort.
+_Avoid_: Client workspace, separate resort project.
