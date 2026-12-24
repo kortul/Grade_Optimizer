@@ -555,8 +555,10 @@ const moundCurveNames = new Set((moundSlopeCurves.curves || []).map(curve => Str
 const moundAnalysisNames = new Set((moundSlopeAnalysis.curves || []).map(curve => String(curve.name || curve.displayName || curve.id || '').toUpperCase()));
 assert.ok(['H1','H2','H3','H4','H5'].every(name => moundCurveNames.has(name) && moundAnalysisNames.has(name)),
           'Mound H analysis must continue to use the published centerline and angle data for H1–H5');
-assert.ok(/\['H1','H2','H3','H4','H5','H6'\]/.test(html) &&
-          html.includes('maxGradeH6Degrees') &&
-          html.includes('не средний'),
-          'Mound H panel must explicitly show H6 without confusing FBX maximum grade with a calculated mean angle');
+const moundAnalysisTabSource = read('mound-analysis-tab.v2.js');
+assert.ok(html.includes('СКЛОНЫ H1–H6') &&
+          moundAnalysisTabSource.includes("H6: 'X_H6_Axis'") &&
+          moundAnalysisTabSource.includes("analyzeCenterline?.({ id: slopeName.toLowerCase(), name: slopeName, points })") &&
+          moundAnalysisTabSource.includes("sourceAxis = axisName + ' + X_H45_Common_Axis'"),
+          'Mound H panel must calculate H2–H6 mean angles from the current FBX axes, including the shared H4/H5 axis; H1 is explicitly absent');
 console.log('✓ Resort viewer: Mound H comparison panel, isolated model controls, camera focus and H1–H6 data availability');
