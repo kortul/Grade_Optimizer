@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "clientId": "alpine-resort",
-  "updatedAt": "2026-12-24T16:47:52Z",
+  "updatedAt": "2026-12-24T18:46:52.891Z",
   "assets": [
     {
       "id": "slopes_stage1",
@@ -677,7 +677,7 @@
     },
     {
       "category": "slope",
-      "phase": "always",
+      "phase": "analysis",
       "visible": true,
       "collision": false,
       "forestBlocker": true,
