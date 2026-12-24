@@ -1520,6 +1520,17 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 .mound-analysis-table tbody td:nth-child(2){color:#c7f1d8;font-weight:800}
 .mound-analysis-footnote{margin:9px 1px 0;color:#8298a9;font-size:8px;line-height:1.55}
 .mound-analysis-note{margin-top:10px;padding:8px 9px;border-left:2px solid rgba(109,186,148,.6);background:rgba(76,139,103,.08);color:#a7c7b5;font-size:8px;line-height:1.5}
+.mound-analysis-axis-name{
+  padding:3px 6px;border:1px solid rgba(94,224,255,.72);border-radius:5px;
+  background:rgba(8,30,43,.88);color:#e6fbff;
+  font:850 10px/1.1 system-ui,sans-serif;letter-spacing:.06em;
+  text-shadow:0 1px 5px rgba(0,0,0,.9);white-space:nowrap;pointer-events:none
+}
+.mound-analysis-axis-angle{
+  padding:2px 4px;border-radius:4px;background:rgba(6,24,35,.82);
+  color:#eafcff;font:800 9px/1 system-ui,sans-serif;
+  text-shadow:0 1px 5px rgba(0,0,0,.95);white-space:nowrap;pointer-events:none
+}
 #app.skier-mode #moundAnalysisPanel,#app.drone-mode #moundAnalysisPanel{display:none!important}
 @media(max-width:980px){#moundAnalysisPanel{top:148px;left:8px;width:min(390px,calc(100% - 16px));max-height:calc(100% - 160px)}}
 @media(max-width:700px){#moundAnalysisPanel{top:150px;left:8px;right:8px;bottom:8px;width:auto;max-height:calc(100% - 158px);padding:12px}}
@@ -1767,7 +1778,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     </div>
     <button id="moundAnalysisClose" type="button" aria-label="Закрыть анализ">×</button>
   </div>
-  <p class="mound-analysis-intro">Сравнение опубликованной геометрии с альтернативными вариантами Astra. Выбранная модель накладывается на текущую сцену.</p>
+  <p class="mound-analysis-intro">Изолированный просмотр варианта насыпи. Курортные объекты и старая геометрия скрываются до выхода из анализа.</p>
   <div class="mound-analysis-section-title">ВЕРСИЯ ГЕОМЕТРИИ</div>
   <div class="mound-analysis-variants" role="group" aria-label="Выбор версии насыпи">
     <button type="button" data-mound-variant="1" aria-pressed="false">
@@ -1780,7 +1791,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <strong>Вариант 3</strong><small data-variant-status>Ожидает FBX</small>
     </button>
   </div>
-  <div id="moundAnalysisGeometrySummary" class="mound-analysis-summary">Текущая опубликованная сцена. Альтернативная геометрия скрыта.</div>
+  <div id="moundAnalysisGeometrySummary" class="mound-analysis-summary">Вариант 1 будет показан на 100% непрозрачности.</div>
   <div class="mound-analysis-opacity">
     <label for="moundAnalysisOpacity">Непрозрачность варианта <strong id="moundAnalysisOpacityValue">100%</strong></label>
     <input id="moundAnalysisOpacity" type="range" min="15" max="100" step="1" value="100" disabled/>
@@ -1794,7 +1805,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     </table>
   </div>
   <p class="mound-analysis-footnote">Углы и длины H2–H6 пересчитываются непосредственно по осям X_H2_Axis…X_H6_Axis из FBX варианта 1 с интервалом 20 м. Ось H1 в этом FBX отсутствует.</p>
-  <div id="moundAnalysisNote" class="mound-analysis-note" role="status">Выбери вариант для наложения на текущую сцену.</div>
+  <div id="moundAnalysisNote" class="mound-analysis-note" role="status">Вариант 1 открывается автоматически.</div>
 </div>
 
 <div id="sceneHierarchyPanel" aria-label="Scene hierarchy">
@@ -2811,8 +2822,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v71.js?v=3">
-  const appUrl=new URL('./app.webgpu.v71.js?v=3',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v71.js?v=4">
+  const appUrl=new URL('./app.webgpu.v71.js?v=4',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2829,7 +2840,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v71.js?v=3',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v71.js?v=4',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
