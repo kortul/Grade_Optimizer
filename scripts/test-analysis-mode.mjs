@@ -22,7 +22,7 @@ assert.match(app, /hasAvailableVariants:\(\)=>state\.moundAnalysisAssets\.length
 assert.match(app, /!state\.moundAnalysisMode&&!DEMO_TREES_DISABLED&&state\.treesVisible/, 'Trees must be hidden in Analysis');
 assert.ok(app.includes("return designedQueue&&!state.optimizeMode&&state.safetyFencesVisible&&['overview','skier','drone'].includes(state.mode);") && app.includes('shouldRenderSafetyFences()&&!state.moundAnalysisMode'), 'Safety fences keep their normal mode predicate but are hidden during Analysis');
 assert.ok(app.includes("root.visible=state.parkingCurvesVisible&&(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&state.mode==='overview'&&!state.optimizeMode;") && app.includes("if(state.moundAnalysisMode)root.visible=false;"), 'Parking lines retain normal queue visibility but are hidden during Analysis');
-assert.match(annotations, /isAnalysisMode:\(\)=>state\.moundAnalysisMode/, 'Project annotations must receive Analysis mode state');
+assert.match(app, /isAnalysisMode:\(\)=>state\.moundAnalysisMode/, 'Project annotations must receive Analysis mode state from the main app');
 assert.match(app, /hideBuildingForAnalysis=state\.moundAnalysisMode&&String\(asset\.id\|\|''\)==='spa'/, 'Only SPA is hidden; Ski Center remains visible');
 assert.ok(app.includes('if(state.moundAnalysisMode)moundAnalysisTab.close();'), 'Overview, Skier and Drone transitions must exit Analysis');
 assert.ok(app.includes('if(state.moundAnalysisMode&&layer!==state.sceneLayer)moundAnalysisTab.close();'), 'Queue changes must exit Analysis');
