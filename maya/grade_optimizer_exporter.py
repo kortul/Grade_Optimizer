@@ -18,7 +18,7 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.7"
+VERSION = "0.13.8"
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
     "in": 0.0254, "ft": 0.3048, "yd": 0.9144
@@ -4120,6 +4120,18 @@ def browse_repo(*_):
         remember_export_settings()
 
 
+def _selected_scene_asset_category_override():
+    """Return an explicit category for a new scene asset, or None for legacy name inference."""
+    control = WINDOW + "_asset_category"
+    if not cmds.control(control, exists=True):
+        return None
+    value = cmds.optionMenuGrp(control, query=True, value=True)
+    return {
+        "Авто по имени Maya": None,
+        "Рельеф / склоны": "slope"
+    }.get(str(value or "").strip())
+
+
 def _selected_scene_asset_phase_override():
     """Return an explicit new-asset phase, or None for safe name-based detection."""
     control = WINDOW + "_asset_phase"
@@ -4136,8 +4148,9 @@ def _selected_scene_asset_phase_override():
 
 def export_scene(*_):
     try:
+        category_override = _selected_scene_asset_category_override()
         phase_override = _selected_scene_asset_phase_override()
-        _export_scene(asset_phase=phase_override)
+        _export_scene(asset_category=category_override, asset_phase=phase_override)
     except Exception as exc:
         cmds.confirmDialog(title="Grade Optimizer · Export", message=str(exc), button=["OK"])
 
@@ -7429,6 +7442,31 @@ def show():
         ),
         align="left",
         height=32,
+        wordWrap=True
+    )
+    asset_category_menu = cmds.optionMenuGrp(
+        WINDOW + "_asset_category",
+        label="Категория новой модели",
+        columnWidth2=(145, 475)
+    )
+    for category_label in (
+        "Авто по имени Maya",
+        "Рельеф / склоны"
+    ):
+        cmds.menuItem(parent=asset_category_menu + "|OptionMenu", label=category_label)
+    cmds.optionMenuGrp(
+        WINDOW + "_asset_category",
+        edit=True,
+        value="Авто по имени Maya"
+    )
+    cmds.text(
+        label=(
+            "Для альтернативной насыпи или геометрии склона выбери «Рельеф / склоны»: "
+            "категория не будет зависеть от имени корневой группы в Maya. "
+            "Авто сохраняет прежнее распознавание по имени."
+        ),
+        align="left",
+        height=38,
         wordWrap=True
     )
     asset_phase_menu = cmds.optionMenuGrp(
