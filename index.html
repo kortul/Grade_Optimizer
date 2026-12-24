@@ -4065,6 +4065,8 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
   let lastData=null;
   let appliedDefaultOpacity=false;
   let refreshQueued=false;
+  let focusOnFirstOpen=false;
+  let hasAutoFocused=false;
   const renderSlopes=data=>{
     const host=byId('moundSlopeStats');
     if(!host)return;
@@ -4136,6 +4138,13 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
       runtime.setOpacity('analysis_h_variant_1',Number(slider?.value||70)/100);
       appliedDefaultOpacity=true;
     }
+    if(focusOnFirstOpen&&data.variants?.[0]?.available){
+      focusOnFirstOpen=false;
+      hasAutoFocused=true;
+      Promise.resolve(runtime.focus('analysis_h_variant_1')).then(focused=>{
+        if(focused)setStatus('Камера наведена на насыпь H · Вариант 1. Оставь обе модели включёнными и меняй прозрачность.');
+      }).catch(error=>setStatus('Не удалось навести камеру: '+(error?.message||String(error)),true));
+    }
   };
   const scheduleRefresh=()=>{
     if(refreshQueued)return;
@@ -4151,6 +4160,7 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
     if(open){
       if(app.classList.contains('editor-open'))byId('closeEditor')?.click();
       if(app.classList.contains('slope-layers-open'))byId('slopeLayersClose')?.click();
+      if(!hasAutoFocused)focusOnFirstOpen=true;
       refresh();
     }
   };
