@@ -32,7 +32,7 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.13.8"'), 'Maya exporter version must include the terrace source export');
+assert.ok(maya.includes('VERSION = "0.13.9"'), 'Maya exporter version must include the terrace source export');
 assert.ok(maya.includes('def _turn_angle_degrees_3d(') &&
           maya.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
           maya.includes('preserve_turn_angle_degrees=CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES') &&
@@ -518,3 +518,16 @@ assert.ok(maya.includes('def _selected_scene_asset_category_override():') &&
           maya.includes('WINDOW + "_asset_category"') &&
           maya.includes('label="Категория новой модели"'),
           'Maya exporter must let the user explicitly classify a newly added Astra / H mound variant as slope geometry without relying on its Maya root name');
+
+assert.ok(maya.includes('ANALYSIS_H_MOUND_VARIANTS = {') &&
+          maya.includes('"analysis_h_variant_1"') &&
+          maya.includes('"analysis_h_variant_2"') &&
+          maya.includes('"analysis_h_variant_3"') &&
+          maya.includes('def export_analysis_h_mound_variant(*_):') &&
+          maya.includes('_export_scene(replace_asset_id=asset_id)') &&
+          maya.includes('asset_category="slope"') &&
+          maya.includes('asset_phase="always"') &&
+          maya.includes('WINDOW + "_tab_analysis"') &&
+          maya.includes('tabLabel=(analysis_tab, "Анализ")') &&
+          maya.includes('label="ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВАРИАНТ H"'),
+          'Maya Exporter must expose a dedicated Analysis tab with three stable H-mound slots, adding each new slope asset once and replacing only the selected slot on subsequent exports');
