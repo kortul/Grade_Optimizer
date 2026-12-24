@@ -1,0 +1,3 @@
+# Maya owns authored project geometry
+
+Maya remains the canonical authoring source for project terrain, slopes, and other authored 3D geometry; Grade Optimizer's browser Scene Editor owns scene composition and project presentation settings such as asset organization, placement, visibility, metadata, and annotations. This deliberately avoids two competing canonical geometry sources: the browser can inspect, organize, configure, and analyze imported geometry, but changes to authored shape are made in the designated modelling source and exported into the project. A future browser-based geometry-authoring workflow would require an explicit new ownership and reconciliation decision rather than silently changing this boundary.
