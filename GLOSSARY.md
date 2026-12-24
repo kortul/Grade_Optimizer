@@ -39,3 +39,11 @@ _Avoid_: Separate project, client workspace.
 **Region Workspace**:
 The single Grade Optimizer workspace for the represented **Resort Region**. It contains the **Primary Resort** and any **Comparison Resorts**; it is not a workspace per resort.
 _Avoid_: Client workspace, separate resort project.
+
+**Competitor Photogrammetry Model**:
+A lightweight 3D scan of a **Comparison Resort**, shown as geographic context in the shared **Resort Region** overview. It is a visual representation, not by itself the authoritative source for piste analytics or simulation.
+_Avoid_: Full competitor workspace, analytical terrain model.
+
+**Resort Activation**:
+The explicit user action that switches attention from the **Primary Resort** to a **Comparison Resort** and loads that resort's detailed data or capabilities on demand.
+_Avoid_: Automatic eager loading, new Grade Optimizer project.
