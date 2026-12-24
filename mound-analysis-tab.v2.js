@@ -400,46 +400,69 @@ export function createMoundAnalysisTab({
 
   async function open() {
     if (isOpen) return true;
-    previousSceneLayer = getSceneLayer?.() || null;
-    if (getSceneMode?.() !== 'overview') await setSceneMode?.('overview');
-    if (getSceneLayer?.() === 'original') await setSceneLayer?.('queue1');
-    if (isOptimizerOpen?.()) await closeOptimizer?.();
 
-    const app = document.getElementById('app');
-    if (app?.classList.contains('editor-open')) document.getElementById('closeEditor')?.click();
-    const layersPanel = document.getElementById('slopeLayersPanel');
-    if (layersPanel) layersPanel.hidden = true;
-    document.getElementById('slopeLayersToggle')?.setAttribute('aria-expanded', 'false');
-    document.getElementById('weatherPanel')?.setAttribute('hidden', '');
-    document.getElementById('weatherToggle')?.setAttribute('aria-expanded', 'false');
-
+    // Show immediate feedback before any scene switch or FBX request. Previously the
+    // panel appeared only after these awaited operations, making a slow preparation
+    // look exactly like a dead toolbar button.
+    isOpen = true;
+    previousSceneLayer = getSceneLayer?.() ?? null;
     previousCameraPose = {
       position: camera.position.clone(),
       target: controls.target.clone()
     };
-    isOpen = true;
-    selectedVariantId = null;
     panel.hidden = false;
     toggle.classList.add('active');
     toggle.setAttribute('aria-expanded', 'true');
+    selectedVariantId = null;
     selectedOpacity = 1;
+    if (note) note.textContent = 'Подготовка режима анализа…';
+    syncSelectionUI();
+
     try {
+      if (getSceneMode?.() !== 'overview') {
+        await setSceneMode?.('overview');
+        if (!isOpen) return false;
+      }
+      if (getSceneLayer?.() === 'original') {
+        if (note) note.textContent = 'Переключение на очередь 1…';
+        await setSceneLayer?.('queue1');
+        if (!isOpen) return false;
+      }
+      if (isOptimizerOpen?.()) {
+        if (note) note.textContent = 'Закрытие оптимизатора…';
+        await closeOptimizer?.();
+        if (!isOpen) return false;
+      }
+
+      const app = document.getElementById('app');
+      if (app?.classList.contains('editor-open')) document.getElementById('closeEditor')?.click();
+      const layersPanel = document.getElementById('slopeLayersPanel');
+      if (layersPanel) layersPanel.hidden = true;
+      document.getElementById('slopeLayersToggle')?.setAttribute('aria-expanded', 'false');
+      document.getElementById('weatherPanel')?.setAttribute('hidden', '');
+      document.getElementById('weatherToggle')?.setAttribute('aria-expanded', 'false');
+
+      if (note) note.textContent = 'Загрузка геометрии варианта 1…';
       const enabled = await setAnalysisMode?.(true);
+      if (!isOpen) return false;
       if (enabled === false || !selectVariant(1)) {
         throw new Error('Вариант 1 не удалось загрузить из scene.json. Проверь опубликованный FBX.');
       }
       return true;
     } catch (error) {
-      isOpen = false;
+      // Keep the panel open so the user can actually read the reason for failure.
       selectedVariantId = null;
-      panel.hidden = true;
-      toggle.classList.remove('active');
-      toggle.setAttribute('aria-expanded', 'false');
-      setAnalysisMode?.(false);
+      try {
+        await Promise.resolve(setAnalysisMode?.(false));
+      } catch (resetError) {
+        console.warn('[Mound Analysis] Could not reset Analysis mode after an error:', resetError);
+      }
       if (previousSceneLayer && getSceneLayer?.() !== previousSceneLayer) {
         const layerToRestore = previousSceneLayer;
         previousSceneLayer = null;
-        Promise.resolve(setSceneLayer?.(layerToRestore)).catch(restoreError => console.warn('[Mound Analysis] Could not restore the previous scene layer:', restoreError));
+        await Promise.resolve(setSceneLayer?.(layerToRestore)).catch(restoreError => {
+          console.warn('[Mound Analysis] Could not restore the previous scene layer:', restoreError);
+        });
       }
       if (previousCameraPose) {
         camera.position.copy(previousCameraPose.position);
@@ -449,12 +472,14 @@ export function createMoundAnalysisTab({
         camera.updateMatrixWorld(true);
         previousCameraPose = null;
       }
+      panel.hidden = false;
+      toggle.classList.add('active');
+      toggle.setAttribute('aria-expanded', 'true');
       if (note) note.textContent = 'Не удалось открыть анализ: ' + (error?.message || String(error));
       syncSelectionUI();
       return false;
     }
   }
-
   function close() {
     if (!isOpen) return false;
     isOpen = false;
@@ -501,7 +526,11 @@ export function createMoundAnalysisTab({
     if (toggle) toggle.hidden = !(variants.length || hasAvailableVariants());
   }
 
-  toggle.addEventListener('click', () => isOpen ? close() : void open());
+  toggle.addEventListener('click', event => {
+    event.preventDefault();
+    if (isOpen) close();
+    else void open();
+  });
   closeButton?.addEventListener('click', close);
   focusButton?.addEventListener('click', focusSelection);
   for (const button of variantButtons) {
