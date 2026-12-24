@@ -67,3 +67,23 @@ _Avoid_: Geometry author (unless the same person performs both roles).
 **Viewer**:
 A stakeholder who reviews the published resort scene and project information without changing the authored project.
 _Avoid_: Editor, project author.
+
+**Terrain Grading**:
+The planning and modification of terrain elevations and surface geometry to shape ski slopes, earthworks, and related resort landforms.
+_Avoid_: Generic visual styling, geotechnical certification.
+
+**Optimization**:
+The process of evaluating alternatives against explicit design goals and constraints to identify or generate a preferred solution. In Grade Optimizer this includes both analyst-guided comparison and, as a future capability, automated generation or improvement of design alternatives.
+_Avoid_: Merely displaying geometry, changing appearance without an objective.
+
+**Construction Phase**:
+A planned stage of resort development, such as Queue 1 or Queue 2, that groups the assets and infrastructure intended for that stage of construction.
+_Avoid_: Design variant, revision.
+
+**Design Variant**:
+An alternative design of a defined scope, such as a slope, mound, or larger part of the resort, that can be evaluated against other alternatives. A variant is distinct from a construction phase and may exist within a phase.
+_Avoid_: Construction phase, queue, version number used only for software releases.
+
+**Variant Comparison**:
+The evaluation of two or more **Design Variants** using consistent geometry, measurements, analytical methods, and stated assumptions.
+_Avoid_: Visual toggle without comparable data.
