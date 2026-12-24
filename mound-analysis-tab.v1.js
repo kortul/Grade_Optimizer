@@ -113,8 +113,10 @@ export function createMoundAnalysisTab({
     const variants = getVariantAssets();
     for (const asset of variants) {
       const active = isOpen && selectedVariantId === asset.id;
-      if (asset.meta) asset.meta.visible = active;
-      if (asset.root) asset.root.visible = active;
+      if (asset.root) {
+        asset.root.userData.moundAnalysisPreviewSelected = active;
+        asset.root.visible = active;
+      }
       if (active) setVariantMaterialsOpacity(asset, selectedOpacity);
     }
     syncVisibility?.();
@@ -334,8 +336,10 @@ export function createMoundAnalysisTab({
     const variants = getVariantAssets();
     for (const asset of variants) {
       const active = isOpen && selectedVariantId === asset.id;
-      if (asset.meta) asset.meta.visible = active;
-      if (asset.root) asset.root.visible = active;
+      if (asset.root) {
+        asset.root.userData.moundAnalysisPreviewSelected = active;
+        asset.root.visible = active;
+      }
     }
     if (variants.length) updateVariantVisibility();
     else syncSelectionUI();
