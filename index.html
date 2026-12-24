@@ -1499,6 +1499,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 <div id="sceneBar">
   <div class="sceneMode">
     <button id="optimizerToggle" type="button" aria-expanded="false">ОПТИМИЗАЦИЯ СКЛОНОВ</button>
+    <button id="analysisModeToggle" class="mound-analysis-icon-button" type="button" aria-label="Открыть режим анализа" title="Анализ" aria-controls="moundAnalysisPanel" aria-expanded="false">АНАЛИЗ</button>
     <button id="overviewMode" class="active" type="button">ОБЗОР</button>
     <div class="mode-pair" role="group" aria-label="Режим лыжника">
       <button id="skierMode" type="button" aria-label="Режим лыжника" title="Режим лыжника"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
@@ -1508,14 +1509,6 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
       </svg>
-    </button>
-    <button id="moundAnalysisToggle" class="mound-analysis-icon-button" type="button" aria-label="Открыть анализ насыпи H" title="Анализ насыпи H" aria-controls="moundAnalysisPanel" aria-expanded="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m3 19 6-8 3.2 4.1 2.8-3.6L21 19H3Z"/>
-        <path d="M5 5h14M5 8h7"/>
-        <path d="M17 3v4M15 5h4"/>
-      </svg>
-      <span>АНАЛИЗ H</span>
     </button>
     <button id="toolbarMoreToggle" class="toolbar-more-toggle" type="button" aria-label="Показать дополнительные инструменты" title="Показать дополнительные инструменты" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
@@ -1742,8 +1735,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 <section id="moundAnalysisPanel" role="region" aria-label="Анализ насыпи H" aria-hidden="true" hidden>
   <div class="mound-analysis-header">
     <div>
-      <span class="mound-analysis-eyebrow">PROJECT ANALYSIS · MOUND H</span>
-      <h2>Анализ насыпи H</h2>
+      <span class="mound-analysis-eyebrow">PROJECT ANALYSIS</span>
+      <h2>АНАЛИЗ</h2>
       <p>Сравнение исходной геометрии и альтернативных вариантов проектирования.</p>
     </div>
     <button id="moundAnalysisClose" type="button" class="mound-analysis-close" aria-label="Закрыть анализ">×</button>
@@ -1753,7 +1746,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     <div class="mound-analysis-section-title"><strong>ГЕОМЕТРИЯ ДЛЯ СРАВНЕНИЯ</strong><span>3D · LIVE</span></div>
     <article class="mound-analysis-asset" data-asset-card="slopes_stage1">
       <div class="mound-analysis-asset-main">
-        <label class="mound-analysis-check"><input id="moundBaseVisible" type="checkbox" checked/><span><strong>Текущая геометрия</strong><small>Slopes_Stage1 · Queue 1</small></span></label>
+        <label class="mound-analysis-check"><input id="moundBaseVisible" type="checkbox"/><span><strong>Текущая геометрия</strong><small>Slopes_Stage1 · Queue 1</small></span></label>
         <button id="moundFocusBase" type="button" class="mound-focus-button" title="Навести камеру на текущую геометрию" aria-label="Фокус на текущей геометрии">↗</button>
       </div>
       <div id="moundBaseMeta" class="mound-analysis-meta">Загрузка геометрии…</div>
@@ -1765,8 +1758,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       </div>
       <div id="moundVariant1Meta" class="mound-analysis-meta">Загрузка модели…</div>
       <div class="mound-analysis-opacity">
-        <label for="moundVariantOpacity">Прозрачность Варианта 1 <strong id="moundVariantOpacityValue">70%</strong></label>
-        <input id="moundVariantOpacity" type="range" min="10" max="100" step="5" value="70"/>
+        <label for="moundVariantOpacity">Прозрачность Варианта 1 <strong id="moundVariantOpacityValue">100%</strong></label>
+        <input id="moundVariantOpacity" type="range" min="10" max="100" step="5" value="100"/>
       </div>
     </article>
     <div class="mound-analysis-coming">
@@ -2756,8 +2749,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v71.js?v=2">
-  const appUrl=new URL('./app.webgpu.v71.js?v=2',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v72.js?v=1">
+  const appUrl=new URL('./app.webgpu.v72.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2774,7 +2767,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v71.js?v=2',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v72.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -3960,16 +3953,16 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 
 </style>
 <style id="mound-analysis-panel-styles">
-#moundAnalysisToggle{
+#analysisModeToggle{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;
   width:auto!important;min-width:0!important;height:38px;min-height:38px;padding:7px 10px!important;
   margin:0;border:1px solid rgba(115,193,226,.3);border-radius:9px;
   background:linear-gradient(145deg,rgba(37,76,99,.96),rgba(25,49,66,.96));color:#d8f1ff;
   font-size:9px!important;font-weight:850;letter-spacing:.55px;white-space:nowrap;
 }
-#moundAnalysisToggle svg{width:19px;height:19px;display:block;flex:0 0 auto}
-#moundAnalysisToggle:hover{border-color:rgba(143,216,248,.65);background:linear-gradient(145deg,#356b89,#294f67)}
-#moundAnalysisToggle.active,#app.mound-analysis-open #moundAnalysisToggle{
+#analysisModeToggle svg{width:19px;height:19px;display:block;flex:0 0 auto}
+#analysisModeToggle:hover{border-color:rgba(143,216,248,.65);background:linear-gradient(145deg,#356b89,#294f67)}
+#analysisModeToggle.active,#app.mound-analysis-open #analysisModeToggle{
   border-color:rgba(112,218,180,.55);background:linear-gradient(145deg,#245c4b,#193d35);color:#caffdf;
   box-shadow:0 0 0 3px rgba(67,190,139,.10),0 5px 16px rgba(0,0,0,.2)
 }
@@ -4033,15 +4026,15 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
   #moundAnalysisPanel{top:150px;left:8px;right:8px;bottom:8px;width:auto;max-height:calc(100% - 158px);padding:12px}
   #moundAnalysisPanel .mound-analysis-section{padding:9px}
   #moundAnalysisPanel h2{font-size:17px}
-  #moundAnalysisToggle{padding:7px 8px!important;font-size:8px!important}
+  #analysisModeToggle{padding:7px 8px!important;font-size:8px!important}
 }
-@media(max-width:390px){#moundAnalysisToggle span{display:none}#moundAnalysisToggle{width:38px!important;padding:7px!important}}
+@media(max-width:390px){#analysisModeToggle span{display:none}#analysisModeToggle{width:38px!important;padding:7px!important}}
 </style>
 <script id="mound-analysis-panel-controller">
 (()=>{
   const app=document.getElementById('app');
   const panel=document.getElementById('moundAnalysisPanel');
-  const toggle=document.getElementById('moundAnalysisToggle');
+  const toggle=document.getElementById('analysisModeToggle');
   const close=document.getElementById('moundAnalysisClose');
   if(!app||!panel||!toggle||!close)return;
   const byId=id=>document.getElementById(id);
@@ -4136,7 +4129,7 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
     setStatus(ready+' · вариантов загружено: '+available.length+'/3 · '+h6State+'.');
     if(data.variants?.[0]?.available&&!appliedDefaultOpacity){
       const slider=byId('moundVariantOpacity');
-      runtime.setOpacity('analysis_h_variant_1',Number(slider?.value||70)/100);
+      runtime.setOpacity('analysis_h_variant_1',Number(slider?.value||100)/100);
       appliedDefaultOpacity=true;
     }
     if(focusOnFirstOpen&&data.variants?.[0]?.available){
@@ -4161,14 +4154,15 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
     if(open){
       if(app.classList.contains('editor-open'))byId('closeEditor')?.click();
       if(app.classList.contains('slope-layers-open'))byId('slopeLayersClose')?.click();
-      if(!hasAutoFocused)focusOnFirstOpen=true;
+      focusOnFirstOpen=true;hasAutoFocused=true;
       refresh();
     }
   };
-  toggle.addEventListener('click',()=>setOpen(panel.hidden));
-  close.addEventListener('click',()=>setOpen(false));
+  toggle.addEventListener('click',()=>{const runtime=window.__GRADE_OPTIMIZER_MODE_API;if(runtime?.setAnalysisMode)runtime.setAnalysisMode(panel.hidden);});
+  close.addEventListener('click',()=>{window.__GRADE_OPTIMIZER_MODE_API?.setAnalysisMode?.(false);});
+  window.addEventListener('grade-optimizer-analysis-mode',event=>setOpen(!!event.detail?.enabled));
   document.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!panel.hidden)setOpen(false);
+    if(event.key==='Escape'&&!panel.hidden)window.__GRADE_OPTIMIZER_MODE_API?.setAnalysisMode?.(false);
   });
   const bindVisibility=(checkboxId,assetId)=>{
     const checkbox=byId(checkboxId);
