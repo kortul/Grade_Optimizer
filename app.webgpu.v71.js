@@ -48,7 +48,7 @@ import { SkiLiftSystem } from './ski-lifts.webgpu.v14.js?v=1';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=1';
-import { createMoundAnalysisTab } from './mound-analysis-tab.v1.js?v=2';
+import { createMoundAnalysisTab } from './mound-analysis-tab.v1.js?v=3';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
