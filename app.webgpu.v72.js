@@ -10393,6 +10393,7 @@ async function setMoundAnalysisMode(enabled){
     applySlopeAnalysisLayerVisibility();
     syncGlobalSceneLayerVisibility();
     moundAnalysisTab.refresh();
+    updateModeSwitcher();
     return true;
   }
   if(state.moundAnalysisMode&&state.moundAnalysisAssets.every(item=>
@@ -10406,6 +10407,7 @@ async function setMoundAnalysisMode(enabled){
     applySlopeAnalysisLayerVisibility();
     syncGlobalSceneLayerVisibility();
     moundAnalysisTab.refresh();
+    updateModeSwitcher();
     return true;
   }catch(error){
     state.moundAnalysisMode=false;
@@ -10414,6 +10416,7 @@ async function setMoundAnalysisMode(enabled){
     applySlopeAnalysisLayerVisibility();
     syncGlobalSceneLayerVisibility();
     moundAnalysisTab.refresh();
+    updateModeSwitcher();
     throw error;
   }
 }
@@ -12851,7 +12854,8 @@ function updateModeSwitcher(){
   skierModeButton.title=isSkier?'Открыть список склонов для повторного спауна':'Открыть список склонов';
   skierModeButton.classList.toggle('active',state.mode==='skier');
   droneModeButton.classList.toggle('active',state.mode==='drone');
-  overviewModeButton.classList.toggle('active',state.mode==='overview');
+  overviewModeButton.classList.toggle('active',state.mode==='overview'&&!state.moundAnalysisMode);
+  document.getElementById('moundAnalysisToggle')?.classList.toggle('active',!!state.moundAnalysisMode);
   const originalTerrainLayer=state.sceneLayer==='original';
   const queue2Layer=state.sceneLayer==='queue2';
   skierModeButton.disabled=originalTerrainLayer||queue2Layer;
@@ -13041,6 +13045,7 @@ async function setGlobalSceneLayer(layer,{preserveEditor=false}={}){
     return false;
   }
 
+  if(state.moundAnalysisMode&&layer!==state.sceneLayer)moundAnalysisTab.close();
   const optimizerWasOpen=state.optimizeMode;
   if(state.mode!=='overview'){
     await setSceneMode('overview');
@@ -13320,7 +13325,7 @@ function restoreSkierDroneHandoffState(){
 }
 
 async function setSceneMode(mode,{skierSpawnHint=null}={}){
-  if(state.moundAnalysisMode&&mode!=='overview')moundAnalysisTab.close();
+  if(state.moundAnalysisMode)moundAnalysisTab.close();
   if(mode!=='skier'&&renderer?.domElement)renderer.domElement.style.cursor='default';
   if(QUEUE1_DEMO_MODE&&mode!=='overview')return;
   if(state.sceneLayer==='original'&&mode!=='overview'){
