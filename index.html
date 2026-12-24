@@ -1806,7 +1806,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <tbody id="moundAnalysisSlopeRows"></tbody>
     </table>
   </div>
-  <p class="mound-analysis-footnote">Углы и длины H2–H6 пересчитываются непосредственно по осям X_H2_Axis…X_H6_Axis из FBX варианта 1 с интервалом 20 м. Ось H1 в этом FBX отсутствует.</p>
+  <p class="mound-analysis-footnote">H2, H3 и H6 рассчитаны по своим осям. H4 и H5 включают общую ось X_H45_Common_Axis. Все углы пересчитаны с интервалом 20 м. Ось H1 в FBX варианта 1 отсутствует.</p>
   <div id="moundAnalysisNote" class="mound-analysis-note" role="status">Вариант 1 открывается автоматически.</div>
 </div>
 
@@ -2824,8 +2824,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v71.js?v=4">
-  const appUrl=new URL('./app.webgpu.v71.js?v=4',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v71.js?v=5">
+  const appUrl=new URL('./app.webgpu.v71.js?v=5',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2842,7 +2842,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v71.js?v=4',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v71.js?v=5',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
