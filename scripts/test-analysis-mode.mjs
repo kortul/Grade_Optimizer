@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const app = readFileSync(path.join(root, 'app.webgpu.v72.js'), 'utf8');
 const html = readFileSync(path.join(root, 'index.html'), 'utf8');
 const analysisTab = readFileSync(path.join(root, 'mound-analysis-tab.v2.js'), 'utf8');
+const annotations = readFileSync(path.join(root, 'project-annotations.v2.js'), 'utf8');
 const manifest = JSON.parse(readFileSync(path.join(root, 'clients/alpine-resort/scene.json'), 'utf8'));
 const asset = manifest.assets.find(item => item.id === 'analysis_h_variant_1');
 
@@ -18,6 +19,10 @@ assert.match(app, /async function loadMoundAnalysisAssets/, 'Analysis FBX must h
 assert.ok(app.includes("if(/^analysis_h_variant_\\d+$/i.test(String(item?.id||''))"), 'Analysis variants must be excluded from the regular scene loader');
 assert.match(app, /unloadMoundAnalysisAssets/, 'Analysis FBX must be disposed on exit');
 assert.match(app, /hasAvailableVariants:\(\)=>state\.moundAnalysisAssets\.length>0/, 'Analysis tab must remain available before its FBX is loaded');
+assert.match(app, /!state\.moundAnalysisMode&&!DEMO_TREES_DISABLED&&state\.treesVisible/, 'Trees must be hidden in Analysis');
+assert.match(app, /!state\.moundAnalysisMode&&designedQueue&&!state\.optimizeMode&&state\.safetyFencesVisible/, 'Safety fences must be hidden in Analysis');
+assert.match(app, /!state\.moundAnalysisMode&&state\.parkingCurvesVisible/, 'Parking lines must be hidden in Analysis');
+assert.match(annotations, /isAnalysisMode:\(\)=>state\.moundAnalysisMode/, 'Project annotations must receive Analysis mode state');
 assert.match(app, /hideBuildingForAnalysis=state\.moundAnalysisMode&&String\(asset\.id\|\|''\)==='spa'/, 'Only the SPA building is hidden');
 assert.match(app, /state\.moundAnalysisMode&&mode!=='overview'\)moundAnalysisTab\.close/, 'Changing to Skier or Drone must leave Analysis');
 assert.match(app, /if\(open&&state\.moundAnalysisMode\)moundAnalysisTab\.close/, 'Opening optimization must leave Analysis');
