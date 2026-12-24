@@ -10331,7 +10331,6 @@ async function loadMoundAnalysisAssets(revision=state.moundAnalysisTransitionId)
         activeTerrain:false,templateOnly:false,modelDirty:false,sourceFile:sourcePath,
         mayaExport:item.mayaExport||null
       };
-      initializeImportedAssetQueueComponents(root,meta);
       let meshCount=0,vertexCount=0,visibleMeshCount=0;
       root.traverse(object=>{
         if(!object.isMesh||!object.geometry?.attributes?.position)return;
@@ -10689,6 +10688,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
   state.moundAnalysisAssets=[];
   state.moundAnalysisAssetBuffers=new Map();
   state.moundAnalysisAssetLoadPromise=null;
+  moundAnalysisTab.refresh();
   state.slopeCurvesData=null;
   state.slopeOptimizationData=null;
   state.skiLiftsData=null;
@@ -10838,6 +10838,15 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
 
     const manifest=useBrowserBackup?localBackup.manifest:remoteManifest;
     const backupBuffers=useBrowserBackup?localBackup.assetBuffers:null;
+    if(useBrowserBackup&&remoteManifest){
+      const manifestAssets=Array.isArray(manifest.assets)?manifest.assets:(manifest.assets=[]);
+      const publishedAnalysisAssets=(remoteManifest.assets||[]).filter(item=>/^analysis_h_variant_\\d+$/i.test(String(item?.id||'')));
+      for(const publishedAsset of publishedAnalysisAssets){
+        const index=manifestAssets.findIndex(item=>String(item?.id||'')===String(publishedAsset.id));
+        if(index>=0)manifestAssets[index]={...manifestAssets[index],...publishedAsset,phase:'analysis'};
+        else manifestAssets.push({...publishedAsset,phase:'analysis'});
+      }
+    }
     state.moundAnalysisAssets=(manifest.assets||[])
       .filter(item=>/^analysis_h_variant_\d+$/i.test(String(item?.id||'')))
       .map(item=>({...item,phase:'analysis'}));
