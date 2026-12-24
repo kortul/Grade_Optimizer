@@ -146,7 +146,7 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   labelsVisible:true, terrainLabelsVisible:true, terrainSlopesVisible:false,
   root:null, terrain:null, terrainMats:[], curves:null, canonicalTerrainLoaded:false, canonicalTerrainError:'',
   designGroup:null, labelsGroup:null, terrainLabelsGroup:null,
-  homePos:null, homeTarget:null, savedOverviewCameras:{}, mode:'overview', dayTime:13, autoTime:false, optimizeMode:false, optimizerSunRotation:0,
+  homePos:null, homeTarget:null, savedOverviewCameras:{}, mode:'overview', dayTime:13, autoTime:false, optimizeMode:false, moundAnalysisMode:false, optimizerSunRotation:0,
   forestGroup:null, billboardMesh:null, billboardMeshes:[], billboardTrees:[],
   importedAssets:[], baseTerrain:null, baseTerrainMats:[], activeTerrainAssetId:null,
   treeAreas:[],treeAreaGroup:null,
@@ -859,7 +859,7 @@ function applySlopeAnalysisLayerVisibility(){
   const root=state.slopeAnalysisGroup;
   const queue1Visible=state.slopeAnalysisQueues.queue1!==false;
   const queue2Visible=state.slopeAnalysisQueues.queue2===true;
-  const queueView=state.sceneLayer==='queue1'||state.sceneLayer==='queue2';
+  const queueView=(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&!state.moundAnalysisMode;
   const queue1Active=state.sceneLayer==='queue1'&&queue1Visible;
   const queue2Active=state.sceneLayer==='queue2'&&queue2Visible;
   const sharedActive=queueView&&((state.sceneLayer==='queue1'&&queue1Visible)||(state.sceneLayer==='queue2'&&queue2Visible));
@@ -869,7 +869,7 @@ function applySlopeAnalysisLayerVisibility(){
     {id:'shared',name:'SlopeAnalysis_Shared',active:sharedActive}
   ];
   if(root){
-    root.visible=queueView&&(overview||rideMode)&&!state.optimizeMode;
+    root.visible=!state.moundAnalysisMode&&queueView&&(overview||rideMode)&&!state.optimizeMode;
     for(const queue of queueConfigs){
       const queueGroup=root.getObjectByName(queue.name);
       if(!queueGroup)continue;
@@ -910,7 +910,7 @@ function applySlopeAnalysisLayerVisibility(){
   // Overview, Skier and Drone share the current-queue centreline visibility;
   // CSS2D angle/name labels remain Overview-only.
   const toggle=document.getElementById('slopeLayersToggle');
-  if(toggle)toggle.hidden=false;
+  if(toggle)toggle.hidden=!!state.moundAnalysisMode;
   ['angles','difficulty','names'].forEach(key=>{
     const checkbox=document.getElementById('slopeLayer_'+key);
     if(checkbox)checkbox.checked=state.slopeAnalysisLayers[key]!==false;
@@ -1401,7 +1401,7 @@ function disposeParkingCurveOverlays(){
 function syncParkingCurvesLayerVisibility(){
   const root=state.parkingCurvesGroup;
   if(root){
-    root.visible=state.parkingCurvesVisible&&(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&state.mode==='overview'&&!state.optimizeMode;
+    root.visible=!state.moundAnalysisMode&&state.parkingCurvesVisible&&(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&state.mode==='overview'&&!state.optimizeMode;
   }
   const input=document.getElementById('layerParkingCurvesVisible');
   if(input){
@@ -2339,6 +2339,7 @@ const projectAnnotationSystem=createProjectAnnotationSystem({
   getClientSlug:()=>currentClientSlug,
   getMode:()=>state.mode,
   isOptimizationOpen:()=>state.optimizeMode,
+  isAnalysisMode:()=>state.moundAnalysisMode,
   getActiveQueue:()=>state.sceneLayer,
   setActiveQueue:queue=>setGlobalSceneLayer(queue,{preserveEditor:true}),
   getOriginalTerrainRoot:()=>state.baseTerrain?.isObject3D?state.baseTerrain:state.terrain,
@@ -2384,11 +2385,16 @@ controls.maxDistance = 4000;
 controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 const moundAnalysisTab=createMoundAnalysisTab({
-  THREE,camera,controls,
+  THREE,CSS2DObject,scene,camera,controls,
   getAssets:()=>state.importedAssets,
-  getAnalysisData:()=>state.slopeAnalysisData,
   syncVisibility:()=>syncGlobalSceneLayerVisibility(),
   focusSceneObject,
+  analyzeCenterline:curve=>analyzeSlopeCenterline(curve),
+  setAnalysisMode:enabled=>{
+    state.moundAnalysisMode=!!enabled;
+    applySlopeAnalysisLayerVisibility();
+    syncGlobalSceneLayerVisibility();
+  },
   setSceneMode,
   getSceneMode:()=>state.mode,
   setSceneLayer:layer=>setGlobalSceneLayer(layer,{preserveEditor:true}),
@@ -2639,7 +2645,7 @@ const weatherStatus = document.getElementById('weatherStatus');
 const weatherPresetButtons = [...document.querySelectorAll('[data-weather-preset]')];
 
 function syncTreesVisibility(){
-  const visible=!DEMO_TREES_DISABLED&&state.treesVisible&&!state.optimizeMode;
+  const visible=!state.moundAnalysisMode&&!DEMO_TREES_DISABLED&&state.treesVisible&&!state.optimizeMode;
   if(state.forestGroup)state.forestGroup.visible=visible;
   if(treesLayerVisibilityInput){
     treesLayerVisibilityInput.checked=DEMO_TREES_DISABLED?false:!!state.treesVisible;
@@ -2694,7 +2700,7 @@ function syncSafetyFenceControls(){
 }
 function shouldRenderSafetyFences(){
   const designedQueue=state.sceneLayer==='queue1'||state.sceneLayer==='queue2';
-  return designedQueue&&!state.optimizeMode&&state.safetyFencesVisible&&['overview','skier','drone'].includes(state.mode);
+  return !state.moundAnalysisMode&&designedQueue&&!state.optimizeMode&&state.safetyFencesVisible&&['overview','skier','drone'].includes(state.mode);
 }
 function syncSafetyFenceModeVisibility(){
   if(state.safetyFenceGroup)state.safetyFenceGroup.visible=shouldRenderSafetyFences();
@@ -12833,11 +12839,12 @@ function syncGlobalSceneLayerVisibility(){
     const isActiveTerrain=meta.category==='terrain'&&meta.activeTerrain===true;
     const isMoundAnalysisVariant=/^analysis_h_variant_[1-3]$/i.test(String(asset.id||''));
     const moundAnalysisPreviewSelected=asset.root.userData?.moundAnalysisPreviewSelected===true;
-    // Alternative H mound variants are preview-only layers. Keep their source
-    // manifest visibility untouched; the analysis tab controls only this runtime flag.
-    // Optimizer is a combined comparison view and temporarily includes Queue 2
-    // even while the global scene layer remains on Queue 1.
+    const hideBaseSlopeForAnalysis=state.moundAnalysisMode&&meta.category==='slope'&&!isMoundAnalysisVariant;
+    const hideBuildingForAnalysis=state.moundAnalysisMode&&meta.category==='building';
+    // The analysis viewport isolates the selected H variant from existing piste meshes and resort buildings,
+    // without modifying saved scene.json visibility flags.
     const visible=!original&&(isStageTwoQueueAsset||meta.visible!==false)&&!meta.templateOnly&&
+      !hideBaseSlopeForAnalysis&&!hideBuildingForAnalysis&&
       (!isMoundAnalysisVariant||moundAnalysisPreviewSelected)&&
       (isStageTwoQueueAsset||isImportedAssetInScenePhase(meta,state.sceneLayer))&&
       (meta.category!=='terrain'||isActiveTerrain);
