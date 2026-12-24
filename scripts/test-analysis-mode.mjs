@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const app = readFileSync(path.join(root, 'app.webgpu.v73.js'), 'utf8');
+const app = readFileSync(path.join(root, 'app.webgpu.v74.js'), 'utf8');
 const html = readFileSync(path.join(root, 'index.html'), 'utf8');
 const analysisTab = readFileSync(path.join(root, 'mound-analysis-tab.v3.js'), 'utf8');
 const annotations = readFileSync(path.join(root, 'project-annotations.v2.js'), 'utf8');
@@ -59,7 +59,7 @@ assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
-assert.match(html, /app\.webgpu\.v73\.js\?v=1/, 'Production bootstrap must bust the cached app module');
+assert.match(html, /app\.webgpu\.v74\.js\?v=1/, 'Production bootstrap must bust the cached app module');
 assert.match(app, /mound-analysis-tab\.v3\.js\?v=1/, 'Analysis module imports must use a cache-busting version');
 assert.match(html, /#sceneBar #moundAnalysisToggle\[hidden\]\{display:none!important\}/, 'Hidden Analysis button must not remain visually clickable');
 console.log('✓ Analysis mode regression checks passed');
