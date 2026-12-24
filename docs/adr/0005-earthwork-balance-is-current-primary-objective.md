@@ -9,3 +9,9 @@ The current agreed priority is to avoid costly external import and export. The m
 ## Pending clarification: temporary haul roads
 
 The preliminary customer-facing position is **not to assume that new temporary haul roads may be built solely to improve internal material redistribution**. This is not a final constraint: the customer will be asked to confirm it. Until then, optimization scenarios must not silently rely on newly constructed temporary roads; treat their availability as an unresolved assumption. Existing or already planned routes, and travel across otherwise passable terrain, still need to be distinguished in the haul-routing model.
+
+## Pending clarification: off-road haul routes and vehicle capability
+
+Whether haul trucks may travel directly over natural terrain without a built road is **undecided**. The project expects to use specialized KAMAZ dump trucks with good uphill capability, so route feasibility must eventually reflect the actual vehicle class and terrain rather than assume ordinary road-truck limits. However, no passability thresholds, maximum gradients, surface constraints, or route permissions have been agreed yet.
+
+Fuel consumption, operating cost, and other detailed transport economics are explicitly deferred to a later stage. Do not invent these values or use them as current optimization criteria. For now, keep off-road movement as an unresolved modeling question and distinguish physical vehicle capability from the separate question of whether a route is permitted or operationally acceptable.
