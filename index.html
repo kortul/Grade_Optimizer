@@ -1745,25 +1745,26 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   </div>
   <p class="mound-analysis-intro">Сравнение средних углов склонов. Выберите версию для просмотра на карте.</p>
   <div class="mound-analysis-variants" role="group" aria-label="Выбор версии насыпи">
-    <button type="button" data-mound-variant="0" aria-pressed="false" disabled>Исходный</button>
-    <button type="button" data-mound-variant="1" aria-pressed="false" disabled>X</button>
-    <button type="button" data-mound-variant="2" aria-pressed="false" disabled>AA</button>
+    <button type="button" data-mound-variant="0" aria-pressed="false" disabled>Этап 1</button>
+    <button type="button" data-mound-variant="1" aria-pressed="false" disabled>AA</button>
+    <button type="button" data-mound-variant="2" aria-pressed="false" disabled>AB</button>
   </div>
+  <section id="moundStudy" aria-live="polite" hidden></section>
   <div id="moundAnalysisGeometrySummary" class="mound-analysis-summary"></div>
   <div class="mound-analysis-opacity">
     <label for="moundAnalysisOpacity">Непрозрачность варианта <strong id="moundAnalysisOpacityValue">100%</strong></label>
     <input id="moundAnalysisOpacity" type="range" min="15" max="100" step="1" value="100" disabled/>
   </div>
   <button id="moundAnalysisFocus" class="mound-analysis-focus" type="button">ЦЕНТРИРОВАТЬ НА НАСЫПИ</button>
-  <div class="mound-analysis-section-title mound-analysis-h-title">СКЛОНЫ H1–H6</div>
+  <div class="mound-analysis-section-title mound-analysis-h-title">СКЛОНЫ H1–H5</div>
   <div class="mound-analysis-table-wrap">
     <table class="mound-analysis-table">
-      <thead><tr><th>СКЛОН</th><th>ИСХ.</th><th>X</th><th>AA</th><th>ДЛИНА</th></tr></thead>
+      <thead><tr><th>СКЛОН</th><th>Этап 1</th><th>AA</th><th>AB</th><th>ДЛИНА</th></tr></thead>
       <tbody id="moundAnalysisSlopeRows"></tbody>
     </table>
   </div>
-  <p class="mound-analysis-footnote">Углы усреднены по всей длине каждой оси с шагом 20 м. Длины трасс различаются. В X и AA трассы H4 и H5 включают общий участок своей версии.</p>
-  <div id="moundAnalysisNote" class="mound-analysis-note" role="status">Сначала показан X.</div>
+  <p class="mound-analysis-footnote">Для этапа 1 показаны исходные трассы, для AA и AB — участки от вершины до стыков. Средние углы рассчитаны по длине оси с шагом 20 м. H4 и H5 включают общий участок.</p>
+  <div id="moundAnalysisNote" class="mound-analysis-note" role="status">Сначала показан AA.</div>
 </div>
 
 <div id="sceneEditorPanel" aria-label="Scene and material inspector">
@@ -2732,8 +2733,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v76.js?v=1">
-  const appUrl=new URL('./app.webgpu.v76.js?v=1',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v77.js?v=1">
+  const appUrl=new URL('./app.webgpu.v77.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2750,7 +2751,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v76.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v77.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -4084,6 +4085,19 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 .mound-analysis-table tbody td.selected{color:#c7f1d8;font-weight:800}
 .mound-analysis-footnote{margin:9px 1px 0;color:#8298a9;font-size:8px;line-height:1.55}
 .mound-analysis-note{margin-top:10px;padding:8px 9px;border-left:2px solid rgba(109,186,148,.6);background:rgba(76,139,103,.08);color:#a7c7b5;font-size:8px;line-height:1.5}
+#moundStudy{margin:12px 0;border:1px solid #406071;border-radius:11px;background:#102634;overflow:hidden;font-variant-numeric:tabular-nums}
+#moundStudy[hidden]{display:none}
+#moundStudy summary{cursor:pointer;padding:11px 12px;font-size:12px;line-height:1.4;font-weight:750;color:#bfeafa}
+#moundStudy summary::marker{color:#79d3e4}
+#moundStudy[data-option="AB"] summary{color:#ffe0ad}
+#moundStudy p{margin:0 12px 10px;font-size:11px;line-height:1.5;color:#d0e2eb}
+#moundStudy dl{margin:0 12px 10px;display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:11px}
+#moundStudy dt{color:#a9c0d0}
+#moundStudy dd{margin:0;text-align:right;font-weight:700;color:#fff}
+#moundStudy .study-method{font-size:10px;color:#a2bdcc}
+.mound-study-pin{pointer-events:auto;cursor:pointer;color:#092332;background:#a1ebfb;border:1px solid #d7f5ff;box-shadow:0 2px 10px #061d3080;font:750 12px/1.25 system-ui,sans-serif;border-radius:14px;padding:6px 11px;white-space:nowrap}
+.mound-study-pin[data-option="AB"]{background:#ffda9d;border-color:#fff0d6}
+.mound-study-pin:after{content:"";position:absolute;left:50%;top:100%;height:17px;border-left:2px solid #fff}
 .mound-analysis-axis-name{
   padding:3px 6px;border:1px solid rgba(94,224,255,.72);border-radius:5px;
   background:rgba(8,30,43,.88);color:#e6fbff;

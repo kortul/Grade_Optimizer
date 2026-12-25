@@ -18,12 +18,11 @@ import maya.mel as mel
 import maya.api.OpenMaya as om2
 
 WINDOW = "GradeOptimizerExporter"
-VERSION = "0.13.10"
+VERSION = "0.13.11"
 
 ANALYSIS_H_MOUND_VARIANTS = {
-    "Вариант 1": ("analysis_h_variant_1", "Насыпь H — Вариант 1"),
-    "Вариант 2": ("analysis_h_variant_2", "Насыпь H — Вариант 2"),
-    "Вариант 3": ("analysis_h_variant_3", "Насыпь H — Вариант 3")
+    "AA": ("analysis_h_variant_1", "Насыпь H — AA"),
+    "AB": ("analysis_h_variant_2", "Насыпь H — AB")
 }
 MAYA_LINEAR_UNIT_TO_METERS = {
     "mm": 0.001, "cm": 0.01, "m": 1.0, "km": 1000.0,
@@ -4202,14 +4201,30 @@ def export_scene(*_):
 
 
 def export_analysis_h_mound_variant(*_):
-    """Add or replace one of three stable H-mound comparison slots from the Maya selection."""
+    """Add or replace one of two stable H-mound comparison slots from the Maya selection."""
     try:
         variant_label = str(cmds.optionMenuGrp(
             WINDOW + "_analysis_h_variant", query=True, value=True
         ) or "").strip()
         variant = ANALYSIS_H_MOUND_VARIANTS.get(variant_label)
         if not variant:
-            raise RuntimeError("Выбери вариант насыпи H: 1, 2 или 3.")
+            raise RuntimeError("Выбери AA или AB.")
+
+        roots = _selected_transforms()
+        expected = "OPTION_" + variant_label + "_Summit_And_Runs"
+        if len(roots) != 1 or roots[0].split("|")[-1] != expected:
+            raise RuntimeError("Для экспорта выбери только группу " + expected)
+        root = roots[0]
+        required = ["H1", "H2", "H3", "H4", "H5", "H45_Common"]
+        missing = []
+        for key in required:
+            axis = root + "|" + variant_label + "_" + key + "_Axis"
+            if not cmds.objExists(axis) or not cmds.listRelatives(
+                axis, shapes=True, noIntermediate=True, type="nurbsCurve"
+            ):
+                missing.append(key)
+        if missing:
+            raise RuntimeError("Проверь оси выбранной насыпи: " + ", ".join(missing))
 
         asset_id, asset_name = variant
         repo = cmds.textFieldButtonGrp(
@@ -5799,6 +5814,14 @@ def _export_scene(replace_asset_id=None, asset_category=None, asset_phase=None,
             item for item in export_info["manifest"]["assets"]
             if isinstance(item, dict) and item.get("id") == export_info["asset_id"]
         )
+        if target_entry.get("phase") == "analysis":
+            colors = {}
+            for component in components:
+                for material in component.get("materials", []):
+                    _, connection, color = _material_color_source(material)
+                    if not connection and color is not None:
+                        colors[material] = list(color)
+            target_entry["mayaExport"]["materialColors"] = colors
         stage_one_export = str(target_entry.get("phase") or "") == "stage_1"
         if stage_one_export:
             # Record exactly the geometry collected from the current Maya selection.
@@ -7425,7 +7448,7 @@ def show():
     )
     cmds.frameLayout(
         WINDOW + "_analysis_h_mound_frame",
-        label="НАСЫПЬ H · ИСХОДНАЯ + ДО 3 ВАРИАНТОВ",
+        label="НАСЫПЬ H · ЭТАП 1 + AA + AB",
         collapsable=False,
         marginWidth=12,
         marginHeight=12,
@@ -7435,7 +7458,7 @@ def show():
     cmds.text(
         label=(
             "Выдели в Outliner одну корневую группу новой насыпи H — вместе со всеми "
-            "вложенными mesh-объектами. Выбери номер варианта и нажми кнопку экспорта. "
+            "вложенными mesh-объектами. Выбери AA или AB и нажми кнопку экспорта. "
             "Исходная Slopes_Stage1 и остальные варианты не изменяются."
         ),
         align="left",
@@ -7447,7 +7470,7 @@ def show():
         label="Вариант насыпи H",
         columnWidth2=(145, 420)
     )
-    for variant_label in ("Вариант 1", "Вариант 2", "Вариант 3"):
+    for variant_label in ANALYSIS_H_MOUND_VARIANTS:
         cmds.menuItem(
             parent=analysis_variant_menu + "|OptionMenu",
             label=variant_label
@@ -7455,7 +7478,7 @@ def show():
     cmds.optionMenuGrp(
         WINDOW + "_analysis_h_variant",
         edit=True,
-        value="Вариант 1"
+        value="AA"
     )
     cmds.button(
         WINDOW + "_analysis_h_export",
@@ -7466,8 +7489,8 @@ def show():
     )
     cmds.text(
         label=(
-            "Первый экспорт выбранного номера создаёт отдельную модель в фазе analysis. "
-            "Повторный экспорт того же номера заменяет только её FBX. Варианты H загружаются "
+            "Первый экспорт варианта создаёт отдельную модель в фазе analysis. "
+            "Повторный экспорт того же варианта заменяет только её FBX. Варианты H загружаются "
             "только во вкладке Анализ; ID и названия вариантов постоянные."
         ),
         align="left",

@@ -32,7 +32,7 @@ assert.ok(['terrainCorridor','chairTravelDirection','chairBranchCountsAtExport']
           'direction' in liftBranchProperties,
           'Scene schema must describe the complete Maya ski-lift export payload, including per-pair chair direction');
 
-assert.ok(maya.includes('VERSION = "0.13.10"'), 'Maya exporter version must include the terrace source export');
+assert.ok(maya.includes('VERSION = "0.13.11"'), 'Maya exporter version must include the terrace source export');
 assert.ok(maya.includes('def _turn_angle_degrees_3d(') &&
           maya.includes('CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES = 8.0') &&
           maya.includes('preserve_turn_angle_degrees=CAD_CURVE_PRESERVED_TURN_ANGLE_DEGREES') &&
@@ -523,7 +523,7 @@ assert.ok(maya.includes('def _selected_scene_asset_category_override():') &&
 assert.ok(maya.includes('ANALYSIS_H_MOUND_VARIANTS = {') &&
           maya.includes('"analysis_h_variant_1"') &&
           maya.includes('"analysis_h_variant_2"') &&
-          maya.includes('"analysis_h_variant_3"') &&
+          !maya.includes('"analysis_h_variant_3"') &&
           maya.includes('def export_analysis_h_mound_variant(*_):') &&
           maya.includes('_export_scene(replace_asset_id=asset_id)') &&
           maya.includes('asset_category="slope"') &&
@@ -533,7 +533,7 @@ assert.ok(maya.includes('ANALYSIS_H_MOUND_VARIANTS = {') &&
           maya.includes('WINDOW + "_tab_analysis"') &&
           maya.includes('tabLabel=(analysis_tab, "Анализ")') &&
           maya.includes('label="ЭКСПОРТИРОВАТЬ / ОБНОВИТЬ ВАРИАНТ H"'),
-          'Maya Exporter must expose a dedicated Analysis tab with three stable H-mound slots, adding each new slope asset once and replacing only the selected slot on subsequent exports');
+          'Maya Exporter must expose a dedicated Analysis tab with two stable H-mound slots, adding each new slope asset once and replacing only the selected slot on subsequent exports');
 
 
 const moundSceneAssetIds = new Set((clientScene.assets || []).map(asset => String(asset.id || '')));
@@ -543,8 +543,8 @@ assert.ok(html.includes('id="moundAnalysisToggle"') &&
           html.includes('id="moundAnalysisPanel"') &&
           html.includes('id="moundAnalysisOpacity"') &&
           html.includes('id="moundAnalysisSlopeRows"') &&
-          html.includes('H1–H6'),
-          'Resort viewer must expose the dedicated Mound H analysis panel, comparison opacity control and H1–H6 slope summary');
+          html.includes('H1–H5'),
+          'Resort viewer must expose the dedicated Mound H analysis panel, comparison opacity control and H1–H5 slope summary');
 assert.ok(app.includes('window.__GRADE_OPTIMIZER_MOUND_ANALYSIS_API') &&
           app.includes('setMoundAnalysisAssetVisible') &&
           app.includes('setMoundAnalysisAssetOpacity') &&
@@ -557,10 +557,13 @@ const moundCurveNames = new Set((moundSlopeCurves.curves || []).map(curve => Str
 const moundAnalysisNames = new Set((moundSlopeAnalysis.curves || []).map(curve => String(curve.name || curve.displayName || curve.id || '').toUpperCase()));
 assert.ok(['H1','H2','H3','H4','H5'].every(name => moundCurveNames.has(name) && moundAnalysisNames.has(name)),
           'Mound H analysis must continue to use the published centerline and angle data for H1–H5');
-const moundAnalysisTabSource = read('mound-analysis-tab.v2.js');
-assert.ok(html.includes('СКЛОНЫ H1–H6') &&
-          moundAnalysisTabSource.includes("H6: 'X_H6_Axis'") &&
-          moundAnalysisTabSource.includes("analyzeCenterline?.({ id: slopeName.toLowerCase(), name: slopeName, points })") &&
-          moundAnalysisTabSource.includes("sourceAxis = axisName + ' + X_H45_Common_Axis'"),
-          'Mound H panel must calculate H2–H6 mean angles from the current FBX axes, including the shared H4/H5 axis; H1 is explicitly absent');
-console.log('✓ Resort viewer: Mound H comparison panel, isolated model controls, camera focus and H1–H6 data availability');
+const moundAnalysisTabSource = read('mound-analysis-tab.v4.js');
+assert.ok(html.includes('СКЛОНЫ H1–H5') &&
+          moundAnalysisTabSource.includes("label: 'AA'") &&
+          moundAnalysisTabSource.includes("label: 'AB'") &&
+          moundAnalysisTabSource.includes("analyzeCenterline({ id, name, points })") &&
+          moundAnalysisTabSource.includes("version.label + '_H45_Common_Axis'") &&
+          maya.includes('expected = "OPTION_" + variant_label + "_Summit_And_Runs"') &&
+          maya.includes('target_entry["mayaExport"]["materialColors"]'),
+          'Mound H uses AA and AB, with shared H4/H5 approaches and Maya materials');
+console.log('✓ Resort viewer: Mound H comparison panel, isolated model controls, camera focus and H1–H5 data availability');
