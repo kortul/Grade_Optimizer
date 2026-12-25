@@ -557,7 +557,7 @@ const moundCurveNames = new Set((moundSlopeCurves.curves || []).map(curve => Str
 const moundAnalysisNames = new Set((moundSlopeAnalysis.curves || []).map(curve => String(curve.name || curve.displayName || curve.id || '').toUpperCase()));
 assert.ok(['H1','H2','H3','H4','H5'].every(name => moundCurveNames.has(name) && moundAnalysisNames.has(name)),
           'Mound H analysis must continue to use the published centerline and angle data for H1–H5');
-const moundAnalysisTabSource = read('mound-analysis-tab.v4.js');
+const moundAnalysisTabSource = read('mound-analysis-tab.v5.js');
 assert.ok(html.includes('СКЛОНЫ H1–H5') &&
           moundAnalysisTabSource.includes("label: 'AA'") &&
           moundAnalysisTabSource.includes("label: 'AB'") &&

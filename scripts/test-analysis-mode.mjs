@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const app = readFileSync(path.join(root, 'app.webgpu.v77.js'), 'utf8');
+const app = readFileSync(path.join(root, 'app.webgpu.v78.js'), 'utf8');
 const html = readFileSync(path.join(root, 'index.html'), 'utf8');
-const analysisTab = readFileSync(path.join(root, 'mound-analysis-tab.v4.js'), 'utf8');
+const analysisTab = readFileSync(path.join(root, 'mound-analysis-tab.v5.js'), 'utf8');
 const annotations = readFileSync(path.join(root, 'project-annotations.v2.js'), 'utf8');
 const manifest = JSON.parse(readFileSync(path.join(root, 'clients/alpine-resort/scene.json'), 'utf8'));
 const asset = manifest.assets.find(item => item.id === 'analysis_h_variant_1');
@@ -81,8 +81,8 @@ assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
-assert.match(html, /app\.webgpu\.v77\.js\?v=1/, 'Production bootstrap must bust the cached app module');
-assert.match(app, /mound-analysis-tab\.v4\.js\?v=1/, 'Analysis module imports must use a cache-busting version');
+assert.match(html, /app\.webgpu\.v78\.js\?v=2/, 'Production bootstrap must bust the cached app module');
+assert.match(app, /mound-analysis-tab\.v5\.js\?v=2/, 'Analysis module imports must use a cache-busting version');
 assert.match(html, /#sceneBar #moundAnalysisToggle\[hidden\]\{display:none!important\}/, 'Hidden Analysis button must not remain visually clickable');
 console.log('✓ Analysis mode regression checks passed');
 
@@ -90,6 +90,24 @@ assert.ok(app.includes('const layerVisible=!state.moundAnalysisMode&&queue.activ
 
 assert.ok(html.includes('id="moundStudy" aria-live="polite" hidden'));
 assert.ok(analysisTab.includes('showStudy(asset);'));
-assert.ok(analysisTab.includes("activeCurveResults.get('H1')"));
+assert.doesNotMatch(analysisTab + html, /mound-study-pin|analysisOverlayGroup\.add\(marker\)/);
+assert.ok(analysisTab.includes('color: source.color'));
+assert.ok(analysisTab.includes('clone.colorNode = materialColor.rgb.mul(light)'));
+assert.ok(analysisTab.includes('clone.mrtNode = analysisMask'));
 assert.ok(analysisTab.includes('if (!isOpen || !studies[tag]) return;'));
 assert.ok(analysisTab.includes('box.hidden = true; box.replaceChildren()'));
+
+const palette = Function(analysisTab.slice(analysisTab.indexOf('function analysisSurfaceColor('),
+  analysisTab.indexOf('const ANALYSIS_VARIANT_PREFIX'))+'; return analysisSurfaceColor')();
+assert.equal(palette('openPBR_shader1'),null);
+for(const tag of ['AA','AB']){
+  const rgb = ['Summit_H2_H3_H4_H5_H6_Color','Horizontal_Terraces_Color','Level_Benches'].map(s=>palette(tag+'_'+s));
+  assert.ok(rgb.every(Number.isInteger));
+  assert.equal(new Set(rgb).size,3);
+  const luminance = hex => [16,8,0].reduce((sum,shift,i)=>{
+    const c=((hex>>shift)&255)/255;
+    return sum+[0.2126,0.7152,0.0722][i]*(c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+  },0);
+  assert.ok((luminance(rgb[2])+0.05)/(luminance(rgb[1])+0.05)>3,'Benches must stand out against terrace faces');
+}
+assert.ok(analysisTab.includes('clone.color.setHex(accent)'));
