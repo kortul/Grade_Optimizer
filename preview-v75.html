@@ -1705,9 +1705,10 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     <div class="workspace-sync">
       <div class="workspace-sync-title">LOCAL SYNC <span>GITHUB DESKTOP</span></div>
       <button id="connectProjectFolderButton" type="button">CONNECT FOLDER</button>
-      <details class="workspace-help"><summary>HOW IT WORKS</summary><div>Выбери корень локального репозитория Grade Optimizer. Сцена и изменённые модели записываются в эту папку, GitHub Desktop увидит изменения. ZIP не нужен. Если Chrome попросит разрешение, подтверди доступ к папке.</div></details>
+      <button id="saveProjectToFolderButton" type="button" style="width:100%;margin-top:6px;background:#227757;color:white">Сохранить проект</button>
+      <details class="workspace-help"><summary>HOW IT WORKS</summary><div>Черновик остаётся в браузере. CONNECT FOLDER только подключает папку. «Сохранить проект» записывает сцену, настройки и модели в локальный репозиторий. Публикация выполняется отдельно в GitHub Desktop.</div></details>
     </div>
-    <div id="clientWorkspaceStatus" class="workspace-status" aria-live="polite">Browser autosave active</div>
+    <div id="clientWorkspaceStatus" class="workspace-status" aria-live="polite">Черновики сохраняются в браузере</div>
   </div>
   </div><div class="scene-hierarchy-panel" data-hierarchy-panel="import" hidden>
   <label for="importAssetCategory" class="tree-search-label">IMPORT AS</label>
@@ -1851,7 +1852,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       </div>
       <div class="scene-look-panels">
       <section class="scene-look-panel scene-look-panel--general" id="sceneLookPanel-general" data-look-panel="general" role="tabpanel" aria-labelledby="sceneLookTab-general" hidden>
-              <div class="scene-look-note scene-look-persistence-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3 3v12H5z"/><path d="M8 4.5v5h8v-5M8 19v-5h8v5"/></svg><span>Настройки сохраняются в Scene Config и <code>clients/&lt;project&gt;/scene.json</code> и восстанавливаются вместе с проектом.</span></div>
+              <div class="scene-look-note scene-look-persistence-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h11l3 3v12H5z"/><path d="M8 4.5v5h8v-5M8 19v-5h8v5"/></svg><span>Для записи настроек в <code>scene.json</code> нажми «Сохранить проект».</span></div>
           <select id="editorObjectSelect" hidden aria-hidden="true"><option value="">Сцена загружается…</option></select>
   <div class="editor-section">
     <h3>ОБЪЕКТ <span class="editor-chip">TRANSFORM</span></h3>
@@ -1914,7 +1915,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
           <input id="sceneConfigFileInput" type="file" accept=".json,application/json" hidden/>
   <div class="editor-split"><button id="loadSceneConfig" class="secondary" type="button">ЗАГРУЗИТЬ CONFIG JSON</button><button id="exportSelectedGlb" type="button">EXPORT SELECTED GLB</button></div>
   <button id="saveSceneConfig" type="button">ЭКСПОРТ JSON-БЭКАПА · ДОПОЛНИТЕЛЬНО</button>
-  <div class="editor-hint">Для обычного сохранения проекта не скачивай этот файл — используй SAVE ALL PROJECT CHANGES TO GITHUB в блоке CLIENT WORKSPACE.</div>
+  <div class="editor-hint">Для обычного сохранения проекта не скачивай этот файл — используй «Сохранить проект» в блоке CLIENT WORKSPACE.</div>
       </section>
       <section class="scene-look-panel scene-look-panel--trees" id="sceneLookPanel-trees" data-look-panel="trees" role="tabpanel" aria-labelledby="sceneLookTab-trees" hidden>
         <div class="editor-section tree-area-section">
@@ -2735,8 +2736,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v75.js?v=1">
-  const appUrl=new URL('./app.webgpu.v75.js?v=1',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v75.js?v=2">
+  const appUrl=new URL('./app.webgpu.v75.js?v=2',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2753,7 +2754,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v75.js?v=1',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v75.js?v=2',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;

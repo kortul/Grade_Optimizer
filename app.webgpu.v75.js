@@ -10068,7 +10068,7 @@ function setClientWorkspaceStatus(message,isError=false){
   if(el){el.textContent=message;el.classList.toggle('error',isError);}
 }
 function scheduleProjectBrowserAutosave(){
-  if(!currentClientSlug||!clientWorkspaceReady)return;
+  if(!currentClientSlug||!clientWorkspaceReady||draftConflict)return;
   projectAutosavePending=true;
   if(projectAutosaveTimer)clearTimeout(projectAutosaveTimer);
   projectAutosaveTimer=setTimeout(()=>{
@@ -10457,24 +10457,10 @@ async function autosaveProjectToBrowser({force=false,silent=false}={}){
     if(!clientProjectDirty&&projectDeployedManifestUpdatedAt)manifest.updatedAt=projectDeployedManifestUpdatedAt;
     await writeProjectBrowserBackup(currentClientSlug,manifest,{unsynced:clientProjectDirty,baseUpdatedAt:projectBackupBaseUpdatedAt});
     projectLastBrowserBackupAt=new Date().toISOString();
-    let folderWritten=false;projectFolderSyncError='';
-    if(projectFolderHandle){
-      try{folderWritten=await writeProjectSnapshotToFolder(currentClientSlug,manifest);}
-      catch(folderError){
-        projectFolderSyncError=folderError?.message||String(folderError);
-        console.error('Local repository folder write failed:',folderError);
-        projectFolderHandle=null;projectFolderPermissionState='prompt';
-      }
-    }
     if(revisionAtStart===projectChangeRevision)projectAutosavePending=false;
     else projectAutosavePending=true;
-    if(!silent){
-      if(folderWritten)setClientWorkspaceStatus('Автосохранено в браузере и папке '+(savedProjectFolderHandle?.name||'Grade_Optimizer')+' · clients/'+currentClientSlug+'/. GitHub Desktop увидит изменённые файлы.');
-      else if(projectFolderSyncError)setClientWorkspaceStatus('Браузерный бэкап сохранён, но запись в локальную папку не удалась: '+projectFolderSyncError+'. Нажми CONNECT LOCAL PROJECT FOLDER для восстановления доступа.',true);
-      else if(savedProjectFolderHandle)setClientWorkspaceStatus('Автосохранено в браузере. Папка '+(savedProjectFolderHandle.name||'репозитория')+' привязана, но Chrome просит повторное разрешение. Нажми CONNECT LOCAL PROJECT FOLDER.');
-      else setClientWorkspaceStatus('Автосохранено в браузере. Подключи папку репозитория кнопкой CONNECT LOCAL PROJECT FOLDER, чтобы писать прямо в GitHub Desktop.');
-    }
-    return {manifest,savedAt:projectLastBrowserBackupAt,folderWritten};
+    if(!silent)setClientWorkspaceStatus('Черновик сохранён только в браузере. Для записи в папку нажми «Сохранить проект».');
+    return {manifest,savedAt:projectLastBrowserBackupAt};
   })();
   projectAutosavePromise=operation;
   try{return await operation;}
@@ -11166,14 +11152,43 @@ async function connectProjectFolder(){
     savedProjectFolderHandle=handle;projectFolderHandle=handle;projectFolderPermissionState='granted';projectFolderSyncError='';
     projectFolderWrittenModels.clear();projectFolderWrittenSidecars.clear();
     if(button)button.textContent='LOCAL FOLDER CONNECTED · '+(handle.name||'REPOSITORY');
-    if(clientWorkspaceReady){
-      await autosaveProjectToBrowser({force:true,silent:true});
-      setClientWorkspaceStatus('Репозиторий '+(handle.name||'Grade_Optimizer')+' подключён. Проект записывается напрямую в clients/'+currentClientSlug+'/. GitHub Desktop увидит изменённые файлы.');
-    }else setClientWorkspaceStatus('Папка '+(handle.name||'Grade_Optimizer')+' подключена. Открой проект — автосохранение будет записывать файлы прямо в неё.');
+    setClientWorkspaceStatus('Папка подключена. Файлы изменятся только по кнопке «Сохранить проект».');
   }catch(error){
     if(error?.name==='AbortError')setClientWorkspaceStatus('Выбор папки отменён.');
     else{console.error(error);setClientWorkspaceStatus('Не удалось подключить папку проекта: '+(error?.message||String(error)),true);}
   }finally{if(button)button.disabled=false;}
+}
+// Only a click on the save button can invoke the repository writer.
+// Never pass a disk-write flag through the debounced browser draft queue.
+async function saveProjectToFolder(){
+  const button=document.getElementById('saveProjectToFolderButton');
+  if(button.disabled)return;
+  const slug=currentClientSlug;
+  if(!clientWorkspaceReady||!slug){
+    setClientWorkspaceStatus('Сначала открой проект.',true);return;
+  }
+  if(!projectFolderHandle){
+    setClientWorkspaceStatus('Сначала подключи папку проекта кнопкой CONNECT FOLDER.',true);return;
+  }
+  const folder=projectFolderHandle;
+  const connect=document.getElementById('connectProjectFolderButton');
+  const open=document.getElementById('openClientWorkspaceButton');
+  button.disabled=connect.disabled=open.disabled=true;
+  try{
+    if(projectAutosavePromise)await projectAutosavePromise;
+    const revision=projectChangeRevision;
+    const draft=await autosaveProjectToBrowser({force:true,silent:true});
+    if(!draft?.manifest||slug!==currentClientSlug||folder!==projectFolderHandle||revision!==projectChangeRevision){
+      throw new Error('Проект изменился во время подготовки. Проверь черновик и повтори сохранение.');
+    }
+    const written=await writeProjectSnapshotToFolder(slug,draft.manifest);
+    if(!written)throw new Error('Нет доступа к папке проекта.');
+    setClientWorkspaceStatus('Проект сохранён в clients/'+slug+'/. Проверь изменения в GitHub Desktop.');
+  }catch(error){
+    setClientWorkspaceStatus('Не удалось сохранить проект в папку. '+error.message,true);
+  }finally{
+    button.disabled=connect.disabled=open.disabled=false;
+  }
 }
 async function writeProjectFileToFolder(rootHandle,relativePath,data){
   const parts=String(relativePath||'').split('/');
@@ -11209,7 +11224,20 @@ async function writeProjectSnapshotToFolder(slug,manifest){
     {key:'parkingCurves',file:'data/parking-curves.json'},
     {key:'cadastralBoundary',file:'data/cadastral-boundary.json'}
   ];
-  const diskManifest={...manifest};
+  // Maya owns on-demand variants. Their absence from the current render
+  // scene is not a deletion request. Read the disk index before any writes.
+  let oldManifest=null;
+  try{
+    const handle=await projectFolderHandle.getDirectoryHandle('clients')
+      .then(dir=>dir.getDirectoryHandle(slug)).then(dir=>dir.getFileHandle('scene.json'));
+    oldManifest=JSON.parse(await (await handle.getFile()).text());
+    if(oldManifest.clientId!==slug||!Array.isArray(oldManifest.assets))throw new Error('Неверный проект на диске');
+  }catch(error){if(error?.name!=='NotFoundError')throw error;}
+  const isAnalysis=item=>item.phase==='analysis'||/^analysis_h_variant_\d+$/i.test(item.id);
+  const retained=(oldManifest?.assets||[]).filter(isAnalysis);
+  const retainedIds=new Set(retained.map(item=>item.id));
+  const writable=manifest.assets.filter(item=>!retainedIds.has(item.id));
+  const diskManifest={...manifest,assets:[...writable,...retained]};
   const dataFiles={};
   const sidecarWrites=[];
   for(const spec of sidecarSpecs){
@@ -11230,6 +11258,10 @@ async function writeProjectSnapshotToFolder(slug,manifest){
     }
     delete diskManifest[spec.key];
   }
+  if(manifest.parkingCurves==null){
+    if(oldManifest?.dataFiles?.parkingCurves)dataFiles.parkingCurves=oldManifest.dataFiles.parkingCurves;
+    else if(oldManifest?.parkingCurves)diskManifest.parkingCurves=oldManifest.parkingCurves;
+  }
   if(Object.keys(dataFiles).length)diskManifest.dataFiles=dataFiles;
   else delete diskManifest.dataFiles;
 
@@ -11244,14 +11276,14 @@ async function writeProjectSnapshotToFolder(slug,manifest){
   if(permission!=='granted')throw new Error('Доступ к локальной папке нужно подтвердить кнопкой CONNECT LOCAL PROJECT FOLDER.');
   const byId=new Map(state.importedAssets.map(asset=>[asset.id,asset]));
   const currentFiles=new Set();
-  for(const item of manifest.assets){
+  for(const item of writable){
     if(!/^models\/[A-Za-z0-9_.-]+\.(glb|fbx)$/i.test(item.file||''))throw new Error('Некорректный путь модели: '+item.file);
     const asset=byId.get(item.id);
     if(!asset?.sourceBuffer)throw new Error('Нет бинарных данных модели '+item.name+'.');
     if(asset.sourceBuffer.byteLength>90*1024*1024)throw new Error(asset.name+' больше 90 MiB. GitHub не примет такой файл обычным Git push без Git LFS.');
     currentFiles.add(item.file);
   }
-  for(const item of manifest.assets){
+  for(const item of writable){
     const asset=byId.get(item.id);
     const previous=projectFolderWrittenModels.get(item.id);
     if(previous&&previous.path===item.file&&previous.buffer===asset.sourceBuffer)continue;
@@ -11267,11 +11299,8 @@ async function writeProjectSnapshotToFolder(slug,manifest){
     projectFolderWrittenSidecars.set(sidecar.relative,sidecar.fingerprint);
   }
 
-  try{
-    const oldManifestHandle=await projectFolderHandle.getDirectoryHandle('clients')
-      .then(dir=>dir.getDirectoryHandle(slug)).then(dir=>dir.getFileHandle('scene.json'));
-    const oldManifest=JSON.parse(await (await oldManifestHandle.getFile()).text());
-    const currentIds=new Set(manifest.assets.map(item=>item.id));
+  if(oldManifest){
+    const currentIds=new Set(diskManifest.assets.map(item=>item.id));
     for(const oldAsset of oldManifest.assets||[]){
       if(oldAsset?.file&&/^models\/[A-Za-z0-9_.-]+\.(glb|fbx)$/i.test(oldAsset.file)&&
         !currentIds.has(oldAsset.id)&&!currentFiles.has(oldAsset.file)){
@@ -11286,7 +11315,7 @@ async function writeProjectSnapshotToFolder(slug,manifest){
         projectFolderWrittenSidecars.delete(oldPath);
       }
     }
-  }catch(error){if(error?.name!=='NotFoundError')console.warn('Could not prune old project files:',error);}
+  }
   await writeProjectFileToFolder(projectFolderHandle,'clients/'+slug+'/scene.json',sceneJson);
   return true;
 }
@@ -11706,6 +11735,7 @@ document.getElementById('openClientWorkspaceButton').addEventListener('click',()
   openClientWorkspace(document.getElementById('clientWorkspaceId').value);
 });
 document.getElementById('connectProjectFolderButton').addEventListener('click',connectProjectFolder);
+document.getElementById('saveProjectToFolderButton').addEventListener('click',saveProjectToFolder);
 document.getElementById('shareClientWorkspaceButton').addEventListener('click',shareClientWorkspace);
 
 glbFileInput.addEventListener('change',event=>importGlbFiles(event.target.files));

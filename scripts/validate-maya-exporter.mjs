@@ -341,7 +341,7 @@ assert.ok(maya.includes('def replace_canonical_terrain(*_):'), 'canonical terrai
 assert.ok(maya.includes('inferred_category = "slope" if (is_slope or is_stage_one or is_stage_two) else "prop"'),
           'Stage1 / Stage2 Maya root groups must default to slope geometry category');
 assert.ok(app.includes("if(layer==='queue2')return phase==='stage_1'||phase==='stage_2'") &&
-          app.includes("const queueView=state.sceneLayer==='queue1'||state.sceneLayer==='queue2'") &&
+          app.includes("const queueView=!state.moundAnalysisMode&&(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')") &&
           app.includes('function initializeImportedAssetQueueComponents(root,meta)') &&
           app.includes('function syncImportedAssetQueueComponentVisibility(root,layer=state.sceneLayer)') &&
           app.includes("String(fallback||'').trim().toLowerCase()==='stage_2'?'queue2':'queue1'") &&
