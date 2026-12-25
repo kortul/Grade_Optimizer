@@ -14673,6 +14673,9 @@ withStartupTimeout(loadSlopeList(),20000,'Список склонов не за�
         state.sceneLayer='queue1';
         await setOptimizerOpen(true);
         await buildStraightSlopesDemo();
+      }else if(!QUEUE1_DEMO_MODE&&WORKSPACE_QUERY.get('tab')==='analysis'&&state.moundAnalysisAssets.length){
+        startupStage='открытие анализа';
+        await moundAnalysisTab.open();
       }
     }finally{
       // The remote manifest may replace the terrain, restore a saved camera, and import

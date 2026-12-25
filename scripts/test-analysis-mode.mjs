@@ -81,7 +81,7 @@ assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
-assert.match(html, /app\.webgpu\.v78\.js\?v=2/, 'Production bootstrap must bust the cached app module');
+assert.match(html, /app\.webgpu\.v78\.js\?v=3/, 'Production bootstrap must bust the cached app module');
 assert.match(app, /mound-analysis-tab\.v5\.js\?v=2/, 'Analysis module imports must use a cache-busting version');
 assert.match(html, /#sceneBar #moundAnalysisToggle\[hidden\]\{display:none!important\}/, 'Hidden Analysis button must not remain visually clickable');
 console.log('✓ Analysis mode regression checks passed');
@@ -111,3 +111,5 @@ for(const tag of ['AA','AB']){
   assert.ok((luminance(rgb[2])+0.05)/(luminance(rgb[1])+0.05)>3,'Benches must stand out against terrace faces');
 }
 assert.ok(analysisTab.includes('clone.color.setHex(accent)'));
+
+assert.match(app,/await openClientWorkspace\(currentClientSlug,[\s\S]*?WORKSPACE_QUERY\.get\('tab'\)==='analysis'&&state\.moundAnalysisAssets\.length\)\{[\s\S]*?await moundAnalysisTab\.open\(\);[\s\S]*?await finishSceneLoading\(/);
