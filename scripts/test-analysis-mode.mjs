@@ -63,10 +63,10 @@ for (const [number, prefix] of [[1,'AA'],[2,'AB']]) {
       assert.deepEqual(m.pbrMetallicRoughness.baseColorFactor.slice(0,3),model.mayaExport.materialColors[m.name]);
     }
   }
-  assert.ok(analysisTab.includes("label: '" + prefix + "'"));
+  assert.ok(analysisTab.includes("tag: '" + prefix + "', label: 'Вариант " + number + "'"));
 }
 assert.ok(app.includes('!isMoundAnalysisVariant||asset.root.userData.moundAnalysisPreviewSelected===true'));
-assert.ok(analysisTab.includes("version.label + '_H45_Common_Axis'"));
+assert.ok(analysisTab.includes("version.tag + '_H45_Common_Axis'"));
 assert.doesNotMatch(analysisTab,/ANALYSIS_SURFACE_COLOR|ANALYSIS_SURFACE_EMISSIVE/);
 assert.ok(app.includes('compactStageOneMaterialGroups(THREE,mesh)'));
 assert.equal(manifest.assets.filter(a=>a.phase==='analysis').length,2);
@@ -81,8 +81,8 @@ assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
-assert.match(html, /app\.webgpu\.v78\.js\?v=4/, 'Production bootstrap must bust the cached app module');
-assert.match(app, /mound-analysis-tab\.v5\.js\?v=3/, 'Analysis module imports must use a cache-busting version');
+assert.match(html, /app\.webgpu\.v78\.js\?v=5/, 'Production bootstrap must bust the cached app module');
+assert.match(app, /mound-analysis-tab\.v5\.js\?v=4/, 'Analysis module imports must use a cache-busting version');
 assert.match(html, /#sceneBar #moundAnalysisToggle\[hidden\]\{display:none!important\}/, 'Hidden Analysis button must not remain visually clickable');
 console.log('✓ Analysis mode regression checks passed');
 

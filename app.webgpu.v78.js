@@ -48,7 +48,7 @@ import { SkiLiftSystem } from './ski-lifts.webgpu.v14.js?v=1';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
-import { createMoundAnalysisTab } from './mound-analysis-tab.v5.js?v=3';
+import { createMoundAnalysisTab } from './mound-analysis-tab.v5.js?v=4';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
@@ -10304,7 +10304,7 @@ async function loadMoundAnalysisAssets(revision=state.moundAnalysisTransitionId)
     /^analysis_h_variant_\d+$/i.test(String(item?.id||''))&&
     typeof item.file==='string'&&/^models\/[A-Za-z0-9_.-]+\.(?:glb|fbx)$/i.test(item.file)
   );
-  if(!definitions.length)throw new Error('В scene.json не найдено ни одного моделей сравнения AA и AB.');
+  if(!definitions.length)throw new Error('В scene.json не найдено ни одной модели для сравнения вариантов 1 и 2.');
   if(state.moundAnalysisAssetLoadPromise){
     await state.moundAnalysisAssetLoadPromise.catch(()=>{});
     if(!state.moundAnalysisMode||revision!==state.moundAnalysisTransitionId)return false;

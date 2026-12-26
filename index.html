@@ -1746,8 +1746,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   <p class="mound-analysis-intro">Сравнение средних углов склонов. Выберите версию для просмотра на карте.</p>
   <div class="mound-analysis-variants" role="group" aria-label="Выбор версии насыпи">
     <button type="button" data-mound-variant="0" aria-pressed="false" disabled>Этап 1</button>
-    <button type="button" data-mound-variant="1" aria-pressed="false" disabled>AA</button>
-    <button type="button" data-mound-variant="2" aria-pressed="false" disabled>AB</button>
+    <button type="button" data-mound-variant="1" aria-pressed="false" disabled>Вариант 1</button>
+    <button type="button" data-mound-variant="2" aria-pressed="false" disabled>Вариант 2</button>
   </div>
   <section id="moundStudy" aria-live="polite" hidden></section>
   <div id="moundAnalysisGeometrySummary" class="mound-analysis-summary"></div>
@@ -1759,12 +1759,12 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   <div class="mound-analysis-section-title mound-analysis-h-title">СКЛОНЫ H1–H5</div>
   <div class="mound-analysis-table-wrap">
     <table class="mound-analysis-table">
-      <thead><tr><th>СКЛОН</th><th>Этап 1</th><th>AA</th><th>AB</th><th>ДЛИНА</th></tr></thead>
+      <thead><tr><th>СКЛОН</th><th>Этап 1</th><th>Вариант 1</th><th>Вариант 2</th><th>ДЛИНА</th></tr></thead>
       <tbody id="moundAnalysisSlopeRows"></tbody>
     </table>
   </div>
-  <p class="mound-analysis-footnote">Для этапа 1 показаны исходные трассы, для AA и AB — участки от вершины до стыков. Средние углы рассчитаны по длине оси с шагом 20 м. H4 и H5 включают общий участок.</p>
-  <div id="moundAnalysisNote" class="mound-analysis-note" role="status">Сначала показан AA.</div>
+  <p class="mound-analysis-footnote">Для этапа 1 показаны исходные трассы, для вариантов 1 и 2 — участки от вершины до стыков. Средние углы рассчитаны по длине оси с шагом 20 м. H4 и H5 включают общий участок.</p>
+  <div id="moundAnalysisNote" class="mound-analysis-note" role="status">Сначала показан Вариант 1.</div>
 </div>
 
 <div id="sceneEditorPanel" aria-label="Scene and material inspector">
@@ -2733,8 +2733,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v78.js?v=4">
-  const appUrl=new URL('./app.webgpu.v78.js?v=4',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v78.js?v=5">
+  const appUrl=new URL('./app.webgpu.v78.js?v=5',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2751,7 +2751,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v78.js?v=4',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v78.js?v=5',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;

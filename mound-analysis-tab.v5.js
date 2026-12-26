@@ -17,26 +17,26 @@ const ANALYSIS_VARIANT_PREFIX = 'analysis_h_variant_';
 // Earthwork numbers are tied to the measured snapshots. A later FBX must not inherit them.
 const studies = {
   AA: {
-    title: 'AA · Меньше отсыпки',
-    overview: 'В сравнении с AB объём насыпи на чувствительном рельефе меньше на 35 063 м³. Спуск H1 положе, но на H4 и H5 максимальный угол достигает 26,01°.',
+    title: 'Вариант 1 · Меньше отсыпки',
+    overview: 'В сравнении с вариантом 2 объём насыпи на чувствительном рельефе меньше на 35 063 м³. Спуск H1 положе, но на H4 и H5 максимальный угол достигает 26,01°.',
     platform: '2 313,5 м²', fill: '872 321 м³', cut: '289 м³', total: '872 610 м³',
     sensitive: '51 862 м³', maxCut: '2,22 м', bank: '37,01°', clearance: '1,76 м',
     peaks: ['13,47°','20,47°','24,80°','26,01°','26,01°'],
     note: 'На 0,53 м² откос превышает 37°. До границы участка меньше желательных 5 м.'
   },
   AB: {
-    title: 'AB · Более пологие H2–H5',
-    overview: 'Вершина смещена на 30,4 м относительно AA. На H3 максимальный угол снизился с 24,80° до 18,82°. На H1 он вырос с 13,47° до 21,55°.',
+    title: 'Вариант 2 · Более пологие H2–H5',
+    overview: 'Вершина смещена на 30,4 м относительно варианта 1. На H3 максимальный угол снизился с 24,80° до 18,82°. На H1 он вырос с 13,47° до 21,55°.',
     platform: '2 247,9 м²', fill: '881 940 м³', cut: '3 259 м³', total: '885 199 м³',
     sensitive: '86 925 м³', maxCut: '4,86 м', bank: '36,78°', clearance: '1,37 м',
     peaks: ['21,55°','18,50°','18,82°','20,83°','20,83°'],
-    note: 'На чувствительном рельефе требуется на 35 063 м³ больше отсыпки, чем в AA. Глубина выемки близка к пределу 5 м. До границы участка меньше желательных 5 м.'
+    note: 'На чувствительном рельефе требуется на 35 063 м³ больше отсыпки, чем в варианте 1. Глубина выемки близка к пределу 5 м. До границы участка меньше желательных 5 м.'
   }
 };
 const versions = [
   { id: 'slopes_stage1', label: 'Этап 1' },
-  { id: ANALYSIS_VARIANT_PREFIX + '1', label: 'AA' },
-  { id: ANALYSIS_VARIANT_PREFIX + '2', label: 'AB' }
+  { id: ANALYSIS_VARIANT_PREFIX + '1', tag: 'AA', label: 'Вариант 1' },
+  { id: ANALYSIS_VARIANT_PREFIX + '2', tag: 'AB', label: 'Вариант 2' }
 ];
 
 function formatMeters(value) {
@@ -262,7 +262,7 @@ export function createMoundAnalysisTab({
     };
     if (!original) asset.root.traverse(object => {
       const name = String(object.name || '').trim();
-      if (!name.startsWith(version.label + '_')) return;
+      if (!name.startsWith(version.tag + '_')) return;
       if (!/^(AA|AB)_(H[1-5]_Axis|H45_Common_Axis|Access_H(?:[1-5]|45)|Summit_Plateau)$/.test(name)) return;
       axes.set(name, object);
       if (!originalAxisVisibility.has(object)) originalAxisVisibility.set(object, object.visible);
@@ -271,7 +271,7 @@ export function createMoundAnalysisTab({
     for (let i = 1; i <= 5; i++) {
       const name = 'H' + i;
       const id = name.toLowerCase();
-      let sourceAxis = version.label + '_' + name + '_Axis';
+      let sourceAxis = version.tag + '_' + name + '_Axis';
       let points;
       if (original) {
         const curve = getOriginalCurves().find(c => c.id === id && c.queue === 'shared');
@@ -282,7 +282,7 @@ export function createMoundAnalysisTab({
         points = pointsFor(sourceAxis);
         if (points.length < 2) continue;
         if (i === 4 || i === 5) {
-          const common = version.label + '_H45_Common_Axis';
+          const common = version.tag + '_H45_Common_Axis';
           const shared = pointsFor(common);
           if (shared.length < 2) continue;
           points = joinAxisPaths(points, shared);
@@ -300,7 +300,7 @@ export function createMoundAnalysisTab({
     if (!box) return;
     box.replaceChildren();
     box.hidden = true;
-    const tag = versions.find(v => v.id === asset.id)?.label;
+    const { tag, label } = versions.find(v => v.id === asset.id) || {};
     if (!isOpen || !studies[tag]) return;
     const current = String(asset.sourcePath).split('/').pop() === 'analysis_' + tag.toLowerCase() + '.glb';
     const study = current ? studies[tag] : null;
@@ -315,7 +315,7 @@ export function createMoundAnalysisTab({
       parent.append(el);
       return el;
     }
-    add(details, 'summary', study?.title || tag + ' · Обновлённая модель');
+    add(details, 'summary', study?.title || label + ' · Обновлённая модель');
     if (study) {
       add(details, 'p', study.overview);
       const grid = document.createElement('dl');
@@ -428,7 +428,7 @@ export function createMoundAnalysisTab({
         const cell = document.createElement('td');
         const entry = comparisons.get(version.id)?.get(name);
         cell.textContent = entry ? formatDegrees(entry.averageSlopeAngleDegrees, 2) : '—';
-        cell.title = entry ? entry.sourceAxis + ' · ' + formatMeters(entry.totalLengthMeters) : 'Нет оси';
+        cell.title = entry ? entry.sourceAxis.replace(/(AA|AB)_/g, version.label + ' · ') + ' · ' + formatMeters(entry.totalLengthMeters) : 'Нет оси';
         cell.classList.toggle('selected', version.id === selectedVariantId);
         row.append(cell);
       }
@@ -537,10 +537,10 @@ export function createMoundAnalysisTab({
       }
       const available = [1, 2].filter(i => comparisons.get(versions[i].id)?.size);
       if (enabled === false || !available.length || !selectVariant(available[0])) {
-        throw new Error('В моделях AA и AB нет доступных осей.');
+        throw new Error('В моделях вариантов 1 и 2 нет доступных осей.');
       }
       if (note && available.length === 1) {
-        const missing = available[0] === 1 ? 'AB' : 'AA';
+        const missing = versions[available[0] === 1 ? 2 : 1].label;
         note.textContent = missing + ' недоступен. Откройте анализ повторно для загрузки.';
       }
       return true;
