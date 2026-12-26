@@ -48,7 +48,7 @@ import { SkiLiftSystem } from './ski-lifts.webgpu.v14.js?v=1';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
-import { createMoundAnalysisTab } from './mound-analysis-tab.v5.js?v=2';
+import { createMoundAnalysisTab } from './mound-analysis-tab.v5.js?v=3';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
@@ -10313,6 +10313,7 @@ async function loadMoundAnalysisAssets(revision=state.moundAnalysisTransitionId)
   const missing=definitions.filter(item=>!loadedIds.has(String(item.id)));
   if(!missing.length)return true;
   const task=(async()=>{
+    const failures=[];
     for(const item of missing){
       if(!state.moundAnalysisMode||revision!==state.moundAnalysisTransitionId)return false;
       let buffer=null,sourcePath=item.file;
@@ -10321,9 +10322,18 @@ async function loadMoundAnalysisAssets(revision=state.moundAnalysisTransitionId)
         buffer=stored.buffer.slice(0);
         sourcePath=stored.sourcePath||item.file;
       }else{
-        const response=await fetch('./clients/'+currentClientSlug+'/'+item.file+'?t='+Date.now(),{cache:'no-store'});
-        if(!response.ok)throw new Error('Не удалось загрузить '+item.name+' ('+response.status+').');
-        buffer=await response.arrayBuffer();
+        for(let attempt=0;attempt<2;attempt++){
+          if(!state.moundAnalysisMode||revision!==state.moundAnalysisTransitionId)return false;
+          try{
+            const response=await fetch('./clients/'+currentClientSlug+'/'+item.file+'?t='+Date.now(),{cache:'no-store'});
+            if(!response.ok)throw new Error(item.name+' (HTTP '+response.status+')');
+            buffer=await response.arrayBuffer();
+            break;
+          }catch(error){
+            if(attempt===1)failures.push(error);
+          }
+        }
+        if(!buffer)continue;
       }
       const parsed=await parseSceneModel(buffer,sourcePath,'./clients/'+currentClientSlug+'/models/');
       const root=parsed?.scene||parsed?.scenes?.[0];
@@ -10395,6 +10405,8 @@ async function loadMoundAnalysisAssets(revision=state.moundAnalysisTransitionId)
         bounds:bounds.getSize(new THREE.Vector3()).toArray()
       });
     }
+    if(failures.length===definitions.length)throw failures[0];
+    for(const error of failures)console.warn('[Analysis] Model unavailable',error);
     return true;
   })();
   state.moundAnalysisAssetLoadPromise=task;
@@ -10864,16 +10876,8 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
 
     const manifest=useBrowserBackup?localBackup.manifest:remoteManifest;
     const backupBuffers=useBrowserBackup?localBackup.assetBuffers:null;
-    if(useBrowserBackup&&remoteManifest){
-      const manifestAssets=Array.isArray(manifest.assets)?manifest.assets:(manifest.assets=[]);
-      const publishedAnalysisAssets=(remoteManifest.assets||[]).filter(item=>/^analysis_h_variant_\d+$/i.test(String(item?.id||'')));
-      for(const publishedAsset of publishedAnalysisAssets){
-        const index=manifestAssets.findIndex(item=>String(item?.id||'')===String(publishedAsset.id));
-        if(index>=0)manifestAssets[index]={...manifestAssets[index],...publishedAsset,phase:'analysis'};
-        else manifestAssets.push({...publishedAsset,phase:'analysis'});
-      }
-    }
-    state.moundAnalysisAssets=(manifest.assets||[])
+    // IDs were reused across releases. Keep published comparisons independent of draft settings.
+    state.moundAnalysisAssets=(remoteManifest??manifest).assets
       .filter(item=>/^analysis_h_variant_[12]$/i.test(String(item?.id||'')))
       .map(item=>({...item,phase:'analysis'}));
     state.moundAnalysisAssetBuffers=new Map();
@@ -13077,7 +13081,7 @@ function syncGlobalSceneLayerVisibility(){
       ?(isStageTwoQueueAsset||meta.visible!==false)
       :analysisVisibility;
     const hideBaseSlopeForAnalysis=state.moundAnalysisMode&&meta.category==='slope'&&!isMoundAnalysisVariant&&
-      !(asset.id==='slopes_stage1'&&moundAnalysisTab.getSelectedVariantId()==='slopes_stage1');
+      !(asset.id==='slopes_stage1'&&(!moundAnalysisTab.getSelectedVariantId()||moundAnalysisTab.getSelectedVariantId()==='slopes_stage1'));
     const hideBuildingForAnalysis=state.moundAnalysisMode&&String(asset.id||'')==='spa';
     const visible=(!isMoundAnalysisVariant||asset.root.userData.moundAnalysisPreviewSelected===true)&&!original&&baseVisibility&&!meta.templateOnly&&!hideBaseSlopeForAnalysis&&!hideBuildingForAnalysis&&
       (isStageTwoQueueAsset||isImportedAssetInScenePhase(meta,state.sceneLayer))&&

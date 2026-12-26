@@ -535,8 +535,13 @@ export function createMoundAnalysisTab({
         if (!isOpen) return false;
         comparisons.set(version.id, results);
       }
-      if (enabled === false || !comparisons.get(versions[1].id).size || !selectVariant(1)) {
-        throw new Error('В модели AA нет доступных осей.');
+      const available = [1, 2].filter(i => comparisons.get(versions[i].id)?.size);
+      if (enabled === false || !available.length || !selectVariant(available[0])) {
+        throw new Error('В моделях AA и AB нет доступных осей.');
+      }
+      if (note && available.length === 1) {
+        const missing = available[0] === 1 ? 'AB' : 'AA';
+        note.textContent = missing + ' недоступен. Откройте анализ повторно для загрузки.';
       }
       return true;
     } catch (error) {
