@@ -8,7 +8,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
-import { SlopeAngleMeshLabelSystem } from './slope-angle-mesh-labels.v1.js?v=8';
+import { SlopeAngleMeshLabelSystem, getSlopeAngleWorldUnitsPerPixel, getSlopeAngleLabelDistanceScale } from './slope-angle-mesh-labels.v1.js?v=8';
 import { findSlopeOptimizationCenterlineForQueue, optimizerWorkingGroundHeight, boundaryKey } from './optimizer-queue2.v2.js';
 import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './skier-route-queue.v3.js?v=1';
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
@@ -48,7 +48,7 @@ import { SkiLiftSystem } from './ski-lifts.webgpu.v14.js?v=1';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
-import { createMoundAnalysisTab } from './mound-analysis-tab.v5.js?v=4';
+import { createMoundAnalysisTab } from './mound-analysis-tab.v5.js?v=5';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
@@ -2397,7 +2397,68 @@ controls.maxDistance = 4000;
 controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
+// Separate batches keep the regular piste layer intact when switching comparisons.
+const moundAngles=new SlopeAngleMeshLabelSystem(THREE,FontLoader,TextGeometry,{
+  fontSizePx:12, annotationMrtNode:CAMERA_ANNOTATION_MRT
+});
+// Back the colored digits with a light surface, including blue-on-blue runs.
+// Use the glyph renderer's scale and clearance so both share the same depth test.
+const moundPlateMaterial=new THREE.MeshBasicNodeMaterial({
+  color:0xf7fbff,depthTest:true,depthWrite:false,toneMapped:false,fog:false
+});
+moundPlateMaterial.mrtNode=CAMERA_ANNOTATION_MRT;
+const moundPlateGeometry=new THREE.PlaneGeometry(1,1);
+let moundPlates=null;
+const plateTransform=new THREE.Object3D();
+const plateScreen=new THREE.Vector3();
+function updateMoundAngles(){
+  if(!moundPlates||!moundAngles.ready)return;
+  const width=view.clientWidth,height=view.clientHeight;
+  const maxDistance=state.slopeAnalysisAngleMaxDistanceMeters;
+  const visible=[],bounds=[];
+  camera.updateMatrixWorld();
+  plateTransform.quaternion.copy(camera.quaternion);
+  for(const record of moundAngles.records){
+    const layout=moundAngles.getLayout(record);
+    if(!layout)continue;
+    plateTransform.position.set(record.x,record.y,record.z);
+    const distance=plateTransform.position.distanceTo(camera.position);
+    const pixels=moundAngles.fontSizePx*getSlopeAngleLabelDistanceScale(distance,maxDistance);
+    const units=getSlopeAngleWorldUnitsPerPixel(camera,distance,height);
+    const w=pixels*layout.width/layout.height+6,h=pixels+5;
+    plateTransform.position.y+=pixels*units*0.5+0.12;
+    plateScreen.copy(plateTransform.position).project(camera);
+    if(Math.abs(plateScreen.z)>1||Math.abs(plateScreen.x)>1||Math.abs(plateScreen.y)>1)continue;
+    const x=plateScreen.x*width/2,y=plateScreen.y*height/2;
+    if(bounds.some(b=>Math.abs(x-b.x)<(w+b.w)/2+2&&Math.abs(y-b.y)<(h+b.h)/2+2))continue;
+    bounds.push({x,y,w,h});
+    plateTransform.scale.set(w*units,h*units,1);
+    plateTransform.updateMatrix();
+    moundPlates.setMatrixAt(visible.length,plateTransform.matrix);
+    visible.push(record);
+  }
+  moundPlates.count=visible.length;
+  moundPlates.instanceMatrix.needsUpdate=true;
+  moundAngles.update(visible,camera,camera.position,camera.quaternion,maxDistance,height);
+}
 const moundAnalysisTab=createMoundAnalysisTab({
+  setAngleLabels(parent,records){
+    moundPlates?.removeFromParent();
+    moundPlates?.dispose();
+    moundPlates=null;
+    moundAngles.detach();
+    moundAngles.setRecords(records);
+    if(!parent)return;
+    moundPlates=new THREE.InstancedMesh(moundPlateGeometry,moundPlateMaterial,records.length);
+    moundPlates.count=0;
+    moundPlates.frustumCulled=false;
+    moundPlates.renderOrder=1199;
+    parent.add(moundPlates);
+    moundAngles.attach(parent);
+    moundAngles.setVisible(true);
+    moundAngles.load(new URL('./assets/fonts/helvetiker_bold.typeface.json?v=1',import.meta.url).href)
+      .catch(error=>console.error('[Analysis] Angle font failed',error));
+  },
   analysisMask:CAMERA_ANNOTATION_MRT,
   THREE,CSS2DObject,scene,camera,controls,
   getAssets:()=>state.importedAssets,
@@ -14841,6 +14902,7 @@ const framePerformanceSamples=[];
       ?skierController.velocity.length():0
   );
   try{
+    updateMoundAngles();
     cameraOptics.render(dt, weatherSystem.sunGlow, opticsFocusTarget);
   }catch(renderError){
     recordStartupRenderFailure(renderError);

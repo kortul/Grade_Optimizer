@@ -81,9 +81,13 @@ assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
-assert.match(html, /app\.webgpu\.v78\.js\?v=5/, 'Production bootstrap must bust the cached app module');
-assert.match(app, /mound-analysis-tab\.v5\.js\?v=4/, 'Analysis module imports must use a cache-busting version');
+assert.match(html, /app\.webgpu\.v78\.js\?v=6/, 'Production bootstrap must bust the cached app module');
+assert.match(app, /mound-analysis-tab\.v5\.js\?v=5/, 'Analysis module imports must use a cache-busting version');
 assert.match(html, /#sceneBar #moundAnalysisToggle\[hidden\]\{display:none!important\}/, 'Hidden Analysis button must not remain visually clickable');
+assert.ok(app.includes('const moundAngles=new SlopeAngleMeshLabelSystem('));
+assert.ok(analysisTab.includes('difficulty: section.difficulty'));
+assert.ok(analysisTab.includes('setAngleLabels(null, [])'));
+assert.doesNotMatch(analysisTab, /mound-analysis-axis-angle/);
 console.log('✓ Analysis mode regression checks passed');
 
 assert.ok(app.includes('const layerVisible=!state.moundAnalysisMode&&queue.active'));

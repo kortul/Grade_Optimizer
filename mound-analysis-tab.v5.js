@@ -59,6 +59,7 @@ function getVariantNumber(asset) {
 export function createMoundAnalysisTab({
   THREE,
   analysisMask,
+  setAngleLabels,
   CSS2DObject,
   scene,
   camera,
@@ -180,6 +181,8 @@ export function createMoundAnalysisTab({
     const box = document.getElementById('moundStudy');
     if (box) { box.hidden = true; box.replaceChildren(); delete box.dataset.option; }
     if (!analysisOverlayGroup) return;
+    // Detach reusable glyphs before disposing the per-variant geometry.
+    setAngleLabels(null, []);
     analysisOverlayGroup.traverse(object => {
       if (object.geometry) object.geometry.dispose();
       if (object.material) {
@@ -345,6 +348,7 @@ export function createMoundAnalysisTab({
     analysisOverlayGroup.name = 'MoundAnalysis_' + asset.id;
     analysisOverlayGroup.userData.isMoundAnalysisOverlay = true;
     scene.add(analysisOverlayGroup);
+    const angles = [];
     const axisRows = Array.from(activeCurveResults, ([name, result]) => ({ name, points: result.points, result }));
     for (const row of axisRows) {
       const curveGeometry = new THREE.BufferGeometry().setFromPoints(
@@ -364,13 +368,16 @@ export function createMoundAnalysisTab({
         if (!Number.isFinite(Number(section.angleDegrees)) || !Array.isArray(section.labelPosition)) continue;
         const sectionLength = Number(section.endMeters) - Number(section.startMeters);
         if (sectionLength < 19.99) continue;
-        createCurveLabel(
-          formatDegrees(section.angleDegrees),
-          'mound-analysis-axis-angle',
-          section.labelPosition
-        );
+        const [x, y, z] = section.labelPosition.map(Number);
+        if (![x, y, z].every(Number.isFinite)) continue;
+        angles.push({
+          x, y: y + 1.15, z, terrainClearance: true,
+          text: Number(section.angleDegrees).toFixed(1) + '°',
+          difficulty: section.difficulty
+        });
       }
     }
+    setAngleLabels(analysisOverlayGroup, angles);
     console.info('[Mound Analysis] Variant centerline analysis:', {
       assetId: asset.id,
       axes: [...activeCurveResults.keys()],
