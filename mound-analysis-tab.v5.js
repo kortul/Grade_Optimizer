@@ -98,6 +98,10 @@ export function createMoundAnalysisTab({
   let previousCameraPose = null;
   let previousSceneLayer = null;
   let isOpen = false;
+  let generation = 0;
+  let loading = false;
+  let requested = 1;
+  let userSelected = false;
   let selectedOpacity = 1;
   let analysisOverlayGroup = null;
   let activeCurveResults = new Map();
@@ -453,7 +457,10 @@ export function createMoundAnalysisTab({
       button.classList.toggle('active', !!active);
       button.setAttribute('aria-pressed', String(!!active));
       const asset = getVariantAsset(versions[value].id);
-      button.disabled = !asset || !comparisons.get(asset.id)?.size;
+      const ready = !!asset && !!comparisons.get(asset.id)?.size;
+      button.disabled = !ready && !loading;
+      button.setAttribute('aria-busy', String(loading && !ready));
+      button.textContent = versions[value].label + (loading && !ready ? '…' : '');
       const status = button.querySelector('[data-variant-status]');
       if (status) status.textContent = button.disabled ? 'Нет осей' : 'Доступно';
     }
@@ -476,7 +483,6 @@ export function createMoundAnalysisTab({
     const id = versions[value].id;
     const asset = getVariantAsset(id);
     if (!asset) return false;
-    const firstSelection = !selectedVariantId;
     selectedVariantId = id;
     selectedOpacity = 1;
     updateVariantVisibility();
@@ -485,7 +491,7 @@ export function createMoundAnalysisTab({
     showStudy(asset);
     syncSelectionUI();
     if (note) note.textContent = 'Длина указана для выбранной версии. Прочерк означает отсутствие оси.';
-    if (firstSelection) focusSelection();
+    focusSelection();
     return true;
   }
 
@@ -495,7 +501,12 @@ export function createMoundAnalysisTab({
     // Show immediate feedback before any scene switch or FBX request. Previously the
     // panel appeared only after these awaited operations, making a slow preparation
     // look exactly like a dead toolbar button.
+    const session = ++generation;
+    const current = () => isOpen && session === generation;
     isOpen = true;
+    loading = true;
+    requested = 1;
+    userSelected = false;
     previousSceneLayer = getSceneLayer?.() ?? null;
     previousCameraPose = {
       position: camera.position.clone(),
@@ -512,17 +523,17 @@ export function createMoundAnalysisTab({
     try {
       if (getSceneMode?.() !== 'overview') {
         await setSceneMode?.('overview');
-        if (!isOpen) return false;
+        if (!current()) return false;
       }
       if (getSceneLayer?.() === 'original') {
         if (note) note.textContent = 'Переключение на очередь 1…';
         await setSceneLayer?.('queue1');
-        if (!isOpen) return false;
+        if (!current()) return false;
       }
       if (isOptimizerOpen?.()) {
         if (note) note.textContent = 'Закрытие оптимизатора…';
         await closeOptimizer?.();
-        if (!isOpen) return false;
+        if (!current()) return false;
       }
 
       const app = document.getElementById('app');
@@ -534,24 +545,44 @@ export function createMoundAnalysisTab({
       document.getElementById('weatherToggle')?.setAttribute('aria-expanded', 'false');
 
       if (note) note.textContent = 'Загрузка геометрии…';
-      const enabled = await setAnalysisMode?.(true);
-      if (!isOpen) return false;
       comparisons.clear();
-      for (const version of versions) {
-        const results = await measure(version);
-        if (!isOpen) return false;
-        comparisons.set(version.id, results);
+      async function prepare(id) {
+        const index = versions.findIndex(version => version.id === id);
+        if (!current() || index < 0) return;
+        const results = await measure(versions[index]);
+        if (!current()) return;
+        comparisons.set(id, results);
+        if (results.size && requested === index) selectVariant(index);
+        else syncSelectionUI();
+        // Prefer Variant 1 on normal loads, but don't wait on a stalled download.
+        if (index === 2 && results.size && !selectedVariantId && !userSelected) {
+          setTimeout(() => {
+            if (!current() || !loading || userSelected || selectedVariantId) return;
+            requested = 2;
+            selectVariant(2);
+          }, 800);
+        }
       }
+      // A missing or outdated Stage 1 curve must not block either comparison.
+      const baseline = prepare(versions[0].id).catch(error => console.warn('[Analysis] Stage 1', error));
+      const enabled = await setAnalysisMode?.(true, prepare);
+      await baseline;
+      if (!current()) return false;
+      loading = false;
       const available = [1, 2].filter(i => comparisons.get(versions[i].id)?.size);
-      if (enabled === false || !available.length || !selectVariant(available[0])) {
+      if (enabled === false || !available.length) {
         throw new Error('В моделях вариантов 1 и 2 нет доступных осей.');
       }
+      if (!comparisons.get(versions[requested].id)?.size) selectVariant(available[0]);
+      syncSelectionUI();
       if (note && available.length === 1) {
         const missing = versions[available[0] === 1 ? 2 : 1].label;
         note.textContent = missing + ' недоступен. Откройте анализ повторно для загрузки.';
       }
       return true;
     } catch (error) {
+      if (!current()) return false;
+      loading = false;
       // Keep the panel open so the user can actually read the reason for failure.
       selectedVariantId = null;
       disposeAnalysisOverlay();
@@ -560,6 +591,7 @@ export function createMoundAnalysisTab({
       } catch (resetError) {
         console.warn('[Mound Analysis] Could not reset Analysis mode after an error:', resetError);
       }
+      if (!current()) return false;
       if (previousSceneLayer && getSceneLayer?.() !== previousSceneLayer) {
         const layerToRestore = previousSceneLayer;
         previousSceneLayer = null;
@@ -567,6 +599,7 @@ export function createMoundAnalysisTab({
           console.warn('[Mound Analysis] Could not restore the previous scene layer:', restoreError);
         });
       }
+      if (!current()) return false;
       if (previousCameraPose) {
         camera.position.copy(previousCameraPose.position);
         controls.target.copy(previousCameraPose.target);
@@ -578,14 +611,18 @@ export function createMoundAnalysisTab({
       panel.hidden = false;
       toggle.classList.add('active');
       toggle.setAttribute('aria-expanded', 'true');
-      if (note) note.textContent = 'Не удалось открыть анализ: ' + (error?.message || String(error));
+      const message = 'Не удалось открыть анализ: ' + (error?.message || String(error));
+      if (note) note.textContent = message;
       syncSelectionUI();
+      if (summary) summary.textContent = message;
       return false;
     }
   }
   function close() {
     if (!isOpen) return false;
     isOpen = false;
+    ++generation;
+    loading = false;
     selectedVariantId = null;
     disposeAnalysisOverlay();
     comparisons.clear();
@@ -639,7 +676,12 @@ export function createMoundAnalysisTab({
   focusButton?.addEventListener('click', focusSelection);
   for (const button of variantButtons) {
     button.addEventListener('click', () => {
-      if (!button.disabled) selectVariant(button.dataset.moundVariant);
+      if (!isOpen || button.disabled) return;
+      userSelected = true;
+      requested = Number(button.dataset.moundVariant);
+      const version = versions[requested];
+      if (comparisons.get(version.id)?.size) selectVariant(requested);
+      else if (note) note.textContent = 'Загружается ' + version.label + '…';
     });
   }
   opacityInput?.addEventListener('input', () => {

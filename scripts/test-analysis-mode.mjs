@@ -19,7 +19,7 @@ assert.match(app, /const isMoundAnalysisVariant=\/\^analysis_h_variant_\\d\+\$\/
 assert.match(app, /async function loadMoundAnalysisAssets/, 'Analysis FBX must have a dedicated on-demand loader');
 assert.ok(app.includes("if(/^analysis_h_variant_\\d+$/i.test(String(item?.id||''))"), 'Analysis variants must be excluded from the regular scene loader');
 assert.match(app, /unloadMoundAnalysisAssets/, 'Analysis FBX must be disposed on exit');
-assert.match(app, /hasAvailableVariants:\(\)=>state\.moundAnalysisAssets\.length>0/, 'Analysis tab must remain available before its FBX is loaded');
+assert.match(app, /hasAvailableVariants:\(\)=>clientWorkspaceReady&&state\.moundAnalysisAssets\.length>0/, 'Analysis tab must remain available before its FBX is loaded');
 assert.match(app, /!state\.moundAnalysisMode&&!DEMO_TREES_DISABLED&&state\.treesVisible/, 'Trees must be hidden in Analysis');
 assert.ok(app.includes("return designedQueue&&!state.optimizeMode&&state.safetyFencesVisible&&['overview','skier','drone'].includes(state.mode);") && app.includes('shouldRenderSafetyFences()&&!state.moundAnalysisMode'), 'Safety fences keep their normal mode predicate but are hidden during Analysis');
 assert.ok(app.includes("root.visible=state.parkingCurvesVisible&&(state.sceneLayer==='queue1'||state.sceneLayer==='queue2')&&state.mode==='overview'&&!state.optimizeMode;") && app.includes("if(state.moundAnalysisMode)root.visible=false;"), 'Parking lines retain normal queue visibility but are hidden during Analysis');
@@ -76,13 +76,13 @@ assert.match(analysisTab, /panel\.hidden = false;[\s\S]*?try \{/, 'Analysis pane
 assert.match(analysisTab, /if \(getSceneMode\?\.\(\) !== 'overview'\)/, 'Scene preparation must run inside the guarded open flow');
 assert.match(analysisTab, /Не удалось открыть анализ:/, 'Analysis loading failures must be visible in the open panel');
 assert.match(analysisTab, /toggle\.addEventListener\('click', event => \{/, 'Analysis toolbar button must have an explicit click handler');
-assert.match(analysisTab, /await setAnalysisMode\?\.\(true\)/, 'Panel must wait until its FBX has finished loading');
+assert.match(analysisTab, /await setAnalysisMode\?\.\(true, prepare\)/, 'Panel must wait until its FBX has finished loading');
 assert.match(html, /id="moundAnalysisToggle"[^>]*>АНАЛИЗ<\/button>/, 'Top-level tab label must be АНАЛИЗ');
 assert.ok(html.indexOf('id="optimizerToggle"') < html.indexOf('id="moundAnalysisToggle"'));
 assert.ok(html.indexOf('id="moundAnalysisToggle"') < html.indexOf('id="overviewMode"'));
 assert.match(html, /id="moundAnalysisOpacity"[^>]*value="100"/, 'New variant must default to 100% opacity');
-assert.match(html, /app\.webgpu\.v78\.js\?v=6/, 'Production bootstrap must bust the cached app module');
-assert.match(app, /mound-analysis-tab\.v5\.js\?v=5/, 'Analysis module imports must use a cache-busting version');
+assert.match(html, /app\.webgpu\.v78\.js\?v=7/, 'Production bootstrap must bust the cached app module');
+assert.match(app, /mound-analysis-tab\.v5\.js\?v=6/, 'Analysis module imports must use a cache-busting version');
 assert.match(html, /#sceneBar #moundAnalysisToggle\[hidden\]\{display:none!important\}/, 'Hidden Analysis button must not remain visually clickable');
 assert.ok(app.includes('const moundAngles=new SlopeAngleMeshLabelSystem('));
 assert.ok(analysisTab.includes('difficulty: section.difficulty'));

@@ -48,7 +48,7 @@ import { SkiLiftSystem } from './ski-lifts.webgpu.v14.js?v=1';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
-import { createMoundAnalysisTab } from './mound-analysis-tab.v5.js?v=5';
+import { createMoundAnalysisTab } from './mound-analysis-tab.v5.js?v=6';
 
 let saved=null;
 try{ saved=JSON.parse(localStorage.getItem('ssgo_default_preset')||'null'); }catch(e){}
@@ -146,7 +146,7 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   labelsVisible:true, terrainLabelsVisible:true, terrainSlopesVisible:false,
   root:null, terrain:null, terrainMats:[], curves:null, canonicalTerrainLoaded:false, canonicalTerrainError:'',
   designGroup:null, labelsGroup:null, terrainLabelsGroup:null,
-  homePos:null, homeTarget:null, savedOverviewCameras:{}, mode:'overview', moundAnalysisMode:false, moundAnalysisAssets:[], moundAnalysisAssetBuffers:new Map(), moundAnalysisAssetLoadPromise:null, moundAnalysisTransitionId:0, dayTime:13, autoTime:false, optimizeMode:false, optimizerSunRotation:0,
+  homePos:null, homeTarget:null, savedOverviewCameras:{}, mode:'overview', moundAnalysisMode:false, moundAnalysisAssets:[], moundAnalysisAssetBuffers:new Map(), moundAnalysisTransitionId:0, dayTime:13, autoTime:false, optimizeMode:false, optimizerSunRotation:0,
   forestGroup:null, billboardMesh:null, billboardMeshes:[], billboardTrees:[],
   importedAssets:[], baseTerrain:null, baseTerrainMats:[], activeTerrainAssetId:null,
   treeAreas:[],treeAreaGroup:null,
@@ -2462,12 +2462,12 @@ const moundAnalysisTab=createMoundAnalysisTab({
   analysisMask:CAMERA_ANNOTATION_MRT,
   THREE,CSS2DObject,scene,camera,controls,
   getAssets:()=>state.importedAssets,
-  hasAvailableVariants:()=>state.moundAnalysisAssets.length>0,
+  hasAvailableVariants:()=>clientWorkspaceReady&&state.moundAnalysisAssets.length>0,
   syncVisibility:()=>syncGlobalSceneLayerVisibility(),
   focusSceneObject,
   getOriginalCurves:()=>state.slopeCurvesData?.curves||[],
   analyzeCenterline:curve=>analyzeSlopeCenterline(curve),
-  setAnalysisMode:enabled=>setMoundAnalysisMode(!!enabled),
+  setAnalysisMode:setMoundAnalysisMode,
   setSceneMode,
   getSceneMode:()=>state.mode,
   setSceneLayer:layer=>setGlobalSceneLayer(layer,{preserveEditor:true}),
@@ -10360,22 +10360,14 @@ function clearImportedClientAssets(){
   droneController.setTerrain(state.terrain);
   clearTestForest();
 }
-async function loadMoundAnalysisAssets(revision=state.moundAnalysisTransitionId){
+async function loadMoundAnalysisAssets(revision,onReady){
   const definitions=(state.moundAnalysisAssets||[]).filter(item=>
     /^analysis_h_variant_\d+$/i.test(String(item?.id||''))&&
     typeof item.file==='string'&&/^models\/[A-Za-z0-9_.-]+\.(?:glb|fbx)$/i.test(item.file)
   );
   if(!definitions.length)throw new Error('В scene.json не найдено ни одной модели для сравнения вариантов 1 и 2.');
-  if(state.moundAnalysisAssetLoadPromise){
-    await state.moundAnalysisAssetLoadPromise.catch(()=>{});
-    if(!state.moundAnalysisMode||revision!==state.moundAnalysisTransitionId)return false;
-  }
-  const loadedIds=new Set(state.importedAssets.map(asset=>String(asset.id)));
-  const missing=definitions.filter(item=>!loadedIds.has(String(item.id)));
-  if(!missing.length)return true;
-  const task=(async()=>{
-    const failures=[];
-    for(const item of missing){
+  const results=await Promise.allSettled(definitions.map(async item=>{
+      if(state.importedAssets.some(asset=>asset.id===item.id))return onReady(item.id);
       if(!state.moundAnalysisMode||revision!==state.moundAnalysisTransitionId)return false;
       let buffer=null,sourcePath=item.file;
       const stored=state.moundAnalysisAssetBuffers.get(item.id);
@@ -10386,15 +10378,14 @@ async function loadMoundAnalysisAssets(revision=state.moundAnalysisTransitionId)
         for(let attempt=0;attempt<2;attempt++){
           if(!state.moundAnalysisMode||revision!==state.moundAnalysisTransitionId)return false;
           try{
-            const response=await fetch('./clients/'+currentClientSlug+'/'+item.file+'?t='+Date.now(),{cache:'no-store'});
+            const response=await fetch('./clients/'+currentClientSlug+'/'+item.file+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(20000)});
             if(!response.ok)throw new Error(item.name+' (HTTP '+response.status+')');
             buffer=await response.arrayBuffer();
             break;
           }catch(error){
-            if(attempt===1)failures.push(error);
+            if(attempt===1)throw error;
           }
         }
-        if(!buffer)continue;
       }
       const parsed=await parseSceneModel(buffer,sourcePath,'./clients/'+currentClientSlug+'/models/');
       const root=parsed?.scene||parsed?.scenes?.[0];
@@ -10465,14 +10456,13 @@ async function loadMoundAnalysisAssets(revision=state.moundAnalysisTransitionId)
         id:item.id,sourcePath,meshCount,vertexCount,visibleMeshCount,
         bounds:bounds.getSize(new THREE.Vector3()).toArray()
       });
-    }
-    if(failures.length===definitions.length)throw failures[0];
-    for(const error of failures)console.warn('[Analysis] Model unavailable',error);
-    return true;
-  })();
-  state.moundAnalysisAssetLoadPromise=task;
-  try{return await task;}
-  finally{if(state.moundAnalysisAssetLoadPromise===task)state.moundAnalysisAssetLoadPromise=null;}
+      await onReady(item.id);
+  }));
+  if(revision!==state.moundAnalysisTransitionId)return false;
+  const failures=results.filter(result=>result.status==='rejected');
+  if(failures.length===definitions.length)throw failures[0].reason;
+  for(const failure of failures)console.warn('[Analysis] Model unavailable',failure.reason);
+  return true;
 }
 
 function unloadMoundAnalysisAssets(){
@@ -10487,7 +10477,7 @@ function unloadMoundAnalysisAssets(){
   syncStageOneShadowCasterOverrides();
 }
 
-async function setMoundAnalysisMode(enabled){
+async function setMoundAnalysisMode(enabled,onReady){
   if(!enabled){
     ++state.moundAnalysisTransitionId;
     state.moundAnalysisMode=false;
@@ -10507,7 +10497,7 @@ async function setMoundAnalysisMode(enabled){
   syncGlobalSceneLayerVisibility();
   applySlopeAnalysisLayerVisibility();
   try{
-    const loaded=await loadMoundAnalysisAssets(revision);
+    const loaded=await loadMoundAnalysisAssets(revision,onReady);
     if(!loaded||!state.moundAnalysisMode||revision!==state.moundAnalysisTransitionId)return false;
     applySlopeAnalysisLayerVisibility();
     syncGlobalSceneLayerVisibility();
@@ -10515,6 +10505,7 @@ async function setMoundAnalysisMode(enabled){
     updateModeSwitcher();
     return true;
   }catch(error){
+    if(revision!==state.moundAnalysisTransitionId)return false;
     state.moundAnalysisMode=false;
     ++state.moundAnalysisTransitionId;
     resetMoundAnalysisOverrides();
@@ -10782,7 +10773,6 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
   if(previousSlug!==slug){state.treeAreas=[];forestPlacementCache=null;renderTreeAreaOverlays();}
   state.moundAnalysisAssets=[];
   state.moundAnalysisAssetBuffers=new Map();
-  state.moundAnalysisAssetLoadPromise=null;
   moundAnalysisTab.refresh();
   state.slopeCurvesData=null;
   state.slopeOptimizationData=null;
