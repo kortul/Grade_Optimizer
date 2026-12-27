@@ -1,3 +1,4 @@
+import { checkMoundAnalysis } from './check-mound-analysis.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,7 @@ assert.match(app, /hideBuildingForAnalysis=state\.moundAnalysisMode&&String\(ass
 assert.ok(app.includes('if(state.moundAnalysisMode)moundAnalysisTab.close();'), 'Overview, Skier and Drone transitions must exit Analysis');
 assert.ok(app.includes('if(state.moundAnalysisMode&&layer!==state.sceneLayer)moundAnalysisTab.close();'), 'Queue changes must exit Analysis');
 assert.ok(app.includes("overviewModeButton.classList.toggle('active',state.mode==='overview'&&!state.moundAnalysisMode)"), 'Overview tab must not remain active during Analysis');
+await checkMoundAnalysis(analysisTab, html);
 const { readAnalysisLines } = await import('../analysis-fbx-lines.v1.js');
 for (const [number, prefix] of [[1,'AA'],[2,'AB']]) {
   const model = manifest.assets.find(item => item.id === 'analysis_h_variant_' + number);
@@ -63,10 +65,8 @@ for (const [number, prefix] of [[1,'AA'],[2,'AB']]) {
       assert.deepEqual(m.pbrMetallicRoughness.baseColorFactor.slice(0,3),model.mayaExport.materialColors[m.name]);
     }
   }
-  assert.ok(analysisTab.includes("tag: '" + prefix + "', label: 'Вариант " + number + "'"));
 }
 assert.ok(app.includes('!isMoundAnalysisVariant||asset.root.userData.moundAnalysisPreviewSelected===true'));
-assert.ok(analysisTab.includes("version.tag + '_H45_Common_Axis'"));
 assert.doesNotMatch(analysisTab,/ANALYSIS_SURFACE_COLOR|ANALYSIS_SURFACE_EMISSIVE/);
 assert.ok(app.includes('compactStageOneMaterialGroups(THREE,mesh)'));
 assert.equal(manifest.assets.filter(a=>a.phase==='analysis').length,2);
