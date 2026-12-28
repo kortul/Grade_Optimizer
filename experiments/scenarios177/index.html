@@ -1,0 +1,25 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Светлое · Сценарии</title>
+<link rel="stylesheet" href="style.css">
+<header><b>△ СВЕТЛОЕ</b> АНАЛИЗ　 /　 СЦЕНАРИИ <strong>Демонстрация · условные данные</strong></header>
+<main><aside>
+<h2>Сценарии</h2>
+<select id="site" aria-label="Участок"></select>
+<button id="base">Опубликованный проект</button>
+<section id="list"></section>
+<button class="primary" id="new">＋ Новый сценарий</button>
+<button id="import">Импортировать JSON</button>
+<input hidden id="file" type="file" accept=".json">
+<p id="storage"></p>
+</aside>
+<article>
+<div role="alert" id="notice"></div>
+<div id="work"></div>
+</article></main>
+<dialog><form method="dialog"><h2 id="question"></h2>
+<input id="name" aria-label="Название" maxlength="60">
+<p id="hint"></p><div class="row"><button value="cancel" type="button" id="cancel">Отмена</button>
+<button class="primary" id="ok">Создать</button></div></form></dialog>
+<script type="module" src="app.mjs"></script></html>
