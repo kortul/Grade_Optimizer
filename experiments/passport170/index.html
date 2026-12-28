@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Светлое · Паспорт трассы</title>
+<link rel="stylesheet" href="style.css">
+<header><strong>◢ &nbsp; СВЕТЛОЕ</strong><select id="queue" aria-label="Очередь"><option value="queue1">Очередь 1</option><option value="queue2">Очередь 2</option></select>
+<select id="route" aria-label="Трасса"></select><button id="toggle">Паспорт</button></header>
+<div id="warning" role="status">Загрузка геометрии…</div>
+<main><section><canvas id="scene" aria-label="Трассы в 3D"></canvas>
+<div class="tools"><button id="reset">Обзор</button><button id="back" disabled>↶ Вернуться</button></div>
+<small><span id="status"></span> Поворот перетаскиванием · Выбор на линии</small></section>
+<aside id="panel"><h3>ПАСПОРТ ТРАССЫ</h3><div id="metrics"></div>
+<details id="difficulty"><summary>Как определён класс</summary><div id="shares"></div></details>
+<details id="method"><summary>Источники и метод</summary><p id="source"></p></details></aside></main>
+<footer><nav><b id="heading">Продольный профиль</b><button id="width">Ширина</button><button id="minus" aria-label="Отдалить">−</button><button id="plus" aria-label="Приблизить">+</button><button id="all">Целиком</button></nav>
+<div id="reading"></div>
+<div class="plot"><canvas id="chart" tabindex="0" aria-label="Профиль. Стрелки выбирают станцию, ввод приближает"></canvas></div>
+<div id="scale">По горизонтали, м &nbsp; · &nbsp; Отметки местные, м</div></footer>
+<script type="module" src="app.js"></script></html>

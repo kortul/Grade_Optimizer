@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Проверка паспорта</title>
+<output>Проверка…</output>
+<iframe title="Проверка паспорта" style="border:none;width:100%;height:900px"></iframe>
+<script type="module">
+const frame=document.querySelector('iframe')
+frame.onload=async()=>{
+  const output=document.querySelector('output')
+  try{
+    for(let i=0;i<120&&(!frame.contentDocument.getElementById("metrics")?.textContent||frame.contentDocument.getElementById("status")?.textContent.includes("Загрузка"));i++)await new Promise(resolve=>setTimeout(resolve,100))
+    const {test}=await import('./browser-test.js')
+    output.textContent=await test(frame.contentWindow)
+  }catch(e){output.textContent=e.message}
+  console.log(output.textContent)
+}
+frame.src='./?edge'
+</script>
