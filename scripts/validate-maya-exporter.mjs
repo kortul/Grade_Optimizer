@@ -1,3 +1,4 @@
+import { checkMoundAnalysis } from './check-mound-analysis.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 
@@ -557,13 +558,11 @@ const moundCurveNames = new Set((moundSlopeCurves.curves || []).map(curve => Str
 const moundAnalysisNames = new Set((moundSlopeAnalysis.curves || []).map(curve => String(curve.name || curve.displayName || curve.id || '').toUpperCase()));
 assert.ok(['H1','H2','H3','H4','H5'].every(name => moundCurveNames.has(name) && moundAnalysisNames.has(name)),
           'Mound H analysis must continue to use the published centerline and angle data for H1–H5');
-const moundAnalysisTabSource = read('mound-analysis-tab.v5.js');
-assert.ok(html.includes('СКЛОНЫ H1–H5') &&
-          moundAnalysisTabSource.includes("label: 'AA'") &&
-          moundAnalysisTabSource.includes("label: 'AB'") &&
-          moundAnalysisTabSource.includes("analyzeCenterline({ id, name, points })") &&
-          moundAnalysisTabSource.includes("version.label + '_H45_Common_Axis'") &&
-          maya.includes('expected = "OPTION_" + variant_label + "_Summit_And_Runs"') &&
+const moundImport = app.match(/from\s+['"]\.\/(mound-analysis-tab\.v\d+\.js)(?:\?[^'"]*)?['"]/);
+assert.ok(moundImport, 'Active WebGPU app must import the Mound H analysis tab');
+assert.ok(html.includes('СКЛОНЫ H1–H5'));
+await checkMoundAnalysis(read(moundImport[1]), html);
+assert.ok(maya.includes('expected = "OPTION_" + variant_label + "_Summit_And_Runs"') &&
           maya.includes('target_entry["mayaExport"]["materialColors"]'),
-          'Mound H uses AA and AB, with shared H4/H5 approaches and Maya materials');
+          'Maya exporter must preserve variant root names and material colors');
 console.log('✓ Resort viewer: Mound H comparison panel, isolated model controls, camera focus and H1–H5 data availability');
