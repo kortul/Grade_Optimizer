@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Светлое · Лаборатория света</title>
+<style>
+body{margin:0;background:#203648;color:white;font:14px system-ui}
+canvas{display:block;width:100vw;height:100dvh}
+header,footer{position:fixed;left:2vw;max-width:90vw;background:#102636df;padding:10px 14px;border-radius:12px}
+header{top:3vh}footer{bottom:3vh;font-size:12px}
+select,button,a{font:inherit;color:white;background:#32526a;border:0;border-radius:6px;padding:6px;cursor:pointer;display:inline-block;margin:2px}
+b{margin-right:12px;letter-spacing:2px}
+</style>
+<header><b>СВЕТЛОЕ</b>
+<select aria-label="Профиль"><option value="base">База</option><option value="compatible">Совместимый</option><option value="standard" selected>Стандарт</option><option value="presentation">Презентация</option></select>
+<button>Камера ↺</button> <a href="?gl">WebGL 2</a> <a href="?">Авто</a></header>
+<footer>Загрузка рельефа…</footer>
+<script>
+const statusLine=document.querySelector('footer');
+window.addEventListener('error',()=>statusLine.textContent='Ошибка загрузки. Проверьте сеть и поддержку 3D.',true)
+</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}
+</script>
+<script type="module">import('./scene.js').catch(e=>{statusLine.textContent=e.message;window.done={error:e.message};console.error(e)})</script>
+</html>
