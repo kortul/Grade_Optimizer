@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Светлое · Forest lab 179</title>
+<style>
+body{background:#102332;color:#e5f5ff;font:14px system-ui;margin:1rem auto;width:min(96%,1440px)}
+header,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}
+strong{font-size:20px;margin-right:auto}button,select,a,input{font:inherit;color:inherit;background:#203e51;border:1px solid #537586;border-radius:6px;padding:6px}
+button{background:#146a61;cursor:pointer}canvas{width:100%;display:block}pre{white-space:pre-wrap}input[type=number]{width:5em}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<header><strong>Светлое / Forest lab · 179</strong><a href="?gl">Force WebGL 2</a><a href="?">Prefer WebGPU</a></header>
+<section id="panel">
+<select aria-label="Camera path" id="path"><option>overview<option>skier<option>drone</select>
+<select aria-label="Forest renderer" id="mode"><option>existing<option>single<option>optimized<option>off</select>
+<select aria-label="LOD profile" id="profile"><option>compatible<option selected>standard<option>presentation</select>
+<select aria-label="Cell width in metres" id="size"><option>64<option selected>128<option>256</select> m
+<select aria-label="Card orientation" id="method"><option>GPU<option>CPU</select>
+<label><input type="checkbox" id="lod">LOD</label>
+<label><input type="checkbox" id="boxes">Cell bounds</label>
+<input aria-label="Path position" type="range" id="phase" min="0" max="100" value="0">
+</section>
+<small>Existing uses CPU cards. Single batches all trees. Optimized uses cells and profile LOD. Drag to orbit, scroll to zoom, scrub to restore the path.</small>
+<main></main><pre id="stats">Loading reference terrain and trees…</pre>
+<section>Samples <input id="samples" type="number" min="3" max="1800" value="120">
+<button id="run">Benchmark all paths</button><button id="sweep">Cell sweep</button>
+<a id="save" hidden download="forest.json">Save JSON</a></section>
+<script type="module">import('./lab.js').catch(e=>stats.textContent=e.stack)</script>
