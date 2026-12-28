@@ -31,7 +31,8 @@ for(const curve of actual.curves){
   assert.deepStrictEqual(result,original(curve));
   count+=curve.points.length;
 }
-assert.match(read('index.html').toString(),/data-module-url=".\/app.webgpu.v78.js/);
+const entry=read('index.html').toString().match(/data-module-url="\.\/(app\.webgpu\.v(\d+)\.js)\?v=\d+"/);
+assert.ok(entry && Number(entry[2])>=78 && read(entry[1]).length);
 assert.match(read('preview-v75.html').toString(),/data-module-url=".\/app.webgpu.v75.js/);
 assert.match(v75,/if\(item===deferred\)/);
 console.log('Verified all coordinates, identities, order, index, labels, angles, lengths and sections:',actual.curves.length,'curves,',count,'points');

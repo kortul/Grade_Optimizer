@@ -2733,8 +2733,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v78.js?v=7">
-  const appUrl=new URL('./app.webgpu.v78.js?v=7',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.webgpu.v79.js?v=1">
+  const appUrl=new URL('./app.webgpu.v79.js?v=1',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2744,14 +2744,16 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     cleanUrl.searchParams.delete('__go_force_refresh');
     window.__GRADE_OPTIMIZER_RELEASE_FORCE_REFRESH?.();
   }).catch(error=>{
-    window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR?.('Не удалось загрузить модуль приложения: '+(error?.stack||error?.message||String(error)));
+    const gpu=window.__GRADE_OPTIMIZER_STARTUP_DIAGNOSTICS__?.();
+    const gpuMessage=gpu?.code&&document.getElementById('webgpuPreviewError')?.textContent;
+    window.__GRADE_OPTIMIZER_SHOW_STARTUP_ERROR?.(gpuMessage||'Не удалось загрузить модуль приложения: '+(error?.stack||error?.message||String(error)));
   });
 </script>
 <script id="grade-optimizer-mode-bridge">
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.webgpu.v78.js?v=7',document.baseURI);
+  const moduleUrl=new URL('./app.webgpu.v79.js?v=1',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
