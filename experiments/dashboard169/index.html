@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Светлое · Сводка</title>
+  <link rel="stylesheet" href="style.css" />
+  <header>
+    <strong>СВЕТЛОЕ</strong><span> / </span><b>АНАЛИЗ</b
+    ><button id="mode">Обзор</button>
+  </header>
+  <main>
+    <section id="map" aria-label="Рельеф курорта">
+      <canvas></canvas><canvas></canvas>
+      <div id="caption"><b id="scope"></b><small id="ready"></small></div>
+      <div id="tools">
+        <button id="plus" aria-label="Приблизить">+</button
+        ><button id="minus" aria-label="Отдалить">−</button
+        ><button id="home">Сброс</button>
+      </div>
+      <div id="bottom">
+        <button id="toggle">Скрыть оси</button>
+        <button hidden id="back">Вернуть вид</button>
+      </div>
+    </section>
+    <aside id="asidePanel">
+      <div id="demo" hidden>
+        Демонстрационные данные<select aria-label="Пример" id="sample"></select>
+      </div>
+      <nav>
+        <button id="summary">Сводка</button><button id="history">Насыпи</button>
+      </nav>
+      <select id="stage" aria-label="Этап строительства"></select>
+      <div id="warning" role="status"></div>
+      <div id="list"></div>
+    </aside>
+  </main>
+  <script type="module" src="app.mjs"></script>
+</html>
