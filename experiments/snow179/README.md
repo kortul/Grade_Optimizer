@@ -26,3 +26,17 @@ Use Фактура снега to change shading, Вблизи to inspect at grou
 From a second terminal run `python3 experiments/snow179/smoke.py` with Python Playwright and its Chromium installed. CHROME may point at an executable, THREE188 at an unpacked official package for local module routing. Tested on Linux Chromium 143 software WebGL 2 with local r188 modules. The test checks profile and weather transitions against the natural position digest, camera and world matrices, exercises Stage 1 material selection and exact screenshot crop restoration, then hides WebGPU at 390 × 844 and checks automatic fallback and width. No native hardware certification.
 
 Also passed 67 targeted Node tests using Three 0.187.0 (stage-one-materials, stage-one-snow-materials, optimizer-sky-presentation, webgpu-terrain-compute, slope-difficulty, optimizer-existing-fill-mask, optimizer-soil-balance-objective, webgpu-preview) and the project validator.
+
+## Reflection cost on a synthetic shoreline
+
+[Open separate water test](http://127.0.0.1:8112/experiments/snow179/water.html?gl). No project surface or water level is used. This is a material test with 540 atlas cards on an arbitrary bank and static camera. No season, ice thickness or geographic implications.
+
+| Ice | Fresnel approximation |
+|---|---|
+| ![Ice](wice.jpg) | ![Sky tint](wsky.jpg) |
+| **Half dimensions** | **Full dimensions** |
+| ![Half resolution](whalf.jpg) | ![Full resolution](wfull.jpg) |
+
+After warm-up on Chromium software WebGL 2 at 960 × 540, ice and the inexpensive sky tint each submitted 5 calls / 1,107 triangles. Both WaterMesh planar options submitted 8 calls / 2,211 triangles. Initial ice frame included one extra draw. The half-size target has one quarter of the pixels, with the same geometry submission count as full. These counters do not measure shader time or actual GPU memory. The cheap surface interpolates a sky color at grazing angles without sampling scene geometry. The mirror uses periodic normals, with time advancing only when the viewer redraws. Both mirror targets remain cached after visiting each option in this lab. Use only one at a time for any production candidate.
+
+Prefer the inexpensive path on constrained devices, no wave pass on ice, and trial half dimensions on high-end hardware before full resolution. Revisit only with a verified local shoreline, vertical reference and approved water level. Check thin cable aliasing and clipped banks at grazing angles, camera transitions, target lifetime and frame times on physical devices first.

@@ -41,4 +41,22 @@ with sync_playwright() as pw:
     assert page.evaluate('done.backend==="WebGL 2" && document.body.scrollWidth<=innerWidth')
     assert not errors, errors
     print('PASS', stats)
+
+    page.goto(url+'water.html?gl')
+    first = None
+    samples = {}
+    for mode in ('ice', 'sky', 'half', 'full', 'ice'):
+        page.locator('select').select_option(mode)
+        page.wait_for_function('m=>window.stats?.mode===m', arg=mode)
+        samples[mode] = page.evaluate('window.stats')
+        if mode == 'ice':
+            crop = page.screenshot(clip=dict(x=100,y=320,width=760,height=110))
+            if first is not None:
+                assert crop == first
+            first = crop
+    assert samples['half']['triangles'] == samples['full']['triangles']
+    assert samples['half']['triangles'] > samples['sky']['triangles']
+    assert samples['ice']['calls'] == samples['sky']['calls']
+    assert not errors, errors
+    print(samples)
     browser.close()
