@@ -1,0 +1,31 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Светлое · Сравнение</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#112437;color:white;font:14px Arial;overflow:hidden}
+canvas{display:block;width:100%;height:100%}main{position:absolute;inset:0}
+header,footer,aside,output,.tag{position:absolute;background:#0e2235f5;border:1px solid #ffffff26;border-radius:14px;padding:7px;box-shadow:0 6px 25px #132f4630}
+header,footer,aside,output{left:50%;transform:translateX(-50%);width:max-content;max-width:96%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px}
+header{top:14px}footer{bottom:15px}aside{bottom:76px;padding:12px;gap:12px}
+output{top:82px;padding:9px 16px;text-align:center}
+b{font-size:12px;letter-spacing:1.6px;padding:0 12px;color:#95e6ff}
+button,select{background:#20394f;border:none;color:white;border-radius:8px;padding:11px;cursor:pointer;font:inherit}
+button:hover,select:hover{background:#316385}button[aria-pressed=true]{background:#86e2ff;color:#09213a}
+#divider{position:absolute;inset:0 auto 0 50%;background:white;width:2px;touch-action:none}
+#grip{position:absolute;top:50%;transform:translate(-50%,-50%);cursor:ew-resize;border:2px solid white;border-radius:50%;width:46px;height:46px;font-size:20px;padding:0}
+.tag{top:48%;padding:10px 14px;pointer-events:none}#a{left:2%}#b{right:2%}
+[hidden]{display:none!important}i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px}
+#sample{width:100%;text-align:center}input{vertical-align:middle}
+@media(max-width:720px){body{font-size:12px}header{top:6px}header b{width:100%;text-align:center;padding:4px}button,select{padding:9px 6px}output{top:110px}footer{bottom:6px}aside{bottom:97px;gap:7px}.tag{padding:6px}#grip{top:45%}}
+</style>
+<main></main>
+<div id="divider" hidden><button id="grip" aria-label="Сдвинуть шторку">↔</button></div>
+<span id="a" class="tag" hidden>А · AA</span><span id="b" class="tag" hidden>Б · AB</span>
+<header hidden><b>СРАВНЕНИЕ</b><button data-mode="A">А · AA</button><button data-mode="B">Б · AB</button><button data-mode="split">Рядом</button><button data-mode="wipe">Шторка</button><button data-mode="map">Разница высот</button></header>
+<output>Загружаем рельеф Светлого…</output>
+<aside hidden><label>Порог ±<strong></strong> м <input type="range" min="0" max="4" step=".1" value=".5"></label>
+<span><i style="background:#e76524"></i>Выше</span><span><i style="background:#1867ba"></i>Ниже</span><span><i style="background:#dce7ed"></i>В пределах порога</span><span><i style="background:#623c72"></i>Нет данных</span>
+<div id="sample"></div></aside>
+<footer hidden><select aria-label="Ракурс"></select><button id="save">Сохранить ракурс</button><button id="reset">Сбросить вид</button></footer>
+<script type="module" src="view.js"></script></html>
