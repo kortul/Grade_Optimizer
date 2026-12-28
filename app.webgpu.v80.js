@@ -45,7 +45,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v14.js?v=1';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v15.js?v=1';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
