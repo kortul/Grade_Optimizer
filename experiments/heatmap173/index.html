@@ -1,0 +1,40 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Светлое • Разность отметок</title><link rel="stylesheet" href="style.css">
+<header>◢　СВЕТЛОЕ　 <small>АНАЛИЗ　 /　 КАРТА РАЗНОСТИ</small></header>
+<main><aside>
+<b>Исходная → проектная поверхность</b>
+<select id="pair"><option value="1">Рельеф → Очередь 1 · склоны</option><option value="2">Рельеф → Очередь 2 · склоны</option><option value="3" selected>Рельеф → H · AA</option><option value="4">Рельеф → H · AB</option><option value="5">H · AA → H · AB</option></select>
+<div id="summary"></div>
+<button id="peak">Показать максимальную толщину</button>
+<button id="through">Разрез через максимум</button>
+<hr>
+<select id="mode"><option>Карта разности</option><option>Исходная поверхность</option><option>Проектная поверхность</option><option>Толщина насыпи · Δ &gt; 0</option><option>Глубина выемки · Δ &lt; 0</option><option>Модуль разности</option><option>Карта покрытия</option></select>
+<label>Сетка, м<select id="res"></select></label>
+<label>Шаг изолиний, м<select id="iso"><option value="-1">Выкл.</option><option value="0">Только 0</option><option>0.5</option><option>1</option><option>2</option><option>5</option><option>10</option></select></label>
+<label>Прозрачность<input id="alpha" type="range" value="8"></label>
+<details><summary>Настроить шкалу</summary>
+<label>Нейтраль ± м<input id="zero" type="number" min="0" value="0.1" step=".1"></label>
+<label>Ниже, м<input id="neg" type="number" min=".1"></label>
+<label>Выше, м<input id="pos" type="number" min=".1"></label>
+<label>Симметрия<input id="sym" type="checkbox"></label>
+<label>Фиксировать<input id="lock" type="checkbox"></label>
+<label>Плавная шкала<input id="smooth" type="checkbox"></label>
+<label>Синий / золотой<input id="alt" type="checkbox"></label>
+<button id="reset">Автоподбор и сброс</button></details>
+<details id="distribution"><summary>Распределение толщины</summary><div id="hist"></div></details>
+<details open><summary>Точки и разрезы</summary>
+<label>X, м<input type="number" id="coordX" step="any"></label>
+<label>Z, м<input type="number" id="coordZ" step="any"></label>
+<button id="manualPick">Показать на модели</button>
+<button id="lowest">Минимум Δ</button>
+<div id="pins"></div><button id="clear">Удалить все</button>
+<label>Направление, °<input type="number" id="angle" value="0"></label>
+<label>Длина, м<input type="number" id="length" value="360" min="1" max="5000"></label>
+<button id="slice">Разрез через точку</button><button id="direction">Направление по второй точке</button><button id="cross">+90°</button><button id="reverse">Разворот</button></details>
+<details><summary>Экспорт</summary><div id="files"></div></details>
+<p id="warning"></p>
+</aside><article><section><canvas></canvas>
+<nav><button id="home">Общий обзор</button><button id="back">Назад</button><button id="tilt">План / 3D</button><button id="plus">＋</button><button id="minus">−</button></nav>
+<div id="legend"></div><output></output><footer></footer></section>
+<div id="profile" hidden><button id="close">×</button><div id="read"></div><div id="chart"></div><div id="manual"></div></div>
+</article></main><script type="module" src="app.mjs"></script></html>

@@ -14,7 +14,7 @@ import {
   signed,
   runWorker,
 } from "./model.mjs";
-const tabs = ["Сводка", "Насыпи", "Трассы", "Сравнение", "Сценарии", "Отчёты"];
+const tabs = ["Сводка", "Насыпи", "Трассы", "Сравнение", "Сценарии", "Отчёты", "Рельеф"];
 const opts = (obj, v) =>
   Object.entries(obj)
     .map(
@@ -100,6 +100,16 @@ export function mount(scene, host) {
         draw();
       }
     }
+  }
+  const tools = [
+    ["heatmap173", "Толщина насыпи"],
+    ["sections184", "Поперечные сечения"],
+    ["retention183", "Сохранность насыпи"],
+  ];
+  function terrain() {
+    return `<p>Отдельные расчёты · выбор трассы из сцены не переносится. При смене инструмента несохранённые данные сбрасываются.</p>
+    ${tools.map(([, label], i) => btn("terrain:" + i, label)).join("")}
+    <div id="aw-terrain"></div>`;
   }
   function go(tab) {
     const historical = (i) => i === 1 || i === 3;
@@ -338,7 +348,7 @@ export function mount(scene, host) {
     const rs = source && rows(),
       r = source && selected();
     const body =
-      tab === 1
+      tab === 6 ? terrain() : tab === 1
         ? ""
         : tab === 3
           ? `<h3>Исторические насыпи</h3><p>Один ракурс · варианты H. Для углов и исходных данных откройте «Насыпи».</p><div class="row">${btn("variant:0", "Этап 1")}${btn("variant:1", "А · 1")}${btn("variant:2", "Б · 2")}</div>${btn("pose", "Запомнить ракурс")}${rs ? metric("routes", "Трассы · очередь 1 → 2", signed(available(source.data, "queue1").length, available(source.data, "queue2").length)) : ""}`
@@ -360,7 +370,7 @@ export function mount(scene, host) {
    collapsed
      ? ""
      : `<nav>${tabs.map((t, i) => `<button data-act="tab:${i}" aria-pressed="${tab === i}">${t}</button>`).join("")}</nav>
- ${tab !== 1 && tab !== 3 ? `<div class="row"><select id="aw-stage">${opts(stages, stage)}</select>${r ? btn("routes", r.name) : ""}</div>` : ""}
+ ${tab !== 1 && tab !== 3 && tab !== 6 ? `<div class="row"><select id="aw-stage">${opts(stages, stage)}</select>${r ? btn("routes", r.name) : ""}</div>` : ""}
  <main>${body}</main><output></output>`
  }`;
     if (error)
@@ -374,6 +384,18 @@ export function mount(scene, host) {
   }
   async function act(action) {
     const [a, k, i] = action.split(":");
+    if (a === "terrain") {
+      const area = root.querySelector("#aw-terrain");
+      if (!area || !tools[k] || area.dataset.tool === k) return;
+      const [path, title] = tools[k];
+      const frame = document.createElement("iframe");
+      frame.title = title;
+      frame.src = new URL("../experiments/" + path + "/index.html", import.meta.url);
+      frame.style.cssText = "width:100%;height:65dvh;border:0";
+      area.dataset.tool = k;
+      area.replaceChildren(frame);
+      return;
+    }
     if (a === "tab") return go(+k);
     if (a === "close") return close();
     if (a === "retry") return acquire();
@@ -540,6 +562,7 @@ export function mount(scene, host) {
     document.querySelector("#overviewMode")?.classList.toggle("active", !on);
   }
   function close() {
+    root.querySelector("#aw-terrain")?.remove();
     if (!host) return document.querySelector("#moundAnalysisClose").click();
     if (!initial) return;
     const before = initial;

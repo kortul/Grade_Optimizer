@@ -1,0 +1,13 @@
+﻿method;source;step;valid_m2;total_m2;key;name;m3
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;F1;Исходная насыпь;43884.79999999979
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;F2;Итоговая насыпь;46219.51249999718
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;K;Сохранено;37600.00000000126
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;E;Повторная разработка;6284.799999999984
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;A;Добавлено;9600
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;C;Выемка грунта;3315.1999999999834
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;R;Всего снято;9600
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;D;Разность;3.552713678800501e-15
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;B;Засыпка старой выемки;980.4874999999988
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;U;Добавлено выше рельефа;8619.512499999995
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;Q1;Исходная выемка;2924.800000000008
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;Q2;Итоговая выемка;5259.512499999999
