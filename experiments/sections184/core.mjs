@@ -69,7 +69,7 @@ export function cut(surface,line){
     }
     if(hits.length<2)continue
     hits.sort((a,b)=>a[0]-b[0])
-    const [a,h]=hits[0],[b,H]=hits.at(-1),l=Math.max(0,a),r=Math.min(L,b)
+    const [a,h]=hits[0],[b,H]=hits[hits.length-1],l=Math.max(0,a),r=Math.min(L,b)
     if(l>r)continue
     if(hits.length===3||b-a<eps){
       if(Math.max(...hits.map(q=>q[1]))-Math.min(...hits.map(q=>q[1]))>eps)
@@ -77,11 +77,11 @@ export function cut(surface,line){
     }else if(r-l>eps)parts.push([l,r,height([a,b,h,H],l),height([a,b,h,H],r)])
   }
   parts.sort((a,b)=>a[0]-b[0])
-  return {meta,L,parts,walls}
+  return {meta,L,parts,walls,line:line.map(p=>p.slice())}
 }
 // Sweep all breakpoints. A multi-valued sheet cannot supply a unique area.
 export function compare(A,B){
-  if(!compatible(A.meta,B.meta)||A.L!==B.L)throw Error('Несовместимые поверхности')
+  if(!compatible(A.meta,B.meta)||A.L!==B.L||A.line.some((p,i)=>p.some((x,j)=>x!==B.line[i][j])))throw Error('Несовместимые поверхности')
   const events=new Map([[0,[]],[A.L,[]]]),active=[new Set(),new Set(),new Set()]
   function event(x,i,p,add){
     if(!events.has(x))events.set(x,[])
@@ -98,7 +98,7 @@ export function compare(A,B){
     for(const [s,h] of [[a,d],[b,D]]){
       if(h>0&&h>(out.max?.[1]??0))out.max=[s,h]
       if(h<0&&h<(out.min?.[1]??0))out.min=[s,h]
-      if(Math.abs(h)<eps&&Math.abs(d-D)>eps&&Math.abs(s-(out.zeros.at(-1)??-1))>eps)out.zeros.push(s)
+      if(Math.abs(h)<eps&&Math.abs(d-D)>eps&&Math.abs(s-(out.zeros[out.zeros.length-1]??-1))>eps)out.zeros.push(s)
     }
   }
   let range, gap

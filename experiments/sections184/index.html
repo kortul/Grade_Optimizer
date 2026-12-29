@@ -1,0 +1,20 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Светлое · Поперечный разрез</title>
+<link rel="stylesheet" href="style.css">
+<header><strong>СВЕТЛОЕ</strong> <span>АНАЛИЗ　/　ПОПЕРЕЧНЫЙ РАЗРЕЗ</span><button id="exit">Выйти</button></header>
+<main>
+<section id="scene"><canvas></canvas><svg id="overlay"></svg>
+<div class="mapbar"><select id="source" aria-label="Поверхность"><option>Естественный рельеф</option><option>Очередь 1 · склоны</option><option>Очередь 2 · склоны</option><option selected>H · вариант 1</option><option>H · вариант 2</option></select>
+<button id="example">Пример</button><button id="plan">Вид сверху</button><button id="back">Назад</button><button id="show">Показать на модели</button></div>
+<output id="status">Загрузка рельефа…</output></section>
+<article>
+<div class="row"><button class="primary" id="draw">Новый разрез</button><input id="name" maxlength="65" aria-label="Название" value="Разрез 01"><button id="reverse">Развернуть направление</button><button id="save">Сохранить разрез</button><button id="saved">Мои разрезы</button><button id="clear">Сбросить</button><button id="fold">Свернуть</button></div>
+<div id="panel">
+<div class="row"><label><input type="checkbox" id="ground" checked> Рельеф</label><label><input type="checkbox" id="design" checked> <span id="layer">Проект</span></label>
+<button id="fit">Вписать</button><button id="equal">1∶1</button><button id="wider">X +</button><button id="narrow">X −</button><button id="higher">Y +</button><button id="lower">Y −</button><button id="measure">Измерить</button>
+<button id="svg">SVG</button><button id="png">PNG</button><button id="csv">CSV</button><button id="print">Лист А4</button></div>
+<div id="numbers"></div><div id="profile"></div><div id="readout"></div><div id="warning"></div>
+</div></article></main>
+<dialog><h2>Мои разрезы</h2><div id="list"></div><form method="dialog"><button>Закрыть</button></form></dialog>
+<script type="module" src="app.mjs"></script></html>
