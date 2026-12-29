@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Светлое · Экспорт в Excel</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #eef3f6;
+      color: #15334a;
+      font: 16px/1.5 system-ui;
+    }
+    header {
+      background: #122f45;
+      color: white;
+      padding: 30px max(5%, (100% - 1120px)/2);
+    }
+    small {
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #68daca;
+    }
+    h1 {
+      font-size: clamp(25px, 4vw, 36px);
+      margin: 7px 0;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 4fr 5fr;
+      gap: 22px;
+      max-width: 1160px;
+      margin: 26px auto;
+      padding: 0 20px;
+      align-items: start;
+    }
+    article,
+    aside {
+      border-radius: 16px;
+      padding: 26px;
+      background: white;
+      min-width: 0;
+      box-shadow: 0 4px 14px #14354a0b;
+    }
+    h2 {
+      font-size: 21px;
+      margin: 0 0 18px;
+    }
+    label,
+    summary {
+      display: block;
+      margin: 10px 0;
+      cursor: pointer;
+    }
+    select,
+    button {
+      padding: 12px;
+      border: 1px solid #ccdbe2;
+      background: white;
+      border-radius: 8px;
+      color: inherit;
+      font: inherit;
+      width: 100%;
+      margin: 5px 0;
+    }
+    button {
+      background: #076c68;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    input {
+      accent-color: #076c68;
+      max-width: 100%;
+    }
+    summary {
+      display: list-item;
+      color: #066c68;
+      font-weight: 600;
+    }
+    p {
+      color: #536779;
+      font-size: 14px;
+    }
+    #list {
+      max-height: 220px;
+      overflow: auto;
+    }
+    #stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    strong {
+      background: #e5f5f2;
+      padding: 14px;
+      flex: 1;
+      border-radius: 10px;
+      color: #07605c;
+      font-size: 23px;
+    }
+    span {
+      display: block;
+      font: 14px system-ui;
+    }
+    li {
+      padding: 6px 0;
+      border-bottom: 1px solid #e1eaef;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    b {
+      float: right;
+    }
+    #notice {
+      background: #fff5df;
+      padding: 14px;
+      font-size: 14px;
+      border-left: 3px solid #dda63b;
+    }
+    output {
+      font-size: 14px;
+    }
+    code {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 760px) {
+      main {
+        grid-template-columns: 1fr;
+        padding: 0 12px;
+        margin: 14px auto;
+      }
+      article,
+      aside {
+        padding: 18px;
+      }
+    }
+  </style>
+  <header>
+    <small>СВЕТЛОЕ　 /　 АНАЛИЗ</small>
+    <h1>Экспорт в Excel</h1>
+    Ленинградская область · Ведомость трасс
+  </header>
+  <main>
+    <article>
+      <h2>Параметры отчёта</h2>
+      <form>
+        <label
+          >Выбранная очередь<select id="stage">
+            <option value="all">Все очереди</option>
+            <option value="queue1">Очередь 1</option>
+            <option value="queue2">Очередь 2</option>
+            <option value="shared">Общие трассы</option>
+          </select></label
+        >
+        <label
+          >Вариант<select disabled>
+            <option>Опубликованные оси и границы</option>
+          </select></label
+        >
+        <p>Другие сопоставимые варианты пока не опубликованы.</p>
+        <details id="choose">
+          <summary>Все доступные трассы</summary>
+          <label><input id="all" type="checkbox" checked /> Выбрать все</label>
+          <div id="list"></div>
+        </details>
+        <label
+          >Состав книги<select id="mode">
+            <option value="normal">Ведомость трасс</option>
+            <option value="summary">Только сводка и предупреждения</option>
+            <option value="full">Подробные измерения</option>
+            <option value="custom">Свой набор листов</option>
+          </select></label
+        >
+        <div id="options"></div>
+      </form>
+      <details>
+        <summary>Отдельные учебные книги</summary>
+        <p>
+          Синтетические данные. Сценарий #177 останется локальным черновиком в
+          отдельной книге.
+        </p>
+        <input type="file" id="file" accept=".json" /><button
+          id="draft"
+          disabled
+        >
+          Скачать сценарий</button
+        ><button id="comparison">ДЕМО · Сравнение вариантов</button
+        ><button id="earth">ДЕМО · Земляные работы</button>
+      </details>
+    </article>
+    <aside>
+      <h2>Предварительный просмотр</h2>
+      <div id="stats"></div>
+      <ul id="sheets"></ul>
+      <div id="notice"></div>
+      <p id="source"></p>
+      <button id="save" disabled>Скачать XLSX</button
+      ><button hidden id="cancel">Отменить</button
+      ><output aria-live="polite">Загрузка данных…</output>
+    </aside>
+  </main>
+  <script type="module" src="./ui.mjs"></script>
+</html>
