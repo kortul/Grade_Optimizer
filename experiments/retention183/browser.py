@@ -1,0 +1,60 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import time,os
+Path('examples').mkdir(exist_ok=True)
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox'])
+ page=b.new_page()
+ errors=[]
+ page.on('pageerror',lambda e:errors.append(str(e)))
+ page.on('console',lambda m:print(m.text[:140]) if m.type=='error' else None)
+ page.set_default_timeout(8000)
+ page.goto('http://127.0.0.1:8183/experiments/retention183/')
+ page.wait_for_selector('#profile svg')
+ def shot(name):
+  page.screenshot(path='examples/'+name+'.jpg',quality=68,full_page=True)
+ for w in [1920,1440,1280,1024,768,390]:
+  page.set_viewport_size(dict(width=w,height=970))
+  assert page.evaluate('document.documentElement.scrollWidth')<=w,w
+  if w in [1440,390]:shot('overview'+str(w))
+ page.set_viewport_size(dict(width=1280,height=980))
+ page.click('#tilt')
+ page.select_option('#view',index=4)
+ shot('retained')
+ page.click('#reset')
+ page.select_option('#bench',index=1)
+ page.wait_for_selector('#profile svg')
+ page.select_option('#view',index=5)
+ shot('covered')
+ page.select_option('#view',index=6)
+ page.click('#exc')
+ page.wait_for_selector('#profile svg')
+ page.locator('#profile svg').click(position={'x':545,'y':80})
+ assert 'Станция' in page.inner_text('#station')
+ shot('removal')
+ page.select_option('#view',index=7)
+ page.click('#bury')
+ shot('addition')
+ page.select_option('#view',index=0)
+ page.click('[data-i="4"]')
+ page.locator('#map').click(position={'x':90,'y':265})
+ shot('natural-cut')
+ page.click('#reset')
+ page.click('#draw')
+ for x,y in [(100,60),(600,360)]:page.locator('#map').click(position=dict(x=x,y=y))
+ page.wait_for_selector('#profile svg')
+ page.click('#reverse')
+ page.wait_for_selector('#profile svg')
+ for id in ['json','csv','tcsv','svg','png']:
+  with page.expect_download() as d: page.click('#'+id)
+  d.value.save_as('examples/'+d.value.suggested_filename)
+ page.pdf(path='examples/demo.pdf',prefer_css_page_size=True,print_background=True)
+ for id in ['gap','3','4','1','2','A','B','A','B']:
+  start=time.monotonic()
+  page.select_option('#source',id)
+  page.wait_for_selector('#point svg')
+  print(id,round(time.monotonic()-start,3))
+  if id in ['3','gap']:shot('H-AA' if id=='3' else 'missing')
+  if id.isnumeric():assert not page.inner_text('#summary')
+ assert not errors,errors
+ b.close()
