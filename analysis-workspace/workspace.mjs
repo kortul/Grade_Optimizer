@@ -31,6 +31,13 @@ function save(bytes, name) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
+export function preserveInspector(root, tab, collapsed) {
+  if (tab !== 6 || !root.querySelector("#aw-terrain iframe")) return false;
+  for (const child of root.children)
+    if (child.tagName !== "HEADER") child.hidden = collapsed;
+  root.querySelector('[data-act="collapse"]').textContent = collapsed ? "+" : "−";
+  return true;
+}
 export function mount(scene, host) {
   const panel = document.querySelector("#moundAnalysisPanel");
   const css = document.createElement("link");
@@ -107,7 +114,7 @@ export function mount(scene, host) {
     ["retention183", "Сохранность насыпи"],
   ];
   function terrain() {
-    return `<p>Отдельные расчёты · выбор трассы из сцены не переносится. При смене инструмента несохранённые данные сбрасываются.</p>
+    return `<p>Отдельные расчёты · выбор трассы из сцены не переносится. При смене вкладки или инструмента несохранённые данные сбрасываются.</p>
     ${tools.map(([, label], i) => btn("terrain:" + i, label)).join("")}
     <div id="aw-terrain"></div>`;
   }
@@ -345,6 +352,8 @@ export function mount(scene, host) {
   function draw(focus) {
     if (panel.hidden) return;
     const { tab, stage, scenario, collapsed } = state;
+    // Rebuilding innerHTML destroys the inspector browsing context and worker.
+    if (preserveInspector(root, tab, collapsed)) return;
     const rs = source && rows(),
       r = source && selected();
     const body =
@@ -392,6 +401,8 @@ export function mount(scene, host) {
       frame.title = title;
       frame.src = new URL("../experiments/" + path + "/index.html", import.meta.url);
       frame.style.cssText = "width:100%;height:65dvh;border:0";
+      for (const button of root.querySelectorAll('[data-act^="terrain:"]'))
+        button.setAttribute("aria-pressed", String(button.dataset.act === action));
       area.dataset.tool = k;
       area.replaceChildren(frame);
       return;
@@ -642,6 +653,7 @@ export function mount(scene, host) {
   const observer = new MutationObserver(sync);
   function sync() {
     if (panel.hidden) {
+      root.querySelector("#aw-terrain")?.remove();
       if (host && initial) close();
       epoch++;
       loading?.abort();
@@ -664,6 +676,7 @@ export function mount(scene, host) {
   observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   if (!panel.hidden) sync();
   function invalidate() {
+    root.querySelector("#aw-terrain")?.remove();
     if (initial) close();
     epoch++;
     loading?.abort();
