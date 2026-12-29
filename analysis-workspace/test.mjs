@@ -95,3 +95,63 @@ test("progress does not resolve report jobs and cancellation terminates workers"
   await assert.rejects(waiting, /Отменено/);
   assert.equal(stopped, 2);
 });
+test("scene camera, cross-section and selection resources restore without changing visibility", async () => {
+  const T = await import("three/webgpu");
+  const { Line2 } = await import("three/addons/lines/webgpu/Line2.js");
+  const { LineGeometry } = await import("three/addons/lines/LineGeometry.js");
+  const { sceneAdapter } = await import("./scene.mjs");
+  const camera = new T.PerspectiveCamera(55, 1.3, 0.5, 20000);
+  camera.position.set(45, 180, 60);
+  const scene = new T.Scene(),
+    base = new T.Group();
+  base.visible = false;
+  scene.add(base);
+  const controls = {
+    target: new T.Vector3(),
+    update() {
+      camera.lookAt(this.target);
+    },
+  };
+  const adapter = sceneAdapter(
+    T,
+    scene,
+    camera,
+    controls,
+    {},
+    (C, p) => new C(p),
+    Line2,
+    LineGeometry,
+  );
+  const original = adapter.pose();
+  const axis = new Float64Array([5, 12, 0, 0, 5, 6, 40, 40]);
+  for (let i = 0; i < 20; i++) {
+    const interval = { a: 5, b: 35 };
+    adapter.show(
+      axis,
+      20,
+      interval,
+      [
+        [2, 9, 20],
+        [8, 9, 20],
+      ],
+      true,
+    );
+    assert.ok(camera.position.toArray().every(Number.isFinite));
+    assert.deepEqual(controls.target.toArray(), [5, 9, 20]);
+    const group = scene.children[1],
+      route = group.children[0];
+    let disposed = 0;
+    route.geometry.addEventListener("dispose", () => disposed++);
+    adapter.show(axis, 24, interval, [
+      [2, 9, 24],
+      [8, 9, 24],
+    ]);
+    assert.equal(group.children[0], route);
+    assert.equal(group.children.length, 4);
+    adapter.restore();
+    assert.equal(disposed, 1);
+    assert.deepEqual(adapter.pose(), original);
+    assert.deepEqual(scene.children, [base]);
+    assert.equal(base.visible, false);
+  }
+});
