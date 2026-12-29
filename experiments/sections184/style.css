@@ -33,3 +33,7 @@ dialog::backdrop{background:#10344070}
 #readout{min-height:27px}
 #numbers{min-height:27px}
 #profile svg{display:block}
+html,body,main,article,#scene,#panel,#profile{min-width:0;max-width:100%}
+#profile{overflow:hidden}
+#profile svg{max-width:100%}
+@media(max-width:800px){#numbers,#readout{line-height:1.45}header span{margin-left:6px}.row,.mapbar{scrollbar-width:thin}}

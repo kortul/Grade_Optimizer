@@ -45,7 +45,7 @@ export function chart(data,W,H,view,show=[true,true],marks=[]){
   for(const [l,h] of r.gaps)svg+='<rect x="'+X(l)+'" width="'+((h-l)*k)+'" height="'+H+'" fill="#bbc6d050"/>'
   if(b&&show.every(Boolean)){
     for(const [l,h,z,Z,d,D] of r.pieces)
-      svg+='<polygon points="'+[[X(l),Y(z)],[X(h),Y(Z)],[X(h),Y(Z+D)],[X(l),Y(z+d)]].join(' ')+'" fill="'+(d+D>0?'#f7c889':'#95c7ed')+'"/>'
+      svg+='<polygon shape-rendering="crispEdges" points="'+[[X(l),Y(z)],[X(h),Y(Z)],[X(h),Y(Z+D)],[X(l),Y(z+d)]].join(' ')+'" fill="'+(d+D>0?'#f7c889':'#95c7ed')+'"/>'
   }
   for(const [i,p] of [a,b].entries())if(p&&show[i]){
     svg+=path(p.parts.map(([l,h,z,Z])=>'M'+X(l)+' '+Y(z)+'L'+X(h)+' '+Y(Z)).join(''),i?'#007879':'#344a63',2,i?'':'6 2')

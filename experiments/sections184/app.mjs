@@ -305,6 +305,12 @@ for(const type of ['csv','svg','png','print'])button(type,async()=>{
   c.width=2800;c.height=1980;c.getContext('2d').drawImage(image,0,0,c.width,c.height)
   URL.revokeObjectURL(image.src);c.toBlob(b=>download(b,type))
 })
-new ResizeObserver(()=>{paint();view=null;redraw()}).observe(map)
+let resizeFrame
+function resize(){
+  cancelAnimationFrame(resizeFrame)
+  resizeFrame=requestAnimationFrame(()=>{paint();view=null;redraw()})
+}
+window.addEventListener("resize",resize)
+new ResizeObserver(resize).observe(map)
 window.addEventListener('pagehide',e=>{if(!e.persisted)worker.terminate()})
 load(3)
