@@ -28,7 +28,9 @@ for p in Path('examples').glob('*.xlsx'):
  expected=[r for r in routes if not q or q in r['queues']]
  assert w['Сводка']['B9'].value==len(expected)
  assert math.isclose(w['Сводка']['B14'].value,sum(r['length'] for r in expected))
- if p.stem=='summary':continue
+ if p.stem in ('summary','Selection_summary'):
+  assert w.sheetnames==['Сводка','Предупреждения']
+  continue
  assert 'План, м'==w['Трассы']['G2'].value
  assert w['Трассы'].max_row==len(expected)+2
  for row,r in zip(list(w['Трассы'].values)[2:],expected):
