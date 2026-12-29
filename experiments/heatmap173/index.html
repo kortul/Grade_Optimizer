@@ -23,10 +23,14 @@
 <button id="reset">Автоподбор и сброс</button></details>
 <details id="distribution"><summary>Распределение толщины</summary><div id="hist"></div></details>
 <details open><summary>Точки и разрезы</summary>
+<label>X, м<input type="number" id="coordX" step="any"></label>
+<label>Z, м<input type="number" id="coordZ" step="any"></label>
+<button id="manualPick">Показать на модели</button>
+<button id="lowest">Минимум Δ</button>
 <div id="pins"></div><button id="clear">Удалить все</button>
 <label>Направление, °<input type="number" id="angle" value="0"></label>
 <label>Длина, м<input type="number" id="length" value="360" min="1" max="5000"></label>
-<button id="slice">Разрез через точку</button><button id="cross">+90°</button><button id="reverse">Разворот</button></details>
+<button id="slice">Разрез через точку</button><button id="direction">Направление по второй точке</button><button id="cross">+90°</button><button id="reverse">Разворот</button></details>
 <details><summary>Экспорт</summary><div id="files"></div></details>
 <p id="warning"></p>
 </aside><article><section><canvas></canvas>

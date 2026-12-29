@@ -5,7 +5,7 @@ import {point,measure,at} from '../sections184/core.mjs'
 import {download} from './export.mjs'
 const $=id=>document.getElementById(id),num=id=>+$(id).value
 const canvas=document.querySelector('canvas'),out=document.querySelector('output'),foot=document.querySelector('footer')
-let worker,g,s,high,low,cam,previous,pick,lines,selected,pins=[],profile,cursor,seq=0,cs=0,drag
+let directing=false,worker,g,s,high,low,cam,previous,pick,lines,selected,pins=[],profile,cursor,seq=0,cs=0,drag
 function options(){
  const pos=Math.max(.1,num('pos')),neg=Math.max(.1,num('neg')),sym=$('sym').checked
  return {pos:sym?Math.max(pos,neg):pos,neg:sym?Math.max(pos,neg):neg,mode:$('mode').selectedIndex,zero:Math.max(0,num('zero')),alpha:num('alpha')/100,smooth:$('smooth').checked,alt:$('alt').checked}
@@ -19,7 +19,7 @@ function draw(){
 }
 function overview(){
  if(!g)return
- cam={x:g.x+g.n*g.h/2,z:g.z+g.m*g.h/2,y:high?.a??0,zoom:1,tilt:true}
+ out.textContent='';cam={x:g.x+g.n*g.h/2,z:g.z+g.m*g.h/2,y:high?.a??0,zoom:1,tilt:true}
  draw()
 }
 const sign=d=>d==null?'—':(d>0?'+':'')+fmt(d)
@@ -56,7 +56,7 @@ function close(){
  cs++;profile=null;cursor=null;$('profile').hidden=true;draw()
 }
 function load(change){
- worker?.terminate();g=null;selected=null;pins=[];previous=null;lines=null;out.textContent='';close()
+ directing=false;drag=null;worker?.terminate();g=null;selected=null;pins=[];previous=null;lines=null;out.textContent='';close()
  canvas.width=canvas.width
  for(const id of ['summary','legend','pins','hist'])$(id).innerHTML=''
  const id=num('pair')
@@ -82,6 +82,9 @@ function load(change){
    lines=r.lines;foot.textContent='Изолинии Δ · тёмная линия 0 м · по сетке';draw()
   }else if(r.type==='section'&&r.seq===cs){
    profile=r.data;$('profile').hidden=false;show();draw()
+  }else if(r.type==='manual'){
+   if(r.p.a==null&&r.p.b==null){info(r.p);return}
+   close();pins.push(r.p);list();focus(r.p)
   }else if(r.type==='pick'){
    close();selected=r.p;pins.push(selected);list();info(selected);draw()
   }
@@ -157,7 +160,10 @@ canvas.onpointermove=e=>{
 canvas.onpointerup=e=>{
  if(g&&drag&&!drag.moved){
   const p=locate(e)
-  if(p)worker.postMessage({type:'pick',p:[p.x,p.z]})
+  if(p&&directing&&selected){
+   $('angle').value=Math.atan2(p.z-selected.z,p.x-selected.x)*180/Math.PI
+   directing=false;foot.textContent='Направление задано';slice()
+  }else if(p)worker.postMessage({type:'pick',p:[p.x,p.z]})
  }
  drag=null
 }
@@ -185,5 +191,15 @@ for(const f of ['PNG','SVG','JSON','Точки CSV','Площади CSV']){
  b.onclick=()=>{if(g)download(f,g,cam,options(),lines,pins,high,low,s,$('warning').textContent)}
  $('files').append(b)
 }
-new ResizeObserver(()=>{draw();show()}).observe(canvas)
+$('direction').onclick=()=>{
+ if(!selected){foot.textContent='Сначала выберите точку';return}
+ directing=true;foot.textContent='Укажите направление на карте'
+}
+$('lowest').onclick=()=>{close();focus(low)}
+$('manualPick').onclick=()=>{
+ if(g&&$('coordX').value&&$('coordZ').value)worker.postMessage({type:'manual',p:[num('coordX'),num('coordZ')]})
+}
+new ResizeObserver(()=>requestAnimationFrame(()=>{draw();show()})).observe(canvas)
+window.addEventListener('pagehide',()=>worker?.terminate())
+window.addEventListener('pageshow',e=>{if(e.persisted)load(false)})
 load(true)
