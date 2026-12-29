@@ -62,9 +62,14 @@ export function paint(canvas,g,cam,o,lines,marks,line){
    const amb=a[i]===Infinity||b[i]===Infinity
    if(!Number.isFinite(y)&&!amb)continue
    const py=Y(v,Number.isFinite(y)?y:cam.y)
-   const start=Math.max(0,Math.round(py-depth/2)),end=Math.min(H,Math.round(py+depth/2))
-   if(start>=end)continue
    const arr=mode===1||!top?a:b
+   function boundary(dir){
+    const q=i+dir*n,dy=arr[q]-y
+    const join=both&&Number.isFinite(a[q])&&Number.isFinite(b[q])&&Math.abs(dy)<1.5*h
+    return Math.round(py+(dir*depth-(join?rise*k*dy:0))/2)
+   }
+   const start=Math.max(0,boundary(-1)),end=Math.min(H,boundary(1))
+   if(start>=end)continue
    const slope=(arr[i-1]-arr[i]+arr[i-n]-arr[i])/h
    const shade=1+Math.max(-.21,Math.min(.13,(slope||0)*.23))
    const c=amb?'#913b91':both||mode===1||mode===2?color(b[i]-a[i]):((j+l)%8<2?'#b5c3c8':'#ced8dc')
@@ -84,7 +89,13 @@ export function paint(canvas,g,cam,o,lines,marks,line){
   const p=j=>[X(lines[j]),Y(lines[j+1],lines[j+2])]
   stroke([p(i+1),p(i+4)],lines[i]?'#192f4266':'#003935',lines[i]?.8:2.4)
  }
- if(line)stroke(line.map(([u,v])=>[X(u),Y(v,cam.y)]),'#103948',2)
+ if(line){
+  const {b}=line
+  for(const [s,t,y,h] of b.parts){
+   const p=(d,e)=>{const [u,v]=b.line[0].map((x,i)=>x+d/b.L*(b.line[1][i]-x));return [X(u),Y(v,e)]}
+   stroke([p(s,y),p(t,h)],'#103948',2)
+  }
+ }
  marks.forEach(({x,z,a,b},i)=>{
   const px=X(x),py=Y(z,b??a??cam.y)
   if(a!=null&&b!=null)stroke([[px,Y(z,a)],[px,py]],'#101f28',3)

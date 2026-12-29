@@ -15,3 +15,4 @@ output{top:auto;bottom:44px;white-space:pre-line;max-width:70%}output:empty{disp
 i{display:inline-block;width:16px;height:14px;vertical-align:middle;margin-right:6px}
 #profile{padding:6px 12px}#close{float:right}#chart{position:relative;cursor:crosshair}#chart svg{display:block}#hist{font-size:11px}
 @media(max-width:800px){main{display:flex;flex-direction:column;height:auto}article{order:-1;height:68dvh;min-height:490px}aside{overflow:visible;padding:12px}header{font-size:11px;letter-spacing:1px}nav{left:4px}nav button{font-size:11px}#legend{right:3px;line-height:13px;font-size:10px;padding:4px}#legend i{height:10px;width:10px}output,footer{left:4px;font-size:10px}#read{font-size:10px}article:has(#profile:not([hidden])){height:92dvh}}
+#close{position:relative;z-index:2}#read{min-height:36px}

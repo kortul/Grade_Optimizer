@@ -3,7 +3,7 @@ import {paint,scale} from './render.mjs'
 import {chart,fit,fmt,read} from '../sections184/chart.mjs'
 import {point,measure,at} from '../sections184/core.mjs'
 import {download} from './export.mjs'
-const $=id=>document.getElementById(id),num=id=>+$ (id).value
+const $=id=>document.getElementById(id),num=id=>+$(id).value
 const canvas=document.querySelector('canvas'),out=document.querySelector('output'),foot=document.querySelector('footer')
 let worker,g,s,high,low,cam,previous,pick,lines,selected,pins=[],profile,cursor,seq=0,cs=0,drag
 function options(){
@@ -15,7 +15,7 @@ function draw(){
  canvas.width=canvas.clientWidth;canvas.height=canvas.clientHeight
  const o=options()
  $('legend').innerHTML='<b>'+(['Δ, м','Рельеф','Проект','Δ+, м','Δ−, м','|Δ|, м','Зоны'][o.mode])+'</b>'+scale(o).stops.map(([c,t])=>'<div><i style="background:'+c+'"></i>'+t+'</div>').join('')
- pick=paint(canvas,g,cam,o,lines,[cursor||selected,...pins].filter(Boolean),profile?.line)
+ pick=paint(canvas,g,cam,o,lines,[cursor||selected,...pins].filter(Boolean),profile)
 }
 function overview(){
  if(!g)return
@@ -75,6 +75,7 @@ function load(change){
   if(r.type==='load'){
    ;({g,high,low}=r)
    if(!high){g=null;foot.textContent='Нет совместного покрытия';return}
+   $('peak').textContent=id===5?'Показать максимум Δ':'Показать максимальную толщину'
    if(!$('lock').checked)auto()
    summary();overview();isolines()
   }else if(r.type==='lines'&&r.seq===seq){
@@ -91,7 +92,7 @@ function list(){
  $('pins').replaceChildren()
  pins.forEach((p,i)=>{
   const b=document.createElement('button'),x=document.createElement('button')
-  b.textContent=(i+1)+' · Δ '+sign(p.d)+' м';x.textContent='×'
+  b.title='Показать на модели';b.textContent=(i+1)+' · Δ '+sign(p.d)+' м';x.textContent='×'
   b.onclick=()=>{close();focus(p)}
   x.onclick=()=>{pins.splice(i,1);list();draw()}
   $('pins').append(b,x)
@@ -113,7 +114,7 @@ function show(){
   $('read').textContent=read(d,s).replace('Рельеф',g.sources[0].design)
   return c
  }
- const c=render(d.a.L/2)
+ const c=render(d.a.L/2);d.follow=render
  function move(e,click){
   const s=Math.min(d.a.L,Math.max(0,c.station(e.clientX-el.getBoundingClientRect().left)))
   const a=at(d.a,s),b=at(d.b,s)
@@ -140,7 +141,14 @@ function locate(e){
 canvas.onpointerdown=e=>{if(g){drag={x:e.clientX,y:e.clientY,cam};canvas.setPointerCapture(e.pointerId)}}
 canvas.onpointermove=e=>{
  if(!g)return
- if(!drag){const p=locate(e);if(p)info(p);else out.textContent='Нет данных';return}
+ if(!drag){const p=locate(e);if(p){
+   info(p)
+   if(profile){
+    const [[x,z],[X,Z]]=profile.line
+    const station=((p.x-x)*(X-x)+(p.z-z)*(Z-z))/profile.a.L
+    if(station>=0&&station<=profile.a.L)profile.follow(station)
+   }
+  }else out.textContent='Нет данных';return}
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(Math.hypot(dx,dy)>3){
   drag.moved=true;cam={...cam,x:drag.cam.x-dx/pick.k,z:drag.cam.z-dy/pick.k/pick.tilt};draw()
