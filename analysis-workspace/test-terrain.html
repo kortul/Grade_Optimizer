@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terrain inspector lifecycle regression</title>
+<button id="moundAnalysisToggle"></button><div id="moundAnalysisPanel"></div>
+<script type="module">
+import {mount} from "./workspace.mjs";
+// Simulate unavailable project data. Only inspector lifetime is under test.
+const panel = document.querySelector("#moundAnalysisPanel");
+const app = mount({forget(){},restore(){},pick(){}}, {
+  project: () => "unavailable"
+});
+function click(action) {
+  document.querySelector('[data-act="'+action+'"]').click();
+}
+function check(condition) {
+  if (!condition) throw Error("Terrain inspector lifecycle regression");
+}
+const frame = () => document.querySelector("#aw-terrain iframe");
+click("tab:6");
+click("terrain:0");
+const first = frame();
+check(first && first.src.includes("heatmap173"));
+click("collapse");
+check(first.isConnected && first.closest("main").hidden);
+click("collapse");
+click("tab:6");
+check(frame() === first && !first.closest("main").hidden);
+click("terrain:1");
+check(!first.isConnected && frame().src.includes("sections184"));
+click("tab:0");
+check(!frame());
+click("tab:6");
+click("terrain:2");
+check(frame().src.includes("retention183"));
+panel.hidden = true;
+await new Promise(resolve => setTimeout(resolve, 0));
+check(!frame());
+app.dispose();
+check(!document.querySelector("#aw"));
+document.body.textContent = "PASS";
+</script>
