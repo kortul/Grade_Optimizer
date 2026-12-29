@@ -1,10 +1,10 @@
 import {validate} from './model.mjs'
 const conflict='Запись уже изменена или удалена. Обновите список или сохраните копию.'
-export async function openStore(){
+export async function openStore(database='svetloe-local-177', check=validate){
  let db
  try{
   db=await new Promise((resolve,reject)=>{
-   const r=indexedDB.open('svetloe-local-177',1)
+   const r=indexedDB.open(database,1)
    r.onupgradeneeded=()=>r.result.createObjectStore('drafts')
    r.onerror=r.onblocked=reject
    r.onsuccess=()=>resolve(r.result)
@@ -12,7 +12,7 @@ export async function openStore(){
  }catch{}
  const memory=new Map()
  async function run(key,expected,d){
-  if(d)validate(d)
+  if(d)check(d)
   const next={token:crypto.randomUUID(),d}
   if(key&&!d&&!expected)throw Error(conflict)
   function apply(old,store){
@@ -35,7 +35,7 @@ export async function openStore(){
  }
  return {persistent:!!db,async list(){
   const rows=[],raw=await run()
-  for(const row of raw)try{if(typeof row.token==='string'&&validate(row.d))rows.push(row)}catch{}
+  for(const row of raw)try{if(typeof row.token==='string'&&check(row.d))rows.push(row)}catch{}
   return {rows,broken:raw.length-rows.length}
  },save:(d,token)=>run(d.id,token,d),remove:(id,token)=>run(id,token)}
 }

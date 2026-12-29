@@ -7,7 +7,7 @@ export const hashes = {
   "slope-optimization":
     "c88c6e89da0f5810597d149457aca79a1f3452b7b3ad208ddd6d1ec835d64df9",
 };
-export function extract(curves, slopes, ref, verify) {
+export function extract(curves, slopes, ref, verify, inspect) {
   function check(ok) {
     if (!ok) throw Error("Проверьте ревизию и состав трасс");
   }
@@ -63,6 +63,7 @@ export function extract(curves, slopes, ref, verify) {
           ];
         });
       }
+      inspect?.(id, m);
       routes.push(route);
       seen.set(id, { curve: item.curve, route });
     }

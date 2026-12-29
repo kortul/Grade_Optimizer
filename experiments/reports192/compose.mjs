@@ -401,7 +401,8 @@ async function compose({ data, detail, paths, opt: o }) {
           : "Парные сечения: " + first[15])
       : summary[2] + "   /   Уникальные трассы: " + summary[6];
     txt(0, 109, brief, F, pass && first[13] == null ? rust : sea, true);
-    if (o.view !== "none") await image(hero, 128, B - 170, o.view);
+    if (o.photo) { const props=doc.getImageProperties(o.photo), scale=Math.min(L/props.width,(B-170)/props.height); doc.addImage(o.photo,"JPEG",M,128,props.width*scale,props.height*scale); }
+    else if (o.view !== "none") await image(hero, 128, B - 170, o.view);
     else
       metrics(180, [
         ["Длина в плане, м", n(summary[11])],
@@ -730,6 +731,7 @@ async function compose({ data, detail, paths, opt: o }) {
       txt(0, B, "Ревизия осей   /   " + data.revision, F - 2, muted);
     }
   }
+  if(o.label){ start("Локальный отбор", "Светлое"); txt(0,110,o.label,F,ink,true); }
   for (let i = 1; i <= page; i++) {
     doc.setPage(i);
     line(0, H - 63, L, H - 63);
@@ -765,6 +767,7 @@ async function compose({ data, detail, paths, opt: o }) {
     );
     txt(L, H - 16, i + "   /   " + page, 10, ink, true, "right");
   }
+
   const bytes = doc.output("arraybuffer");
   postMessage({ bytes, page }, [bytes]);
 }
