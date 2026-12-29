@@ -1,31 +1,162 @@
-#moundAnalysisPanel:has(#aw):not(.aw-mounds) > :not(#aw){display:none!important}
-#moundAnalysisPanel:has(#aw){height:fit-content;max-height:calc(100dvh - 135px);bottom:auto}
-#aw{font:14px/1.45 system-ui;color:#e4eff7;display:grid;gap:11px;min-width:0}
-#aw *{box-sizing:border-box;min-width:0}
-#aw [hidden]{display:none}
-#aw :is(nav,header,.row){display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-#aw header{justify-content:space-between;color:#83dfec;letter-spacing:1.4px;font-size:12px}
-#aw :is(button,input,select){background:#203748;color:inherit;border:1px solid #385267;padding:8px;border-radius:7px;font:inherit;max-width:100%;cursor:pointer}
-#aw button:hover,#aw button:focus-visible{border-color:#72e6f4}
-#aw button[aria-pressed=true],#aw .primary{color:#052e39;background:#77dce9;font-weight:650}
-#aw nav{display:grid;grid-template-columns:repeat(3,1fr)}
-#aw nav button{padding:8px 2px;font-size:13px}
-#aw h3{margin:8px 0;font-size:18px}
-#aw small,#aw p{color:#b4cad8;margin:6px 0;font-size:13px}
-#aw .warn{color:#ffcb88;border-left:2px solid currentColor;padding-left:9px}
-#aw main{display:grid;gap:8px}
-#aw .metric{display:flex;justify-content:space-between;text-align:left;gap:6px;background:transparent;border:0;border-bottom:1px solid #375062;border-radius:0;padding:10px 0}
-#aw b{font-variant-numeric:tabular-nums;color:#96e9f2}
-#aw svg{display:block;width:100%;background:#102230;cursor:crosshair;border-radius:8px}
-#aw input[type=range]{width:100%;accent-color:#73d8ea;padding:0}
-#aw .list{display:grid;gap:4px;max-height:210px;overflow:auto}
-#aw .list button{text-align:left}
-#aw label{display:block}
-#aw select{flex:1}
-#aw output{color:#ffe0ac}
-#aw details{padding:5px 0}
-#aw summary{cursor:pointer;color:#86ddea}
-#aw .row button{flex:auto}
-@media(max-width:980px){#moundAnalysisPanel:has(#aw){max-height:calc(100dvh - 167px)}}
-@media(max-width:600px){#moundAnalysisPanel:has(#aw){top:auto;bottom:8px;max-height:min(63dvh,calc(100dvh - 160px))}#aw{gap:7px}}
-
+#moundAnalysisPanel:has(#aw):not(.aw-mounds) > :not(#aw) {
+  display: none !important;
+}
+#moundAnalysisPanel:has(#aw) {
+  height: fit-content;
+  max-height: calc(100dvh - 135px);
+  bottom: auto;
+}
+#aw {
+  font: 14px/1.45 system-ui;
+  color: #e4eff7;
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+}
+#aw * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+#aw [hidden] {
+  display: none;
+}
+#aw :is(header, .row) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+#aw header span {
+  display: flex;
+  gap: 6px;
+}
+#aw header {
+  justify-content: space-between;
+  color: #83dfec;
+  letter-spacing: 1.4px;
+  font-size: 12px;
+}
+#aw :is(button, input, select) {
+  width: auto;
+  height: auto;
+  position: static;
+  display: inline-block;
+  margin: 0;
+  white-space: normal;
+  background: #203748;
+  color: inherit;
+  border: 1px solid #385267;
+  padding: 8px;
+  border-radius: 7px;
+  font: inherit;
+  max-width: 100%;
+  cursor: pointer;
+}
+#aw button:hover,
+#aw button:focus-visible {
+  border-color: #72e6f4;
+}
+#aw button[aria-pressed="true"],
+#aw .primary {
+  color: #052e39;
+  background: #77dce9;
+  font-weight: 650;
+}
+#aw nav {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(3, 1fr);
+}
+#aw nav button {
+  padding: 8px 2px;
+  font-size: 13px;
+}
+#aw h3 {
+  margin: 8px 0;
+  font-size: 18px;
+}
+#aw small,
+#aw p {
+  color: #b4cad8;
+  margin: 6px 0;
+  font-size: 13px;
+}
+#aw .warn {
+  color: #ffcb88;
+  border-left: 2px solid currentColor;
+  padding-left: 9px;
+}
+#aw main {
+  display: grid;
+  gap: 8px;
+}
+#aw button.metric {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #375062;
+  border-radius: 0;
+  padding: 10px 0;
+}
+#aw b {
+  font-variant-numeric: tabular-nums;
+  color: #96e9f2;
+}
+#aw svg {
+  display: block;
+  width: 100%;
+  background: #102230;
+  cursor: crosshair;
+  border-radius: 8px;
+}
+#aw input[type="range"] {
+  width: 100%;
+  accent-color: #73d8ea;
+  padding: 0;
+}
+#aw .list {
+  display: grid;
+  gap: 4px;
+  max-height: 210px;
+  overflow: auto;
+}
+#aw .list button {
+  text-align: left;
+}
+#aw label {
+  display: block;
+}
+#aw select {
+  flex: 1;
+}
+#aw output {
+  color: #ffe0ac;
+}
+#aw details {
+  padding: 5px 0;
+}
+#aw summary {
+  cursor: pointer;
+  color: #86ddea;
+}
+#aw .row button {
+  flex: auto;
+}
+@media (max-width: 980px) {
+  #moundAnalysisPanel:has(#aw) {
+    max-height: calc(100dvh - 167px);
+  }
+}
+@media (max-width: 600px) {
+  #moundAnalysisPanel:has(#aw) {
+    top: auto;
+    bottom: 8px;
+    max-height: min(63dvh, calc(100dvh - 160px));
+  }
+  #aw {
+    gap: 7px;
+  }
+}

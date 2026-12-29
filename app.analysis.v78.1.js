@@ -2443,7 +2443,16 @@ function updateMoundAngles(){
 }
 import {mount} from './analysis-workspace/workspace.mjs';
 import {sceneAdapter} from './analysis-workspace/scene.mjs';
-mount(sceneAdapter(THREE,scene,camera,controls,renderer.domElement));
+mount(sceneAdapter(THREE,scene,camera,controls,renderer.domElement,createCameraAnnotationMaterial),{
+  mounds:()=>moundAnalysisTab,
+  render:()=>cameraOptics.render(0,weatherSystem.sunGlow,controls.target),
+  current:()=>state.sceneLayer,
+  layer:layer=>setGlobalSceneLayer(layer,{preserveEditor:true}),
+  async overview(){
+    if(state.optimizeMode)await setOptimizerOpen(false);
+    if(state.mode!=='overview')await setSceneMode('overview');
+  }
+});
 const moundAnalysisTab=createMoundAnalysisTab({
   setAngleLabels(parent,records){
     moundPlates?.removeFromParent();
