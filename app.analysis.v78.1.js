@@ -2443,7 +2443,8 @@ function updateMoundAngles(){
 }
 import {mount} from './analysis-workspace/workspace.mjs';
 import {sceneAdapter} from './analysis-workspace/scene.mjs';
-mount(sceneAdapter(THREE,scene,camera,controls,renderer.domElement,createCameraAnnotationMaterial),{
+const analysisWorkspace=mount(sceneAdapter(THREE,scene,camera,controls,renderer.domElement,createCameraAnnotationMaterial,Line2,LineGeometry),{
+  project:()=>currentClientSlug,
   mounds:()=>moundAnalysisTab,
   render:()=>cameraOptics.render(0,weatherSystem.sunGlow,controls.target),
   current:()=>state.sceneLayer,
@@ -10771,6 +10772,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     if(!confirmed)return false;
   }
   if(state.moundAnalysisMode)moundAnalysisTab.close();
+  analysisWorkspace.invalidate();
   const parkingCurveLoadSequence=++deferredParkingCurveLoadSequence;
   if(clientWorkspaceReady&&previousSlug&&previousSlug!==slug){
     state.savedOverviewCameras={};
@@ -14742,7 +14744,7 @@ withStartupTimeout(loadSlopeList(),20000,'Список склонов не за�
         await buildStraightSlopesDemo();
       }else if(!QUEUE1_DEMO_MODE&&WORKSPACE_QUERY.get('tab')==='analysis'&&state.moundAnalysisAssets.length){
         startupStage='открытие анализа';
-        await moundAnalysisTab.open();
+        document.getElementById('moundAnalysisToggle').click();
       }
     }finally{
       // The remote manifest may replace the terrain, restore a saved camera, and import

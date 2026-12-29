@@ -26,6 +26,18 @@ with sync_playwright() as pw:
   <button id=moundAnalysisToggle onclick="moundAnalysisPanel.hidden=false">АНАЛИЗ</button> Проверка панели · без 3D
   <div id=moundAnalysisPanel hidden><button id=moundAnalysisClose onclick="moundAnalysisPanel.hidden=true"></button></div>
   <script type=module>import {mount} from './analysis-workspace/workspace.mjs';window.calls=[];mount({show:(a,s,h,w)=>calls.push([s,h?.type,w?.length]),pose(){},restore(){},forget(){}})</script>"""))
+ if isolated:
+  for fault in ['absent','partial','stale']:
+   pattern='**/experiments/concerns181/report.json'
+   p.route(pattern,lambda r:r.fulfill(status=404) if fault=='absent' else r.fulfill(json={} if fault=='partial' else {'revision':'stale'}))
+   p.goto(url,wait_until='load')
+   p.click('#moundAnalysisToggle')
+   p.wait_for_selector('#aw [data-act=retry]')
+   assert not p.locator('#aw [data-act=xlsx]').count()
+   p.click('#aw [data-act="tab:3"]')
+   assert 'Исторические' in p.inner_text('#aw')
+   p.unroute(pattern)
+  print('Missing, partial and stale publication rejected',flush=True)
  p.goto(url,wait_until='domcontentloaded')
  def shot(name):
   p.screenshot(path=out/(('panel-' if isolated else '')+name+'.jpg'),quality=85,timeout=120000)
@@ -54,11 +66,13 @@ with sync_playwright() as pw:
   p.wait_for_timeout(900)
   shot('overview')
  t=time.time()
+ p.wait_for_selector('#aw',state='attached')
  p.click('#moundAnalysisToggle')
  p.wait_for_selector('#aw [data-act="checks"]',timeout=120000)
  mark('summary',t)
  shot('summary')
  p.select_option('#aw #aw-stage','queue2')
+ if not isolated:p.wait_for_function("window.__GRADE_OPTIMIZER_MODE_API.diagnostics().sceneLayer==='queue2'")
  click('routes')
  t=time.time()
  route('F2')
@@ -67,6 +81,10 @@ with sync_playwright() as pw:
  p.locator('#aw-profile').click()
  p.wait_for_timeout(800)
  shot('F2')
+ if not isolated:
+  p.mouse.dblclick(512,384)
+  assert 'F2' in p.inner_text('#aw')
+  route('F2')
  click('toggle')
  p.locator('#aw .list button').first.click()
  if isolated:assert p.evaluate('calls.at(-1)[1] && calls.at(-1)[2]===2')
@@ -82,6 +100,9 @@ with sync_playwright() as pw:
  if not isolated:
   p.select_option('#aw-view','camera')
   export('exec')
+  p.select_option('#aw-view','none')
+  export('pass')
+  export('xlsx')
  tab(2)
  h=route('H1')
  p.select_option('#aw #aw-stage','queue1')
@@ -99,6 +120,7 @@ with sync_playwright() as pw:
  click('save')
  p.wait_for_selector('[data-act=json]')
  shot('scenario')
+ assert 'разница' in p.inner_text('#aw')
  click('copy')
  p.wait_for_function("document.querySelector('#aw-title').value.includes('копия')")
  with p.expect_download() as e:click('json')
@@ -109,11 +131,23 @@ with sync_playwright() as pw:
  tab(4)
  click('reset')
  tab(0)
+ cdp=p.context.new_cdp_session(p)
+ def memory():
+  cdp.send('HeapProfiler.collectGarbage')
+  return [cdp.send('Runtime.getHeapUsage')['usedSize'],cdp.send('Memory.getDOMCounters')['jsEventListeners']]
+ print('before switches',memory(),flush=True)
  t=time.time()
  for i in range(10):
   tab(2)
   tab(0)
  mark('20 switches',t)
+ print('after switches',memory(),flush=True)
+ t=time.time()
+ for i in range(10):
+  tab(2)
+  tab(0)
+ mark('another 20',t)
+ print('after second batch',memory(),flush=True)
  for width in [1920,1440,1280,1024,768,390]:
   p.set_viewport_size(dict(width=width,height=844))
   assert p.evaluate("document.querySelector('#aw').scrollWidth<=document.querySelector('#aw').clientWidth+1")
@@ -132,6 +166,7 @@ with sync_playwright() as pw:
   tab(3)
   click('variant:1')
   click('variant:2')
+  assert 'Вариант 2' in p.inner_text('#aw output')
   shot('comparison')
   tab(0)
   click('close')

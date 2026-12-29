@@ -15,7 +15,16 @@ export function point(axis, s) {
     );
   return [0, 1, 2].map((j) => axis[a + j] + t * (axis[b + j] - axis[a + j]));
 }
-export function sceneAdapter(T, scene, camera, controls, canvas, annotation) {
+export function sceneAdapter(
+  T,
+  scene,
+  camera,
+  controls,
+  canvas,
+  annotation,
+  Line2,
+  LineGeometry,
+) {
   const group = new T.Group();
   group.name = "Светлое · выбор";
   let saved, lastAxis, lastInterval, marker;
@@ -39,11 +48,15 @@ export function sceneAdapter(T, scene, camera, controls, canvas, annotation) {
     group.clear();
   }
   function line(points, color) {
-    const obj = new T.Line(
-      new T.BufferGeometry().setFromPoints(
-        points.map((p) => new T.Vector3(...p)),
-      ),
-      annotation(T.LineBasicNodeMaterial, {
+    const geometry = new LineGeometry();
+    geometry.setPositions(points.flat());
+    const obj = new Line2(
+      geometry,
+      annotation(T.Line2NodeMaterial, {
+        linewidth: color === 0xff7442 ? 6 : 3,
+        worldUnits: false,
+        lights: false,
+        alphaToCoverage: false,
         color,
         fog: false,
         depthTest: false,

@@ -78,6 +78,11 @@ export function mount(scene, host) {
   }
   async function acquire() {
     if (loading || source) return;
+    if (host && host.project() !== "alpine-resort") {
+      error = "Другая ревизия проекта";
+      draw();
+      return;
+    }
     const token = ++epoch;
     loading = new AbortController();
     error = null;
@@ -108,7 +113,7 @@ export function mount(scene, host) {
         active(true);
       }
     }
-    if (state.tab === 2 && tab !== 2) scene.restore();
+    if ([2, 5].includes(state.tab) && ![2, 5].includes(tab)) scene.restore();
     if (tab === 3) pose = scene.pose();
     state.tab = tab;
     state.collapsed = false;
@@ -230,13 +235,13 @@ export function mount(scene, host) {
     const d = state.scenario,
       n = flags(rs).length,
       m = flags(rs, d?.min).length;
-    return `<h3>Локальный отбор</h3><p>Минимальная длина участка меняет список проверок и отчёты. Геометрия и критерии не меняются.</p>
+    return `<h3>Локальный отбор</h3><p>Публикация · ${n} / выбор · ${m} / разница · ${signed(n, m)}</p><p>Минимальная длина участка меняет список проверок и отчёты. Геометрия и критерии не меняются.</p>
  <select id="aw-draft">${opts({ "": "Публикация", ...Object.fromEntries(drafts.map(({ d }) => [d.id, d.name + (d.revision === source.data.revision ? "" : " · другая ревизия")])) }, d?.id)}</select>
  <input id="aw-title" aria-label="Название" maxlength="48" value="${d?.name || "Вариант 1"}">
  <label>Длина от, м <input id="aw-limit" type="number" min="0" max="2000" value="${d?.min ?? 0}"></label>
  <div class="row">${btn("save", "Сохранить", "primary")}${d ? btn("copy", "Копия") + btn("json", "Экспорт JSON") + btn("reset", "К публикации") : ""}</div>
- <label>Импорт JSON<input type="file" id="aw-import" accept=".json"></label>
- <p>Публикация · ${n} / выбор · ${m} / разница · ${signed(n, m)}</p>${db && !db.persistent ? '<p class="warn">Хранение только в памяти</p>' : ""}`;
+ ${btn("import", "Импорт JSON")}<input type="file" id="aw-import" hidden accept=".json">
+ ${db && !db.persistent ? '<p class="warn">Хранение только в памяти</p>' : ""}`;
   }
   function reports(r) {
     return `<h3>Отчёты · ${r.name}</h3>
@@ -413,7 +418,17 @@ export function mount(scene, host) {
         }
       }
       select(k);
-      previous = prior;
+      previous = {
+        stage: prior.stage,
+        route: prior.route,
+        station: prior.station,
+        interval: null,
+        checks: true,
+        scope: prior.scope,
+        evidence: prior.evidence,
+        type: prior.type,
+        min: prior.min,
+      };
       state.interval = h;
       state.station = h.s ?? (h.a + h.b) / 2;
       panel.scrollTop = 0;
@@ -427,9 +442,11 @@ export function mount(scene, host) {
     if (a === "restore") return scene.restore();
     if (a === "focus" || a === "station") return inspect(a);
     if (a === "reset") state.scenario = null;
+    if (a === "import") return $("#import").click();
     if (a === "json")
       return save(JSON.stringify(state.scenario), "Сценарий.json");
     if (a === "save" || a === "copy") {
+      if (!db) throw Error("Хранилище ещё не готово");
       const d = validate({
         version: 1,
         id:
@@ -455,6 +472,7 @@ export function mount(scene, host) {
     const v = t.value;
     switch (t.id.slice(3)) {
       case "stage":
+        if (state.tab === 5) scene.restore();
         if (host && v.startsWith("queue")) {
           if (!(await host.layer(v))) throw Error("Очередь недоступна");
           active(true);
@@ -539,6 +557,22 @@ export function mount(scene, host) {
     state.missing = false;
   }
   if (host) {
+    for (const [id, stage] of [
+      ["sceneLayerQueue1", "queue1"],
+      ["sceneLayerQueue2", "queue2"],
+    ]) {
+      document.getElementById(id)?.addEventListener(
+        "click",
+        (e) => {
+          if (!initial || e.ctrlKey || host.mounds().isOpen()) return;
+          e.stopImmediatePropagation();
+          change({ id: "aw-stage", value: stage }).catch((e) =>
+            notify(e.message),
+          );
+        },
+        { capture: true, signal },
+      );
+    }
     toggle.addEventListener(
       "click",
       async (e) => {
@@ -559,6 +593,7 @@ export function mount(scene, host) {
       "skierMode",
       "droneModeButton",
       "moundAnalysisClose",
+      "sceneLayerOriginal",
     ])
       document
         .getElementById(id)
@@ -605,13 +640,26 @@ export function mount(scene, host) {
   }
   observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   if (!panel.hidden) sync();
-  return () => {
-    lifetime.abort();
-    observer.disconnect();
+  function invalidate() {
+    if (initial) close();
+    epoch++;
     loading?.abort();
     job?.abort();
-    scene.restore();
-    root.remove();
-    css.remove();
+    source = loading = error = null;
+    state.scenario = null;
+    select(null);
+  }
+  return {
+    invalidate,
+    dispose() {
+      invalidate();
+      lifetime.abort();
+      observer.disconnect();
+      loading?.abort();
+      job?.abort();
+      scene.restore();
+      root.remove();
+      css.remove();
+    },
   };
 }
