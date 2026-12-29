@@ -122,7 +122,7 @@ function sections(r,at,s,reverse,edge,nodes){
   const rows=L.map((l,i)=>{
     // Stage 1 generator uses a fixed stride and adjusts the tail.
     // Stage 2 generator uses uniform fractions, including the tail.
-    const distance=r.queue==='queue2'?s*i/(n-1):i===n-1?s:3*i
+    const distance=i===n-1?s:r.queue==='queue2'?s*i/(n-1):3*i
     const b=R[i],w=plan(l,b),x=edge?nodes[reverse?n-1-i:i]?.s:reverse?s-distance:distance
     if(!edge&&(distance>s||Math.abs(r.centerlineRange.endDistanceMeters-s)>.05))return null
     const c=finite(x)&&at(x)?.p

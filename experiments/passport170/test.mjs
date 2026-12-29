@@ -129,3 +129,11 @@ test('Stage 1 removes the display lift once, composite edges are physical alread
   assert.equal(item.curve.points[0][1],original.left.points[0][1]-(q==='queue1' ? 0.1 : 0))
  }
 })
+for(const id of ['f2','f3'])test(id+' exact final ownership station',()=>{
+ const {curves}=JSON.parse(readFileSync(source))
+ const item=catalog(curves,slopes,'queue2').find(i=>i.r?.name.toLowerCase()===id)
+ const m=profile(item),n=item.r.left.points.length
+ console.log(id,m.s*(n-1)/(n-1)-m.s)
+ assert.equal(m.widths.length,n)
+ assert.equal(m.widths.at(-1).s,m.s)
+})
