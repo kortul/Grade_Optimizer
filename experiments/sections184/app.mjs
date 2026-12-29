@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),button=(id,f)=>$(id).onclick=f
 const map=$('overlay'),profile=$('profile'),model=terrain(document.querySelector('canvas'))
 const worker=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'})
 const status=s=>$('status').textContent=s,dialog=document.querySelector('dialog')
-const key='svetloe.sections184.v1'
+const key=location.search==='?review'?'svetloe.sections184.review':'svetloe.sections184.v1'
 let id,scene,pose,prior,entry,line=[],data,graph,view,station,marks=[],drawing=false,measuring=false
 let seq=0,pending=false,queued=false,restore,record,drag,frame
 const sources=()=>id?[scene.natural,scene.meta]:[scene.natural]
@@ -16,6 +16,7 @@ function camera(){
 }
 function paint(){
   if(!scene)return
+  $('plan').textContent=pose.tilt?'Вид сверху':'Вид под углом'
   model.render(pose,[visible()[0]?scene.base:null,id&&visible()[1]?scene.v:null])
   overlay()
 }
@@ -28,7 +29,9 @@ function show(){
   paint()
 }
 function reset(){
-  handles=[];edges=[];restore=null
+  handles=[];edges=[];restore=null;pan=drag=null
+  if(scene){seq++;pending=queued=false}
+  $('ranges').hidden=true;$('ranges').open=false
   line=[];data=graph=view=record=station=null;marks=[];drawing=measuring=false
   $('measure').classList.remove('on')
   for(const n of ['profile','numbers','warning','readout','overlay'])$(n).textContent=''
@@ -50,7 +53,9 @@ function example(){
 }
 function request(){
   if(!scene||line.length!==2)return
+  if(len(line)<.01){seq++;pending=queued=false}
   marks=[];view=data=graph=null
+  $('ranges').hidden=true
   profile.textContent=''
   for(const n of ['numbers','warning','readout'])$(n).textContent=''
   if(len(line)<.01){status('Увеличьте длину разреза');return}
@@ -95,6 +100,9 @@ function redraw(){
   graph=chart(data,W,H,view,visible(),marks)
   profile.innerHTML=graph.svg
   $('numbers').textContent=summary(data)
+  $('ranges').hidden=!data.b
+  $('intervals').textContent=data.r.intervals.map(q=>fmt(q.start)+'–'+fmt(q.end)+' м · +'+fmt(q.positive)+' / '+fmt(q.negative)+' м²').join('　|　')||'Нет данных'
+  if(data.r.gaps.length)$('intervals').textContent+='　Нет данных · '+data.r.gaps.map(([a,b])=>fmt(a)+'–'+fmt(b)+' м').join(', ')
   $('warning').textContent=measuring?'По сечению · косой разрез завышает ширину и не даёт истинный уклон. Проверка устойчивости не выполняется.':warning(data)
   cursor(station)
 }
@@ -154,7 +162,7 @@ function nearest(x,y){
 }
 const coords=(e,el)=>[e.clientX-el.getBoundingClientRect().left,e.clientY-el.getBoundingClientRect().top]
 map.onpointerdown=e=>{
-  if(!scene||!e.isPrimary){drag=null;return}
+  if(!scene||!e.isPrimary||e.button!==0){drag=null;return}
   const [x,y]=coords(e,map)
   map.setPointerCapture(e.pointerId)
   drag={x,y,pose:{...pose},handle:line.length===2?handles.findIndex(([u,v])=>Math.hypot(x-u,y-v)<19):-1}
@@ -187,6 +195,7 @@ map.onpointerup=e=>{
   if(!drawing)return nearest(x,y)
   const p=model.pick(x,y)
   if(!p)return status('Выберите точку на поверхности')
+  if(line.length&&len([line[0],p])<.01)return status('Выберите другую конечную точку')
   line.push(p);overlay()
   if(line.length===1)return status('Конечная точка · Б')
   drawing=false;request()
@@ -235,7 +244,7 @@ button('fit',()=>{view=null;redraw()})
 button('plan',()=>{if(scene){pose.tilt=pose.tilt?0:.74;$('plan').textContent=pose.tilt?'Вид сверху':'Вид под углом';paint()}})
 button('back',()=>{if(scene){pose=prior||camera();prior=null;paint()}})
 button('show',show)
-button('reverse',()=>{line.reverse();request();overlay()})
+button('reverse',()=>{if(line.length===2){line.reverse();request();overlay()}})
 button('clear',reset)
 button('exit',()=>{reset();pose={...entry};paint();$('panel').hidden=true;$('fold').textContent='Развернуть';window.dispatchEvent(new Event('section184exit'))})
 button('fold',()=>{$('panel').hidden=!$('panel').hidden;$('fold').textContent=$('panel').hidden?'Развернуть':'Свернуть';redraw()})
@@ -311,6 +320,10 @@ function resize(){
   resizeFrame=requestAnimationFrame(()=>{paint();view=null;redraw()})
 }
 window.addEventListener("resize",resize)
-new ResizeObserver(resize).observe(map)
+let lastWidth=0
+new ResizeObserver(()=>{
+  if(lastWidth!==profile.clientWidth){lastWidth=profile.clientWidth;resize()}
+  else requestAnimationFrame(paint)
+}).observe(map)
 window.addEventListener('pagehide',e=>{if(!e.persisted)worker.terminate()})
 load(3)

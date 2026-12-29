@@ -54,3 +54,7 @@ node samples.mjs
 The first tests cover all 26 requested categories including an ordered-line mismatch, edge and vertex cases, no artificial gap filling, metric conversion and a translation parent. The independent ray test uses the same decoded triangles. It checks intersection arithmetic, not provenance or Maya tessellation. Integration tests use Node worker_threads with a local file reader to exercise cancellation, cursor callbacks, escaping, exports and disposal.
 
 Review under a feature flag after validated Maya TINs, renderer pick tests and real touch-device testing. Roll back by unmounting and disposing the inspector, or remove this directory before integration. Leave local records intact unless the reviewer explicitly deletes them. No other branch or active page depends on these files.
+
+### Browser regression
+
+Open [review.html?test](http://127.0.0.1:8194/experiments/sections184/review.html?test) in an isolated test tab. The harness uses the review storage key only, captures download blobs in memory and drives the inspector with synthetic pointer events. Inspect console assertions and the final READY marker. The workflow exercises linked hover, equal axes, measurements, reopening, simulated old metadata, focus, drag, reverse and switching sources. Secondary browser capture evidence predates the final expandable interval row. The final smoke pass verified in-memory downloads of 105,208 SVG bytes, 31,387 CSV bytes and 440,554 PNG bytes. Print-to-PDF output depends on the browser. No separate PDF generator is required.

@@ -37,3 +37,4 @@ html,body,main,article,#scene,#panel,#profile{min-width:0;max-width:100%}
 #profile{overflow:hidden}
 #profile svg{max-width:100%}
 @media(max-width:800px){#numbers,#readout{line-height:1.45}header span{margin-left:6px}.row,.mapbar{scrollbar-width:thin}}
+details{font-size:12px;color:#175c60}summary{cursor:pointer}#intervals{max-height:72px;overflow:auto}
