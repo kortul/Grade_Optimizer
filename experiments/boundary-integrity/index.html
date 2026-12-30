@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width" />
+  <title>Светлое · Контроль границ</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      padding: 24px;
+      max-width: 1450px;
+      background: #0b1521;
+      color: #e3edf6;
+      font: 15px/1.5 system-ui;
+    }
+    header,
+    nav,
+    section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+    }
+    h1 {
+      font-size: 23px;
+      margin: 0;
+    }
+    small,
+    label {
+      color: #abc0d3;
+    }
+    nav,
+    section {
+      margin: 16px 0;
+    }
+    select,
+    button,
+    input {
+      background: #1b3045;
+      color: white;
+      border: 1px solid #37526a;
+      border-radius: 6px;
+      padding: 8px;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #355671;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+      gap: 18px;
+    }
+    article,
+    aside {
+      background: #122236;
+      border: 1px solid #293e53;
+      padding: 16px;
+      border-radius: 12px;
+      overflow-wrap: anywhere;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      background: #0c1a29;
+      touch-action: none;
+    }
+    h2 {
+      font-size: 19px;
+      margin: 0 0 8px;
+    }
+    strong {
+      font-size: 27px;
+      color: #ffcb69;
+    }
+    p {
+      margin: 8px 0;
+    }
+    b {
+      color: #78e1dd;
+    }
+    code {
+      color: #c3d6e5;
+    }
+    #meshes label {
+      display: block;
+    }
+    #plot {
+      cursor: grab;
+    }
+    summary {
+      cursor: pointer;
+    }
+    @media (max-width: 850px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <header>
+    <h1>Светлое <small> / Этап 1 · Контроль границ</small></h1>
+    <label>Открыть отчёт JSON <input type="file" id="file" accept=".json" /></label>
+  </header>
+  <div id="panel" hidden>
+    <nav>
+      <select id="route"></select
+      ><select id="side">
+        <option value="left">Левая</option>
+        <option value="right">Правая</option>
+      </select>
+      <select id="filter">
+        <option value="0">Все точки</option>
+        <option value="1">от 1 мм</option>
+        <option value="2">от 10 мм</option>
+        <option value="3">от 100 мм</option>
+        <option value="4">от 0,5 м</option>
+        <option value="5">свыше 1 м</option>
+        <option value="6">Нет покрытия</option>
+      </select>
+      <button id="prev">←</button
+      ><select id="station"></select
+      ><button id="next">→</button><button id="h">H3 · 44</button><button id="b">B3 · 57</button
+      ><button id="save">Экспорт JSON</button>
+    </nav>
+    <main>
+      <article>
+        <section>
+          <button id="plan">План</button><button id="iso">3D</button
+          ><label>Масштаб <input id="zoom" type="range" min="8" max="80" value="25" /></label
+          ><small>Поворот мышью</small>
+        </section>
+        <canvas id="plot" width="900" height="455"></canvas>
+        <p>
+          <span style="color: #ffcb69">● Граница</span>　<span style="color: #ff8392">● Откос</span>　<b
+            >● Полотно</b
+          >　<span style="color: #baa2ff">● Исходная сетка</span>
+        </p>
+        <h2>Поперечники · ± 6 м от края</h2>
+        <canvas id="sections" width="900" height="200"></canvas
+        ><small>Вправо — к оси трассы. Высота относительно точки, ± 3 м. Шаг сетки 1 м.</small>
+      </article>
+      <aside>
+        <div id="info"></div>
+        <section id="meshes"></section>
+      </aside>
+    </main>
+  </div>
+  <script src="inspect.js"></script>
+</html>
