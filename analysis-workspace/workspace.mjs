@@ -1,3 +1,4 @@
+import {comparison} from "./comparison.mjs";
 import {terrainTools} from "./terrain.mjs";
 import { format as f, metrics } from "../experiments/dashboard169/adapter.mjs";
 import {
@@ -104,7 +105,7 @@ export function mount(scene, host) {
     job,
     epoch = 0,
     previous,
-    pose;
+    stopComparison;
   const rows = () => available(source.data, state.stage);
   const selected = () => rows().find((r) => r.id === state.route);
   function select(id) {
@@ -156,7 +157,8 @@ export function mount(scene, host) {
     <div id="aw-terrain"></div><div class="linked">${linked}</div>`;
   }
   function go(tab) {
-    const historical = (i) => i === 1 || i === 3;
+    stopComparison?.(); stopComparison=null;
+    const historical = (i) => i === 1;
     if (host && historical(tab) !== historical(state.tab)) {
       if (historical(tab)) {
         scene.restore();
@@ -168,7 +170,7 @@ export function mount(scene, host) {
       }
     }
     if ([2, 5, 6].includes(state.tab) && ![2, 5, 6].includes(tab)) scene.restore();
-    if (tab === 3) pose = scene.pose();
+
     state.tab = tab;
     state.collapsed = false;
     panel.scrollTop = 0;
@@ -403,6 +405,8 @@ export function mount(scene, host) {
   function draw(focus) {
     if (panel.hidden) return;
     const { tab, stage, scenario, collapsed } = state;
+    if (tab===3 && !collapsed && stopComparison) return;
+    stopComparison?.(); stopComparison=null;
     if (preserveInspector(root, tab, collapsed)) {
       if (collapsed) native.suspend();
       else native.resume();
@@ -415,7 +419,7 @@ export function mount(scene, host) {
       tab === 6 ? terrain(r) : tab === 1
         ? ""
         : tab === 3
-          ? `<h3>Исторические насыпи</h3><p>Один ракурс · варианты H. Для углов и исходных данных откройте «Насыпи».</p><div class="row">${btn("variant:0", "Этап 1")}${btn("variant:1", "А · 1")}${btn("variant:2", "Б · 2")}</div>${btn("pose", "Запомнить ракурс")}${rs ? metric("routes", "Трассы · очередь 1 → 2", signed(available(source.data, "queue1").length, available(source.data, "queue2").length)) : ""}`
+          ? host?.comparison && host.project()==="alpine-resort" ? `<section id="compare186"></section>` : "<p>Исторические варианты доступны в сцене Светлое</p>"
           : !source
             ? error
               ? btn("retry", "Повторить загрузку")
@@ -444,6 +448,8 @@ export function mount(scene, host) {
             ? error
             : "Проверьте доступность и версию данных."),
       );
+    const target=root.querySelector("#compare186");
+    if(target) stopComparison=comparison(target,host.comparison,scene,native,save,r && source.paths[r.id],source?.data);
     if ((tab === 2 || tab === 6) && r && !collapsed) inspect(focus);
   }
   async function act(action) {
@@ -476,17 +482,6 @@ export function mount(scene, host) {
     if (a === "close") return close();
     if (a === "retry") return acquire();
     if (a === "collapse") state.collapsed = !state.collapsed;
-    if (a === "pose") {
-      pose = scene.pose();
-      return notify("Ракурс сохранён");
-    }
-    if (a === "variant") {
-      const b = document.querySelector('[data-mound-variant="' + k + '"]');
-      if (b.disabled) return notify("Вариант пока недоступен");
-      b.click();
-      scene.apply(pose);
-      return notify("Выбран вариант · " + b.textContent.trim());
-    }
     if (["checks", "routes", "missing"].includes(a)) {
       state.missing = a === "missing";
       state.checks = a === "checks";
@@ -638,6 +633,7 @@ export function mount(scene, host) {
     document.querySelector("#overviewMode")?.classList.toggle("active", !on);
   }
   function close() {
+    stopComparison?.(); stopComparison=null;
     native.dispose();
     root.querySelector("#aw-terrain")?.remove();
     if (!host) return document.querySelector("#moundAnalysisClose").click();

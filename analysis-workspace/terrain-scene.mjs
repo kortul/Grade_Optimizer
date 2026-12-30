@@ -46,7 +46,7 @@ export function terrainScene(T, scene, camera, canvas, annotation, ground) {
       );
     }
   }
-  function paint({ cells, h }, coverage) {
+  function paint({ cells, h }, coverage, tolerance=0.1) {
     clear();
     const positions = new Float32Array(cells.length * 3),
       colors = new Float32Array(positions.length),
@@ -63,9 +63,9 @@ export function terrainScene(T, scene, camera, canvas, annotation, ground) {
           ? 0x9398ac
           : coverage
             ? 0x24d4bc
-            : d < -0.1
+            : d < -tolerance
               ? 0x228aff
-              : d <= 0.1
+              : d <= tolerance
                 ? 0xeeeeee
                 : d < 10
                   ? 0xffbe47
