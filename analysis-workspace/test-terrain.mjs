@@ -32,7 +32,16 @@ test("report reference keeps requested and sampled station distinct and checks p
   for (const s of [NaN,-1,101,null]) assert.equal(read(s),null);
   detail.hashes = {axis:"b"};
   assert.equal(read(76),null);
-  detail.hashes = data.hashes;
+  data.hashes = {axis:"a", terrain:"t"};
+  detail.hashes = {terrain:"t", axis:"a"};
+  assert.equal(read(76)[2][1],80);
+  detail.hashes = {axis:"a"};
+  assert.equal(read(76),null);
+  for (const bad of [{axis:" "}, {axis:null}, ["a"], {}, "a"]) {
+    data.hashes = detail.hashes = bad;
+    assert.equal(read(76),null);
+  }
+  detail.hashes = data.hashes = {axis:"a"};
   detail.sections.A[1][5] = null;
   assert.equal(read(76),null);
   detail.sections.A.pop();
