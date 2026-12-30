@@ -7,6 +7,14 @@ export function mount(T,OrbitControls,passport){
   <div>Локально · привязка не подтверждена · объёмы скрыты</div>
   <select aria-label="Ревизия"><option>A</option><option>B</option></select>
   <button>Очистить выбор</button>
+  <select aria-label="Источник">
+    <option value="">Локальные файлы</option>
+    <option value="full">ИМИТАЦИЯ · полный паспорт</option>
+    <option value="partial">ИМИТАЦИЯ · неполное покрытие</option>
+    <option value="missing">ИМИТАЦИЯ · нет значения</option>
+    <option value="stale">ИМИТАЦИЯ · старая ревизия</option>
+  </select>
+  <div data-pass></div>
   <section></section><output role="status"></output><div></div>
   <label><input type="checkbox" checked> Аналитическая поверхность</label>
   <label><input type="checkbox"> Сетка</label>`;
@@ -33,6 +41,28 @@ export function mount(T,OrbitControls,passport){
     controls=new OrbitControls(camera,renderer.domElement);
     controls.addEventListener('change',draw);
   }
+  const source=root.querySelector('[aria-label="Источник"]');
+  const panel=root.querySelector('[data-pass]');
+  function render({state,data}){
+    panel.dataset.pass=state;
+    const labels={empty:'Паспорт недоступен',loading:'Проверка…',invalid:'Ошибка паспорта',
+      stale:'Другая ревизия',partial:'Неполное покрытие',missing:'Нет значения',full:'Полные данные'};
+    panel.textContent=state==='empty'?labels.empty:'ИМИТАЦИЯ · '+labels[state];
+    if(data && ['full','partial','missing'].includes(state)){
+      const stations=document.createElement('select');
+      stations.setAttribute('aria-label','Станция');
+      for(const row of data.stations)
+        stations.add(new Option(row.s+' м · ширина '+row.width+' м · '+row.degrees+'°',row.s));
+      stations.onchange=()=>api.onStation({runId:data.runId,geometryRevision:data.geometryRevision,
+        s:Number(stations.value)});
+      panel.append(' · '+data.runId+' · '+data.geometryRevision+' ',stations);
+    }
+  }
+  let demoController;
+  const bridge={
+    clear(){demoController?.clear();passport?.clear();render({state:'empty'});},
+    select(input){return (demoController??passport)?.select(input);}
+  };
   const api=session({
     reset(){
       status.textContent='';
@@ -44,7 +74,7 @@ export function mount(T,OrbitControls,passport){
         object=null;
       }
     },
-    error(){status.textContent='Проверка не пройдена. Проверьте пакет, масштаб и WebGPU.';},
+    error(e){status.textContent=e.message==='Q51'?'Для имитации подключите копию #214.':'Проверка не пройдена. Проверьте пакет, масштаб и WebGPU.';},
     show(m,p){
       const geo=new T.BufferGeometry();
       const positions=new Float32Array(m.vertices.flat().map(x=>x*m.metersPerUnit));
@@ -67,7 +97,7 @@ export function mount(T,OrbitControls,passport){
       draw();
       status.textContent=[p.simulation?'ИМИТАЦИЯ':'Непроверенный пакет',p.runId,p.geometryRevision,'Контроль '+p.length+' м','Покрытие '+(100*p.coverage).toFixed(2)+'%',...p.warnings].join(' · ');
     }
-  },passport);
+  },bridge);
   const forms=['A','B'].map(()=>{
     const form=document.createElement('form');
     form.onsubmit=e=>e.preventDefault();
@@ -80,7 +110,17 @@ export function mount(T,OrbitControls,passport){
   });
   function refresh(){
     const form=forms[slot.selectedIndex];
-    forms.forEach(f=>f.hidden=f!==form);
+    const mode=source.value;
+    forms.forEach(f=>f.hidden=f!==form||!!mode);
+    if(root.open && mode)return api.select(async()=>{
+      // Only repository fixtures enter this path. Never import from user files.
+      const [{demo},{controller}]=await Promise.all([
+        import('../g214/demo.mjs'),import('../g214/passport.mjs')
+      ]).catch(()=>{throw Error('Q51');});
+      demoController??=controller(render);
+      await (ready??=init().catch(e=>{ready=null;throw e;}));
+      return {...demo(mode),simulation:true};
+    });
     const [a,b,c,d]=form.elements;
     const distance=d.valueAsNumber;
     const [registry,mesh,result]=[a,b,c].map(i=>i.files[0]);
@@ -91,8 +131,9 @@ export function mount(T,OrbitControls,passport){
         fill:JSON.parse(await result.text()),distance};
     });
   }
-  root.querySelector('button').onclick=()=>{forms[slot.selectedIndex].reset();refresh();};
-  slot.onchange=root.ontoggle=refresh;
+  root.querySelector('button').onclick=()=>{source.value="";forms[slot.selectedIndex].reset();refresh();};
+  slot.onchange=()=>{source.value='';refresh();};
+  source.onchange=root.ontoggle=refresh;
   refresh();
   return api;
 }
