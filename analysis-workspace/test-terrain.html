@@ -5,7 +5,8 @@
 import {mount} from "./workspace.mjs";
 // Simulate unavailable project data. Only inspector lifetime is under test.
 const panel = document.querySelector("#moundAnalysisPanel");
-const app = mount({forget(){},restore(){},pick(){}}, {
+let camera = 1;
+const app = mount({pose: () => camera, apply: value => camera = value, forget(){},restore(){},pick(){}}, {
   project: () => "unavailable"
 });
 function click(action) {
@@ -19,12 +20,19 @@ click("tab:6");
 click("terrain:0");
 const first = frame();
 check(first && first.src.includes("heatmap173"));
+camera = 2;
 click("collapse");
 check(first.isConnected && first.closest("main").hidden);
 click("collapse");
 click("tab:6");
 check(frame() === first && !first.closest("main").hidden);
+const back = document.querySelector("#aw-terrain button:nth-of-type(2)");
+back.click();
+check(camera === 1 && first === frame());
+camera = 3;
 document.querySelector("#aw-terrain button").click();
+back.click();
+check(camera === 3);
 const opener = document.querySelector('[data-act="terrain:0"]');
 check(!frame() && document.activeElement === opener);
 check(opener.getAttribute("aria-pressed") === "false");
@@ -34,6 +42,9 @@ check(reopened && reopened !== first);
 click("terrain:1");
 check(!reopened.isConnected);
 check(!first.isConnected && frame().src.includes("sections184"));
+camera = 4;
+document.querySelector("#aw-terrain button:nth-of-type(2)").click();
+check(camera === 3);
 click("tab:0");
 check(!frame());
 click("tab:6");
