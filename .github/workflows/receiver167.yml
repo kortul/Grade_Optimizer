@@ -1,0 +1,21 @@
+name: Isolated receiver 167
+on:
+  push:
+    branches: [feature/167-receiver-svetloe]
+permissions:
+  contents: read
+jobs:
+  receiver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/test-analysis-selection.mjs analysis-workspace/test-receiver.mjs
+      - run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          python -m http.server 8071 --bind 127.0.0.1 &
+          python analysis-workspace/browser167.py
