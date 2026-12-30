@@ -12,6 +12,8 @@ function check(ok,field) {
 export async function review(input) {
   const {bytes,selection:a,fill,distance,expected:e,passport:p}=structuredClone(input);
   const proof=await inspect(bytes,a,fill,distance);
+  check(a.simulation===true && fill.simulation===true &&
+    JSON.parse(new TextDecoder().decode(bytes)).simulation===true,'simulation');
   if(!p) return {state:'missing'};
   check(p.schema==='g-passport/0.1' && p.simulation===true && p.fixture===false &&
     p.draft===false && !('value' in p),'schema');
@@ -43,12 +45,20 @@ export async function review(input) {
   }
   const owners=new Map(e.owners);
   check(owners.size===e.owners.length && owners.size && Array.isArray(p.parts),'owners');
+  // A mound owner is not necessarily a route. Do not silently reassign it.
+  const sharedIds=new Set();
+  check(Array.isArray(fill.sharedParts),'shared inventory');
+  for(const part of fill.sharedParts) {
+    check(!sharedIds.has(part.id) && id(part.owner) && owners.get(part.id)===part.owner,'shared owner');
+    sharedIds.add(part.id);
+  }
   const owned=[];
   for(const part of p.parts) {
     check(id(part.id) && id(part.owner) && owners.get(part.id)===part.owner &&
       owners.delete(part.id) && !excluded.has(part.id),'ownership');
     check(part.fill==null || (Number.isFinite(part.fill) && part.fill>=0),'volume');
     if(part.owner===p.runId) owned.push(part);
+    else check(sharedIds.has(part.id),'missing shared part');
   }
   check(!owners.size,'parts');
   const state=proof.coverage!==1?'partial':

@@ -1,14 +1,14 @@
 // Fabricated S1 messages for the proposed G protocol only. No project data.
-const mesh = '{"schema":"g-mesh/0.1","role":"analytical","group":"G","up":"Y","handedness":"right","assetId":"mock-sheet","objectId":"mock-G","geometryRevision":"g1","frameId":"mock-local","metersPerUnit":1,"vertices":[[0,0,0],[20,0,0],[0,0,20]],"triangles":[[0,1,2]],"runIds":["mock-G4","mock-G3"]}';
+const mesh = '{"simulation":true,"schema":"g-mesh/0.1","role":"analytical","group":"G","up":"Y","handedness":"right","assetId":"mock-sheet","objectId":"mock-G","geometryRevision":"g1","frameId":"mock-local","metersPerUnit":1,"vertices":[[0,0,0],[20,0,0],[0,0,20]],"triangles":[[0,1,2]],"runIds":["mock-G4","mock-G3"]}';
 export function demo(mode='full') {
   // Fixed test expectations, never derive these from a reply. No trust channel here.
   const selection = {
-    schema:'g-selection/0.1', runId:'mock-G4', control:[0,1],
+    simulation:true,schema:'g-selection/0.1', runId:'mock-G4', control:[0,1],
     assetId:'mock-sheet', objectId:'mock-G', geometryRevision:'g1', frameId:'mock-local',
     metersPerUnit:1, publicationId:'mock-1', stageId:'S1', designId:'demo', alternativeId:'A',
     gradingId:'none', baselineId:'terrain', referenceRevision:'r1', calculationRevision:'c1',
     scope:'fill', domainM2:200, draft:false, fixture:false,
-    assetSha256:'a556c4397459a3e72acd1b6c4a902e07c642dda139530726ac491127b8fb39b6'
+    assetSha256:'314acb1b7000ac171120b771f2189ff5eb5bbbea5e24c26a8d57421b0da500cb'
   };
   const expected = {revision:'p1', widths:[[0,42],[20,36],[40,28],[60,33],[80,41]],
     exclusions:[{id:'void',from:60,to:65}], owners:[['solo','mock-G4'],['junction','mock-G3']]};
@@ -17,9 +17,9 @@ export function demo(mode='full') {
     metersPerUnit:1,publicationId:'mock-1',stageId:'S1',designId:'demo',alternativeId:'A',
     gradingId:'none',baselineId:'terrain',referenceRevision:'r1',calculationRevision:'c1',
     scope:'fill',domainM2:200,draft:false,fixture:false,
-    assetSha256:'a556c4397459a3e72acd1b6c4a902e07c642dda139530726ac491127b8fb39b6'
+    assetSha256:'314acb1b7000ac171120b771f2189ff5eb5bbbea5e24c26a8d57421b0da500cb'
   };
-  const fill = {...link,schema:'g-fill/0.1',unit:'m³',date:'2026-12-30',
+  const fill = {...link,simulation:true,sharedParts:[{id:"junction",owner:"mock-G3"}],schema:'g-fill/0.1',unit:'m³',date:'2026-12-30',
     coverage:1,coveredM2:200,value:12,warnings:['Привязка не подтверждена']};
   const passport = {...link,schema:'g-passport/0.1',simulation:true,runId:'mock-G4',revision:'p1',
     units:['m','m²','m³','°','%'],terrain:'S1',difficulty:'Синяя',drop:12,plan:80,surface:81.04,
