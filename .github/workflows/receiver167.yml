@@ -1,0 +1,22 @@
+name: Isolated receiver 167
+on:
+  pull_request:
+    branches: [integration/visual-comparison-186]
+permissions:
+  contents: read
+jobs:
+  receiver:
+    if: github.head_ref == 'feature/167-receiver-svetloe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/test-analysis-selection.mjs analysis-workspace/test-receiver.mjs
+      - run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          python -m http.server 8071 --bind 127.0.0.1 &
+          python analysis-workspace/browser167.py

@@ -11,9 +11,11 @@ url='http://127.0.0.1:%s/analysis-integration.html'%server.server_port
 out=Path('analysis-workspace/evidence')
 out.mkdir(exist_ok=True)
 with sync_playwright() as pw:
- b=pw.chromium.launch(channel='chrome',headless=True,args=['--enable-unsafe-webgpu','--enable-unsafe-swiftshader'])
+ b=pw.chromium.launch(**({'executable_path':os.environ['CHROME']} if os.getenv('CHROME') else {'channel':'chrome'}),headless=True,args=['--enable-unsafe-webgpu','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':1024,'height':768})
  errors=[]
+ fixtures=[]
+ p.on('request',lambda r:fixtures.append(r.url) if '/fixtures167/' in r.url else None)
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('console',lambda m:print(m.text[:180],flush=True) if m.type=='error'  else None)
  p.set_default_timeout(60000)
@@ -95,6 +97,17 @@ with sync_playwright() as pw:
  click('collapse')
  tab(5)
  shot('reports')
+ if isolated:
+  p.click('#aw [data-fill] summary')
+  assert not fixtures, fixtures
+  p.click('#aw [data-demo]')
+  p.wait_for_selector('#aw [data-fill] pre:has-text("ТОЛЬКО ТЕСТ")')
+  assert fixtures
+  shot('receiver')
+  with p.expect_download() as e:p.click('#aw [data-json]')
+  demo=json.loads(e.value.path().read_text())
+  assert demo['fixture'] and demo['registration']=='unknown'
+  p.click('#aw [data-fill] summary')
  export('pass')
  export('xlsx')
  if not isolated:

@@ -1,3 +1,4 @@
+import {attachReceiver} from "./receiver.mjs";
 import {comparison} from "./comparison.mjs";
 import {terrainTools} from "./terrain.mjs";
 import { format as f, metrics } from "../experiments/dashboard169/adapter.mjs";
@@ -72,6 +73,7 @@ export function sectionReference(data, detail, r, station) {
 }
 
 export function mount(scene, host) {
+  let clearReceiver;
   const native = terrainTools(scene,save);
   const panel = document.querySelector("#moundAnalysisPanel");
   const css = document.createElement("link");
@@ -301,6 +303,7 @@ export function mount(scene, host) {
   }
   function reports(r) {
     return `<h3>Отчёты · ${r.name}</h3>
+ <details data-fill><summary>Насыпь · проверка пакета</summary><p>Пакет проекта не подключён. Отдельный тест без данных проекта. В отчёты не входит.</p><button type="button" data-demo>Загрузить тест</button><pre style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre><button type="button" hidden data-json>Тест · JSON</button></details>
  <select id="aw-selection"><option value="one">Только ${r.name}</option><option value="all">${stages[state.stage]}</option></select>
  <label><input id="aw-detail" type="checkbox" checked> Сечения и проверки</label>
  <label><input id="aw-reference" type="checkbox" ${sectionReference(source.data, source.detail, r, state.station) ? "" : "disabled"}> Приложить ближайшее парное сечение · ${r.name} · станция ${f(state.station)} м</label>
@@ -448,6 +451,9 @@ export function mount(scene, host) {
             ? error
             : "Проверьте доступность и версию данных."),
       );
+    clearReceiver?.();
+    const fill = root.querySelector("[data-fill]");
+    clearReceiver = fill && attachReceiver(fill, save);
     const target=root.querySelector("#compare186");
     if(target) stopComparison=comparison(target,host.comparison,scene,native,save,r && source.paths[r.id],source?.data);
     if ((tab === 2 || tab === 6) && r && !collapsed) inspect(focus);
@@ -715,6 +721,7 @@ export function mount(scene, host) {
   }
   const observer = new MutationObserver(sync);
   function sync() {
+    if (panel.hidden) clearReceiver?.();
     if (panel.hidden) {
       native.dispose();
       root.querySelector("#aw-terrain")?.remove();
@@ -740,6 +747,7 @@ export function mount(scene, host) {
   observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   if (!panel.hidden) sync();
   function invalidate() {
+    clearReceiver?.();
     native.dispose();
     root.querySelector("#aw-terrain")?.remove();
     if (initial) close();
