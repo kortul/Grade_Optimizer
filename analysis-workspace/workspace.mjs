@@ -113,8 +113,13 @@ export function mount(scene, host) {
     ["sections184", "Поперечные сечения"],
     ["retention183", "Сохранность насыпи"],
   ];
-  function terrain() {
-    return `<p>Отдельные расчёты · выбор трассы из сцены не переносится. При смене вкладки или инструмента несохранённые данные сбрасываются.</p>
+  function terrain(r) {
+    const linked = r
+      ? `<h3>Сечение трассы · ${r.name} · ${stages[state.stage]}</h3>
+         <small>Публикация ${source.data.revision.slice(0, 12)} · выбор сохраняется во вкладке «Трассы»</small>
+         ${profile(r)}`
+      : "<p>Сечение трассы недоступно до проверки публикации.</p>";
+    return `${linked}<h3>Независимые расчёты</h3><p>Инструменты ниже не получают данные выбранной трассы. При смене вкладки или инструмента несохранённые данные сбрасываются.</p>
     ${tools.map(([, label], i) => btn("terrain:" + i, label)).join("")}
     <div id="aw-terrain"></div>`;
   }
@@ -130,7 +135,7 @@ export function mount(scene, host) {
         active(true);
       }
     }
-    if ([2, 5].includes(state.tab) && ![2, 5].includes(tab)) scene.restore();
+    if ([2, 5, 6].includes(state.tab) && ![2, 5, 6].includes(tab)) scene.restore();
     if (tab === 3) pose = scene.pose();
     state.tab = tab;
     state.collapsed = false;
@@ -357,7 +362,7 @@ export function mount(scene, host) {
     const rs = source && rows(),
       r = source && selected();
     const body =
-      tab === 6 ? terrain() : tab === 1
+      tab === 6 ? terrain(r) : tab === 1
         ? ""
         : tab === 3
           ? `<h3>Исторические насыпи</h3><p>Один ракурс · варианты H. Для углов и исходных данных откройте «Насыпи».</p><div class="row">${btn("variant:0", "Этап 1")}${btn("variant:1", "А · 1")}${btn("variant:2", "Б · 2")}</div>${btn("pose", "Запомнить ракурс")}${rs ? metric("routes", "Трассы · очередь 1 → 2", signed(available(source.data, "queue1").length, available(source.data, "queue2").length)) : ""}`
@@ -389,7 +394,7 @@ export function mount(scene, host) {
             ? error
             : "Проверьте доступность и версию данных."),
       );
-    if (tab === 2 && r && !collapsed) inspect(focus);
+    if ((tab === 2 || tab === 6) && r && !collapsed) inspect(focus);
   }
   async function act(action) {
     const [a, k, i] = action.split(":");
@@ -664,7 +669,8 @@ export function mount(scene, host) {
       { signal },
     );
     scene.pick((find) => {
-      if (!initial || state.tab !== 2 || !source) return;
+      if (!initial || ![2, 6].includes(state.tab) || !source) return;
+      if (state.tab === 6 && (state.collapsed || root.querySelector("#aw-terrain iframe"))) return;
       const hit = find(rows(), source.paths);
       if (hit) {
         select(hit.id);
