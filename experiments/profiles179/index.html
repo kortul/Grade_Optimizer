@@ -1,0 +1,8 @@
+<!doctype html><html lang="ru"><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
+<title>Светлое · Свет и рельеф</title>
+<style>body{margin:0;background:#183345;color:white;font:14px system-ui}nav{position:absolute;background:#102839ea;padding:12px;border-radius:12px;left:2%;top:3%;z-index:1}select,button,a{font:inherit;color:inherit;background:#30546a;border:0;padding:6px;border-radius:6px}output{display:block;margin-top:6px}canvas{display:block}</style>
+<nav>СВЕТЛОЕ　<select aria-label="Профиль"><option>Before<option>Compatible<option selected>Standard<option>Presentation</select>
+<button id="season">Зима</button> <button id="home">Обзор</button> <a href="../../index.html">К проекту</a>
+<output>Загрузка…</output></nav>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">import('./scene.js').catch(e=>{document.querySelector('output').textContent='Ошибка · '+e.message;console.error(e)})</script></html>
