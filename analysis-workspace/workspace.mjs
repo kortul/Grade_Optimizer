@@ -404,7 +404,19 @@ export function mount(scene, host) {
       for (const button of root.querySelectorAll('[data-act^="terrain:"]'))
         button.setAttribute("aria-pressed", String(button.dataset.act === action));
       area.dataset.tool = k;
-      area.replaceChildren(frame);
+      const stop = document.createElement("button");
+      stop.type = "button";
+      stop.textContent = "Закрыть инструмент и сбросить данные";
+      stop.addEventListener("click", () => {
+        if (area.querySelector("iframe") !== frame) return;
+        // Removing the browsing context triggers the inspectors' pagehide cleanup.
+        area.replaceChildren();
+        delete area.dataset.tool;
+        const opener = root.querySelector('[data-act="terrain:' + k + '"]');
+        opener?.setAttribute("aria-pressed", "false");
+        opener?.focus();
+      }, { once: true });
+      area.replaceChildren(stop, frame);
       return;
     }
     if (a === "tab") return go(+k);
