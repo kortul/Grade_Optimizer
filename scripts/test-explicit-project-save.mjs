@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-for(const entry of ['index.html','preview-v75.html']){
+for(const entry of ['index.html','preview-v75.html','analysis-integration.html']){
 const html=fs.readFileSync(new URL('../'+entry,import.meta.url),'utf8');
 const url=html.match(/data-module-url="([^"]+)"/)[1];
 const source=fs.readFileSync(new URL('../'+url,import.meta.url),'utf8');
