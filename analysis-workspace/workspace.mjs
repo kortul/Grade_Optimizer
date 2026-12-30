@@ -38,6 +38,29 @@ export function preserveInspector(root, tab, collapsed) {
   root.querySelector('[data-act="collapse"]').textContent = collapsed ? "+" : "−";
   return true;
 }
+export function sectionReference(data, detail, r, station) {
+  const rows = detail?.sections?.[r.id];
+  if (!data.revision || !Object.keys(data.hashes || {}).length ||
+      JSON.stringify(data.hashes) !== JSON.stringify(detail?.hashes) ||
+      !Number.isFinite(station) || station < 0 || !Number.isFinite(r.length) ||
+      station > r.length || !Array.isArray(rows) || !rows.length ||
+      rows.length !== r.coverage?.width ||
+      rows.some(x => !Number.isFinite(x?.[0]) || x[0] < 0 || x[0] > r.length))
+    return null;
+  const row = rows.reduce((a, b) =>
+    Math.abs(b[0] - station) < Math.abs(a[0] - station) ? b : a);
+  if (!Number.isFinite(row[1]) || !Number.isFinite(row[5])) return null;
+  return [
+    ["Трасса", r.name],
+    ["Выбранная станция, м", station],
+    ["Ближайшее парное сечение, м", row[0]],
+    ["Ширина сечения, м", row[1]],
+    ["Поперечный уклон, %", row[5]],
+    ["Ревизия осей", data.revision],
+    ["Независимые расчёты", "Не включены"],
+  ];
+}
+
 export function mount(scene, host) {
   const panel = document.querySelector("#moundAnalysisPanel");
   const css = document.createElement("link");
@@ -269,6 +292,8 @@ export function mount(scene, host) {
     return `<h3>Отчёты · ${r.name}</h3>
  <select id="aw-selection"><option value="one">Только ${r.name}</option><option value="all">${stages[state.stage]}</option></select>
  <label><input id="aw-detail" type="checkbox" checked> Сечения и проверки</label>
+ <label><input id="aw-reference" type="checkbox" ${sectionReference(source.data, source.detail, r, state.station) ? "" : "disabled"}> Приложить ближайшее парное сечение · ${r.name} · станция ${f(state.station)} м</label>
+ <small>Независимые расчёты из «Рельефа» в отчёт не входят.</small>
  ${!r.minimum ? '<p class="warn">Парные сечения не подтверждены</p>' : ""}
  ${btn("xlsx", "Экспорт Excel", "primary")}
  <select id="aw-view"><option value="none">PDF · без карты</option><option value="plan">Аналитическая схема · план</option><option value="camera">Текущий вид сцены</option></select>
@@ -292,6 +317,11 @@ export function mount(scene, host) {
         label = d
           ? "Локальный сценарий · " + d.name + " · от " + f(d.min) + " м"
           : "";
+      let reference = null;
+      if ($("#reference").checked) {
+        reference = sectionReference(data, source.detail, r, state.station);
+        if (!reference || !ids.includes(r.id)) throw Error("Сечение недоступно");
+      }
       notify("Подготовка…");
       let result;
       if (type === "xlsx") {
@@ -307,6 +337,7 @@ export function mount(scene, host) {
             ...(detail ? ["hits", "width"] : []),
           ],
         });
+        if (reference) tables[0].values.push(...reference);
         if (label) tables[0].values.push(["Отбор", label]);
         result = await runWorker(
           "../experiments/export188/worker.mjs",
@@ -328,6 +359,7 @@ export function mount(scene, host) {
           methods: type === "tech",
           classes: true,
           label,
+          reference,
         };
         if (view === "camera") {
           host.render();
