@@ -12,6 +12,8 @@ base='http://127.0.0.1:%s/'%server.server_port
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ['CHROME'],args=['--enable-unsafe-webgpu','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  p=b.new_page(viewport={'width':1280,'height':800})
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('pageerror',lambda e:print(str(e)[:150]))
  p.set_default_timeout(12000)
  def serve(r):
@@ -38,7 +40,7 @@ with sync_playwright() as pw:
   if mode=='stale':assert '28 м' not in box.inner_text()
   else:
    box.locator('select').select_option(index=2)
-   assert '28 м' in box.locator('option:checked').inner_text()
+   assert '28 м' in box.locator('option:checked').text_content()
   p.wait_for_timeout(350)
   print(mode,'OK')
  panel.locator('[aria-label="Ревизия"]').select_option('B')
@@ -46,3 +48,4 @@ with sync_playwright() as pw:
  assert not box.inner_text()
  print('reset OK')
  b.close()
+ assert not errors,errors[:1]

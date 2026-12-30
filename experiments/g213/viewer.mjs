@@ -111,7 +111,8 @@ export function mount(T,OrbitControls,passport){
   }
   root.querySelector('button').onclick=()=>{if(mode.value==='files') forms[slot.selectedIndex].reset();mode.value='files';refresh();};
   slot.onchange=()=>{mode.value='files';refresh();};
-  mode.onchange=root.ontoggle=refresh;
+  mode.onchange=refresh;
+  root.ontoggle=()=>{if(!root.open)mode.value='files';if(mode.value==='files') refresh();};
   refresh();
   return api;
 }
