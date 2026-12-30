@@ -155,10 +155,10 @@ async function boundaryLoader() {
   return (await import('three-boundary/addons/loaders/FBXLoader.js')).FBXLoader;
 }
 
-export async function surface(id, { native = false } = {}) {
+export async function surface(id, { native = false, directory = dir } = {}) {
   const Loader = native ? FBXLoader : await boundaryLoader();
-  const asset = read('scene.json').assets.find((a) => a.id === id);
-  const root = new Loader().parse(Uint8Array.from(readFileSync(dir + 'models/' + id + '.fbx')).buffer, '');
+  const asset = JSON.parse(readFileSync(directory + 'scene.json')).assets.find((a) => a.id === id);
+  const root = new Loader().parse(Uint8Array.from(readFileSync(directory + 'models/' + id + '.fbx')).buffer, '');
   root.updateMatrixWorld(true);
   const box = () => console.log(id, new THREE.Box3().setFromObject(root, true));
   if (id === 'slopes_stage1') {
@@ -196,5 +196,5 @@ export async function surface(id, { native = false } = {}) {
     yieldControl: async () => {},
   });
   console.log(stats);
-  return {byKind,stats};
+  return {byKind,stats,root};
 }
