@@ -1,0 +1,88 @@
+{
+  "browser": "158.0.8127.0",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "Before": {
+    "samples": [
+      268.4,
+      248.6,
+      227.5,
+      252.6,
+      208.4,
+      232.8,
+      210.5,
+      183.8,
+      386.9,
+      235.7,
+      183.4,
+      291
+    ],
+    "calls": 30,
+    "geometries": 31,
+    "textures": 2,
+    "heap": 76600000,
+    "digest": "9e4f2adca78b4a968d67280992c7ec948ce2b0d74890660bc60f74e0f8913e14"
+  },
+  "Compatible": {
+    "samples": [
+      133.9,
+      137.2,
+      157.3,
+      133.5,
+      142.1,
+      156.3,
+      153.5,
+      147.1,
+      182.7,
+      110.2,
+      142.2,
+      177.8
+    ],
+    "calls": 31,
+    "geometries": 31,
+    "textures": 2,
+    "heap": 76600000,
+    "digest": "9e4f2adca78b4a968d67280992c7ec948ce2b0d74890660bc60f74e0f8913e14"
+  },
+  "Standard": {
+    "samples": [
+      299.7,
+      238.8,
+      304.1,
+      253.5,
+      319.5,
+      204.5,
+      186.1,
+      374.2,
+      231.4,
+      309.4,
+      300.1,
+      191.8
+    ],
+    "calls": 31,
+    "geometries": 31,
+    "textures": 2,
+    "heap": 76600000,
+    "digest": "9e4f2adca78b4a968d67280992c7ec948ce2b0d74890660bc60f74e0f8913e14"
+  },
+  "Presentation": {
+    "samples": [
+      329.9,
+      491.3,
+      600.8,
+      269.5,
+      309,
+      316,
+      233.8,
+      208.1,
+      226.8,
+      300.7,
+      460,
+      340.4
+    ],
+    "calls": 61,
+    "geometries": 31,
+    "textures": 3,
+    "heap": 76600000,
+    "digest": "9e4f2adca78b4a968d67280992c7ec948ce2b0d74890660bc60f74e0f8913e14"
+  }
+}
