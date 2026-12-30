@@ -19,6 +19,10 @@ export function session(view, passport) {
       const proof=await inspect(bytes,selection,fill,distance);
       if(ticket!==epoch) return;
       const mesh=JSON.parse(new TextDecoder().decode(bytes));
+      proof.simulation=[input,selection,fill,mesh].some(x=>x.simulation===true);
+      // Neither registration nor exclusive ownership is proven here.
+      delete proof.value;
+      delete proof.unit;
       view.show(mesh,proof);
       active=proof;
       if(input.simulation===true && input.passport && passport)
