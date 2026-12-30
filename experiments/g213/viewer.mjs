@@ -3,7 +3,7 @@ import {session} from './session.mjs';
 
 export function mount(T,OrbitControls,passport){
   const root=document.createElement('details');
-  root.style.cssText='position:fixed;bottom:16px;right:16px;z-index:99999;background:#102234;color:#effaff;padding:12px;border-radius:12px;font:14px/1.6 system-ui;max-height:85vh;overflow:auto;max-width:92vw';
+  root.style.cssText='position:fixed;bottom:16px;right:16px;z-index:99999;background:#102234;color:#effaff;padding:12px;border-radius:12px;font:14px/1.6 system-ui;max-height:85vh;overflow:auto;box-sizing:border-box;max-width:calc(100vw - 32px)';
   root.innerHTML=`<summary style="cursor:pointer">G · Сверка 0.1</summary>
   <div>Локально · привязка не подтверждена · объёмы скрыты</div>
   <select aria-label="Ревизия"><option>A</option><option>B</option></select>
@@ -82,7 +82,7 @@ export function mount(T,OrbitControls,passport){
     const form=document.createElement('form');
     form.onsubmit=e=>e.preventDefault();
     form.innerHTML=['Отдельный реестр выбора','Меш','Результат'].map(t=>
-      '<label>'+t+' <input type="file" accept=".json"></label><br>').join('')+
+      '<label>'+t+' <input type="file" accept=".json" style="max-width:100%"></label><br>').join('')+
       '<label>Контроль, м <input type="number" step="any" min="0"></label>';
     root.querySelector('section').append(form);
     form.oninput=refresh;

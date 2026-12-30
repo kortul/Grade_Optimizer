@@ -21,3 +21,18 @@ test('G4 demo, stale passport, file isolation and late responses',async()=>{
   await pending;
   assert.equal(state.state,'empty');
 });
+
+test('read failure clears G4 and a late rejection cannot erase its replacement',async()=>{
+  let state,reject,errors=0;
+  const api=session({reset(){},show(){},error(){errors++}},controller(x=>state=x));
+  const pending=api.select(()=>new Promise((_,r)=>reject=r));
+  await api.select(()=>example('full'));
+  reject(Error('obsolete'));
+  await pending;
+  assert.equal(state.state,'full');
+  assert.equal(errors,0);
+  await api.select(()=>{throw Error('read')});
+  assert.equal(errors,1);
+  assert.equal(state.state,'empty');
+  assert.equal(state.data,undefined);
+});

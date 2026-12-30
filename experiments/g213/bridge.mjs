@@ -38,7 +38,7 @@ export function passportPanel(root) {
     const ctx=plot.getContext('2d');
     station.onchange=()=>{
       ctx.fillStyle='#071a29';ctx.fillRect(0,0,720,240);
-      const x=q=>42+630*q.s/p.plan;
+      const x=q=>60+600*q.s/p.plan;
       const y=q=>210-175*q.width/Math.max(...p.stations.map(r=>r.width));
       ctx.beginPath();
       for(const q of p.stations)ctx.lineTo(x(q),y(q));

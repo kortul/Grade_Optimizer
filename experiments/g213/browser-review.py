@@ -30,6 +30,10 @@ with sync_playwright() as pw:
   r.abort()
  p.route('**/*',serve)
  p.goto(base+'analysis-integration.html',wait_until='domcontentloaded')
+ writes=[]
+ p.on("download",lambda d:writes.append("download"))
+ p.on("request",lambda r: writes.append(r.method) if r.method!="GET" else None)
+ p.evaluate("window.beforeG=JSON.stringify([localStorage,sessionStorage])")
  panel=p.locator('details').filter(has=p.locator('[aria-label="Источник G"]'))
  panel.locator('summary').click(force=True)
  source=panel.locator('[aria-label="Источник G"]')
@@ -43,9 +47,25 @@ with sync_playwright() as pw:
    assert '28 м' in box.locator('option:checked').text_content()
   p.wait_for_timeout(350)
   print(mode,'OK')
+ for width,height in [(1280,800),(390,844),(320,640)]:
+  p.set_viewport_size(dict(width=width,height=height))
+  p.wait_for_timeout(200)
+  if os.getenv("CAPTURE"): p.screenshot(path=f"panel{width}.png")
+  assert panel.evaluate("e=>e.scrollWidth<=e.clientWidth && e.getBoundingClientRect().left>=0")
+
  panel.locator('[aria-label="Ревизия"]').select_option('B')
  expect(box).to_be_hidden()
  assert not box.inner_text()
+ panel.locator('[aria-label="Ревизия"]').select_option('A')
+ assert not box.inner_text()
+ assert not writes
+ changes=p.evaluate("""JSON.parse(beforeG).map((a,i)=>{
+   const b=[localStorage,sessionStorage][i];
+   return Object.keys({...a,...b}).filter(k=>a[k]!==b[k])
+ })""")
+ allowed=set() if os.getenv("PANEL_ONLY") else {"gradeOptimizerMultiplayerName","grade_optimizer_weather_v4"}
+ print("storage keys",changes)
+ assert not changes[1] and set(changes[0])<=allowed
  print('reset OK')
  b.close()
  assert not errors,errors[:1]
