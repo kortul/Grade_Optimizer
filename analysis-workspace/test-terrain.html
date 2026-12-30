@@ -15,11 +15,11 @@ function click(action) {
 function check(condition) {
   if (!condition) throw Error("Terrain inspector lifecycle regression");
 }
-const frame = () => document.querySelector("#aw-terrain iframe");
+const frame = () => document.querySelector("#aw-terrain .native");
 click("tab:6");
 click("terrain:0");
 const first = frame();
-check(first && first.src.includes("heatmap173"));
+check(first && first.dataset.tool.includes("heatmap173"));
 camera = 2;
 click("collapse");
 check(first.isConnected && first.closest("main").hidden);
@@ -41,7 +41,7 @@ const reopened = frame();
 check(reopened && reopened !== first);
 click("terrain:1");
 check(!reopened.isConnected);
-check(!first.isConnected && frame().src.includes("sections184"));
+check(!first.isConnected && frame().dataset.tool.includes("sections184"));
 camera = 4;
 document.querySelector("#aw-terrain button:nth-of-type(2)").click();
 check(camera === 3);
@@ -49,7 +49,7 @@ click("tab:0");
 check(!frame());
 click("tab:6");
 click("terrain:2");
-check(frame().src.includes("retention183"));
+check(frame().dataset.tool.includes("retention183"));
 panel.hidden = true;
 await new Promise(resolve => setTimeout(resolve, 0));
 check(!frame());

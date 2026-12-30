@@ -7,7 +7,7 @@ test("terrain redraw preserves mounted inspector only while on its tab", () => {
   const root = {
     children: ["HEADER", "NAV", "MAIN", "OUTPUT"].map(tagName => ({tagName, hidden:false})),
     querySelector(selector) {
-      return selector === "#aw-terrain iframe" ? this.frame : button;
+      return selector === "#aw-terrain .native" ? this.frame : button;
     },
   };
   assert.equal(preserveInspector(root, 6, false), false);

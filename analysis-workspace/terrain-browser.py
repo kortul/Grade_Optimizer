@@ -14,7 +14,7 @@ with sync_playwright() as pw:
     page.goto(url)
     expect(page.locator("body")).to_have_text("PASS")
     # Pause the existing fixture immediately after opening the terrain tab.
-    source = Path(__file__).with_name("test-terrain.html").read_text()
+    source = Path(__file__).with_name("test-terrain.html").read_text(encoding='utf-8')
     prefix, marker, _ = source.partition('click("terrain:0");')
     assert marker
     page.route(url, lambda route: route.fulfill(
@@ -29,8 +29,8 @@ with sync_playwright() as pw:
                 if page.workers:
                     break
                 page.wait_for_timeout(50)
-            assert len(page.workers) == 1 and tool in page.workers[0].url
-            page.locator("#aw-terrain iframe").scroll_into_view_if_needed()
+            assert len(page.workers) == 1 and "terrain-worker.mjs" in page.workers[0].url
+            page.locator("#aw-terrain .native").scroll_into_view_if_needed()
             page.screenshot(path=f"{tool}-{width}.png")
             with page.workers[0].expect_event("close", timeout=5000):
                 page.locator("#aw-terrain button").first.click()

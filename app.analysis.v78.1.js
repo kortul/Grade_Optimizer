@@ -2443,7 +2443,7 @@ function updateMoundAngles(){
 }
 import {mount} from './analysis-workspace/workspace.mjs';
 import {sceneAdapter} from './analysis-workspace/scene.mjs';
-const analysisWorkspace=mount(sceneAdapter(THREE,scene,camera,controls,renderer.domElement,createCameraAnnotationMaterial,Line2,LineGeometry),{
+const analysisWorkspace=mount(sceneAdapter(THREE,scene,camera,controls,renderer.domElement,createCameraAnnotationMaterial,Line2,LineGeometry,()=>state.baseTerrain),{
   project:()=>currentClientSlug,
   mounds:()=>moundAnalysisTab,
   render:()=>cameraOptics.render(0,weatherSystem.sunGlow,controls.target),

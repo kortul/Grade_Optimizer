@@ -1,0 +1,3 @@
+# Preserve the exact bytes verified by the terrain source loader on Windows.
+/assets/real-terrain.json text eol=lf
+/clients/alpine-resort/scene.json text eol=lf

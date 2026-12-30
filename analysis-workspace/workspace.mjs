@@ -1,3 +1,4 @@
+import {terrainTools} from "./terrain.mjs";
 import { format as f, metrics } from "../experiments/dashboard169/adapter.mjs";
 import {
   available,
@@ -32,7 +33,7 @@ function save(bytes, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 export function preserveInspector(root, tab, collapsed) {
-  if (tab !== 6 || !root.querySelector("#aw-terrain iframe")) return false;
+  if (tab !== 6 || !root.querySelector("#aw-terrain .native")) return false;
   for (const child of root.children)
     if (child.tagName !== "HEADER") child.hidden = collapsed;
   root.querySelector('[data-act="collapse"]').textContent = collapsed ? "+" : "−";
@@ -70,6 +71,7 @@ export function sectionReference(data, detail, r, station) {
 }
 
 export function mount(scene, host) {
+  const native = terrainTools(scene,save);
   const panel = document.querySelector("#moundAnalysisPanel");
   const css = document.createElement("link");
   css.rel = "stylesheet";
@@ -150,9 +152,8 @@ export function mount(scene, host) {
          <small>Публикация ${source.data.revision.slice(0, 12)} · выбор сохраняется во вкладке «Трассы»</small>
          ${profile(r)}`
       : "<p>Сечение трассы недоступно до проверки публикации.</p>";
-    return `${linked}<h3>Независимые расчёты</h3><p>Инструменты ниже не получают данные выбранной трассы. При смене вкладки или инструмента несохранённые данные сбрасываются.</p>
-    ${tools.map(([, label], i) => btn("terrain:" + i, label)).join("")}
-    <div id="aw-terrain"></div>`;
+    return `<div class="row">${tools.map(([, label], i) => btn("terrain:" + i, label)).join("")}</div>
+    <div id="aw-terrain"></div><div class="linked">${linked}</div>`;
   }
   function go(tab) {
     const historical = (i) => i === 1 || i === 3;
@@ -402,8 +403,12 @@ export function mount(scene, host) {
   function draw(focus) {
     if (panel.hidden) return;
     const { tab, stage, scenario, collapsed } = state;
-    // Rebuilding innerHTML destroys the inspector browsing context and worker.
-    if (preserveInspector(root, tab, collapsed)) return;
+    if (preserveInspector(root, tab, collapsed)) {
+      if (collapsed) native.suspend();
+      else native.resume();
+      return;
+    }
+    native.dispose();
     const rs = source && rows(),
       r = source && selected();
     const body =
@@ -446,39 +451,25 @@ export function mount(scene, host) {
     if (a === "terrain") {
       const area = root.querySelector("#aw-terrain");
       if (!area || !tools[k] || area.dataset.tool === k) return;
-      const [path, title] = tools[k];
-      const frame = document.createElement("iframe");
-      frame.title = title;
-      frame.src = new URL("../experiments/" + path + "/index.html", import.meta.url);
-      frame.style.cssText = "width:100%;height:65dvh;border:0";
+      if (scene.terrain && host && host.project() !== "alpine-resort")
+        return notify("Рельеф доступен только для проекта Светлое");
+      scene.clear?.();
+      root.querySelector(".linked").hidden = true;
       for (const button of root.querySelectorAll('[data-act^="terrain:"]'))
         button.setAttribute("aria-pressed", String(button.dataset.act === action));
       area.dataset.tool = k;
-      const stop = document.createElement("button");
-      stop.type = "button";
-      stop.textContent = "Закрыть инструмент и сбросить данные";
-      stop.addEventListener("click", () => {
-        if (area.querySelector("iframe") !== frame) return;
-        // Removing the browsing context triggers the inspectors' pagehide cleanup.
+      const body = document.createElement("section");
+      body.className = "native";
+      body.dataset.tool = tools[k][0];
+      area.replaceChildren(body);
+      native.init(body, +k, () => {
+        native.dispose();
         area.replaceChildren();
-        delete area.dataset.tool;
+        draw();
         const opener = root.querySelector('[data-act="terrain:' + k + '"]');
         opener?.setAttribute("aria-pressed", "false");
         opener?.focus();
-      }, { once: true });
-      // Keep the bookmark local to this inspector. Never move the camera on mode exit.
-      const entry = scene.pose?.();
-      area.replaceChildren(stop, frame);
-      if (entry && scene.apply) {
-        const back = document.createElement("button");
-        back.type = "button";
-        back.textContent = "Вернуть ракурс при открытии инструмента";
-        back.addEventListener("click", () => {
-          if (!panel.hidden && frame.isConnected && area.querySelector("iframe") === frame)
-            scene.apply(entry);
-        });
-        frame.before(back);
-      }
+      });
       return;
     }
     if (a === "tab") return go(+k);
@@ -647,6 +638,7 @@ export function mount(scene, host) {
     document.querySelector("#overviewMode")?.classList.toggle("active", !on);
   }
   function close() {
+    native.dispose();
     root.querySelector("#aw-terrain")?.remove();
     if (!host) return document.querySelector("#moundAnalysisClose").click();
     if (!initial) return;
@@ -715,7 +707,7 @@ export function mount(scene, host) {
     );
     scene.pick((find) => {
       if (!initial || ![2, 6].includes(state.tab) || !source) return;
-      if (state.tab === 6 && (state.collapsed || root.querySelector("#aw-terrain iframe"))) return;
+      if (state.tab === 6 && (state.collapsed || root.querySelector("#aw-terrain .native"))) return;
       const hit = find(rows(), source.paths);
       if (hit) {
         select(hit.id);
@@ -728,6 +720,7 @@ export function mount(scene, host) {
   const observer = new MutationObserver(sync);
   function sync() {
     if (panel.hidden) {
+      native.dispose();
       root.querySelector("#aw-terrain")?.remove();
       if (host && initial) close();
       epoch++;
@@ -751,6 +744,7 @@ export function mount(scene, host) {
   observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   if (!panel.hidden) sync();
   function invalidate() {
+    native.dispose();
     root.querySelector("#aw-terrain")?.remove();
     if (initial) close();
     epoch++;
