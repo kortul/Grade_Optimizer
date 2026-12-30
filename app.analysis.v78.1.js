@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { observeNativeInit, gpuFailure, initialSlopeNames } from './startup-reliability.v1.js';
 import { mrt, vec4 } from 'three/tsl';
 import { calculateSolarPosition, kelvinToLinearRgb, geographicSunToSceneDirection } from './solar-position.v1.js?v=1';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -44,7 +45,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v14.js?v=1';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v15.js?v=1';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
@@ -527,9 +528,9 @@ function withStartupTimeout(promise,timeoutMs,description){
   let settled=false;
   let rejectTimeout=null;
   const timeout=new Promise((_,reject)=>{
-    rejectTimeout=()=>reject(new Error(
+    rejectTimeout=()=>reject(Object.assign(new Error(
       description+' — ожидание превысило '+Math.round(duration/1000)+' с активного времени вкладки.'
-    ));
+    ),{name:'TimeoutError'}));
   });
   const startTimer=()=>{
     if(settled||timeoutId||document.hidden)return;
@@ -562,6 +563,12 @@ function withStartupTimeout(promise,timeoutMs,description){
     });
 }
 
+// Navigation-relative elapsed milliseconds, including time spent in hidden tabs.
+const startupReport={secure:window.isSecureContext,api:!!navigator.gpu,backend:'pending',
+  marks:{},slopeAttempts:[],status:'initializing'};
+const markStartup=name=>{startupReport.marks[name]=Math.round(performance.now());};
+window.__GRADE_OPTIMIZER_STARTUP_DIAGNOSTICS__=()=>JSON.parse(JSON.stringify(startupReport));
+markStartup('rendererStart');
 const renderer = new THREE.WebGPURenderer({
   antialias:true,
   powerPreference:'high-performance'
@@ -576,27 +583,36 @@ if(startupSceneLoading){
   if(sub)sub.textContent='Инициализация WebGPU и проверка GPU';
 }
 try{
+  observeNativeInit(renderer,startupReport);
   await withStartupTimeout(renderer.init(),30000,'WebGPU не завершил инициализацию');
+  startupReport.backend=renderer.backend?.isWebGPUBackend?'webgpu':renderer.backend?.isWebGLBackend?'webgl2':'unknown';
   if(renderer.backend?.isWebGPUBackend!==true){
     throw new Error('WebGPU backend не активировался. Renderer выбрал резервный backend.');
   }
+  markStartup('rendererReady');
+  startupReport.status='loading';
   if(webgpuPreviewStatus){
     webgpuPreviewStatus.textContent='WEBGPU ACTIVE · THREE.JS r187';
     webgpuPreviewStatus.dataset.state='active';
   }
 }catch(error){
+  const [code,hint]=gpuFailure(startupReport,error);
+  Object.assign(startupReport,{status:'failed',code,error:String(error?.message||error)});
+  markStartup('failed');
+  console.error('[Grade Optimizer WebGPU]',code,startupReport);
   if(webgpuPreviewStatus){
     webgpuPreviewStatus.textContent='WEBGPU НЕ ЗАПУЩЕН';
     webgpuPreviewStatus.dataset.state='error';
   }
   if(webgpuPreviewError){
     webgpuPreviewError.style.display='block';
-    webgpuPreviewError.textContent=(error?.message||String(error))+'\nПроверьте поддержку WebGPU, безопасный контекст, браузер и GPU-драйвер. WebGL fallback отключён.';
+    webgpuPreviewError.textContent=hint+' ['+code+']\n'+(startupReport.nativeError||startupReport.error)+'\nWebGL fallback отключён.';
   }
   throw error;
 }
 const originalOnDeviceLost=renderer.onDeviceLost.bind(renderer);
 renderer.onDeviceLost=info=>{
+  startupReport.deviceLost={at:Math.round(performance.now()),reason:info?.reason,message:info?.message};
   originalOnDeviceLost(info);
   if(webgpuPreviewStatus){
     webgpuPreviewStatus.textContent='WEBGPU DEVICE LOST';
@@ -7661,7 +7677,7 @@ function sliceSlopeCenterlineByFraction(points,startFraction,endFraction){
   return result;
 }
 
-async function loadSlopeList(){
+async function loadSlopeList(bootstrapNames=null){
   const selectedQueue=state.sceneLayer==='queue2'?'queue2':'queue1';
   let names=[];
   const manifestSlopes=Array.isArray(state.slopeOptimizationData?.slopes)
@@ -7687,7 +7703,7 @@ async function loadSlopeList(){
     }).map(item=>String(item.centerlineName||item.name||item.centerlineId||item.id||'').trim());
   }else if(selectedQueue==='queue1'){
     try{
-      const m=await loadJSON('./assets/slopes.json'+bust());
+      const m=bootstrapNames||await loadJSON('./assets/slopes.json'+bust());
       if(Array.isArray(m)&&m.length)names=m.map(String);
     }catch(e){dbg('slopes.json не найден — использую A1');}
   }
@@ -8757,6 +8773,7 @@ document.getElementById('reset').addEventListener('click',()=>{
 
 
 const appRoot = document.getElementById('app');
+const skiWindFx = document.getElementById('skiWindFx');
 if(STRAIGHT_SLOPES_DEMO_MODE)appRoot.classList.add('straight-slopes-demo');
 const SLOPE_LABEL_MENU_PANEL_IDS=[
   'panel','sceneHierarchyPanel','sceneEditorPanel',
@@ -12351,8 +12368,8 @@ const skierController = new SkierController({
   onHud: ({speed,slope,grounded,airborne=false,acceleration=0,snowMu=0.045,pushing=false,tuck=false,cameraView='first',outsideSkiLoadN=0,insideSkiLoadN=0,totalSkiLoadN=0,outsideLoadShare=0.5,massKg=75,liftRide=false}) => {
     appRoot.classList.toggle('tuck-mode',tuck);
     const windIntensity=Math.max(0.18,Math.min(0.92,0.18+speed/48));
-    appRoot.style.setProperty('--ski-wind-opacity',String(tuck?windIntensity:0));
-    appRoot.style.setProperty('--ski-wind-duration',Math.max(0.34,1.05-speed*0.018)+'s');
+    skiWindFx?.style.setProperty('--ski-wind-opacity',String(tuck?windIntensity:0));
+    skiWindFx?.style.setProperty('--ski-wind-duration',Math.max(0.34,1.05-speed*0.018)+'s');
     skierViewStatusEl.textContent=cameraView==='isometric'?'ИЗОМЕТРИЯ':cameraView==='third'?'3-Е ЛИЦО':'1-Е ЛИЦО';
     const mobileIsometricToggle=document.getElementById('mobileSkierIsometricToggle');
     if(mobileIsometricToggle){
@@ -14719,7 +14736,11 @@ function waitForRenderedFrames(count=2,timeoutMs=20000){
   });
 }
 let startupStage='чтение списка склонов';
-withStartupTimeout(loadSlopeList(),20000,'Список склонов не загрузился').then(async first=>{
+markStartup('slopeListStart');
+initialSlopeNames(withStartupTimeout,startupReport.slopeAttempts).then(async names=>{
+  startupReport.slopeSource=names?'assets/slopes.json':'bootstrap-A1';
+  const first=await loadSlopeList(names||['A1']);
+  markStartup('slopeListReady');
   startupStage='загрузка базового рельефа '+first;
   const clientInput=document.getElementById('clientWorkspaceId');
   if(clientInput)clientInput.value=currentClientSlug;
@@ -14736,10 +14757,12 @@ withStartupTimeout(loadSlopeList(),20000,'Список склонов не за�
     throw new Error('Базовый рельеф не создан после загрузки склона '+first+'. '+
       (details.join('\n')||'loadSlope завершилась без корневой модели; проверь отменённую загрузку и консоль браузера.'));
   }
+  markStartup('terrainReady');
   if(currentClientSlug){
     try{
       startupStage='загрузка проекта '+currentClientSlug;
       const workspaceOpened=await openClientWorkspace(currentClientSlug,{updateUrl:false});
+      if(workspaceOpened)markStartup('workspaceReady');
       if(!workspaceOpened)throw new Error('Проект '+currentClientSlug+' не завершил загрузку: '+(clientWorkspaceStatus?.textContent||'см. консоль браузера'));
       if(STRAIGHT_SLOPES_DEMO_MODE){
         state.sceneLayer='queue1';
@@ -14769,7 +14792,11 @@ withStartupTimeout(loadSlopeList(),20000,'Список склонов не за�
     }
   }
   startupStage='готово';
+  startupReport.status='ready';
+  markStartup('ready');
 }).catch(error=>{
+  Object.assign(startupReport,{status:'failed',stage:startupStage,error:String(error?.message||error)});
+  markStartup('failed');
   const message='Не удалось подготовить стартовую сцену ['+startupStage+']: '+(error?.message||String(error));
   document.getElementById('stats').textContent=message;
   dbg(message);
@@ -14790,6 +14817,9 @@ const FRAME_PERFORMANCE_SAMPLE_LIMIT=120;
 const framePerformanceSamples=[];
 (function loop(){
   requestAnimationFrame(loop);
+  // Avoid compiling and drawing an empty scene while the list and canonical
+  // terrain are in flight. Subsequent slope changes keep the normal loop.
+  if(renderedFrameSerial===0&&!state.root)return;
   const now = performance.now();
   if(document.hidden){
     previousFrameTime=now;
@@ -14924,6 +14954,8 @@ const framePerformanceSamples=[];
   runtimePerformance.labelsMs=performance.now()-labelsStarted;
   runtimePerformance.renderMs=performance.now()-renderStarted;
   runtimePerformance.frameMs=performance.now()-now;
+  if(renderedFrameSerial===0)markStartup('firstFrameSubmitted');
+  if(state.root&&startupReport.marks.firstTerrainFrameSubmitted===undefined)markStartup('firstTerrainFrameSubmitted');
   renderedFrameSerial++;
   const rendererFrameStats=resolveRendererFrameStats(renderer.info.render);
   runtimePerformance.drawCalls=rendererFrameStats.drawCalls;
