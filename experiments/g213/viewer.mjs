@@ -65,7 +65,7 @@ export function mount(T,OrbitControls,passport){
       controls.update();
       renderer.domElement.hidden=false;
       draw();
-      status.textContent=[p.runId,p.geometryRevision,'Контроль '+p.length+' м','Покрытие '+(100*p.coverage).toFixed(2)+'%',...p.warnings].join(' · ');
+      status.textContent=[p.simulation?'ИМИТАЦИЯ':'Непроверенный пакет',p.runId,p.geometryRevision,'Контроль '+p.length+' м','Покрытие '+(100*p.coverage).toFixed(2)+'%',...p.warnings].join(' · ');
     }
   },passport);
   const forms=['A','B'].map(()=>{
