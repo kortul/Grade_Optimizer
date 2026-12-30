@@ -38,10 +38,18 @@ export function preserveInspector(root, tab, collapsed) {
   root.querySelector('[data-act="collapse"]').textContent = collapsed ? "+" : "−";
   return true;
 }
+function samePublication(a, b) {
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" ||
+      Array.isArray(a) || Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length > 0 && keys.length === Object.keys(b).length &&
+    keys.every(k => k.trim() && Object.hasOwn(b, k) &&
+      typeof a[k] === "string" && a[k].trim() && a[k] === b[k]);
+}
+
 export function sectionReference(data, detail, r, station) {
   const rows = detail?.sections?.[r.id];
-  if (!data.revision || !Object.keys(data.hashes || {}).length ||
-      JSON.stringify(data.hashes) !== JSON.stringify(detail?.hashes) ||
+  if (!data?.revision || !samePublication(data.hashes, detail?.hashes) ||
       !Number.isFinite(station) || station < 0 || !Number.isFinite(r.length) ||
       station > r.length || !Array.isArray(rows) || !rows.length ||
       rows.length !== r.coverage?.width ||
@@ -322,13 +330,18 @@ export function mount(scene, host) {
         reference = sectionReference(data, source.detail, r, state.station);
         if (!reference || !ids.includes(r.id)) throw Error("Сечение недоступно");
       }
+      // Legacy exporters compare serialized maps. Align key order only after verification.
+      const published = source.detail;
+      const verified = samePublication(data.hashes, published?.hashes);
+      if (detail && !verified) throw Error("Источники сечений не подтверждены");
+      const sections = verified ? { ...published, hashes: data.hashes } : published;
       notify("Подготовка…");
       let result;
       if (type === "xlsx") {
         const tables = prepare(data, {
           stage,
           ids,
-          detail: source.detail,
+          detail: sections,
           include: [
             "routes",
             "grades",
@@ -367,7 +380,7 @@ export function mount(scene, host) {
         }
         result = await runWorker(
           "../experiments/reports192/compose.mjs",
-          { data, detail: source.detail, paths: source.paths, opt },
+          { data, detail: sections, paths: source.paths, opt },
           job.signal,
         );
       }
