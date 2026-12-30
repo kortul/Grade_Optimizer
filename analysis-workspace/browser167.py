@@ -18,6 +18,16 @@ with sync_playwright() as pw:
         """ + save + """
         attachReceiver(document.querySelector('details'),save);
     }""")
+    assert page.evaluate("""async () => {
+        const {storage} = await import('/analysis-workspace/model.mjs');
+        const db = await storage();
+        if (!db.persistent || (await db.list()).rows.length) return false;
+        const legacy = {version:1,id:crypto.randomUUID(),name:'Тест',min:0,revision:'old'};
+        await db.save(legacy);
+        const reopened = await storage();
+        const {rows} = await reopened.list();
+        return rows.length === 1 && JSON.stringify(rows[0].d) === JSON.stringify(legacy);
+    }""")
     page.click('summary')
     assert not any('fixtures167' in u for _,u in requests)
     page.click('[data-demo]')

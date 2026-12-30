@@ -1,11 +1,12 @@
 name: Isolated receiver 167
 on:
-  push:
-    branches: [feature/167-receiver-svetloe]
+  pull_request:
+    branches: [integration/visual-comparison-186]
 permissions:
   contents: read
 jobs:
   receiver:
+    if: github.head_ref == 'feature/167-receiver-svetloe'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
