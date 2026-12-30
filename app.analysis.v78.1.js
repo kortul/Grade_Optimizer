@@ -14634,6 +14634,12 @@ updateSkierSpawnPanel();
 renderSkierSpawnOverlays();
 
 let renderedFrameSerial=0;
+let graphics205;
+if(new URLSearchParams(location.search).has("graphics205")){
+  import("./experiments/graphics205/bench.mjs").then(({mount})=>{
+    graphics205=mount({renderer,camera,state,visualComparison,THREE,view});
+  });
+}
 window.__GRADE_OPTIMIZER_LAST_STARTUP_RENDER_ERROR='';
 function recordStartupRenderFailure(error){
   const overlay=document.getElementById('sceneLoading');
@@ -14959,6 +14965,7 @@ const framePerformanceSamples=[];
   renderedFrameSerial++;
   const rendererFrameStats=resolveRendererFrameStats(renderer.info.render);
   runtimePerformance.drawCalls=rendererFrameStats.drawCalls;
+  graphics205?.frame(performance.now(),rendererFrameStats.drawCalls);
   runtimePerformance.renderCallsThisFrame=rendererFrameStats.renderCallsThisFrame;
   runtimePerformance.renderCallsTotal=rendererFrameStats.renderCallsTotal;
   runtimePerformance.triangles=renderer.info.render.triangles;
