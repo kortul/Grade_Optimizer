@@ -1265,7 +1265,7 @@ export class SkiLiftSystem {
         .multiply(inverseSourceTemplateLocal);
       const wrapper = new THREE.Group();
       wrapper.name = 'Lift_' + side.toUpperCase() + '_Placement';
-      wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(placement); wrapper.add(clone);
+      wrapper.matrixAutoUpdate = false; wrapper.matrix.copy(placement); wrapper.matrixWorldNeedsUpdate = true; wrapper.add(clone);
       record.group.add(wrapper);
       record.stationPlacements++;
       this.stationLodTargets.push({ root: clone, record });

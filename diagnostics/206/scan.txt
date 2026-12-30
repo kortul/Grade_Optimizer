@@ -1,0 +1,54 @@
+  const out={revision:THREE.REVISION,stations:[],supports:[]};
+  function contact(x,y,z,offset){
+    const hits=new THREE.Raycaster(new THREE.Vector3(x,1000,z),new THREE.Vector3(0,-1,0))
+      .intersectObject(terrain,true).map(h=>[h.object.name,h.faceIndex,h.point.y]);
+    const expected=hits.length?hits[0][2]+offset:null;
+    return {x,y,z,hits,expected,mm:expected===null?null:1000*(y-expected)};
+  }
+  for(const record of system.routeRecords){
+    const route=record.data.name;
+    for(const side of ['lower','upper']){
+      const wrapper=record.group.getObjectByName('Lift_'+side.toUpperCase()+'_Placement');
+      const root=wrapper.children[0];
+      const m=record.data.stations[side].controllerWorldMatrixMeters;
+      const correction=record.stationVerticalCorrections[side];
+      const entrance=contact(m[12],m[13]+correction,m[14],0.05);
+      const body=stationBodyBottomClearance(system.terrainHeightSampler,root);
+      out.stations.push({route,side,entrance,correction,local:wrapper.matrix.toArray(),
+        world:wrapper.matrixWorld.toArray(),min:body.minWorldY,p10:body.p10Clearance,p90:body.p90Clearance});
+    }
+    for(const d of record.supportPlacementDetails){
+      out.supports.push({route,kind:d.kind,...contact(...d.baseAnchorWorldMeters,
+        d.kind==='stationLead'?0:regularBaseOffset)});
+    }
+  }
+  console.log('REPORT206 '+JSON.stringify(out));
+  assert.equal(out.stations.length,8);
+  assert.ok(out.supports.length>=28);
+  for(const s of out.stations){
+    assert.deepEqual(s.world,s.local);
+    assert.ok(s.entrance.mm!==null&&Math.abs(s.entrance.mm)<350);
+    assert.ok(s.p10!==null&&s.p10>-.15&&s.p90<.35,JSON.stringify(s));
+  }
+  for(const d of out.supports){
+    assert.ok(d.mm!==null);
+    assert.ok(d.kind==='stationLead'?d.mm < -5000&&d.mm > -20000:Math.abs(d.mm)<350);
+  }
+});
+test('synthetic overlapping stages, restored stage and missing coverage',()=>{
+  const slab=y=>{
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.MeshBasicMaterial());
+    mesh.rotation.x=-Math.PI/2;
+    mesh.position.y=y;
+    return mesh;
+  };
+  const group=new THREE.Group(),original=slab(1),stage=slab(4);
+  group.add(original);
+  for(const y of [1,4,1]){
+    if(y===4)group.add(stage);else group.remove(stage);
+    group.updateMatrixWorld(true);
+    const sampler=buildTerrainHeightSampler(group);
+    assert.equal(sampler.sample(0,0),y);
+    assert.equal(sampler.sample(50,50),null);
+  }
+});
