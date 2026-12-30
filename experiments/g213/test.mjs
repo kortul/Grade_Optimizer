@@ -21,7 +21,7 @@ test('simulation: replacement, scale, revision, late result and clear',async()=>
   let release;
   const late=api.select(()=>new Promise(r=>release=r));
   await api.select(()=>input);
-  assert.equal(shown.value,0);
+  assert.equal(shown.value,undefined);
   api.onStation({...shown,s:2});
   assert.equal(station,2);
   for(const change of [{distance:300},{fill:{...b,geometryRevision:'other'}}]){
