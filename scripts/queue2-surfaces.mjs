@@ -144,9 +144,21 @@ function applyAssetTransform(root, transform = {}) {
 import { buildStageOneSlopeSurfaceLookup } from '../safety-fences.v10.js';
 const dir = 'clients/alpine-resort/';
 export const read = (p) => JSON.parse(readFileSync(dir + p));
-export async function surface(id) {
+// The published sidecar was triangulated with r160. Keep the rendering
+// dependency independent and expose its native triangles for comparison.
+async function boundaryLoader() {
+  if (THREE.REVISION === '160') return FBXLoader;
+  const legacy = await import('three-boundary').catch(cause => {
+    throw new Error('Install three-boundary@npm:three@0.160.0 alongside three (see docs/QUEUE2_BOUNDARY_PRECISION_AUDIT.md)', { cause });
+  });
+  if (legacy.REVISION !== '160') throw new Error('Expected three-boundary r160');
+  return (await import('three-boundary/addons/loaders/FBXLoader.js')).FBXLoader;
+}
+
+export async function surface(id, { native = false } = {}) {
+  const Loader = native ? FBXLoader : await boundaryLoader();
   const asset = read('scene.json').assets.find((a) => a.id === id);
-  const root = new FBXLoader().parse(Uint8Array.from(readFileSync(dir + 'models/' + id + '.fbx')).buffer, '');
+  const root = new Loader().parse(Uint8Array.from(readFileSync(dir + 'models/' + id + '.fbx')).buffer, '');
   root.updateMatrixWorld(true);
   const box = () => console.log(id, new THREE.Box3().setFromObject(root, true));
   if (id === 'slopes_stage1') {
