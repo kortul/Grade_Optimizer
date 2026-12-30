@@ -68,6 +68,7 @@ const [manifest,lifts,plan]=await Promise.all(['scene.json','data/ski-lifts.json
 const asset=manifest.assets.find(a=>a.id==='slopes_stage1');
 if(lifts.units!=='meters'||plan.units!=='meters'||asset.transform.rotation.some(Boolean)) throw Error('Проверьте координаты');
 const runs=await new FBXLoader().loadAsync(client+asset.file);
+restoreCadBridgeWorkingCoordinates(runs,asset.mayaExport);
 runs.scale.fromArray(asset.transform.scale);
 runs.position.fromArray(asset.transform.position);
 const piste=new T.MeshStandardMaterial({side:T.DoubleSide});
@@ -104,11 +105,21 @@ cell.getContext('2d').drawImage(atlas.image,0,0,408,600,0,0,408,600);
 atlas.dispose();
 const map=new T.CanvasTexture(cell);
 map.colorSpace=T.SRGBColorSpace;
+const blocked=new Set();
+runs.updateMatrixWorld(true);
+runs.traverse(o=>{
+  if(!o.isMesh)return;
+  const p=o.geometry.attributes.position, point=new T.Vector3();
+  for(let i=0;i<p.count;i++){
+    point.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);
+    blocked.add(Math.floor(point.x/13)+","+Math.floor(point.z/13));
+  }
+});
 const cells=new Set(), matrices=[], v=new T.Vector3();
 for(let i=0;i<pos.count;i++){
   v.fromBufferAttribute(pos,i).applyMatrix4(ground.matrixWorld);
   const x=Math.floor(v.x/13), z=Math.floor(v.z/13), key=x+','+z;
-  if(cells.has(key)||Math.sin(x*.13)+Math.cos(z*.17)+Math.sin((x+z)*.055)<.35) continue;
+  if(blocked.has(key)||cells.has(key)||Math.sin(x*.13)+Math.cos(z*.17)+Math.sin((x+z)*.055)<.35) continue;
   cells.add(key);
   const h=14+5*Math.sin(x*433+z*79);
   matrices.push(new T.Matrix4().makeScale(h*.68,h,1).setPosition(v.x,v.y+h*.47,v.z));
@@ -143,7 +154,7 @@ function forest(){
 }
 function reset(){
   controls.target.copy(target);
-  camera.position.set(260,145,-420);
+  camera.position.set(320,152,-440);
   controls.update();
 }
 reset();
@@ -191,3 +202,66 @@ window.onresize=apply;
 canvas.addEventListener('webglcontextrestored',()=>{select.value='Compatible';apply()});
 apply();
 window.lab={renderer,camera,controls,draw,reset,ground,runs,lifts,lakes,mirror};
+// Same working frame as app.webgpu.v78.js, applied to the private FBX copy.
+function restoreCadBridgeWorkingCoordinates(root,mayaExport,assetLabel='Maya asset'){
+  const bridge=mayaExport?.cadBridge;
+  if(bridge?.inverseApplied!==true)return null;
+
+  const groups=Array.isArray(bridge.workingGroups)?bridge.workingGroups:[];
+  const record=groups.find(item=>
+    Array.isArray(item?.originalOffset)&&item.originalOffset.length===3&&
+    Number.isFinite(Number(item?.originalScale))&&Number(item.originalScale)>0
+  );
+  if(!record){
+    throw new Error(assetLabel+': CAD Bridge отмечен как inverseApplied, но исходные offset / scale отсутствуют.');
+  }
+  const offset=record.originalOffset.map(Number);
+  const scale=Number(record.originalScale);
+  if(!offset.every(Number.isFinite)){
+    throw new Error(assetLabel+': CAD Bridge содержит некорректный originalOffset.');
+  }
+
+  const geometries=new Set();
+  let meshCount=0,vertexCount=0;
+  const transformAttribute=(attribute,{relative=false}={})=>{
+    if(!attribute)return;
+    for(let index=0;index<attribute.count;index++){
+      const x=attribute.getX(index),y=attribute.getY(index),z=attribute.getZ(index);
+      attribute.setXYZ(
+        index,
+        relative?x*scale:(x-offset[0])*scale,
+        relative?y*scale:(y-offset[1])*scale,
+        relative?z*scale:(z-offset[2])*scale
+      );
+    }
+    attribute.needsUpdate=true;
+    vertexCount+=attribute.count;
+  };
+
+  root.traverse(object=>{
+    if(!object.isMesh||!object.geometry||geometries.has(object.geometry))return;
+    const geometry=object.geometry;
+    const position=geometry.attributes?.position;
+    if(!position||position.count<3)return;
+    geometries.add(geometry);
+    transformAttribute(position);
+    for(const morphPosition of geometry.morphAttributes?.position||[]){
+      transformAttribute(morphPosition,{relative:geometry.morphTargetsRelative===true});
+    }
+    geometry.boundingBox=null;
+    geometry.boundingSphere=null;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    meshCount++;
+  });
+
+  if(!meshCount){
+    throw new Error(assetLabel+': CAD Bridge correction requested, but no polygon mesh positions were found.');
+  }
+  root.updateMatrixWorld(true,true);
+  const result={strategy:'restore-original-cad-working-world',offset,scale,meshCount,vertexCount};
+  root.userData=root.userData||{};
+  root.userData.gradeOptimizerCadBridgeRestoration=result;
+  console.info('[Grade Optimizer] Restored CAD Bridge working-world coordinates:',{asset:assetLabel,...result});
+  return result;
+}
