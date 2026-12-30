@@ -416,7 +416,19 @@ export function mount(scene, host) {
         opener?.setAttribute("aria-pressed", "false");
         opener?.focus();
       }, { once: true });
+      // Keep the bookmark local to this inspector. Never move the camera on mode exit.
+      const entry = scene.pose?.();
       area.replaceChildren(stop, frame);
+      if (entry && scene.apply) {
+        const back = document.createElement("button");
+        back.type = "button";
+        back.textContent = "Вернуть ракурс при открытии инструмента";
+        back.addEventListener("click", () => {
+          if (!panel.hidden && frame.isConnected && area.querySelector("iframe") === frame)
+            scene.apply(entry);
+        });
+        frame.before(back);
+      }
       return;
     }
     if (a === "tab") return go(+k);
