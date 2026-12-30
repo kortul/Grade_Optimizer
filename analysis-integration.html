@@ -4151,4 +4151,10 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
  document.body.appendChild(button);
 })();
 </script>
+<script type="module">
+import * as T from 'three/webgpu';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {mount} from './experiments/g213/viewer.mjs';
+mount(T,OrbitControls);
+</script>
 </body></html>
