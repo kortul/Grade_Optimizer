@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;overflow:hidden}iframe{border:0;width:100%;height:100vh;display:block}</style>
+<iframe src="./?review"></iframe>
+<script>
+const f=document.querySelector('iframe')
+const pause=n=>new Promise(done=>setTimeout(done,n))
+async function review(){
+ const w=f.contentWindow,d=w.document,get=id=>d.getElementById(id),click=id=>get(id).click()
+ w.localStorage.removeItem("svetloe.sections184.review")
+ const capture=async name=>{await pause(300);console.info('CAPTURE '+name+' '+get('readout').textContent);await pause(310)}
+ for(let n=0;!get('cursor')&&n<100;n++)await pause(100)
+ const mouse=(id,type,x,y)=>{
+   const t=get(id),r=t.getBoundingClientRect()
+   t.dispatchEvent(new w.PointerEvent('pointer'+type,{pointerId:1,pointerType:'mouse',isPrimary:true,buttons:1,clientX:r.left+x*r.width,clientY:r.top+y*r.height,bubbles:true}))
+ }
+ function tap(id,x,y){mouse(id,'down',x,y);mouse(id,'up',x,y)}
+ const start=performance.now()
+ for(let j=0;j<60;j++)mouse('profile','move',.2+j/100,.5)
+ console.info('60 moves '+(performance.now()-start))
+ await capture('desktop')
+ const exports=[]
+ w.HTMLAnchorElement.prototype.click=async function(){
+   const blob=await (await fetch(this.href)).blob()
+   exports.push([this.download,blob.size])
+ }
+ click('svg');click('png');click('csv')
+ await pause(500)
+ console.info('exports '+JSON.stringify(exports))
+ console.assert(exports.length===3,'downloads')
+ click('ranges');await pause(150);click('ranges')
+ click('equal');console.assert(get('profile').textContent.includes('×1.00'),'scale');click('fit')
+ 
+ click('measure');tap('profile',.76,.27);tap('profile',.80,.34)
+ await capture('measure')
+ click('measure');click('save');click('saved');await capture('saved')
+ d.querySelector('#list button').click();await pause(500)
+ console.assert(get('cursor')&&get('name').value.includes('террасы'),'reopen')
+ const key='svetloe.sections184.review',rows=JSON.parse(w.localStorage.getItem(key))
+ rows[0].sources[0].revision='fixture-previous'
+ w.localStorage.setItem(key,JSON.stringify(rows));click('saved');await capture('stale')
+ d.querySelector('dialog').close()
+ const first=get('readout').textContent
+ tap('profile',.45,.5);await pause(200);click('back')
+ console.assert(first!==get('readout').textContent,'focus')
+ click('draw');tap('overlay',.2,.38);mouse('overlay','move',.72,.69);await capture('drawing')
+ tap('overlay',.72,.69);await pause(350)
+ const handle=d.querySelector('#overlay g circle').getBoundingClientRect(),r=get('overlay').getBoundingClientRect()
+ mouse('overlay','down',(handle.left+13-r.left)/r.width,(handle.top+13-r.top)/r.height)
+ mouse('overlay','move',.29,.62);await capture('drag')
+ mouse('overlay','up',.29,.62)
+ click('reverse');await pause(350);console.assert(get('cursor'),'reverse')
+ for(const i of [1,2,0,3]){
+   get('source').selectedIndex=i;get('source').dispatchEvent(new Event('change'));await pause(800)
+   await capture(['natural','stage1','stage2','linked'][i])
+ }
+ console.info('READY')
+}
+if(location.search==="?test")f.onload=review
+</script>

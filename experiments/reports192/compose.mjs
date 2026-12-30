@@ -731,6 +731,14 @@ async function compose({ data, detail, paths, opt: o }) {
       txt(0, B, "Ревизия осей   /   " + data.revision, F - 2, muted);
     }
   }
+  if (!teaching && o.reference) {
+    start("Выбранное сечение", "Рельеф");
+    o.reference.forEach(([key, value], i) => {
+      const y = 116 + 25 * i;
+      txt(0, y, key, F, muted, false, "left", L * 0.48);
+      txt(L, y, value, F, ink, true, "right", L * 0.5);
+    });
+  }
   if(o.label){ start("Локальный отбор", "Светлое"); txt(0,110,o.label,F,ink,true); }
   for (let i = 1; i <= page; i++) {
     doc.setPage(i);

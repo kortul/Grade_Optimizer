@@ -1,3 +1,4 @@
+import {terrainScene} from "./terrain-scene.mjs";
 // Axes contain world x,y,z and downhill plan station. No display offsets in source.
 export function point(axis, s) {
   let lo = 0,
@@ -24,6 +25,7 @@ export function sceneAdapter(
   annotation,
   Line2,
   LineGeometry,
+  ground,
 ) {
   const group = new T.Group();
   group.name = "Светлое · выбор";
@@ -157,6 +159,7 @@ export function sceneAdapter(
     );
   }
   return {
+    terrain: terrainScene(T,scene,camera,canvas,annotation,ground),
     show,
     clear,
     pose,

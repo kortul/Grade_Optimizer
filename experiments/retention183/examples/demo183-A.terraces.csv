@@ -1,0 +1,5 @@
+﻿method;source;step;valid_m2;total_m2;id;x;width;plan;surface;function;exposed;covered;reduced;unknown;E;min;max;bins;elevation
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;M1-T1;18;3;192;192;unknown;48;72;72;0;207.45000000000067;0.1875;6;9,15,48;103.6
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;M1-T2;29;3;192;192;unknown;48;72;72;0;288;0.1875;6;9,15,48;109.2
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;M1-T3;68;3;192;192;unknown;48;72;72;0;288;0.1875;6;9,15,48;109.2
+183.1 synthetic midpoint m/m²/m³ • no handling inference;N.1/S1.1/A.1;0.5;6400;6400;M1-T4;79;3;192;192;unknown;48;72;72;0;207.45000000000067;0.1875;6;9,15,48;103.6

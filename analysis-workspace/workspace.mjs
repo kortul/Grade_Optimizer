@@ -1,3 +1,4 @@
+import {terrainTools} from "./terrain.mjs";
 import { format as f, metrics } from "../experiments/dashboard169/adapter.mjs";
 import {
   available,
@@ -14,7 +15,7 @@ import {
   signed,
   runWorker,
 } from "./model.mjs";
-const tabs = ["Сводка", "Насыпи", "Трассы", "Сравнение", "Сценарии", "Отчёты"];
+const tabs = ["Сводка", "Насыпи", "Трассы", "Сравнение", "Сценарии", "Отчёты", "Рельеф"];
 const opts = (obj, v) =>
   Object.entries(obj)
     .map(
@@ -31,7 +32,46 @@ function save(bytes, name) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
+export function preserveInspector(root, tab, collapsed) {
+  if (tab !== 6 || !root.querySelector("#aw-terrain .native")) return false;
+  for (const child of root.children)
+    if (child.tagName !== "HEADER") child.hidden = collapsed;
+  root.querySelector('[data-act="collapse"]').textContent = collapsed ? "+" : "−";
+  return true;
+}
+function samePublication(a, b) {
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" ||
+      Array.isArray(a) || Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length > 0 && keys.length === Object.keys(b).length &&
+    keys.every(k => k.trim() && Object.hasOwn(b, k) &&
+      typeof a[k] === "string" && a[k].trim() && a[k] === b[k]);
+}
+
+export function sectionReference(data, detail, r, station) {
+  const rows = detail?.sections?.[r.id];
+  if (!data?.revision || !samePublication(data.hashes, detail?.hashes) ||
+      !Number.isFinite(station) || station < 0 || !Number.isFinite(r.length) ||
+      station > r.length || !Array.isArray(rows) || !rows.length ||
+      rows.length !== r.coverage?.width ||
+      rows.some(x => !Number.isFinite(x?.[0]) || x[0] < 0 || x[0] > r.length))
+    return null;
+  const row = rows.reduce((a, b) =>
+    Math.abs(b[0] - station) < Math.abs(a[0] - station) ? b : a);
+  if (!Number.isFinite(row[1]) || !Number.isFinite(row[5])) return null;
+  return [
+    ["Трасса", r.name],
+    ["Выбранная станция, м", station],
+    ["Ближайшее парное сечение, м", row[0]],
+    ["Ширина сечения, м", row[1]],
+    ["Поперечный уклон, %", row[5]],
+    ["Ревизия осей", data.revision],
+    ["Независимые расчёты", "Не включены"],
+  ];
+}
+
 export function mount(scene, host) {
+  const native = terrainTools(scene,save);
   const panel = document.querySelector("#moundAnalysisPanel");
   const css = document.createElement("link");
   css.rel = "stylesheet";
@@ -101,6 +141,20 @@ export function mount(scene, host) {
       }
     }
   }
+  const tools = [
+    ["heatmap173", "Толщина насыпи"],
+    ["sections184", "Поперечные сечения"],
+    ["retention183", "Сохранность насыпи"],
+  ];
+  function terrain(r) {
+    const linked = r
+      ? `<h3>Сечение трассы · ${r.name} · ${stages[state.stage]}</h3>
+         <small>Публикация ${source.data.revision.slice(0, 12)} · выбор сохраняется во вкладке «Трассы»</small>
+         ${profile(r)}`
+      : "<p>Сечение трассы недоступно до проверки публикации.</p>";
+    return `<div class="row">${tools.map(([, label], i) => btn("terrain:" + i, label)).join("")}</div>
+    <div id="aw-terrain"></div><div class="linked">${linked}</div>`;
+  }
   function go(tab) {
     const historical = (i) => i === 1 || i === 3;
     if (host && historical(tab) !== historical(state.tab)) {
@@ -113,7 +167,7 @@ export function mount(scene, host) {
         active(true);
       }
     }
-    if ([2, 5].includes(state.tab) && ![2, 5].includes(tab)) scene.restore();
+    if ([2, 5, 6].includes(state.tab) && ![2, 5, 6].includes(tab)) scene.restore();
     if (tab === 3) pose = scene.pose();
     state.tab = tab;
     state.collapsed = false;
@@ -247,6 +301,8 @@ export function mount(scene, host) {
     return `<h3>Отчёты · ${r.name}</h3>
  <select id="aw-selection"><option value="one">Только ${r.name}</option><option value="all">${stages[state.stage]}</option></select>
  <label><input id="aw-detail" type="checkbox" checked> Сечения и проверки</label>
+ <label><input id="aw-reference" type="checkbox" ${sectionReference(source.data, source.detail, r, state.station) ? "" : "disabled"}> Приложить ближайшее парное сечение · ${r.name} · станция ${f(state.station)} м</label>
+ <small>Независимые расчёты из «Рельефа» в отчёт не входят.</small>
  ${!r.minimum ? '<p class="warn">Парные сечения не подтверждены</p>' : ""}
  ${btn("xlsx", "Экспорт Excel", "primary")}
  <select id="aw-view"><option value="none">PDF · без карты</option><option value="plan">Аналитическая схема · план</option><option value="camera">Текущий вид сцены</option></select>
@@ -270,13 +326,23 @@ export function mount(scene, host) {
         label = d
           ? "Локальный сценарий · " + d.name + " · от " + f(d.min) + " м"
           : "";
+      let reference = null;
+      if ($("#reference").checked) {
+        reference = sectionReference(data, source.detail, r, state.station);
+        if (!reference || !ids.includes(r.id)) throw Error("Сечение недоступно");
+      }
+      // Legacy exporters compare serialized maps. Align key order only after verification.
+      const published = source.detail;
+      const verified = samePublication(data.hashes, published?.hashes);
+      if (detail && !verified) throw Error("Источники сечений не подтверждены");
+      const sections = verified ? { ...published, hashes: data.hashes } : published;
       notify("Подготовка…");
       let result;
       if (type === "xlsx") {
         const tables = prepare(data, {
           stage,
           ids,
-          detail: source.detail,
+          detail: sections,
           include: [
             "routes",
             "grades",
@@ -285,6 +351,7 @@ export function mount(scene, host) {
             ...(detail ? ["hits", "width"] : []),
           ],
         });
+        if (reference) tables[0].values.push(...reference);
         if (label) tables[0].values.push(["Отбор", label]);
         result = await runWorker(
           "../experiments/export188/worker.mjs",
@@ -306,6 +373,7 @@ export function mount(scene, host) {
           methods: type === "tech",
           classes: true,
           label,
+          reference,
         };
         if (view === "camera") {
           host.render();
@@ -313,7 +381,7 @@ export function mount(scene, host) {
         }
         result = await runWorker(
           "../experiments/reports192/compose.mjs",
-          { data, detail: source.detail, paths: source.paths, opt },
+          { data, detail: sections, paths: source.paths, opt },
           job.signal,
         );
       }
@@ -335,10 +403,16 @@ export function mount(scene, host) {
   function draw(focus) {
     if (panel.hidden) return;
     const { tab, stage, scenario, collapsed } = state;
+    if (preserveInspector(root, tab, collapsed)) {
+      if (collapsed) native.suspend();
+      else native.resume();
+      return;
+    }
+    native.dispose();
     const rs = source && rows(),
       r = source && selected();
     const body =
-      tab === 1
+      tab === 6 ? terrain(r) : tab === 1
         ? ""
         : tab === 3
           ? `<h3>Исторические насыпи</h3><p>Один ракурс · варианты H. Для углов и исходных данных откройте «Насыпи».</p><div class="row">${btn("variant:0", "Этап 1")}${btn("variant:1", "А · 1")}${btn("variant:2", "Б · 2")}</div>${btn("pose", "Запомнить ракурс")}${rs ? metric("routes", "Трассы · очередь 1 → 2", signed(available(source.data, "queue1").length, available(source.data, "queue2").length)) : ""}`
@@ -360,7 +434,7 @@ export function mount(scene, host) {
    collapsed
      ? ""
      : `<nav>${tabs.map((t, i) => `<button data-act="tab:${i}" aria-pressed="${tab === i}">${t}</button>`).join("")}</nav>
- ${tab !== 1 && tab !== 3 ? `<div class="row"><select id="aw-stage">${opts(stages, stage)}</select>${r ? btn("routes", r.name) : ""}</div>` : ""}
+ ${tab !== 1 && tab !== 3 && tab !== 6 ? `<div class="row"><select id="aw-stage">${opts(stages, stage)}</select>${r ? btn("routes", r.name) : ""}</div>` : ""}
  <main>${body}</main><output></output>`
  }`;
     if (error)
@@ -370,10 +444,34 @@ export function mount(scene, host) {
             ? error
             : "Проверьте доступность и версию данных."),
       );
-    if (tab === 2 && r && !collapsed) inspect(focus);
+    if ((tab === 2 || tab === 6) && r && !collapsed) inspect(focus);
   }
   async function act(action) {
     const [a, k, i] = action.split(":");
+    if (a === "terrain") {
+      const area = root.querySelector("#aw-terrain");
+      if (!area || !tools[k] || area.dataset.tool === k) return;
+      if (scene.terrain && host && host.project() !== "alpine-resort")
+        return notify("Рельеф доступен только для проекта Светлое");
+      scene.clear?.();
+      root.querySelector(".linked").hidden = true;
+      for (const button of root.querySelectorAll('[data-act^="terrain:"]'))
+        button.setAttribute("aria-pressed", String(button.dataset.act === action));
+      area.dataset.tool = k;
+      const body = document.createElement("section");
+      body.className = "native";
+      body.dataset.tool = tools[k][0];
+      area.replaceChildren(body);
+      native.init(body, +k, () => {
+        native.dispose();
+        area.replaceChildren();
+        draw();
+        const opener = root.querySelector('[data-act="terrain:' + k + '"]');
+        opener?.setAttribute("aria-pressed", "false");
+        opener?.focus();
+      });
+      return;
+    }
     if (a === "tab") return go(+k);
     if (a === "close") return close();
     if (a === "retry") return acquire();
@@ -540,6 +638,8 @@ export function mount(scene, host) {
     document.querySelector("#overviewMode")?.classList.toggle("active", !on);
   }
   function close() {
+    native.dispose();
+    root.querySelector("#aw-terrain")?.remove();
     if (!host) return document.querySelector("#moundAnalysisClose").click();
     if (!initial) return;
     const before = initial;
@@ -606,7 +706,8 @@ export function mount(scene, host) {
       { signal },
     );
     scene.pick((find) => {
-      if (!initial || state.tab !== 2 || !source) return;
+      if (!initial || ![2, 6].includes(state.tab) || !source) return;
+      if (state.tab === 6 && (state.collapsed || root.querySelector("#aw-terrain .native"))) return;
       const hit = find(rows(), source.paths);
       if (hit) {
         select(hit.id);
@@ -619,6 +720,8 @@ export function mount(scene, host) {
   const observer = new MutationObserver(sync);
   function sync() {
     if (panel.hidden) {
+      native.dispose();
+      root.querySelector("#aw-terrain")?.remove();
       if (host && initial) close();
       epoch++;
       loading?.abort();
@@ -641,6 +744,8 @@ export function mount(scene, host) {
   observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   if (!panel.hidden) sync();
   function invalidate() {
+    native.dispose();
+    root.querySelector("#aw-terrain")?.remove();
     if (initial) close();
     epoch++;
     loading?.abort();

@@ -160,3 +160,19 @@
     gap: 7px;
   }
 }
+#aw .native {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  font-variant-numeric: tabular-nums;
+}
+#aw .native .plot svg { height: auto; background:white; border-radius:6px; }
+#aw .native .key { display:flex; justify-content:space-between; gap:4px; }
+#aw .key i { font: 12px system-ui; border-top: 4px solid #9398ac; padding-top:4px; }
+#aw .key i:first-child { border-color:#228aff; }
+#aw .key i:nth-child(2) { border-color:#eee; }
+#aw .key i:nth-child(3) { border-color:#ffbe47; }
+#aw .key i:nth-child(4) { border-color:#f34925; }
+#aw:has(#aw-terrain) main > .row button { flex: 1; padding: 6px 3px; font-size:12px; }
+#aw .native .notice { color:#89e3df; }
+#aw .native > :empty { display:none; }

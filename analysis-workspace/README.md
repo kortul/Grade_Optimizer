@@ -1,5 +1,7 @@
 # Светлое · unified analysis review
 
+[Native terrain review, verification matrix and limits](NATIVE.md) · supersedes the earlier frame-based checkpoint.
+
 [Entry](../analysis-integration.html) · [Screenshots](evidence/) · [Browser test](browser.py) · [Export reconciliation](reconcile.mjs)
 
 Serve the repository root over localhost or HTTPS. Open /analysis-integration.html and click АНАЛИЗ. The branch is a review candidate only. No Pages rollout. The project requires WebGPU and the production import map requires access to jsDelivr.
