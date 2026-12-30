@@ -33,7 +33,7 @@ with sync_playwright() as pw:
             page.locator("#aw-terrain iframe").scroll_into_view_if_needed()
             page.screenshot(path=f"{tool}-{width}.png")
             with page.workers[0].expect_event("close", timeout=5000):
-                page.locator("#aw-terrain button").click()
+                page.locator("#aw-terrain button").first.click()
             expect(opener).to_be_focused()
             assert not page.workers
             print(width, tool, "PASS")
