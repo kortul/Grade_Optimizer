@@ -24,3 +24,13 @@ jobs:
           node --test scripts/test-queue2-natural-ground.mjs scripts/test-queue2-real-ground.mjs
           node scripts/validate-maya-exporter.mjs
           node scripts/validate-project.mjs
+      - name: Compare native triangulations and repeat the published boundary contract
+        run: |
+          node scripts/audit-queue2-boundaries.mjs "$RUNNER_TEMP/r160.json"
+          npm install --no-save --no-package-lock three@0.187.0 three-boundary@npm:three@0.160.0
+          node scripts/audit-queue2-boundaries.mjs "$RUNNER_TEMP/r187.json"
+          node scripts/audit-queue2-boundaries.mjs "$RUNNER_TEMP/repeat.json"
+          cmp "$RUNNER_TEMP/r187.json" "$RUNNER_TEMP/repeat.json"
+          node scripts/check-queue2-precision.mjs "$RUNNER_TEMP/r160.json" "$RUNNER_TEMP/r187.json"
+          node scripts/precompute-queue2-slope-boundaries.mjs --check
+          node --test scripts/test-queue2-real-ground.mjs
