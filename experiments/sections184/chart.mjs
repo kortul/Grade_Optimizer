@@ -8,13 +8,13 @@ export function summary({a,b,r}){
 }
 export function warning({a,b,r}){
   return (r.gaps.length?'Частичное покрытие · серый фон — нет однозначных данных. ':'')+
-    (b?'Пробный расчёт по сетке · Δ = '+b.meta.label+' − рельеф. Площадь сечения, не объём. ':'')+
+    (b?'Пробный расчёт по сетке · Δ = '+b.meta.label+' − '+a.meta.label+'. Площадь сечения, не объём. ':'')+
     (a.walls.length||b?.walls.length?'Вертикальные грани исключены из замеров. ':'')+
     (b?.meta.design.startsWith('stage')?'Полигоны разбиты в плане, часть граней исключена.':'')
 }
 export function read({a,b},s){
   const y=at(a,s),Y=b?at(b,s):null
-  return 'Станция '+fmt(s)+' м　 Рельеф '+fmt(y)+' м'+(b?'　 '+b.meta.label+' '+fmt(Y)+' м　 Δ '+fmt(y===null||Y===null?null:Y-y)+' м':'')
+  return 'Станция '+fmt(s)+' м　 '+a.meta.label+' '+fmt(y)+' м'+(b?'　 '+b.meta.label+' '+fmt(Y)+' м　 Δ '+fmt(y===null||Y===null?null:Y-y)+' м':'')
 }
 export function fit({a,b},W,H){
   const ys=[...a.parts,...b?.parts||[]].flatMap(p=>p.slice(2))
@@ -81,7 +81,7 @@ export function csv(data,name){
   const rows=[['Разрез',name],['Метод',method],['Примечания',warning(data)],['Покрытие, м',r.known]]
   for(const p of [a,b])if(p)rows.push([p.meta.label,p.meta.id,p.meta.revision,p.meta.publication])
   for(const [x,X] of r.gaps)rows.push(['Нет данных, м',x,X])
-  rows.push(['Станция, м','Рельеф, м','Второй слой, м','Разность, м'])
+  rows.push(['Станция, м',a.meta.label+', м',(b?.meta.label||'Второй слой')+', м','Разность, м'])
   for(const s of [...stations].sort((a,b)=>a-b)){
     const y=at(a,s),Y=b?at(b,s):null
     rows.push([s,y,Y,y===null||Y===null?null:Y-y])

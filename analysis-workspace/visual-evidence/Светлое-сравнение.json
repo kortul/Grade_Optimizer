@@ -1,0 +1,66 @@
+{
+  "sources": [
+    "natural",
+    "slopes_stage1"
+  ],
+  "a": 0,
+  "b": 1,
+  "mode": "map",
+  "fraction": 0.4453125,
+  "warning": "Визуальное исследование · без расчёта объёмов",
+  "method": "XZ-centres/1 · TIN-184/1",
+  "publication": [
+    {
+      "id": "real-terrain",
+      "label": "Естественный рельеф",
+      "revision": "adea28dfe09dd7c762d57578b3b20f19d2cbb778acd47b5a1dccb3b56cdb57a1",
+      "publication": "15faae433937f90ff1022d01ab0c1bcbf0d00283047a2485424013872a6ad42b",
+      "frame": "svetloe-working-XZ-Y",
+      "unit": "m",
+      "design": "исходный",
+      "file": "assets/real-terrain.fbx"
+    },
+    {
+      "id": "slopes_stage1",
+      "label": "Очередь 1 · склоны",
+      "revision": "6ebcc33532a4580d5dc056e370d40525e6ad8c46f4a2cab594c3cb76d30be9cb",
+      "publication": "dc28d51566261f4f402646823d4189e7aa8f9043b9a400e94f76c47b996b8fd3",
+      "frame": "svetloe-working-XZ-Y",
+      "unit": "m",
+      "design": "stage_1",
+      "file": "clients/alpine-resort/models/slopes_stage1.fbx"
+    }
+  ],
+  "metrics": "",
+  "camera": {
+    "fov": 56,
+    "zoom": 1,
+    "aspect": 1.6,
+    "quaternion": [
+      -0.33862749928080127,
+      0.27733989139324006,
+      0.10517424847509944,
+      0.8929458991621579
+    ]
+  },
+  "pose": [
+    [
+      1757.6415431563253,
+      562.5065336934015,
+      -477.2777358777314
+    ],
+    [
+      1482.9430908203126,
+      132.97804458618165,
+      -876.83912109375
+    ]
+  ],
+  "lines": [
+    "A · Естественный рельеф　/　B · Очередь 1 · Разница",
+    "Визуальное исследование · без расчёта объёмов · B − A · синий − / белый ±0.1 м / тёплый + / серый нет пары",
+    "Естественный рельеф · adea28dfe0 / Очередь 1 · склоны · 6ebcc33532 · Шаг 4 м · Совместное покрытие прямоугольника 17.7 % · Δ по сетке от -16.05 до 43.54 м",
+    "",
+    ""
+  ],
+  "tolerance": "0.1"
+}

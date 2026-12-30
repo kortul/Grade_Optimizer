@@ -2443,7 +2443,10 @@ function updateMoundAngles(){
 }
 import {mount} from './analysis-workspace/workspace.mjs';
 import {sceneAdapter} from './analysis-workspace/scene.mjs';
-const analysisWorkspace=mount(sceneAdapter(THREE,scene,camera,controls,renderer.domElement,createCameraAnnotationMaterial,Line2,LineGeometry,()=>state.baseTerrain),{
+import {comparisonRenderer} from './analysis-workspace/comparison-renderer.mjs';
+const visualComparison=comparisonRenderer(THREE,GLTFLoader,renderer,scene,camera,state);
+const analysisWorkspace=mount(sceneAdapter(THREE,scene,camera,controls,renderer.domElement,(Type,options)=>visualComparison.active()?new Type({...options,toneMapped:false}):createCameraAnnotationMaterial(Type,options),Line2,LineGeometry,()=>state.baseTerrain),{
+  comparison:visualComparison,
   project:()=>currentClientSlug,
   mounds:()=>moundAnalysisTab,
   render:()=>cameraOptics.render(0,weatherSystem.sunGlow,controls.target),
@@ -14907,7 +14910,7 @@ const framePerformanceSamples=[];
   );
   try{
     updateMoundAngles();
-    cameraOptics.render(dt, weatherSystem.sunGlow, opticsFocusTarget);
+    if(!visualComparison.draw()) cameraOptics.render(dt, weatherSystem.sunGlow, opticsFocusTarget);
   }catch(renderError){
     recordStartupRenderFailure(renderError);
     console.error('[Grade Optimizer WebGPU] Scene frame render failed:',renderError);

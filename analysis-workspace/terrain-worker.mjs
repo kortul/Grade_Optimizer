@@ -25,10 +25,11 @@ function surface(id) {
   return cache.get(id);
 }
 let raster;
-onmessage = async ({ data: { seq, id, type, p, line } }) => {
+onmessage = async ({ data: { seq, id, reverse = false, type, p, line } }) => {
   try {
     for (const key of cache.keys()) if (key && key !== id) cache.delete(key);
-    const [a, b] = await Promise.all([surface(0), surface(id)]);
+    const [ground, design] = await Promise.all([surface(0), surface(id)]);
+    const [a, b] = reverse ? [design, ground] : [ground, design];
     const send = (result) => postMessage({ seq, ...result });
     if (type === "probe") return send({ pick: probe(a, b, p) });
     if (type === "cut") {
@@ -36,20 +37,35 @@ onmessage = async ({ data: { seq, id, type, p, line } }) => {
         B = cut(b, line);
       return send({ profile: { line, a: A, b: B, r: compare(A, B) } });
     }
-    if (raster?.id !== id) {
+    if (raster?.id !== id || raster.reverse !== reverse) {
       const h = id < 3 ? 4 : 1,
-        g = grid(a, b, h),
-        s = stats(g);
+        g = grid(ground, design, h);
+      if (reverse) {
+        [g.a, g.b] = [g.b, g.a];
+        g.sources.reverse();
+      }
+      const s = stats(g);
       const cells = [];
       for (let i = 0; i < g.a.length; i++) {
-        const y = Number.isFinite(g.b[i]) ? g.b[i] : g.a[i];
+        // Swapping the reference must not move the display cells.
+        const mesh = reverse ? g.a[i] : g.b[i],
+          base = reverse ? g.b[i] : g.a[i];
+        const y = Number.isFinite(mesh) ? mesh : base;
         if (!Number.isFinite(y)) continue;
         const [x, z] = xy(g, i);
-        cells.push(x, y, z, g.b[i] - g.a[i]);
+        cells.push(
+          x,
+          y,
+          z,
+          Number.isFinite(g.b[i] - g.a[i]) ? g.b[i] - g.a[i] : NaN,
+        );
       }
       raster = {
         id,
         h,
+        reverse,
+        minimum: s.min?.d,
+        maximum: s.max?.d,
         sources: g.sources,
         percent: s.percent,
         peak: refine(a, b, s.max, h, 1),
