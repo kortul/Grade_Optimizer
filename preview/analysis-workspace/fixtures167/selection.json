@@ -1,0 +1,7 @@
+{
+  "publicationId":"demo167", "stageId":"S1", "designId":"mock-v1",
+  "alternativeId":"AA", "gradingId":"mock-grade", "baselineId":"mock-natural",
+  "referenceRevision":"r1", "geometryRevision":"g1", "objectId":"mock-H",
+  "calculationRevision":"c1", "scope":"fill", "frameId":"demo-local",
+  "assetId":"mock-model", "metersPerUnit":0.01, "assetSha256":"161a73b15c035df3a6080ecb9010ea90332c8cd87fde6ba1b919f771aa289c13"
+}
