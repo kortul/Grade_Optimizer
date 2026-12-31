@@ -46,24 +46,47 @@ export function viewer(el) {
   slider.setAttribute('aria-valuemax', '95');
   slider.setAttribute('aria-valuenow', '50');
   slider.hidden = true;
-  frame.append(canvas, slider);
+  // Screen-space marker stays legible at any zoom, even for buried design points.
+  const marker = document.createElement('span');
+  marker.setAttribute('role', 'img');
+  marker.setAttribute('aria-label', 'Выбранная точка');
+  marker.style.cssText = 'position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;border:3px solid white;background:radial-gradient(circle,#fa442c 3px,transparent 4px);box-shadow:0 0 0 3px #fa442c,0 2px 12px #001524aa';
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.textContent = '↶ Вернуть вид';
+  reset.style.cssText = 'position:absolute;right:12px;bottom:12px;box-shadow:0 2px 10px #00152466';
+  reset.onclick = restore;
+  marker.hidden = reset.hidden = true;
+  frame.append(canvas, marker, slider, reset);
   el.append(frame);
   const scene = new T.Scene();
   scene.background = new T.Color(0x162632);
-  const sun = new T.DirectionalLight(0xfff6df, 2.15);
-  sun.position.set(-60, 70, 30);
+  const sun = new T.DirectionalLight(0xfff6df, 2.65);
+  sun.position.set(-65, 50, -12);
   const layers = new T.Group();
-  scene.add(layers, sun, new T.HemisphereLight(0xf1fbff, 0x879fb4, 1.7));
+  scene.add(layers, sun, new T.HemisphereLight(0xf1fbff, 0x879fb4, 1.35));
   const camera = new T.PerspectiveCamera(36, 1, .1, 2000);
   const controls = new OrbitControls(camera, canvas);
   controls.maxPolarAngle = Math.PI * .495;
   let ready = false, disposed = false, raf = 0;
   let width = 1, height = 1, ratio = .5, split = false;
   let left, right, radius = 0, meshA, meshB;
+  let previousView;
+  const selected = new T.Vector3();
+  const projected = new T.Vector3();
   const linesGroup = new T.Group();
   function draw() {
     raf = 0;
     if (!ready || disposed || !left) return;
+    if (previousView) {
+      camera.updateMatrixWorld();
+      projected.copy(selected).project(camera);
+      const x = (projected.x + 1) / 2;
+      marker.hidden = Math.abs(projected.z) > 1 || Math.abs(projected.y) > 1 ||
+        x < (split ? ratio : 0) || x > 1;
+      marker.style.left = x * 100 + '%';
+      marker.style.top = (1 - projected.y) * 50 + '%';
+    }
     if (split) {
       const edge = Math.round(width * ratio);
       renderer.setScissorTest(true);
@@ -120,6 +143,7 @@ export function viewer(el) {
     }
   };
   function update(a, b, mode, lines = []) {
+    restore();
     split = mode === 'split';
     slider.hidden = !split;
     if (!left || meshA !== a.mesh || meshB !== b.mesh) {
@@ -148,7 +172,7 @@ export function viewer(el) {
       }
     }
     left.material.transparent = !split;
-    left.material.opacity = split ? 1 : .52;
+    left.material.opacity = split ? 1 : .36;
     left.material.depthWrite = split;
     left.material.depthTest = split;
     left.material.wireframe = !split;
@@ -167,16 +191,32 @@ export function viewer(el) {
     }
     invalidate();
   }
+  function restore() {
+    if (!previousView) return;
+    controls.target.copy(previousView.target);
+    camera.position.copy(previousView.position);
+    divide(previousView.ratio);
+    previousView = undefined;
+    reset.hidden = marker.hidden = true;
+    controls.update();
+  }
   function focus(point) {
-    if (split) divide(.25);
+    if (disposed || !left || point?.length !== 3 || !point.every(Number.isFinite)) return;
+    previousView ??= { position: camera.position.clone(), target: controls.target.clone(), ratio };
+    selected.fromArray(point);
+    reset.hidden = false;
+    if (split) divide(Math.min(.25, ratio));
     const direction = camera.position.clone().sub(controls.target).normalize();
-    controls.target.fromArray(point);
+    controls.target.copy(selected);
     camera.position.copy(controls.target).addScaledVector(direction, radius * .72);
     controls.update();
     invalidate();
   }
   function dispose() {
+    if (disposed) return;
     disposed = true;
+    previousView = undefined;
+    reset.onclick = slider.onpointerdown = slider.onpointermove = slider.onkeydown = null;
     cancelAnimationFrame(raf);
     observer.disconnect();
     controls.removeEventListener('change', invalidate);

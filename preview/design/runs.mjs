@@ -10,8 +10,8 @@ const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 // variant.runs[]: id stable within variant (include queue/source for duplicate names),
 // name, targets[] ordered easiest first, stations[] ordered downhill from Maya.
 // Metres, local Y up. Station: axis [x,y,z] design, original (terrain Y),
-// deviation (signed plan offset from reference axis), section tuples
-// [signed lateral offset, terrain Y, design Y] ascending between piste edges,
+// referenceStationM (matched XZ chainage on run.referenceAxis XYZ[]), section tuples
+// [signed lateral offset, terrain Y, design Y] ascending from right (−) to left (+),
 // artificial boolean, note optional, shared optional pavement ID for outgoing span.
 // Shared pavement belongs to each route profile. Never sum route areas for earthwork.
 export function sampleRuns(i=0){
@@ -25,15 +25,56 @@ export function sampleRuns(i=0){
       const w=k===3?30+10*Math.cos(j*Math.PI/6):20+20*Math.min(1,j/9)
       const left=w*(.43+.06*Math.sin(j)),right=w-left
       const original=y+1.5*Math.sin(j*.9+i)
-      const section=[-left,-left/2,0,right/2,right].map(d=>[d,original+.09*d+.002*d*d,y+.025*d])
+      const section=[-right,-right/2,0,left/2,left].map(d=>[d,original+.09*d+.002*d*d,y+.025*d])
       const common=(k===1||k===2)
-      return {axis:[x,y,j*10-60],original,section,deviation:j<9?2*Math.sin(Math.PI*j/9):0,
-        artificial:j<9,shared:common&&j<5?'G2 + G3':null,
+      return {axis:[x,y,j*10-60],original,section,
+        artificial:j<9,shared:common&&j<5?'G23':null,
         note:common&&j===5?'Разделение G2 и G3 · проверить плавность выхода':
           k===3&&j===6?'Сужение обхода · проверить видимость и запас ширины':''}
     })
-    return {id:'G'+(k+1),name,intent:k===3?'Сужение обхода':k===0?'Для начинающих':'',targets,stations,simulation:true}
+    const referenceAxis=stations.map(({axis:[x,y,z]},j)=>[x-(j<9?2*Math.sin(Math.PI*j/9):0),y,z])
+    const reference=measureAxis(referenceAxis)
+    stations.forEach((p,j)=>{
+      p.referenceStationM=reference.stationM[j]
+      p.deviation=reference.deviation(p.axis,p.referenceStationM)
+    })
+    return {referenceAxis,id:'G'+(k+1),name,intent:k===3?'Сужение обхода':k===0?'Для начинающих':'',targets,stations,simulation:true}
   })
+}
+
+// XZ chainage and spatial length share segment fractions. Use the outgoing
+// tangent at interior vertices and the incoming one at the final point.
+export function measureAxis(points){
+  if(!Array.isArray(points)||points.length<2||!points.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))
+    throw Error('Неверные координаты оси')
+  const stationM=[0],distance3DM=[0]
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],h=Math.hypot(b[0]-a[0],b[2]-a[2])
+    if(!h)throw Error('Разрыв оси в сечении № '+(i+1))
+    stationM.push(stationM[i-1]+h)
+    distance3DM.push(distance3DM[i-1]+Math.hypot(h,b[1]-a[1]))
+  }
+  function sample(series,d,offset=0){
+    if(!Number.isFinite(d)||d<0||d>series.at(-1)||!Number.isFinite(offset))throw RangeError('Вне оси')
+    let i=0,hi=series.length-1
+    while(hi-i>1){
+      const mid=Math.floor((hi+i)/2)
+      if(series[mid]<=d)i=mid
+      else hi=mid
+    }
+    const t=(d-series[i])/(series[hi]-series[i])
+    const mix=(a,b)=>a+(b-a)*t
+    const a=points[i],b=points[hi],h=stationM[hi]-stationM[i]
+    const left=[(b[2]-a[2])/h,0,(a[0]-b[0])/h]
+    return {point:a.map((v,k)=>mix(v,b[k])+left[k]*offset),left,
+      stationM:mix(stationM[i],stationM[hi]),distance3DM:mix(distance3DM[i],distance3DM[hi])}
+  }
+  return {stationM,distance3DM,atStation:(d,offset)=>sample(stationM,d,offset),
+    atDistance:d=>sample(distance3DM,d),
+    deviation(axis,matched){
+      const {point,left}=sample(stationM,matched)
+      return (axis[0]-point[0])*left[0]+(axis[2]-point[2])*left[2]
+    }}
 }
 
 // Same 20 m spatial intervals, accumulated plan distance and length weighting
@@ -42,27 +83,25 @@ export function analyze(run){
   const {stations:s,targets}=run
   if(!Array.isArray(s)||s.length<2||!Array.isArray(targets)||
     !targets.every(t=>keys.includes(t)))throw Error('Нет оси или цели')
-  const distances=[0],plan=[0],widths=[]
+  const widths=[]
   for(const [j,p] of s.entries()){
     const a=p.axis,c=p.section
     if(!Array.isArray(a)||a.length!==3||!a.every(Number.isFinite)||
       !Array.isArray(c)||!c.length||!c.every((v,n)=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)&&(!n||v[0]>c[n-1][0]))||
-      c[0][0]>=0||c.at(-1)[0]<=0||![p.original,p.deviation].every(Number.isFinite)||typeof p.artificial!=='boolean')
+      c[0][0]>=0||c.at(-1)[0]<=0||!Number.isFinite(p.original)||typeof p.artificial!=='boolean')
       throw Error('Неполное сечение № '+(j+1))
     widths.push(c.at(-1)[0]-c[0][0])
-    if(!j)continue
-    const b=s[j-1].axis,h=Math.hypot(a[0]-b[0],a[2]-b[2])
-    if(!h)throw Error('Разрыв оси в сечении № '+(j+1))
-    plan.push(plan[j-1]+h)
-    distances.push(distances[j-1]+Math.hypot(h,a[1]-b[1]))
   }
+  const axis=measureAxis(s.map(p=>p.axis))
+  const {distance3DM:distances,stationM:plan}=axis
+  const reference=run.referenceAxis?measureAxis(run.referenceAxis):null
+  const deviations=s.map(p=>reference&&p.referenceStationM!=null?
+    reference.deviation(p.axis,p.referenceStationM):null)
   const length=distances.at(-1),shares={green:0,blue:0,red:0,black:0},sections=[]
-  let mean=0,j=1
+  let mean=0
   function at(d){
-    while(distances[j]<d)j++
-    const t=(d-distances[j-1])/(distances[j]-distances[j-1])
-    const mix=(a,b)=>a+(b-a)*t
-    return [mix(plan[j-1],plan[j]),mix(s[j-1].axis[1],s[j].axis[1])]
+    const {stationM,point}=axis.atDistance(d)
+    return [stationM,point[1]]
   }
   let [x,y]=at(0)
   for(let d=0;d<length-1e-8;d+=20){
@@ -70,10 +109,10 @@ export function analyze(run){
     const angle=Math.atan2(rise,u-x)*180/Math.PI,level=grade(angle)
     shares[level]+=100*(end-d)/length
     mean+=100*rise/(u-x)*(end-d)/length
-    sections.push({d,end,level,angle,up:v>y})
+    sections.push({d,end,startXZ:x,endXZ:u,level,angle,up:v>y})
     x=u;y=v
   }
-  return {length,distances,widths,plan:plan.at(-1),shares,sections,mean,actual:classify(shares,meanGrade(mean))}
+  return {axis,deviations,length,distances,widths,plan:plan.at(-1),shares,sections,mean,actual:classify(shares,meanGrade(mean))}
 }
 
 function chart(data,mark,title){
@@ -115,7 +154,7 @@ export function render(el,variant,focus){
       streak=issues.includes(segment)?0:streak+segment.end-segment.d
       longest=Math.max(longest,streak)
     }
-    const jump=a.sections.slice(1).map((t,j)=>({d:t.d,value:Math.abs(t.angle-a.sections[j].angle)})).sort((a,b)=>b.value-a.value)[0]
+    const jump=a.sections.slice(1).map((t,j)=>({d:t.startXZ,value:Math.abs(t.angle-a.sections[j].angle)})).sort((a,b)=>b.value-a.value)[0]
     body.innerHTML=`<h3>${esc(r.name||r.id)} · ${num(a.length)} м</h3>
       <small>${r.simulation?'Демонстрационные данные · ':''}Правки геометрии выполняются в Maya</small>
       Цель · ${r.intent?esc(r.intent)+' · ':''}${r.targets.length?r.targets.map(t=>labels[t]).join(' / '):'категория не задана'}<br>
@@ -123,41 +162,44 @@ export function render(el,variant,focus){
       <div>${r.targets.length?(r.targets.includes(a.actual)?'Категория соответствует цели':'Категория вне цели'):'Назначение обхода требует проверки в Maya'}</div>
       <div class="stripe">${keys.map(t=>`<span style="width:${a.shares[t]}%;background:${colors[t]}"></span>`).join('')}</div>
       <div class="row">${keys.map(t=>`<span><b style="color:${colors[t]}">●</b> ${labels[t]} ${num(a.shares[t])}%</span>`).join('')}</div>
-      <small>Интервалы по 20 м вдоль оси · доли по длине. Категорию определяют распределение и средний уклон.</small>
-      <h3>Продольный профиль · м</h3>
+      <small>Интервалы по 20 м по 3D · доли по длине 3D. Категорию определяют распределение и средний уклон.</small>
+      <details><summary>Интервалы 3D и пикеты XZ · м</summary>
+        ${a.sections.map(t=>`<small>3D ${num(t.d)}–${num(t.end)} · XZ ${num(t.startXZ)}–${num(t.endXZ)} · ${labels[t.level]} ${num(t.angle)}°</small>`).join('')}
+      </details>
+      <h3>Продольный профиль · XZ, м</h3>
       План ${num(a.plan)} м · перепад ${num(s[0].axis[1]-s.at(-1).axis[1])} м<br>
       <span style="color:#bd955f">┄ Исходный</span>　<span style="color:#26b5bc">━ Проект</span>
       <div class="long"></div><input type="range" min="0" max="${s.length-1}" aria-label="Сечение по длине трассы">
       <div class="detail"></div><button class="locate">Показать на модели</button>
       <h3>Комфорт и непрерывность</h3>
-      Без контруклонов${r.targets.length?" и превышения целевой категории":""} подряд до ${num(longest)} м по интервалам профиля.<br>
+      Без контруклонов${r.targets.length?" и превышения целевой категории":""} подряд до ${num(longest)} м по 3D.<br>
       Ширина ${num(Math.min(...a.widths))}–${num(Math.max(...a.widths))} м
-      ${jump?`<small>Наибольшее изменение крутизны · ${num(jump.value)}° на ${num(jump.d)} м</small>`:''}
+      ${jump?`<small>Наибольшее изменение крутизны · ${num(jump.value)}° на пикете XZ ${num(jump.d)} м</small>`:''}
       <div class="alerts"></div><small>Проверка по сечениям. Между ними требуется проверка поверхности и стыков в Maya.</small>`
     const slider=body.querySelector('input')
     function select(j){
       slider.value=j
-      const p=s[j],c=p.section,d=a.distances[j]
-      body.querySelector('.long').innerHTML=chart(s.map((t,n)=>[a.distances[n],t.original,t.axis[1]]),d,'Продольный профиль')
-      body.querySelector('.detail').innerHTML=`<h3>Поперечник · ${num(d)} м от старта</h3>
+      const p=s[j],c=p.section,d=a.axis.stationM[j]
+      body.querySelector('.long').innerHTML=chart(s.map((t,n)=>[a.axis.stationM[n],t.original,t.axis[1]]),d,'Продольный профиль')
+      body.querySelector('.detail').innerHTML=`<h3>Поперечник · XZ ${num(d)} м · 3D ${num(a.distances[j])} м</h3>
         ${p.artificial?'Искусственный':'Естественный'} участок · ширина ${num(a.widths[j])} м
-        ${chart(c,0,'Поперечный профиль')}
-        Слева ${num(-c[0][0])} м · справа ${num(c.at(-1)[0])} м<br>
-        Смещение оси ${num(p.deviation)} м · отметка ${num(p.axis[1])} м
+        ${chart([...c].reverse(),0,'Поперечный профиль')}
+        Слева (+) ${num(c.at(-1)[0])} м · справа (−) ${num(-c[0][0])} м<br>
+        Смещение оси ${a.deviations[j]==null?'нет привязки':num(a.deviations[j])+' м от исходного пикета XZ '+num(p.referenceStationM)+' м'} · отметка ${num(p.axis[1])} м
         ${p.shared?'<div>Общее полотно · '+esc(p.shared)+'</div>':''}`
     }
     slider.oninput=()=>select(+slider.value)
     body.querySelector('.locate').onclick=()=>focus(s[+slider.value].axis)
-    function alertAt(j,label){
+    function alertAt(j,label,point=s[j].axis){
       const b=document.createElement('button')
       b.className='issue';b.textContent=label
-      b.onclick=()=>{select(j);focus(s[j].axis)}
+      b.onclick=()=>{select(j);focus(point)}
       body.querySelector('.alerts').append(b)
     }
-    s.forEach((p,j)=>{if(p.note)alertAt(j,num(a.distances[j])+' м · '+p.note)})
+    s.forEach((p,j)=>{if(p.note)alertAt(j,'XZ '+num(a.axis.stationM[j])+' м · '+p.note)})
     for(const t of issues){
       const j=a.distances.findLastIndex(d=>d<=t.d)
-      alertAt(j,`${num(t.d)}–${num(t.end)} м · ${t.up?'Контруклон':'Выше цели'} · ${num(t.angle)}°`)
+      alertAt(j,`XZ ${num(t.startXZ)}–${num(t.endXZ)} м · 3D ${num(t.d)}–${num(t.end)} м · ${t.up?'Контруклон':'Выше цели'} · ${num(t.angle)}°`,a.axis.atDistance(t.d).point)
     }
     select(Math.floor(s.length/2))
   }
