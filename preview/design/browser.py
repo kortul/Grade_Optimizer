@@ -26,7 +26,15 @@ with sync_playwright() as pw:
  p.route('**/*',serve)
  p.on('response', lambda r: print(r.status,r.url[:135]) if r.status>=400 else None)
  p.set_default_timeout(10000)
- p.goto(base+'preview/design/')
+ if os.getenv('FULL_SCENE'):
+  p.goto(base+'preview/',wait_until='domcontentloaded')
+  p.locator('#sceneLoading').wait_for(state='hidden',timeout=120000)
+  p.click('#moundAnalysisToggle',timeout=30000)
+  p.locator('#aw a[href="./design/"]').click(timeout=65000)
+  p.wait_for_selector('canvas',timeout=65000)
+  assert p.url.endswith('/preview/design/')
+ else:
+  p.goto(base+'preview/design/')
  p.wait_for_selector('canvas')
  p.wait_for_timeout(600)
  p.screenshot(path='/tmp/demo.jpg',quality=84)
