@@ -5,11 +5,12 @@ export function stats(values){
   return {n,median:(a[(n-1)>>1]+a[n>>1])/2,p95:a[Math.ceil(.95*n)-1]};
 }
 
-export function mount({renderer,camera,state,visualComparison,THREE,view}){
+export function mount({renderer,camera,state,visualComparison,THREE,view},target){
   const panel=document.createElement('div');
   panel.style.cssText='position:fixed;bottom:6px;right:6px;z-index:99999;background:#172734;color:white;padding:6px;font:13px system-ui;max-width:92vw';
-  panel.innerHTML='<button>Run profiles</button> <button>JSON</button> <span>Ready</span>';
-  document.body.append(panel);
+  panel.innerHTML='<button>Запустить замер</button> <button>JSON</button> <span>Готово</span>';
+  if(target)panel.style.cssText='';
+  (target||document.body).append(panel);
   const [run,save,status]=panel.children;
   const adapter=renderer.backend.device?.adapterInfo;
   const device=['vendor','architecture','device','description','isFallbackAdapter']
@@ -20,7 +21,7 @@ export function mount({renderer,camera,state,visualComparison,THREE,view}){
     rendering:/swiftshader|llvmpipe|software/i.test(JSON.stringify(device))||adapter?.isFallbackAdapter?'software/fallback':'unverified',
     environment:params.get('env')||'unknown (emulation possible)',vram:'unavailable',
     warmupMs:2000,sampleMs:8000,samples:[],failures:[],recovery:[]};
-  let active,lost=false;
+  let active,lost=false,locked=false;
   function fail(reason){
     report.failures.push({reason,time:performance.now(),profile:active?.profile});
     active?.reject(Error(reason));
@@ -62,7 +63,7 @@ export function mount({renderer,camera,state,visualComparison,THREE,view}){
       camera:a.pose,moving:!!a.moving,terrain:state.baseTerrain?.name,centerPick:pick()});
   }
   async function suite(){
-    if(run.disabled||lost||!state.root||document.querySelector('#sceneLoading')?.getClientRects().length){
+    if(locked||run.disabled||lost||!state.root||document.querySelector('#sceneLoading')?.getClientRects().length){
       status.textContent='Wait for scene or reload';return;
     }
     run.disabled=true;
@@ -85,7 +86,7 @@ export function mount({renderer,camera,state,visualComparison,THREE,view}){
       status.textContent=rows.every(r=>r.matched)?'Camera matched':'Camera moved';
     }catch(e){fail(e.message)}
     finally{
-      run.disabled=false;
+      run.disabled=locked;
       if(!lost&&mode()===initial){
         set(original,shadows);
         report.recovery.push({time:performance.now(),ratio:renderer.getPixelRatio(),shadows:renderer.shadowMap.enabled});
@@ -98,5 +99,8 @@ export function mount({renderer,camera,state,visualComparison,THREE,view}){
     a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
     a.download='graphics205.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   };
-  return window.graphics205={frame,suite,report};
+  return window.graphics205={frame,suite,report,caps,
+    busy:()=>!!active||lost,
+    lock(value){locked=value;if(!active)run.disabled=locked;}
+  };
 }
