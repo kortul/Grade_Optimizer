@@ -435,7 +435,7 @@ export function mount(scene, host) {
                   ? scenarios(rs)
                   : reports(r);
     panel.classList.toggle("aw-mounds", tab === 1 && !collapsed);
-    root.innerHTML = `<header><strong>АНАЛИЗ · ${tabs[tab]}</strong><span>${btn("collapse", collapsed ? "+" : "−")} ${btn("close", "×")}</span></header>
+    root.innerHTML = `<header><strong>АНАЛИЗ · ${tabs[tab]}</strong><a style="color:inherit" href="./design/" target="_blank" rel="noopener">Варианты G ↗</a><span>${btn("collapse", collapsed ? "+" : "−")} ${btn("close", "×")}</span></header>
  ${scenario ? `<b>Локально · ${scenario.name} · от ${f(scenario.min)} м</b>` : ""}
  ${
    collapsed
