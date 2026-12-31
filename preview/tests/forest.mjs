@@ -1,3 +1,4 @@
+import {parkingMask} from '../parking-clearance.mjs'
 import * as T from 'three'
 import {FBXLoader} from 'three/addons/loaders/FBXLoader.js'
 import {readFileSync as file} from 'node:fs'
@@ -75,7 +76,17 @@ for(const layer of ['queue1','queue2']){
 }
 const buildings=manifest.assets.filter(a=>['skicenter','spa'].includes(a.id)).map(meta=>({id:meta.id,meta,root:load(dir+meta.file,meta)}))
 const state={treeAreas:manifest.treeAreas,forestEdgeDensity:manifest.forestEdgeDensity,baseTerrain:terrain,skiLiftsData:JSON.parse(file(dir+'data/ski-lifts.json')),importedAssets:[...assets,...buildings]}
-const api={THREE:T,state,buildLiftTreeExclusionLookup,isTreePointInLiftClearance,activePistes,sampleForest,
+state.parkingCurvesData=JSON.parse(file(dir+'data/parking-curves.json'))
+const mask=parkingMask(state.parkingCurvesData)
+const square=[[0,0,0],[32,0,0],[32,0,32],[0,0,32]]
+for(const closed of [true,false]){
+ const test=parkingMask({curves:[{points:square,closed}]})
+ assert.equal(test(16,16),closed)
+ assert.equal(test(0,16),closed)
+ assert.ok(test(16,4))
+ assert.ok(!test(16,-7))
+}
+const api={parkingMask,THREE:T,state,buildLiftTreeExclusionLookup,isTreePointInLiftClearance,activePistes,sampleForest,
   clearTestForest(){},DEMO_TREES_DISABLED:false,isStageTwoForestAsset:a=>a.meta.phase==='stage_2'}
 const at=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)))
 function runtime(s){
@@ -104,6 +115,7 @@ for(const s of process.argv[2]?[file(process.argv[2],'utf8'),src]:[src]){
        console.log('changed positions',changed)
        assert.ok(changed>0)
      }
+     assert.ok(!trees.some(t=>mask(t.x,t.z)))
      check(trees,layer)
      assert.ok(!trees.some(t=>isTreePointInLiftClearance(t.x,t.z,lifts)))
      assert.deepEqual(trees,build({reusePlacements:true}))

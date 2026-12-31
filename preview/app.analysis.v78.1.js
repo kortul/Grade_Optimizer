@@ -1,3 +1,4 @@
+import {parkingMask} from './parking-clearance.mjs';
 import {activePistes,sampleForest} from './forest-grid.mjs';
 import * as THREE from 'three/webgpu';
 import { observeNativeInit, gpuFailure, initialSlopeNames } from './startup-reliability.v1.js';
@@ -18,7 +19,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
 import { SkierController } from './skier-controller.v123.js?v=130';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=2';
-import { DroneController } from './drone-controller.v79.js?v=79';
+import { DroneController } from './drone-controller.v79.js?v=80';
 import { WeatherSystem } from './weather-system.webgpu.v8.js?v=4';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind, enforceStageOneAngledBlackMaterial } from './stage-one-materials.v1.js?v=3';
@@ -1313,6 +1314,7 @@ async function loadDeferredParkingCurves(manifest,slug,sequence){
       throw new Error('Файл парковочных контуров не содержит массива curves.');
     }
     renderParkingCurveOverlays(payload);
+    if(state.baseTerrain)buildTestForest({reusePlacements:true});
     console.info('[Grade Optimizer] Deferred parking curves loaded:',{
       curveCount:payload.curves.length,
       source:payload.source||relative||'scene.json'
@@ -2742,7 +2744,7 @@ const weatherSunIntensityValue = document.getElementById('weatherSunIntensityVal
 const weatherVolumetricsInput = document.getElementById('weatherVolumetrics');
 const treesLayerVisibilityInput=document.getElementById('layerTreesVisible');
 const safetyFencesLayerVisibilityInput=document.getElementById('layerSafetyFencesVisible');
-const weatherSafetyFenceCount = document.getElementById('weatherSafetyFenceCount');
+
 const weatherCloudsValue = document.getElementById('weatherCloudsValue');
 const weatherSnowValue = document.getElementById('weatherSnowValue');
 const weatherWindValue = document.getElementById('weatherWindValue');
@@ -2784,23 +2786,13 @@ function syncSafetyFenceControls(){
   const names=curves.map(curve=>String(curve.name||curve.id||'A/B/C/G/U/T/H'));
   const stageOne=getSafetyFenceStageOneAsset();
   const hasSources=curves.length>0&&!!stageOne;
-  const preview=names.join(', ')||'A/B/C/G/U/T/H не найдена';
+
   if(safetyFencesLayerVisibilityInput){
     const hasGeometry=!!state.safetyFenceGroup;
     safetyFencesLayerVisibilityInput.checked=!!state.safetyFencesVisible;
     safetyFencesLayerVisibilityInput.disabled=state.safetyFenceBuilding||(!hasGeometry&&!hasSources);
     safetyFencesLayerVisibilityInput.title='Показывать ограждения '+(state.safetyFencesVisible?'включены':'выключены')+
       '. Охват: '+(names.join(', ')||'трассы A/B/C/G/U/T/H');
-  }
-  if(weatherSafetyFenceCount){
-    weatherSafetyFenceCount.title=names.join('\n');
-    weatherSafetyFenceCount.textContent=state.safetyFenceBuilding
-      ?'Проверяю Stage 1 и расставляю секции только на A/B/C/G/U/T/H…'
-      :(state.safetyFenceCount
-        ?state.safetyFenceCount.toLocaleString('ru-RU')+' секций · A/B/C/G/U/T/H'
-        :(hasSources
-          ?'A/B/C/G/U/T/H найдена. Stage 1: '+(stageOne.meta?.name||stageOne.name||stageOne.id)+'. '+(state.safetyFenceStatus||'Сетки ещё не построены.')
-          :'A/B/C/G/U/T/H: '+preview+'. Stage 1: '+(stageOne?(stageOne.meta?.name||stageOne.name||stageOne.id):'не найден')+'.'));
   }
 }
 function shouldRenderSafetyFences(){
@@ -5059,6 +5051,14 @@ function buildTestForest({reusePlacements=false}={}) {
   }
   let {edgeCandidates,trees,sampledCandidateCount}=forestPlacementCache;
   trees=trees.map(t=>({...t}));
+  // The CAD sidecar may arrive after the initial terrain and the texture upgrade.
+  // Filter the cached source lists before density selection so free sites can refill.
+  if(state.parkingCurvesData?.curves?.length){
+    const mask=parkingMask(state.parkingCurvesData);
+    const clear=p=>!mask(p.x,p.z);
+    trees=trees.filter(clear);
+    edgeCandidates=edgeCandidates.filter(clear);
+  }
   const baseTreesBeforeSkiCenterExclusion=trees.length;
   const edgeCandidatesBeforeSkiCenterExclusion=edgeCandidates.length;
   if(skiCenterTreeExclusionBounds){
@@ -12203,9 +12203,16 @@ function handleSkierLiftInteraction(){
     ' · seat '+candidate.chairIndex+' · '+Number(candidate.chairDistanceMeters).toFixed(1)+' м до станции');
 }
 const droneController=new DroneController({
+  prepareHeight:root=>ensureTerrainHeightLookup(root),
+  sampleHeight:sampleTerrainHeight,
   camera,domElement:renderer.domElement,terrainProvider:()=>state.terrain,
   onPointerLock:locked=>{droneLockHintEl.textContent=locked?'Мышь захвачена · ESC освобождает курсор':'Кликни по сцене, чтобы снова захватить мышь';},
-  onHud:({speed})=>{droneSpeedValueEl.textContent=String(Math.round(speed*3.6));const mobileSpeed=document.getElementById('mobileSpeedValue');if(mobileSpeed)mobileSpeed.textContent=String(Math.round(speed*3.6));}
+  onHud:({speed})=>{
+    const value=String(Math.round(speed*3.6));
+    if(droneSpeedValueEl.textContent!==value)droneSpeedValueEl.textContent=value;
+    const mobileSpeed=document.getElementById('mobileSpeedValue');
+    if(mobileSpeed&&mobileSpeed.textContent!==value)mobileSpeed.textContent=value;
+  }
 });
 
 const multiplayerStatusElement=document.getElementById('multiplayerStatus');
@@ -14662,7 +14669,11 @@ const framePerformanceSamples=[];
   skierSnowTrails.update(skierController, { enabled:state.mode==='skier'&&!state.optimizeMode, dt });
   skierSnowTrails.setVisible(!state.optimizeMode&&['overview','skier','drone'].includes(state.mode));
   runtimePerformance.skiTrailsUpdateMs=performance.now()-skiTrailsUpdateStarted;
-  if(state.mode==='drone')droneController.update(dt);
+  if(state.mode==='drone'){
+    const started=performance.now();
+    droneController.update(dt);
+    runtimePerformance.droneUpdateMs=performance.now()-started;
+  }else runtimePerformance.droneUpdateMs=0;
   if(modeCameraTransition)advanceModeCameraTransition(dt);
   if(state.mode === 'overview' && targetDist!==null){
     const dir=new THREE.Vector3().subVectors(camera.position,controls.target);

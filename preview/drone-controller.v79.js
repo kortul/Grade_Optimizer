@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 
 export class DroneController {
-  constructor({camera,domElement,terrainProvider=()=>null,onPointerLock=()=>{},onHud=()=>{}}){
+  constructor({camera,domElement,prepareHeight,sampleHeight,terrainProvider=()=>null,onPointerLock=()=>{},onHud=()=>{}}){
     this.camera=camera;
     this.domElement=domElement;
     this.onPointerLock=onPointerLock;
     this.onHud=onHud;
     this.terrainProvider=terrainProvider;
+    this.prepareHeight=prepareHeight;
+    this.sampleHeight=sampleHeight;
+    this.heightRevision=0;
     this.terrain=null;
     this.terrainBounds=new THREE.Box3();
     this.raycaster=new THREE.Raycaster();
@@ -76,6 +79,8 @@ export class DroneController {
   setTerrain(terrain){
     if(this.terrain===terrain)return;
     this.terrain=terrain||null;
+    this.heightLookup=null;
+    this.heightRevision++;
     this.terrainBounds.makeEmpty();
     if(this.terrain){
       this.terrain.updateMatrixWorld(true);
@@ -89,8 +94,22 @@ export class DroneController {
     this.setTerrain(terrain);
   }
 
+  async prepareGround(){
+    const root=this.terrain,revision=++this.heightRevision;
+    this.heightLookup=null;
+    if(!root||!this.prepareHeight||!this.sampleHeight)return;
+    try{
+      const lookup=await this.prepareHeight(root);
+      if(this.terrain===root&&revision===this.heightRevision)this.heightLookup=lookup;
+    }catch(error){console.warn('Drone terrain index unavailable',error);}
+  }
+
   getTerrainHeight(x,z){
     if(!this.terrain||this.terrainBounds.isEmpty())return null;
+    if(this.heightLookup){
+      const y=this.sampleHeight(this.heightLookup,x,z);
+      if(Number.isFinite(y))return y;
+    }
     const size=this.terrainBounds.getSize(new THREE.Vector3());
     const originY=Math.max(this.terrainBounds.max.y+Math.max(10,size.y*0.02),this.camera.position.y+10);
     this.rayOrigin.set(x,originY,z);
@@ -105,6 +124,7 @@ export class DroneController {
   }
 
   enforceTerrainClearance(position){
+    if(!this.terrainBounds.isEmpty()&&position.y>=this.terrainBounds.max.y+this.minimumTerrainClearance)return false;
     const groundY=this.getTerrainHeight(position.x,position.z);
     if(groundY===null)return false;
     const safeY=groundY+this.minimumTerrainClearance;
@@ -146,6 +166,7 @@ export class DroneController {
     this.pitch=this.camera.rotation.x;
     this.camera.rotation.set(this.pitch,this.yaw,0,'YXZ');
     this.refreshTerrain();
+    this.prepareGround();
     // Snap an overview camera that starts far outside the terrain to the nearest safe boundary.
     this.clampToTerrainBounds(this.camera.position);
     this.enforceTerrainClearance(this.camera.position);
@@ -206,7 +227,7 @@ export class DroneController {
     // Softer ramp-up and braking prevent the camera from snapping into motion.
     this.velocity.lerp(desired,1-Math.exp(-dt*this.accelerationEase));
     const nextPosition=this.camera.position.clone().addScaledVector(this.velocity,dt);
-    // The camera is the drone collision point. Cast down against the loaded
+    // The camera is the drone collision point. Check against the loaded
     // terrain mesh so neither forward flight nor descent can pass through it.
     this.clampToTerrainBounds(nextPosition);
     this.enforceTerrainClearance(nextPosition);

@@ -1625,7 +1625,6 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <span><strong>Ограждения</strong><small>Сетки безопасности вдоль склонов</small></span>
       <input id="layerSafetyFencesVisible" type="checkbox"/>
     </label>
-    <div id="weatherSafetyFenceCount" class="weather-fence-count" aria-live="polite">Ограждения появятся на крутых краях трасс</div>
   </div>
 </div>
 
@@ -2733,8 +2732,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=5">
-  const appUrl=new URL('./app.analysis.v78.1.js?v=5',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=6">
+  const appUrl=new URL('./app.analysis.v78.1.js?v=6',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2753,7 +2752,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.analysis.v78.1.js?v=5',document.baseURI);
+  const moduleUrl=new URL('./app.analysis.v78.1.js?v=6',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
