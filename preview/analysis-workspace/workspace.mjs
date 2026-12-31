@@ -1,3 +1,4 @@
+import {remember} from "../design/return.mjs";
 import {comparison} from "./comparison.mjs";
 import {terrainTools} from "./terrain.mjs";
 import { format as f, metrics } from "../experiments/dashboard169/adapter.mjs";
@@ -72,6 +73,7 @@ export function sectionReference(data, detail, r, station) {
 }
 
 export function mount(scene, host) {
+  if(host) remember(scene,host);
   const native = terrainTools(scene,save);
   const panel = document.querySelector("#moundAnalysisPanel");
   const css = document.createElement("link");

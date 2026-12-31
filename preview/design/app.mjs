@@ -1,4 +1,4 @@
-import {demo,groups} from './data.mjs'
+import {demo,groups,complete,sharedPaths} from './data.mjs'
 import * as runs from './runs.mjs'
 import * as terrain from './terrain.mjs'
 const $=id=>document.getElementById(id)
@@ -12,7 +12,7 @@ function choose(){
     $(id).onchange=draw
   }
   $('left').value=variants[0].reference
-  $('right').selectedIndex=Math.min(3,variants.length-1)
+  $('right').selectedIndex=Math.min(1,variants.length-1)
   draw()
 }
 $('group').onchange=choose
@@ -28,9 +28,9 @@ function current(id){return variants[$(id).selectedIndex]}
 function drawScene(){
   const b=current('right')
   for(const id of ['split','overlay']) $(id).setAttribute('aria-pressed',mode===id)
-  const paths=tab==='runs'?b.runs.map(r=>r.stations.map(s=>s.axis)):terrain.lines(b,tab)
+  const paths=tab==='runs'?sharedPaths(b):terrain.lines(b,tab)
   view?.update(current('left'),b,mode,paths)
-  $('hint').textContent='A · синий   /   B · бирюзовый. '+(mode==='split'?'Перетащите границу. Камера общая.':'Сетка A поверх B.')+' Вращение мышью, масштаб колесом. '+(paths.length?'Жёлтые линии показывают данные B поверх модели. ':'')+'Учебные профили и сетка независимы.'
+  $('hint').textContent='Слева '+current('left').variantId+' · синий / справа '+b.variantId+' · бирюзовый. '+(mode==='split'?'Перетащите границу. Камера общая.':'Сетка левого варианта поверх правого.')+' Вращение мышью, масштаб колесом. '+(paths.length?'Жёлтые линии показывают данные правого варианта поверх модели. ':'')+'Учебные профили и сетка независимы.'
 }
 function draw(){
   drawScene()
@@ -40,7 +40,7 @@ function draw(){
   const focus=p=>view?.focus(p)
   if(tab==='runs') return runs.render(el,b,focus)
   if(tab!=='compare') return terrain.render(el,b,focus,tab)
-  el.innerHTML='<b>Земляные работы · м³</b><p>Выберите строку для просмотра в B. Паспорта, террасы и Base Line относятся к варианту B.</p><table><thead><tr><th>Вариант</th><th>Насыпь</th><th>Выемка</th></tr></thead><tbody></tbody></table>'
+  el.innerHTML='<b>Земляные работы · м³</b><p>Выберите строку для просмотра справа. Трассы, террасы и Base Line относятся к правому варианту.</p><table><thead><tr><th>Вариант</th><th>Насыпь</th><th>Выемка</th></tr></thead><tbody></tbody></table>'
   const fmt=n=>Number.isFinite(n)?n.toLocaleString('ru'):'н/д'
   for(const v of variants){
     const row=el.querySelector('tbody').insertRow()
@@ -49,12 +49,15 @@ function draw(){
     btn.textContent=v.name
     btn.onclick=()=>{$('right').value=v.revision;draw()}
     row.insertCell().append(btn)
-    for(const n of [v.fillM3,v.cutM3]) row.insertCell().textContent=fmt(n)
+    for(const m of [v.metrics.fill,v.metrics.cut]) row.insertCell().textContent=complete(m)?fmt(m.value):m.status==='partial'?'Часть · '+m.coverage.join('/'):'н/д'
   }
-  const delta=k=>fmt(Number.isFinite(b[k])&&Number.isFinite(a[k])?b[k]-a[k]:null)
+  const delta=k=>fmt(complete(b.metrics[k])&&complete(a.metrics[k])?b.metrics[k].value-a.metrics[k].value:null)
   const p=document.createElement('p')
-  p.textContent=b===a?'Выбрана одна ревизия.':b.revision+' − '+a.revision+' · насыпь '+delta('fillM3')+' м³, выемка '+delta('cutM3')+' м³.'
+  p.textContent=b===a?'Выбрана одна ревизия.':b.variantId+' − '+a.variantId+' · насыпь '+delta('fill')+' м³, выемка '+delta('cut')+' м³.'
   el.append(p)
+  const shared=document.createElement('p')
+  shared.textContent='G2 и G3 · одно общее полотно. '+(complete(b.metrics.area)?'Контрольный пример площадей для B · 100 + 80 − 20 = 160 м². При толщине 2 м насыпь 320 м³.':'Общая площадь не опубликована.')+' Неполные объёмы исключены из сравнения.'
+  el.append(shared)
   el.insertAdjacentHTML('beforeend','<small>Названия обозначают цели проектирования. Оптимальность и сохранение отметки площадки и положения 004 не проверены.</small>')
 }
 choose()
