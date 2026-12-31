@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G4 · Стенд паспорта</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f6;color:#173345;font:16px/1.45 system-ui}
+main{max-width:1060px;margin:auto;padding:24px}header,section,article{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+small{font-weight:700;letter-spacing:1.6px;color:#186d79}h1{font-size:30px;margin:4px 0}
+select{font:inherit;border:1px solid #bbcdd6;background:white;padding:8px;border-radius:8px;color:inherit}
+#status{background:#ffedce;color:#7a4006;padding:12px 16px;border-radius:10px;font-weight:600}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+aside,article,section{background:white;border-radius:14px;padding:18px}
+article{margin-bottom:16px}article b{display:block;font-size:21px}article div{color:#486371}b{color:#15364b}
+aside{background:#12384b;color:#d4e5ed}aside b{color:#fff;font-size:24px}aside small{color:#86dcd2}
+canvas{width:100%;height:142px;cursor:crosshair}section{display:block;min-width:0}
+input{width:100%;accent-color:#e48a18}#detail{white-space:pre-line;line-height:1.75}footer{margin-top:16px;font-size:14px}
+@media(max-width:720px){main{padding:14px}.grid{grid-template-columns:1fr}article b{font-size:17px}canvas{height:125px}}
+</style>
+<main>
+<header><div><small>ИМИТАЦИЯ · Q51 / 0.1</small><h1>Паспорт трассы G4</h1></div>
+<label>Сценарий <select id="mode"><option value="full">Полное покрытие</option><option value="missing">Нет объёма</option><option value="partial">Частичное покрытие</option><option value="stale">Старая ревизия</option></select></label></header>
+<p id="status" role="status"></p>
+<div id="body" hidden>
+<article id="metrics"></article>
+<div class="grid"><section>
+<b>Ширина полотна · м</b><canvas id="widths" aria-label="Ширина"></canvas>
+<b>Продольный профиль · м</b><canvas id="profile" aria-label="Высота"></canvas>
+<label>Станция по оси <input id="station" type="range" min="0" step="1"></label>
+</section>
+<aside><small>СЕЧЕНИЕ</small><p><b id="focus"></b></p><div id="detail"></div></aside></div>
+<footer id="notes"></footer>
+</div>
+<p>Источник — искусственный пример G · Привязка не проверена · Для сверки формата</p>
+</main><script type="module" src="./panel.mjs"></script></html>
