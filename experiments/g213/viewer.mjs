@@ -1,20 +1,13 @@
+import {example,passportPanel} from './bridge.mjs';
 import {session} from './session.mjs';
 
 export function mount(T,OrbitControls,passport){
   const root=document.createElement('details');
-  root.style.cssText='position:fixed;bottom:16px;right:16px;z-index:99999;background:#102234;color:#effaff;padding:12px;border-radius:12px;font:14px/1.6 system-ui;max-height:85vh;overflow:auto;max-width:92vw';
+  root.style.cssText='position:fixed;bottom:16px;right:16px;z-index:99999;background:#102234;color:#effaff;padding:12px;border-radius:12px;font:14px/1.6 system-ui;max-height:85vh;overflow:auto;box-sizing:border-box;max-width:calc(100vw - 32px)';
   root.innerHTML=`<summary style="cursor:pointer">G · Сверка 0.1</summary>
   <div>Локально · привязка не подтверждена · объёмы скрыты</div>
   <select aria-label="Ревизия"><option>A</option><option>B</option></select>
   <button>Очистить выбор</button>
-  <select aria-label="Источник">
-    <option value="">Локальные файлы</option>
-    <option value="full">ИМИТАЦИЯ · полный паспорт</option>
-    <option value="partial">ИМИТАЦИЯ · неполное покрытие</option>
-    <option value="missing">ИМИТАЦИЯ · нет значения</option>
-    <option value="stale">ИМИТАЦИЯ · старая ревизия</option>
-  </select>
-  <div data-pass></div>
   <section></section><output role="status"></output><div></div>
   <label><input type="checkbox" checked> Аналитическая поверхность</label>
   <label><input type="checkbox"> Сетка</label>`;
@@ -35,34 +28,23 @@ export function mount(T,OrbitControls,passport){
     renderer=new T.WebGPURenderer({antialias:true});
     await renderer.init();
     if(!renderer.backend.isWebGPUBackend) throw Error('WebGPU');
+    renderer.domElement.hidden=true;
     renderer.setSize(520,520);
     renderer.domElement.style.cssText='width:min(440px,80vw);height:auto;touch-action:none';
     status.nextElementSibling.append(renderer.domElement);
     controls=new OrbitControls(camera,renderer.domElement);
     controls.addEventListener('change',draw);
   }
-  const source=root.querySelector('[aria-label="Источник"]');
-  const panel=root.querySelector('[data-pass]');
-  function render({state,data}){
-    panel.dataset.pass=state;
-    const labels={empty:'Паспорт недоступен',loading:'Проверка…',invalid:'Ошибка паспорта',
-      stale:'Другая ревизия',partial:'Неполное покрытие',missing:'Нет значения',full:'Полные данные'};
-    panel.textContent=state==='empty'?labels.empty:'ИМИТАЦИЯ · '+labels[state];
-    if(data && ['full','partial','missing'].includes(state)){
-      const stations=document.createElement('select');
-      stations.setAttribute('aria-label','Станция');
-      for(const row of data.stations)
-        stations.add(new Option(row.s+' м · ширина '+row.width+' м · '+row.degrees+'°',row.s));
-      stations.onchange=()=>api.onStation({runId:data.runId,geometryRevision:data.geometryRevision,
-        s:Number(stations.value)});
-      panel.append(' · '+data.runId+' · '+data.geometryRevision+' ',stations);
-    }
-  }
-  let demoController;
-  const bridge={
-    clear(){demoController?.clear();passport?.clear();render({state:'empty'});},
-    select(input){return (demoController??passport)?.select(input);}
-  };
+  const mode=document.createElement('select');
+  mode.setAttribute('aria-label','Источник G');
+  for(const [key,label] of Object.entries({files:'Локальные файлы',full:'Тест G4',stale:'Тест · другая ревизия',partial:'Тест · неполное покрытие',missing:'Тест · нет значения'}))
+    mode.add(new Option(label,key));
+  const option=document.createElement('label');
+  const preview=document.createElement('input');
+  preview.type='checkbox';
+  option.append(preview,' Учебная сетка 3D · отдельно от профиля');
+  slot.after(mode,option);
+  preview.onchange=refresh;
   const api=session({
     reset(){
       status.textContent='';
@@ -74,8 +56,12 @@ export function mount(T,OrbitControls,passport){
         object=null;
       }
     },
-    error(e){status.textContent=e.message==='Q51'?'Для имитации подключите копию #214.':'Проверка не пройдена. Проверьте пакет, масштаб и WebGPU.';},
+    error(){status.textContent='Проверка не пройдена. Проверьте пакет, масштаб и WebGPU.';},
     show(m,p){
+      if(mode.value!=='files' && !preview.checked){
+        status.textContent='ИМИТАЦИЯ · проверка паспорта без 3D-привязки';
+        return;
+      }
       const geo=new T.BufferGeometry();
       const positions=new Float32Array(m.vertices.flat().map(x=>x*m.metersPerUnit));
       if(!positions.every(Number.isFinite))throw Error('range');
@@ -97,12 +83,12 @@ export function mount(T,OrbitControls,passport){
       draw();
       status.textContent=[p.simulation?'ИМИТАЦИЯ':'Непроверенный пакет',p.runId,p.geometryRevision,'Контроль '+p.length+' м','Покрытие '+(100*p.coverage).toFixed(2)+'%',...p.warnings].join(' · ');
     }
-  },bridge);
+  },passport ?? passportPanel(root));
   const forms=['A','B'].map(()=>{
     const form=document.createElement('form');
     form.onsubmit=e=>e.preventDefault();
     form.innerHTML=['Отдельный реестр выбора','Меш','Результат'].map(t=>
-      '<label>'+t+' <input type="file" accept=".json"></label><br>').join('')+
+      '<label>'+t+' <input type="file" accept=".json" style="max-width:100%"></label><br>').join('')+
       '<label>Контроль, м <input type="number" step="any" min="0"></label>';
     root.querySelector('section').append(form);
     form.oninput=refresh;
@@ -110,30 +96,34 @@ export function mount(T,OrbitControls,passport){
   });
   function refresh(){
     const form=forms[slot.selectedIndex];
-    const mode=source.value;
-    forms.forEach(f=>f.hidden=f!==form||!!mode);
-    if(root.open && mode)return api.select(async()=>{
-      // Only repository fixtures enter this path. Never import from user files.
-      const [{demo},{controller}]=await Promise.all([
-        import('../g214/demo.mjs'),import('../g214/passport.mjs')
-      ]).catch(()=>{throw Error('Q51');});
-      demoController??=controller(render);
-      await (ready??=init().catch(e=>{ready=null;throw e;}));
-      return {...demo(mode),simulation:true};
-    });
+    const local=mode.value==='files';
+    option.hidden=local;
+    if(local)preview.checked=false;
+    surface.disabled=wire.disabled=!local && !preview.checked;
+    forms.forEach(f=>f.hidden=!local || f!==form);
+    if(!root.open)return api.clear();
+    if(!local){
+      const key=mode.value;
+      return api.select(async()=>{
+        if(preview.checked)await (ready??=init().catch(e=>{ready=null;throw e;}));
+        return example(key);
+      });
+    }
     const [a,b,c,d]=form.elements;
     const distance=d.valueAsNumber;
     const [registry,mesh,result]=[a,b,c].map(i=>i.files[0]);
-    if(!root.open||!registry||!mesh||!result||!(distance>0))return api.clear();
+    if(!registry||!mesh||!result||!(distance>0))return api.clear();
+    if(registry.size>1048576||result.size>1048576||mesh.size>67108864){api.clear();status.textContent="Превышен размер файла";return;}
     return api.select(async()=>{
       await (ready??=init().catch(e=>{ready=null;throw e;}));
       return {selection:JSON.parse(await registry.text()),bytes:await mesh.arrayBuffer(),
         fill:JSON.parse(await result.text()),distance};
     });
   }
-  root.querySelector('button').onclick=()=>{source.value="";forms[slot.selectedIndex].reset();refresh();};
-  slot.onchange=()=>{source.value='';refresh();};
-  source.onchange=root.ontoggle=refresh;
+  root.querySelector('button').onclick=()=>{forms[slot.selectedIndex].reset();mode.value='files';refresh();};
+  slot.onchange=()=>{mode.value='files';refresh();};
+  mode.onchange=refresh;
+  root.ontoggle=()=>{if(!root.open){mode.value='files';refresh();}else if(mode.value==='files')refresh();};
   refresh();
   return api;
 }
