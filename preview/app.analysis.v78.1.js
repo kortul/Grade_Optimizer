@@ -12983,6 +12983,9 @@ async function setGlobalSceneLayer(layer,{preserveEditor=false}={}){
   state.sceneLayer=layer;
   const queueChanged=previousLayer!==layer;
   if(queueChanged){
+    // Automatic layer changes must not overwrite the user's saved tree preference.
+    if(layer==='original')state.treesVisible=false;
+    else if(previousLayer==='original')state.treesVisible=!DEMO_TREES_DISABLED;
     state.curves=null;
     state.optimizerQueue=null;
     state.optimizerSlope=null;

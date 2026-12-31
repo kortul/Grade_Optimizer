@@ -110,3 +110,23 @@ for(const s of process.argv[2]?[file(process.argv[2],'utf8'),src]:[src]){
    }
  }
 }
+
+// Exercise the actual transition and layer checkbox without a WebGPU device.
+for(const disabled of [false,true]){
+ const current={sceneLayer:'queue1',forestGroup:{},treesVisible:!disabled}
+ const input={}
+ const change=Function('state','treesLayerVisibilityInput','DEMO_TREES_DISABLED',
+   at(src,'function syncTreesVisibility','function applyTreesVisibility')+
+   'return layer=>{'+at(src,'  const previousLayer=state.sceneLayer;','    state.curves=null;')+
+   '}syncTreesVisibility()}')(current,input,disabled)
+ for(const layer of ['original','queue2','original','queue1']){
+   change(layer)
+   const visible=!disabled&&layer!=='original'
+   assert.equal(current.forestGroup.visible,visible)
+   assert.equal(input.checked,visible)
+ }
+ current.treesVisible=false
+ change('queue2')
+ assert.equal(input.checked,false)
+}
+console.log('Tree layer transitions OK')
