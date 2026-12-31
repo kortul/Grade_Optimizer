@@ -1,3 +1,4 @@
+import {activePistes,sampleForest} from './forest-grid.mjs';
 import * as THREE from 'three/webgpu';
 import { observeNativeInit, gpuFailure, initialSlopeNames } from './startup-reliability.v1.js';
 import { mrt, vec4 } from 'three/tsl';
@@ -46,7 +47,7 @@ import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
 import { SkiLiftSystem } from './ski-lifts.webgpu.v15.js?v=1';
-import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance, isStageTwoForestAsset } from './forest-clearance.v1.js?v=2';
+import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
 import { createMoundAnalysisTab } from './mound-analysis-tab.v5.js?v=6';
@@ -83,9 +84,8 @@ const DEFAULT_FOREST_EDGE_DENSITY=100;
 const FOREST_MIN_ELEVATION_METERS=15;
 const FOREST_BACKGROUND_TREE_TARGET=100;
 const FOREST_BACKGROUND_TREE_MIN_SPACING=19;
-const FOREST_EDGE_TREE_TARGET_PER_100_PERCENT=1100;
-const FOREST_EDGE_MIN_DISTANCE_METERS=4;
-const FOREST_EDGE_MAX_DISTANCE_METERS=85;
+const FOREST_EDGE_TREE_TARGET_PER_100_PERCENT=1800;
+const FOREST_EDGE_MAX_DISTANCE_METERS=135;
 const TREE_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_trees_visible_v1';
 const SAFETY_FENCE_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_safety_fences_visible_v1';
 const SKI_LIFTS_VISIBILITY_STORAGE_KEY='grade_optimizer_webgpu_ski_lifts_visible_v1';
@@ -4317,16 +4317,6 @@ const AI_PINE_VARIANTS=[
 ];
 let aiPineTextures=null,aiPineTexturesPromise=null;
 let forestPlacementCache=null;
-function getVisibleSlopeAssets(){
-  return state.importedAssets.filter(asset=>
-    asset?.meta?.category==='slope'&&asset.root?.visible!==false&&asset.meta?.visible!==false
-  );
-}
-function getStageTwoForestAssets(){
-  return (state.importedAssets||[]).filter(asset=>
-    asset?.root?.isObject3D&&isStageTwoForestAsset(asset)
-  );
-}
 function slopeAssetsSignature(assets,{includeHiddenRootAssets=false}={}){
   return assets.map(asset=>{
     asset.root.updateWorldMatrix(true,true);
@@ -4372,172 +4362,6 @@ function safetyFenceCacheKey(slopeAssets,terrainRoot){
   return 'safety-fence-v4-'+(hash>>>0).toString(16);
 }
 
-function buildSlopeFootprintLookup(baseBounds,assets,{includeHiddenRootAssets=false}={}){
-  if(!assets.length)return null;
-  const size=baseBounds.getSize(new THREE.Vector3());
-  const cellSize=Math.max(12,Math.min(32,Math.max(size.x,size.z)/300));
-  const cols=Math.max(1,Math.ceil(size.x/cellSize)),rows=Math.max(1,Math.ceil(size.z/cellSize));
-  const cells=new Map(),large=[],edgeMap=new Map(),meshBounds=[];
-  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
-  const edgePointKey=(x,z)=>Math.round(x*4)+','+Math.round(z*4);
-  const addBoundaryEdge=(p0,p1,targetMap=edgeMap)=>{
-    const k0=edgePointKey(p0.x,p0.z),k1=edgePointKey(p1.x,p1.z);
-    if(k0===k1)return;
-    const key=k0<k1?k0+'|'+k1:k1+'|'+k0;
-    const existing=targetMap.get(key);
-    if(existing)existing.count++;
-    else targetMap.set(key,{ax:p0.x,az:p0.z,bx:p1.x,bz:p1.z,count:1});
-  };
-  const insert=(ax,az,bx,bz,cx,cz)=>{
-    const den=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);
-    if(Math.abs(den)<1e-10)return;
-    const triangle={ax,az,bx,bz,cx,cz,den};
-    const ix0=Math.max(0,Math.floor((Math.min(ax,bx,cx)-baseBounds.min.x)/cellSize));
-    const ix1=Math.min(cols-1,Math.floor((Math.max(ax,bx,cx)-baseBounds.min.x)/cellSize));
-    const iz0=Math.max(0,Math.floor((Math.min(az,bz,cz)-baseBounds.min.z)/cellSize));
-    const iz1=Math.min(rows-1,Math.floor((Math.max(az,bz,cz)-baseBounds.min.z)/cellSize));
-    if(ix1<ix0||iz1<iz0)return;
-    if((ix1-ix0+1)*(iz1-iz0+1)>256){large.push(triangle);return;}
-    for(let iz=iz0;iz<=iz1;iz++)for(let ix=ix0;ix<=ix1;ix++){
-      const key=iz*cols+ix;
-      let bucket=cells.get(key);
-      if(!bucket){bucket=[];cells.set(key,bucket);}
-      bucket.push(triangle);
-    }
-  };
-  for(const asset of assets){
-    asset.root.updateWorldMatrix(true,true);
-    const visit=object=>{
-      if(!object.isMesh||!object.geometry?.attributes?.position)return;
-      if(includeHiddenRootAssets){
-        // Ignore the phase-controlled root visibility, but still respect hidden
-        // child meshes and nested groups inside the Stage 2 model.
-        let current=object;
-        while(current&&current!==asset.root){
-          if(current.visible===false)return;
-          current=current.parent;
-        }
-        if(current!==asset.root)return;
-      }
-      object.updateWorldMatrix(true,false);
-      const geometry=object.geometry,positions=geometry.attributes.position,index=geometry.index;
-      if(includeHiddenRootAssets){
-        // Triangle coverage is the precise mask. Per-mesh projected bounds are
-        // a conservative fallback for open surfaces, non-indexed seams or
-        // topology gaps in the dedicated Stage 2 FBX.
-        if(!geometry.boundingBox)geometry.computeBoundingBox();
-        if(geometry.boundingBox&&!geometry.boundingBox.isEmpty()){
-          const meshBox=geometry.boundingBox.clone().applyMatrix4(object.matrixWorld);
-          if(Number.isFinite(meshBox.min.x)&&Number.isFinite(meshBox.max.x)&&
-             Number.isFinite(meshBox.min.z)&&Number.isFinite(meshBox.max.z)){
-            meshBounds.push({
-              minX:meshBox.min.x-1.5,maxX:meshBox.max.x+1.5,
-              minZ:meshBox.min.z-1.5,maxZ:meshBox.max.z+1.5,
-              meshName:object.name||object.uuid
-            });
-          }
-        }
-      }
-      const count=index?index.count:positions.count;
-      for(let offset=0;offset+2<count;offset+=3){
-        const ia=index?index.getX(offset):offset;
-        const ib=index?index.getX(offset+1):offset+1;
-        const ic=index?index.getX(offset+2):offset+2;
-        a.fromBufferAttribute(positions,ia).applyMatrix4(object.matrixWorld);
-        b.fromBufferAttribute(positions,ib).applyMatrix4(object.matrixWorld);
-        c.fromBufferAttribute(positions,ic).applyMatrix4(object.matrixWorld);
-        const projectedArea=(b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z);
-        if(Math.abs(projectedArea)<1e-6)continue;
-        insert(a.x,a.z,b.x,b.z,c.x,c.z);
-        addBoundaryEdge(a,b);addBoundaryEdge(b,c);addBoundaryEdge(c,a);
-      }
-    };
-    if(includeHiddenRootAssets)asset.root.traverse(visit);
-    else asset.root.traverseVisible(visit);
-  }
-  const boundaryEdges=[...edgeMap.values()].filter(edge=>edge.count===1);
-  const edgeCellSize=80,edgeCells=new Map(),largeEdges=[];
-  for(const edge of boundaryEdges){
-    const ix0=Math.floor((Math.min(edge.ax,edge.bx)-baseBounds.min.x)/edgeCellSize);
-    const ix1=Math.floor((Math.max(edge.ax,edge.bx)-baseBounds.min.x)/edgeCellSize);
-    const iz0=Math.floor((Math.min(edge.az,edge.bz)-baseBounds.min.z)/edgeCellSize);
-    const iz1=Math.floor((Math.max(edge.az,edge.bz)-baseBounds.min.z)/edgeCellSize);
-    if((ix1-ix0+1)*(iz1-iz0+1)>256){largeEdges.push(edge);continue;}
-    for(let iz=iz0;iz<=iz1;iz++)for(let ix=ix0;ix<=ix1;ix++){
-      const key=ix+':'+iz;
-      let bucket=edgeCells.get(key);if(!bucket){bucket=[];edgeCells.set(key,bucket);}
-      bucket.push(edge);
-    }
-  }
-  return {originX:baseBounds.min.x,originZ:baseBounds.min.z,cellSize,cols,rows,cells,large,
-    meshBoundsFallback:includeHiddenRootAssets?meshBounds:[],
-    edges:boundaryEdges,
-    edgeLookup:{originX:baseBounds.min.x,originZ:baseBounds.min.z,cellSize:edgeCellSize,cells:edgeCells,large:largeEdges}};
-}
-function pointInSlopeTriangle(x,z,t){
-  const wa=((t.bz-t.cz)*(x-t.cx)+(t.cx-t.bx)*(z-t.cz))/t.den;
-  const wb=((t.cz-t.az)*(x-t.cx)+(t.ax-t.cx)*(z-t.cz))/t.den;
-  return wa>=-1e-5&&wb>=-1e-5&&1-wa-wb>=-1e-5;
-}
-function isTreePointOnSlope(x,z,lookup){
-  if(!lookup)return false;
-  const ix=Math.floor((x-lookup.originX)/lookup.cellSize);
-  const iz=Math.floor((z-lookup.originZ)/lookup.cellSize);
-  if(ix>=0&&iz>=0&&ix<lookup.cols&&iz<lookup.rows){
-    const bucket=lookup.cells.get(iz*lookup.cols+ix);
-    if(bucket&&bucket.some(t=>pointInSlopeTriangle(x,z,t)))return true;
-  }
-  if(lookup.large.some(t=>pointInSlopeTriangle(x,z,t)))return true;
-  return !!lookup.meshBoundsFallback?.some(bounds=>
-    x>=bounds.minX&&x<=bounds.maxX&&z>=bounds.minZ&&z<=bounds.maxZ
-  );
-}
-function findNearestSlopeBoundary(x,z,lookup,maxDistance=105){
-  const index=lookup?.edgeLookup;
-  if(!index||(!index.cells?.size&&!index.large?.length))return null;
-  const cx=Math.floor((x-index.originX)/index.cellSize),cz=Math.floor((z-index.originZ)/index.cellSize);
-  const radius=Math.ceil(maxDistance/index.cellSize);
-  let best=null,bestDistanceSq=maxDistance*maxDistance;
-  const tested=new Set();
-  const test=edge=>{
-    if(tested.has(edge))return;
-    tested.add(edge);
-    const dx=edge.bx-edge.ax,dz=edge.bz-edge.az,lengthSq=dx*dx+dz*dz;
-    const t=lengthSq>1e-8?THREE.MathUtils.clamp(((x-edge.ax)*dx+(z-edge.az)*dz)/lengthSq,0,1):0;
-    const px=edge.ax+dx*t,pz=edge.az+dz*t,ex=x-px,ez=z-pz,distanceSq=ex*ex+ez*ez;
-    if(distanceSq<bestDistanceSq){bestDistanceSq=distanceSq;best={distance:Math.sqrt(distanceSq),x:px,z:pz,edge};}
-  };
-  for(let ring=0;ring<=radius;ring++){
-    for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
-      if(ring>0&&Math.abs(dx)!==ring&&Math.abs(dz)!==ring)continue;
-      const bucket=index.cells.get((cx+dx)+':'+(cz+dz));
-      if(bucket)for(const edge of bucket)test(edge);
-    }
-    if(best&&best.distance<=Math.max(0,ring-1)*index.cellSize)break;
-  }
-  for(const edge of index.large)test(edge);
-  return best;
-}
-function buildSlopeEdgeCandidates(candidates,slopeFootprint,treeAreas=[],reservedLaneZ=null,maxElevation=FOREST_MIN_ELEVATION_METERS+1){
-  if(!slopeFootprint?.edges?.length||!candidates.length)return [];
-  const results=[];
-  for(const candidate of candidates){
-    if(isTreePointOnSlope(candidate.x,candidate.z,slopeFootprint))continue;
-    if(treeAreas.length&&!treeAreas.some(area=>pointInPoly(candidate.x,candidate.z,area.points)))continue;
-    if(reservedLaneZ!==null&&Math.abs(candidate.z-reservedLaneZ)<35)continue;
-    if(candidate.y<FOREST_MIN_ELEVATION_METERS)continue;
-    const nearest=findNearestSlopeBoundary(candidate.x,candidate.z,slopeFootprint,FOREST_EDGE_MAX_DISTANCE_METERS+25);
-    if(!nearest||nearest.distance<FOREST_EDGE_MIN_DISTANCE_METERS||nearest.distance>FOREST_EDGE_MAX_DISTANCE_METERS)continue;
-    results.push({x:candidate.x,y:candidate.y,z:candidate.z,edgeDistance:nearest.distance});
-  }
-  // Balance piste proximity with elevation: high terrain gets priority without losing the piste-edge focus.
-  results.sort((a,b)=>{
-    const scoreA=(a.edgeDistance/FOREST_EDGE_MAX_DISTANCE_METERS)*0.48+(1-forestElevationDensity(a.y,maxElevation))*0.52;
-    const scoreB=(b.edgeDistance/FOREST_EDGE_MAX_DISTANCE_METERS)*0.48+(1-forestElevationDensity(b.y,maxElevation))*0.52;
-    return scoreA-scoreB||forestPlacementRandom(a.x,a.z,73)-forestPlacementRandom(b.x,b.z,73);
-  });
-  return results;
-}
 function forestPlacementRandom(x,z,salt=0){
   const value=Math.sin(x*12.9898+z*78.233+salt*37.719)*43758.5453;
   return value-Math.floor(value);
@@ -4562,11 +4386,11 @@ function buildSlopeEdgeTreePlacements(edgeCandidates,densityPercent,baseTrees,ma
     return true;
   };
   for(const tree of baseTrees)addOccupied(tree);
-  const keepByBand=[0.99,0.66,0.20];
+  const keepByBand=[0.88,0.55,0.16];
   for(let index=0;index<edgeCandidates.length&&edgeTrees.length<maxTrees;index++){
     const candidate=edgeCandidates[index];
     const band=candidate.edgeDistance<20?0:candidate.edgeDistance<45?1:2;
-    const chance=Math.min(1,density*keepByBand[band]*forestElevationDensity(candidate.y,maxElevation));
+    const chance=Math.min(1,density*keepByBand[band]*(0.85+0.15*forestElevationDensity(candidate.y,maxElevation)));
     if(forestPlacementRandom(candidate.x,candidate.z,band+401)>chance||!canPlace(candidate))continue;
     const random=forestPlacementRandom(candidate.z,candidate.x,band+917);
     const height=6.8+random*7.8;
@@ -5202,102 +5026,39 @@ function buildTestForest({reusePlacements=false}={}) {
   const boundsKey=[bounds.min.x,bounds.min.y,bounds.min.z,bounds.max.x,bounds.max.y,bounds.max.z].join('|');
   const hasTreeAreas=state.treeAreas.length>0;
   const areasKey=JSON.stringify(state.treeAreas.map(area=>({id:area.id,points:area.points})));
-  const slopeAssets=getVisibleSlopeAssets();
-  const slopeKey=slopeAssetsSignature(slopeAssets);
-  // Stage 2 is intentionally absent from the visible slope list while Queue 1
-  // is active. Its projected mesh footprint must nevertheless stay tree-free.
-  const stageTwoForestAssets=getStageTwoForestAssets();
-  const stageTwoForestKey=slopeAssetsSignature(stageTwoForestAssets,{includeHiddenRootAssets:true});
-  const stageTwoForestFootprint=buildSlopeFootprintLookup(bounds,stageTwoForestAssets,{includeHiddenRootAssets:true});
+  // The scene layer, not the editor visibility of a future mesh, owns the forest.
+  const slopeAssets=activePistes(state.importedAssets,state.sceneLayer);
+  const slopeKey=state.sceneLayer+'|'+slopeAssetsSignature(slopeAssets,{includeHiddenRootAssets:true});
+  const buildings=state.importedAssets.filter(a=>a.meta?.category==='building'&&a.meta.forestBlocker&&a.root&&isImportedAssetInScenePhase(a.meta))
+    .map(a=>new THREE.Box3().setFromObject(a.root).expandByScalar(6));
   const liftTreeExclusionLookup=buildLiftTreeExclusionLookup(state.skiLiftsData,{
     minX:bounds.min.x,minZ:bounds.min.z
   });
-  const forestClearanceKey=stageTwoForestKey+'|'+(liftTreeExclusionLookup?.signature||'no-lift-routes');
-  let trees=null,slopeFootprint=null,edgeCandidates=[],sampledCandidateCount=0;
-  let stageTwoExcludedBaseCandidateCount=0,liftExcludedBaseCandidateCount=0;
-  let stageTwoExcludedEdgeCandidateCount=0,liftExcludedEdgeCandidateCount=0;
-  if(reusePlacements&&forestPlacementCache?.terrain===forestTerrain&&forestPlacementCache.boundsKey===boundsKey&&
-     forestPlacementCache.areasKey===areasKey&&forestPlacementCache.slopeKey===slopeKey&&
-     forestPlacementCache.clearanceKey===forestClearanceKey){
-    trees=forestPlacementCache.trees.map(tree=>({...tree}));
-    slopeFootprint=forestPlacementCache.slopeFootprint||null;
-    edgeCandidates=(forestPlacementCache.edgeCandidates||[]).map(candidate=>({...candidate}));
-    const exclusion=forestPlacementCache.exclusionDiagnostics||{};
-    stageTwoExcludedBaseCandidateCount=Number(exclusion.stageTwoExcludedBaseCandidateCount)||0;
-    liftExcludedBaseCandidateCount=Number(exclusion.liftExcludedBaseCandidateCount)||0;
-    stageTwoExcludedEdgeCandidateCount=Number(exclusion.stageTwoExcludedEdgeCandidateCount)||0;
-    liftExcludedEdgeCandidateCount=Number(exclusion.liftExcludedEdgeCandidateCount)||0;
-  }else{
-    const meshes=[];
-    forestTerrain.traverse(object=>{if(object.isMesh&&object.geometry?.attributes?.position)meshes.push(object);});
-    const totalVertices=meshes.reduce((sum,mesh)=>sum+mesh.geometry.attributes.position.count,0);
-    if(!totalVertices){
-      state.forestBuildDiagnostics={reason:'terrain-has-no-vertices',meshCount:meshes.length,totalVertices};
-      console.warn('[Grade Optimizer WebGPU] Forest build skipped: terrain has no vertices.',state.forestBuildDiagnostics);
-      return;
-    }
-    const stride=Math.max(1,Math.ceil(totalVertices/24000));
-    const candidates=[],vertex=new THREE.Vector3();
-    for(const mesh of meshes){
-      mesh.updateWorldMatrix(true,false);
-      const positions=mesh.geometry.attributes.position;
-      for(let i=0;i<positions.count;i+=stride){
-        vertex.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld);
-        if(vertex.x>=xMin&&vertex.x<=xMax&&vertex.z>=zMin&&vertex.z<=zMax&&vertex.y>=FOREST_MIN_ELEVATION_METERS)candidates.push({x:vertex.x,y:vertex.y,z:vertex.z});
+  const forestClearanceKey=JSON.stringify(buildings)+'|'+(liftTreeExclusionLookup?.signature||'no-lift-routes');
+  if(!reusePlacements||forestPlacementCache?.terrain!==forestTerrain||forestPlacementCache.boundsKey!==boundsKey||
+    forestPlacementCache.areasKey!==areasKey||forestPlacementCache.slopeKey!==slopeKey||
+    forestPlacementCache.clearanceKey!==forestClearanceKey){
+    const candidates=sampleForest(THREE,forestTerrain,bounds,slopeAssets,FOREST_MIN_ELEVATION_METERS);
+    const trees=[],edgeCandidates=[];
+    let liftExcluded=0;
+    for(const c of candidates){
+      if(c.x<xMin||c.x>xMax||c.z<zMin||c.z>zMax)continue;
+      if(hasTreeAreas&&!state.treeAreas.some(area=>pointInPoly(c.x,c.z,area.points)))continue;
+      if(buildings.some(b=>c.x>=b.min.x&&c.x<=b.max.x&&c.z>=b.min.z&&c.z<=b.max.z))continue;
+      if(isTreePointInLiftClearance(c.x,c.z,liftTreeExclusionLookup)){liftExcluded++;continue;}
+      if(c.edgeDistance<=FOREST_EDGE_MAX_DISTANCE_METERS){
+        edgeCandidates.push(c);
+      }else if(trees.length<desiredCount&&(hasTreeAreas||Math.abs(c.z-laneZ)>=35)&&
+               rnd()<=forestElevationDensity(c.y,bounds.max.y)&&!trees.some(t=>Math.hypot(t.x-c.x,t.z-c.z)<minSpacing)){
+        const height=6+rnd()*5.6;
+        trees.push({...c,height,width:height*(0.44+rnd()*0.10)});
       }
-    }
-    // Tree Area polygons are world-space X/Z; visible piste geometry is excluded.
-    slopeFootprint=buildSlopeFootprintLookup(bounds,slopeAssets);
-    for(let i=candidates.length-1;i>0;i--){
-      const j=Math.floor(rnd()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]];
-    }
-    sampledCandidateCount=candidates.length;
-    const rawEdgeCandidates=buildSlopeEdgeCandidates(candidates,slopeFootprint,hasTreeAreas?state.treeAreas:[],hasTreeAreas?null:laneZ,bounds.max.y);
-    edgeCandidates=rawEdgeCandidates.filter(candidate=>{
-      if(isTreePointOnSlope(candidate.x,candidate.z,stageTwoForestFootprint)){
-        stageTwoExcludedEdgeCandidateCount++;return false;
-      }
-      if(isTreePointInLiftClearance(candidate.x,candidate.z,liftTreeExclusionLookup)){
-        liftExcludedEdgeCandidateCount++;return false;
-      }
-      return true;
-    });
-    trees=[];
-    const occupied=new Map();
-    for(const candidate of candidates){
-      if(rnd()>forestElevationDensity(candidate.y,bounds.max.y))continue;
-      if(hasTreeAreas&&!state.treeAreas.some(area=>pointInPoly(candidate.x,candidate.z,area.points)))continue;
-      if(isTreePointOnSlope(candidate.x,candidate.z,slopeFootprint))continue;
-      if(isTreePointOnSlope(candidate.x,candidate.z,stageTwoForestFootprint)){
-        stageTwoExcludedBaseCandidateCount++;continue;
-      }
-      if(isTreePointInLiftClearance(candidate.x,candidate.z,liftTreeExclusionLookup)){
-        liftExcludedBaseCandidateCount++;continue;
-      }
-      if(!hasTreeAreas&&Math.abs(candidate.z-laneZ)<27+rnd()*8)continue;
-      const cx=Math.floor(candidate.x/minSpacing),cz=Math.floor(candidate.z/minSpacing);
-      let tooClose=false;
-      for(let dz=-1;dz<=1&&!tooClose;dz++)for(let dx=-1;dx<=1;dx++){
-        const bucket=occupied.get((cx+dx)+':'+(cz+dz));
-        if(bucket&&bucket.some(tree=>Math.hypot(tree.x-candidate.x,tree.z-candidate.z)<minSpacing)){tooClose=true;break;}
-      }
-      if(tooClose)continue;
-      const height=6+rnd()*5.6;
-      const tree={...candidate,height,width:height*(0.44+rnd()*0.10)};
-      trees.push(tree);
-      const key=cx+':'+cz;let bucket=occupied.get(key);
-      if(!bucket){bucket=[];occupied.set(key,bucket);}
-      bucket.push(tree);
-      if(trees.length>=desiredCount)break;
     }
     forestPlacementCache={terrain:forestTerrain,boundsKey,areasKey,slopeKey,clearanceKey:forestClearanceKey,
-      slopeFootprint,
-      exclusionDiagnostics:{
-        stageTwoExcludedBaseCandidateCount,liftExcludedBaseCandidateCount,
-        stageTwoExcludedEdgeCandidateCount,liftExcludedEdgeCandidateCount
-      },
-      edgeCandidates:edgeCandidates.map(candidate=>({...candidate})),trees:trees.map(tree=>({...tree}))};
+      trees,edgeCandidates,liftExcluded,sampledCandidateCount:candidates.length};
   }
+  let {edgeCandidates,trees,sampledCandidateCount}=forestPlacementCache;
+  trees=trees.map(t=>({...t}));
   const baseTreesBeforeSkiCenterExclusion=trees.length;
   const edgeCandidatesBeforeSkiCenterExclusion=edgeCandidates.length;
   if(skiCenterTreeExclusionBounds){
@@ -5309,32 +5070,23 @@ function buildTestForest({reusePlacements=false}={}) {
   const baseTreeCount=trees.length;
   const edgeTrees=buildSlopeEdgeTreePlacements(edgeCandidates,state.forestEdgeDensity,trees,bounds.max.y);
   state.forestBuildDiagnostics={
-    reason:trees.length?'ready':'no-valid-tree-placements',
+    reason:trees.length+edgeTrees.length?'ready':'no-valid-tree-placements',
     terrain:forestTerrain.name||'terrain',
     bounds:{minY:bounds.min.y,maxY:bounds.max.y,spanX,spanZ},
     sampledCandidates:sampledCandidateCount,
     skiCenterTreeClearanceMeters:skiCenterTreeExclusionBounds?SKI_CENTER_TREE_CLEARANCE_METERS:0,
     skiCenterExcludedBaseTreeCount,skiCenterExcludedEdgeCandidateCount,
-    stageTwoAssetCount:stageTwoForestAssets.length,
-    stageTwoAssetIds:stageTwoForestAssets.map(asset=>asset.id||asset.meta?.id||asset.root?.name||'unnamed'),
-    stageTwoFootprintTriangleCellCount:stageTwoForestFootprint?.cells?.size||0,
-    stageTwoFootprintFallbackMeshCount:stageTwoForestFootprint?.meshBoundsFallback?.length||0,
-    stageTwoFootprintFallbackBounds:(stageTwoForestFootprint?.meshBoundsFallback||[]).map(bounds=>({
-      minX:Math.round(bounds.minX*10)/10,maxX:Math.round(bounds.maxX*10)/10,
-      minZ:Math.round(bounds.minZ*10)/10,maxZ:Math.round(bounds.maxZ*10)/10,
-      meshName:bounds.meshName
-    })),
-    stageTwoExcludedBaseCandidateCount,stageTwoExcludedEdgeCandidateCount,
+    forestLayer:state.sceneLayer,slopeIds:slopeAssets.map(asset=>asset.id),
+    liftExcluded:forestPlacementCache.liftExcluded,
     liftRouteCount:liftTreeExclusionLookup?.routeCount||0,
     liftCorridorSegmentCount:liftTreeExclusionLookup?.segmentCount||0,
     liftStationClearanceCount:liftTreeExclusionLookup?.stationCount||0,
     liftCorridorClearanceMeters:liftTreeExclusionLookup?.corridorClearanceMeters||0,
     liftStationClearanceMeters:liftTreeExclusionLookup?.stationClearanceMeters||0,
-    liftExcludedBaseCandidateCount,liftExcludedEdgeCandidateCount,
     baseTreeCount,edgeTreeCount:edgeTrees.length,
     hasTreeAreas,treesVisible:state.treesVisible,optimizeMode:state.optimizeMode
   };
-  if(!trees.length)console.warn('[Grade Optimizer WebGPU] Forest has no valid placements:',state.forestBuildDiagnostics);
+  if(!trees.length&&!edgeTrees.length)console.warn('[Grade Optimizer WebGPU] Forest has no valid placements:',state.forestBuildDiagnostics);
   trees=trees.concat(edgeTrees);
   state.forestBuildDiagnostics={
     ...state.forestBuildDiagnostics,
@@ -5383,7 +5135,7 @@ function buildTestForest({reusePlacements=false}={}) {
   if(aiPineTextures&&aiPineTextures.length===AI_PINE_VARIANTS.length){
     const byVariant=AI_PINE_VARIANTS.map(()=>[]);
     trees.forEach(t=>{
-      t.variant=Math.floor(rnd()*AI_PINE_VARIANTS.length);
+      t.variant=Math.floor(forestPlacementRandom(t.x,t.z,47)*AI_PINE_VARIANTS.length);
       byVariant[t.variant].push(t);
     });
     const sets=[];
@@ -5413,7 +5165,7 @@ function buildTestForest({reusePlacements=false}={}) {
       mesh.castShadow=false;
       mesh.receiveShadow=false;
       variantTrees.forEach((t,i)=>{
-        const scale=t.height*(.92+rnd()*.16);
+        const scale=t.height*(.92+forestPlacementRandom(t.x,t.z,51)*.16);
         t.billboardHeight=scale;
         t.billboardWidth=scale*.64;
         dummy.position.set(t.x,t.y+scale*.5,t.z);
@@ -13244,6 +12996,7 @@ async function setGlobalSceneLayer(layer,{preserveEditor=false}={}){
   applyTerrainLook();
   applyDesignLook();
   syncGlobalSceneLayerVisibility();
+  if(queueChanged&&state.baseTerrain)buildTestForest({reusePlacements:true});
   updateSlopeAnalysisAngleLabelVisibility(true);
   updateSceneLayerSwitcher();
   updateModeSwitcher();
