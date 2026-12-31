@@ -510,13 +510,14 @@ const fpsHudElement = document.getElementById('fpsHud');
 const showFpsToggleButton = document.getElementById('showFpsToggle');
 const MAX_RENDER_WIDTH = 1920;
 const MAX_RENDER_HEIGHT = 1080;
+let graphics205;
 function resolveViewportPixelRatio(width=view.clientWidth,height=view.clientHeight,performanceProfileActive=false){
-  return resolveMaxResolutionPixelRatio(
+  return Math.min(graphics205?.cap()??Infinity,resolveMaxResolutionPixelRatio(
     window.devicePixelRatio||1,
     width,
     height,
     {maxWidth:MAX_RENDER_WIDTH,maxHeight:MAX_RENDER_HEIGHT,performanceProfileActive,performancePixelRatio:0.72}
-  );
+  ));
 }
 // This isolated preview requires a real WebGPU backend. It never silently
 // accepts WebGPURenderer's WebGL fallback as a successful WebGPU test.
@@ -14634,12 +14635,12 @@ updateSkierSpawnPanel();
 renderSkierSpawnOverlays();
 
 let renderedFrameSerial=0;
-let graphics205;
-if(new URLSearchParams(location.search).has("graphics205")){
-  import("./experiments/graphics205/bench.mjs").then(({mount})=>{
-    graphics205=mount({renderer,camera,state,visualComparison,THREE,view});
-  });
-}
+Promise.all([import('./unified-tools.mjs'),import('./experiments/graphics205/bench.mjs')])
+  .then(([{graphics},{mount}])=>{
+    graphics205=graphics({renderer,view,state,skier:()=>!!skierPerformanceRestore,
+      resolve:()=>resolveViewportPixelRatio(),
+      bench:target=>mount({renderer,camera,state,visualComparison,THREE,view},target)});
+  }).catch(error=>console.error('Панель графики',error));
 window.__GRADE_OPTIMIZER_LAST_STARTUP_RENDER_ERROR='';
 function recordStartupRenderFailure(error){
   const overlay=document.getElementById('sceneLoading');

@@ -26,7 +26,7 @@ const g=mount({renderer,camera:{matrixWorld:matrix,projectionMatrix:matrix},
   state:{root:true,mode:'overview'},visualComparison:{active:()=>false},view:{}});
 const pending=g.suite();
 for(let i=0;i<5;i++){
-  const t=performance.now();
+  const t=Math.ceil(performance.now());
   g.frame(t+100,500);
   g.frame(t+2100,10);
   g.frame(t+10100,20);
