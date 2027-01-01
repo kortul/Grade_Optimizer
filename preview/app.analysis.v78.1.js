@@ -14489,7 +14489,7 @@ function waitForAnimationFrameOrHidden(){
     schedule();
   });
 }
-function waitForRenderedFrames(count=2,timeoutMs=20000){
+function waitForRenderedFrames(count=2,timeoutMs=startupReport.backend==="webgl2"?60000:20000){
   const target=renderedFrameSerial+Math.max(1,Math.floor(Number(count)||1));
   const duration=Math.max(1000,Number(timeoutMs)||20000);
   return new Promise((resolve,reject)=>{
@@ -14510,10 +14510,20 @@ function waitForRenderedFrames(count=2,timeoutMs=20000){
       cleanup();
       if(error)reject(error);else resolve(true);
     };
+    let lastFrame=renderedFrameSerial;
     const fail=()=>{
       const renderError=String(window.__GRADE_OPTIMIZER_LAST_STARTUP_RENDER_ERROR||'').trim();
-      const detail=renderError?' Последняя ошибка WebGPU: '+renderError:'';
-      finish(new Error('WebGPU не отрисовал первый кадр за '+Math.round(duration/1000)+' с активного времени вкладки.'+detail));
+      // A synchronous draw may finish after the timer expires but before
+      // its callback runs. Count that progress before declaring a stall.
+      if(renderedFrameSerial>=target){finish();return;}
+      if(renderedFrameSerial>lastFrame){
+        lastFrame=renderedFrameSerial;
+        remainingMs=duration;
+        startTimer();
+        return;
+      }
+      const detail=renderError?' Последняя ошибка: '+renderError:'';
+      finish(new Error(startupReport.backend.toUpperCase()+' не отрисовал кадр за '+Math.round(duration/1000)+' с активного времени вкладки.'+detail));
     };
     const startTimer=()=>{
       if(settled||timeoutId||document.hidden)return;
