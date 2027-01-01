@@ -2565,8 +2565,8 @@ const daylightColors = {
   nightTop:new THREE.Color(0x01030a),nightHorizon:new THREE.Color(0x070b16),nightBottom:new THREE.Color(0x03050c),
   dayTop:new THREE.Color(0x287bd1),dayHorizon:new THREE.Color(0x60b0f0),dayBottom:new THREE.Color(0x609fd5),
   warmTop:new THREE.Color(0x9a6486),warmHorizon:new THREE.Color(0xff956d),warmBottom:new THREE.Color(0x795b79),
-  nightGround:new THREE.Color(0x080d17),dayGround:new THREE.Color(0x4c594f),
-  nightHemisphere:new THREE.Color(0x172238),dayHemisphere:new THREE.Color(0xd4e9ff),
+  nightGround:new THREE.Color(0x080d17),dayGround:new THREE.Color(0x8599b1),
+  nightHemisphere:new THREE.Color(0x172238),dayHemisphere:new THREE.Color(0xc3deff),
   warmSun:new THREE.Color(0xffad70),daySun:new THREE.Color(0xfff2d9)
 };
 function getEffectiveSunIntensityLux(){return RESORT_SOLAR.sunIlluminanceLux;}
@@ -2641,7 +2641,7 @@ function updateDaylight(hours = state.dayTime) {
  // Scale daylight fill alongside the photometric sun; keep moonlit night sub-lux.
  // HemisphereLight intensity is also relative (not lux); retain the calibrated
  // daylight fill used before the 100,000-lux display reference was added.
- hemisphere.intensity=(0.10+daylight*0.72)*weatherLighting.ambient*ambientFillScale;
+ hemisphere.intensity=(0.10+daylight*0.78)*weatherLighting.ambient*ambientFillScale;
 }
 function formatClock(hours) {
   const total = Math.round(hours*60);
@@ -4467,17 +4467,21 @@ function makeSnowTextures() {
   }
   colorCtx.putImageData(colorImage,0,0);
 
-  // Stage 1 gets its own snow albedo: narrow 7.8 cm grooming ribs plus a
-  // broader 31 cm light/shade rhythm. The base terrain keeps the smooth map.
+  // Rounded flutes with narrower troughs. Both harmonics wrap on the
+  // same 8-texel pitch. Keep fine contrast out of the distant mip levels.
   const corduroyCanvas=document.createElement('canvas');
   corduroyCanvas.width=corduroyCanvas.height=size;
   const corduroyCtx=corduroyCanvas.getContext('2d');
   const corduroyImage=corduroyCtx.createImageData(size,size);
   const ridgeAt=y=>sine[(64*y+size/4)&mask];
-  const ribShades=Float64Array.from({length:32},(_,y)=>ridgeAt(y)*5+sine[(16*y+size/4)&mask]*4);
+  const ribShades=Float64Array.from({length:32},(_,y)=>ridgeAt(y)*8-2.5*sine[(128*y+size/4)&mask]);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const i=(y*size+x)*4;
-    const ribShade=ribShades[y%32];
+    // Deterministic crystal facets. No frame noise or extra GPU samples.
+    const hash=Math.imul(x+size*y,0x9e3779b1);
+    const grain=((hash^(hash>>>13))&255)/255;
+    const ribShade=ribShades[y%32]*(0.94+0.12*sine[(3*x+y)&mask])
+      + (grain-0.5)*3 + (grain>0.982?7:0);
     // Lift the groomed snow albedo slightly toward clean white without
     // changing the smoother Original Terrain material.
     corduroyImage.data[i]=Math.max(0,Math.min(255,colorImage.data[i]+4+ribShade));
@@ -4499,7 +4503,7 @@ function makeSnowTextures() {
     const row=y*size*4;
     for(let x=0;x<64;x++){
       const i=row+x*4;
-      const value=128+42*ridgeAt(y)+0.72*sine[(8*x+64*y)&mask];
+      const value=128+40*ridgeAt(y)-10*sine[(128*y+size/4)&mask]+0.72*sine[(8*x+64*y)&mask];
       bumpImage.data[i]=bumpImage.data[i+1]=bumpImage.data[i+2]=value;
       bumpImage.data[i+3]=255;
     }
