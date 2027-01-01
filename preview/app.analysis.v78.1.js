@@ -1,8 +1,9 @@
+import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
 import {makeWinterPines} from './winter-pines.mjs';
 import {parkingMask} from './parking-clearance.mjs';
 import {activePistes,sampleForest} from './forest-grid.mjs';
 import * as THREE from 'three/webgpu';
-import { observeNativeInit, gpuFailure, initialSlopeNames } from './startup-reliability.v1.js';
+import { observeNativeInit, gpuFailure, initialSlopeNames } from './startup-reliability.v1.js?v=2';
 import { mrt, vec4 } from 'three/tsl';
 import { calculateSolarPosition, kelvinToLinearRgb, geographicSunToSceneDirection } from './solar-position.v1.js?v=1';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -18,7 +19,7 @@ import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './ski
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
-import { SkierController } from './skier-controller.v123.js?v=130';
+import { SkierController } from './skier-controller.v123.js?v=132';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=2';
 import { DroneController } from './drone-controller.v79.js?v=81';
 import { WeatherSystem } from './weather-system.webgpu.v8.js?v=4';
@@ -571,7 +572,9 @@ const startupReport={secure:window.isSecureContext,api:!!navigator.gpu,backend:'
 const markStartup=name=>{startupReport.marks[name]=Math.round(performance.now());};
 window.__GRADE_OPTIMIZER_STARTUP_DIAGNOSTICS__=()=>JSON.parse(JSON.stringify(startupReport));
 markStartup('rendererStart');
+startupReport.forceWebGL=WORKSPACE_QUERY.get('renderer')==='webgl2';
 const renderer = new THREE.WebGPURenderer({
+  forceWebGL:startupReport.forceWebGL,
   antialias:true,
   powerPreference:'high-performance'
 });
@@ -582,7 +585,7 @@ if(startupSceneLoading){
   const title=startupSceneLoading.querySelector('.load-title');
   const sub=startupSceneLoading.querySelector('.load-sub');
   if(title)title.textContent='Подготавливаем склоны';
-  if(sub)sub.textContent='Инициализация WebGPU и проверка GPU';
+  if(sub)sub.textContent=startupReport.forceWebGL?'Инициализация WebGL2':'Инициализация WebGPU и проверка GPU';
 }
 try{
   observeNativeInit(renderer,startupReport);
@@ -613,7 +616,11 @@ try{
   throw error;
 }
 const originalOnDeviceLost=renderer.onDeviceLost.bind(renderer);
+const deviceLifetime=new AbortController();
 renderer.onDeviceLost=info=>{
+  startupReport.status='device-lost';
+  deviceLifetime.abort();
+  if(document.pointerLockElement)document.exitPointerLock();
   startupReport.deviceLost={at:Math.round(performance.now()),reason:info?.reason,message:info?.message};
   originalOnDeviceLost(info);
   if(webgpuPreviewStatus){
@@ -622,7 +629,19 @@ renderer.onDeviceLost=info=>{
   }
   if(webgpuPreviewError){
     webgpuPreviewError.style.display='block';
-    webgpuPreviewError.textContent='GPU device lost: '+(info?.message||info?.reason||'unknown reason')+'\\nПерезагрузите страницу после проверки браузера и GPU-драйвера.';
+    webgpuPreviewError.style.zIndex='1200';
+    webgpuPreviewError.textContent='Потеряно соединение с GPU: '+(info?.message||info?.reason||'причина неизвестна')+'\n';
+    if(startupReport.backend==='webgpu'&&!startupReport.forceWebGL){
+      const url=new URL(window.location.href);
+      url.searchParams.set('renderer','webgl2');
+      const retry=document.createElement('a');
+      retry.href=url.href;
+      retry.style.color='white';
+      retry.textContent='Перезагрузить в WebGL2';
+      webgpuPreviewError.append(retry);
+    }else{
+      webgpuPreviewError.append('Проверьте драйвер GPU и перезагрузите страницу.');
+    }
   }
 };
 renderer.setPixelRatio(resolveViewportPixelRatio(view.clientWidth,view.clientHeight));
@@ -2624,8 +2643,8 @@ function updateDaylight(hours = state.dayTime) {
   twilight:effectiveSkyTwilight,atmosphereStrength:optimizerPresentation?0:1
  });
  sun.color.copy(sunColor);
- sun.position.copy(lightingCenter).addScaledVector(sunDir,1400);
- sun.target.position.copy(lightingCenter);
+ // Time and weather updates must preserve the camera-local shadow target.
+ sun.position.copy(sun.target.position).addScaledVector(sunDir,1400);
  // Keep physical lux as the display/reference value; use normalized scene units
  // for the actual DirectionalLight so renderer exposure does not crush the frame.
  sun.intensity=effectiveSunEnabled?daylight*effectiveSunIntensityScale*weatherLighting.direct:0;
@@ -8000,16 +8019,17 @@ function syncSunShadowCoverage(now=performance.now()){
   if(!renderer.shadowMap.enabled||!sun.castShadow||now-shadowCoverageLastUpdateAt<100)return;
   shadowCoverageLastUpdateAt=now;
   const anchor=state.mode==='overview'?controls.target:camera.position;
-  const viewDistance=state.mode==='overview'?controls.getDistance():900;
-  const halfSpan=THREE.MathUtils.clamp((viewDistance||1100)*0.68,700,2400);
+  const drone=state.mode==='drone'&&!state.optimizeMode;
+  const halfSpan=drone?320:THREE.MathUtils.clamp((controls.getDistance()||1100)*0.68,700,2400);
   const moved=!shadowAnchorCacheValid||shadowAnchorCache.distanceToSquared(anchor)>144;
   const spanChanged=Math.abs(halfSpan-activeShadowHalfSpan)>40;
   if(!moved&&!spanChanged)return;
   shadowAnchorCache.copy(anchor);
   shadowAnchorCacheValid=true;
   activeShadowHalfSpan=halfSpan;
-  sun.target.position.copy(anchor);
-  sun.position.copy(anchor).addScaledVector(weatherSystem.sunDirection,1400);
+  const center=drone?snapShadowCenter(THREE,anchor,weatherSystem.sunDirection,halfSpan,sun.shadow.mapSize.x):anchor;
+  sun.target.position.copy(center);
+  sun.position.copy(center).addScaledVector(weatherSystem.sunDirection,1400);
   sun.shadow.camera.left=-halfSpan;
   sun.shadow.camera.right=halfSpan;
   sun.shadow.camera.top=halfSpan;
@@ -12036,6 +12056,7 @@ const insideSkiLoadValueEl=document.getElementById('insideSkiLoadValue');
 const outsideSkiLoadBarEl=document.getElementById('outsideSkiLoadBar');
 const totalSkiLoadValueEl=document.getElementById('totalSkiLoadValue');
 const skierLockHintEl = document.getElementById('skierLockHint');
+const skiHint='ЛКМ — толчок · тяни ← → для поворота, ↑ для стойки, ↓ для торможения · ПКМ — обзор';
 const skierRouteAssistPanelEl=document.getElementById('skierRouteAssistPanel');
 const skierRouteAssistRouteButtonsEl=document.getElementById('skierRouteAssistRouteButtons');
 const skierRouteAssistStatusEl=document.getElementById('skierRouteAssistStatus');
@@ -12131,6 +12152,8 @@ function advanceModeCameraTransition(dt){
 // The controller constructor calls onHud synchronously, so its HUD state must exist first.
 let skierRouteAssistHudStateKey='';
 
+const skierContactShadow=makeContactShadow(THREE);
+scene.add(skierContactShadow);
 const skierController = new SkierController({
   camera,
   domElement: renderer.domElement,
@@ -12168,19 +12191,8 @@ const skierController = new SkierController({
     groundStateEl.textContent = liftRide?'НА ПОДЪЁМНИКЕ':(airborne?'ПРЫЖОК':(pushing?'ТОЛЧОК':(grounded?(tuck?'Скоростная стойка':'Обычная езда'):'НЕТ КОНТАКТА')));
     groundStateEl.style.color = liftRide?'#a8d8ff':(airborne?'#a8d8ff':(pushing?'#f3cf79':(grounded?(tuck?'#a8d8ff':'#82d6a6'):'#f3cf79')));
   },
-  onPointerLock: locked => {
-    if(skierController?.mouseSteeringEnabled){
-      const label=skierController.routeAssist?.label||skierRouteAssistSelectedPiste||'Трасса';
-      skierLockHintEl.textContent=skierController.isMouseRoutePresentationActive?.()
-        ?label+' · курсор свободен · влево/вправо — поворот · F — камера'
-        :(locked
-          ?label+' · мышь захвачена для обзора · A/D — поворот · не дальше 20 м от ближайшей трассы'
-          :label+' · кликни по сцене для обзора мышью · A/D — поворот · не дальше 20 м от ближайшей трассы');
-      return;
-    }
-    skierLockHintEl.textContent = locked
-      ? 'Мышь захвачена · E — сесть/высадиться · ESC освобождает курсор'
-      : 'Кликни по сцене · E — сесть/высадиться у станции';
+  onPointerLock: () => {
+    skierLockHintEl.textContent=skiHint;
   },
   onLiftInteract: () => handleSkierLiftInteraction()
 });
@@ -13582,13 +13594,7 @@ function updateSkierRouteAssistHud(){
   if(stateKey===skierRouteAssistHudStateKey)return;
   skierRouteAssistHudStateKey=stateKey;
   if(enabled&&skierLockHintEl){
-    const isometric=cameraPresentation==='isometric';
-    const pointerLocked=globalThis.document?.pointerLockElement===renderer.domElement;
-    skierLockHintEl.textContent=isometric
-      ?label+' · курсор — поворот · ЛКМ + движение — вращение камеры · F — первое лицо'
-      :(pointerLocked
-        ?label+' · мышь захвачена для обзора · A/D — поворот · F — первое лицо'
-        :label+' · кликни по сцене для обзора мышью · A/D — поворот · F — первое лицо');
+    skierLockHintEl.textContent=label+' · '+skiHint;
   }
 }
 
@@ -13819,7 +13825,7 @@ async function startSkierMouseRoute(slot,option){
   trackedPisteName=option.label;pendingPisteName=null;pendingPisteNameSamples=0;
   closeSkierRouteAssistPicker();
   updateSkierRouteAssistHud();
-  skierLockHintEl.textContent=option.label+' · мышь — поворот · F — первое лицо · C — 1-е / 3-е лицо · не дальше 20 м от ближайшей трассы';
+  skierLockHintEl.textContent=option.label+' · '+skiHint;
   dbg('ЛЫЖНИК: выбран склон '+option.label+' · вершина '+summit+
     ' · спаун ~7,5 м после начала линии · не дальше 20 м от ближайшей трассы · '+
     Math.round(route.lengthMeters)+' м');
@@ -14605,13 +14611,14 @@ initialSlopeNames(withStartupTimeout,startupReport.slopeAttempts).then(async nam
       await finishSceneLoading(()=>true);
     }
   }
+  if(startupReport.deviceLost)return;
   startupStage='готово';
   startupReport.status='ready';
   markStartup('ready');
   if(snowReviewRequested){
     reviewingSnow=true;
-    const {reviewSnow}=await import('./snow-review.mjs');
-    await reviewSnow({THREE,renderer,scene,camera,sun,stage:getOptimizerStageOneAsset()?.root,
+    const {reviewSnow}=await import('./snow-review.mjs?v=2');
+    await reviewSnow({signal:deviceLifetime.signal,THREE,renderer,scene,camera,sun,stage:getOptimizerStageOneAsset()?.root,
       curves:state.slopeCurvesData?.curves,before:makeSnowTextures(true),after:makeSnowTextures()});
   }
 }).catch(error=>{
@@ -14636,7 +14643,7 @@ const rafIntervalSamples=[];
 const FRAME_PERFORMANCE_SAMPLE_LIMIT=120;
 const framePerformanceSamples=[];
 (function loop(){
-  if(reviewingSnow)return;
+  if(reviewingSnow||startupReport.deviceLost)return;
   requestAnimationFrame(loop);
   // Avoid compiling and drawing an empty scene while the list and canonical
   // terrain are in flight. Subsequent slope changes keep the normal loop.
@@ -14737,6 +14744,8 @@ const framePerformanceSamples=[];
   if(controls.enabled) controls.update();
   projectAnnotationSystem.update(dt);
   syncSunShadowCoverage(now);
+  skierContactShadow.follow(state.mode==='skier'&&!state.optimizeMode&&!DISABLE_SHADOW_MAP_FOR_DIAGNOSTICS
+    ?skierController:null,weatherSystem.sunDirection,sun);
   if(editorSelectionHelper&&editorSelectionHelper.visible)editorSelectionHelper.update();
   updateEditorSelectionPulses(now);
   if(!MULTIPLAYER_DISABLED_DEMO_MODE)multiplayerClient.update(dt,state.mode);
