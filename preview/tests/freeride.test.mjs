@@ -55,3 +55,84 @@ test('moving chase pivot keeps the same framing at 30 and 120 fps',()=>{
   }
   assert.ok(sample(30).distanceTo(sample(120))<.001);
 });
+
+test('mouse hover steers only on the active canvas and clears on interruption',()=>{
+  const c=skier();
+  events.getBoundingClientRect=()=>({left:100,width:800});
+  const move=(clientX,extra={})=>c._onPointerMove({
+    pointerId:1,pointerType:'mouse',buttons:0,target:events,clientX,clientY:100,...extra
+  });
+  const steer=()=>c.skiInput.read().steer;
+  move(150);
+  assert.equal(steer(),-1);
+  move(510);
+  assert.equal(steer(),0);
+  move(870);
+  assert.equal(steer(),1);
+  move(870,{target:{}});
+  assert.equal(steer(),0);
+  move(870);
+  c._onPointerLeave();
+  assert.equal(steer(),0);
+  move(870);
+  c._onBlur();
+  assert.equal(steer(),0);
+  c.setMouseSteeringPaused(true);
+  move(870);
+  assert.equal(steer(),0);
+  c.setMouseSteeringPaused(false);
+  move(870,{pointerType:'touch'});
+  assert.equal(steer(),0);
+  c.skiInput.begin({pointerId:1,button:0,clientX:500,clientY:100});
+  move(870,{buttons:1});
+  assert.equal(steer(),1);
+  move(870);
+  assert.equal(steer(),0);
+  assert.equal(c.skiInput.pointer,null);
+  c.dispose();
+});
+
+test('isometric radius shrinks by 15%, chase boom eases in and out on hard turns',()=>{
+  const c=skier();
+  c.setCameraPresentation('isometric');
+  for(const mobile of [false,true]){
+    c.touchMode=mobile;
+    c._syncCamera();
+    const radius=c.thirdPersonDesiredPosition.distanceTo(c.thirdPersonLookTarget);
+    assert.ok(Math.abs(radius-Math.hypot(8.5,4.8,5.6)*(mobile?6:4)*.85)<1e-6);
+  }
+  c.touchMode=false;
+  c.setCameraPresentation('third');
+  const radius=()=>c.thirdPersonDesiredPosition.length();
+  c._syncCamera();
+  const straight=radius();
+  for(const sign of [-1,1]){
+    c.skiSteerAngle=sign*.46;
+    for(let i=0;i<6;i++)c._syncCamera();
+    const partial=radius();
+    for(let i=0;i<45;i++)c._syncCamera();
+    assert.ok(radius()<partial&&partial<straight);
+    c.skiSteerAngle=0;
+    for(let i=0;i<45;i++)c._syncCamera();
+    assert.ok(Math.abs(radius()-straight)<1e-5);
+  }
+  c.dispose();
+});
+
+test('small seam is absorbed visually while the contact follows the true grade',()=>{
+  const c=skier();
+  c.terrain={};
+  c.velocity.set(0,-2,-10);
+  const normal=new THREE.Vector3(0,1,-.2).normalize();
+  c.lastGroundNormal.copy(normal);
+  c._groundAt=(x,z)=>({point:new THREE.Vector3(x,z*.2+(z<-.1?.06:0),z),normal});
+  c.update(1/60);
+  assert.ok(Math.abs(c.position.y-c.position.z*.2-.06)<1e-6);
+  assert.ok(c.seamOffset<-.04&&c.seamOffset>-.06);
+  assert.ok(Math.abs(c.firstPersonPosition.y-c.eyeHeight-c.position.y-c.seamOffset)<1e-6);
+  assert.equal(c.skierAvatar.position.y,c.skiRig.position.y);
+  for(let i=0;i<30;i++)c.update(1/60);
+  assert.ok(Math.abs(c.seamOffset)<.001);
+  assert.ok(Math.abs(c.slopeDeg-THREE.MathUtils.radToDeg(Math.atan(.2)))<.001);
+  c.dispose();
+});

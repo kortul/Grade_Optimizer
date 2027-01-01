@@ -1,6 +1,8 @@
-import {makePowder} from './powder.mjs';
+import {createPisteMap} from './piste-map.mjs';
+import {makePowder} from './powder.mjs?v=2';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
-import {makeWinterPines} from './winter-pines.mjs?v=3';
+import {makeWinterPines,enablePineFade} from './winter-pines.mjs?v=4';
+import {indexTrunks} from './forest-contact.mjs';
 import {parkingMask} from './parking-clearance.mjs';
 import {activePistes,sampleForest} from './forest-grid.mjs';
 import * as THREE from 'three/webgpu';
@@ -20,10 +22,10 @@ import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './ski
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
-import { SkierController } from './skier-controller.v123.js?v=133';
-import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=2';
+import { SkierController } from './skier-controller.v123.js?v=134';
+import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=3';
 import { DroneController } from './drone-controller.v79.js?v=81';
-import { WeatherSystem } from './weather-system.webgpu.v8.js?v=4';
+import { WeatherSystem } from './weather-system.webgpu.v8.js?v=5';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind, enforceStageOneAngledBlackMaterial } from './stage-one-materials.v1.js?v=3';
 import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=3';
@@ -2583,7 +2585,7 @@ scene.add(moonLight);
 scene.add(moonLight.target);
 const daylightColors = {
   nightTop:new THREE.Color(0x01030a),nightHorizon:new THREE.Color(0x070b16),nightBottom:new THREE.Color(0x03050c),
-  dayTop:new THREE.Color(0x287bd1),dayHorizon:new THREE.Color(0xc5ddf6),dayBottom:new THREE.Color(0xa3bfdc),
+  dayTop:new THREE.Color(0x1957a1),dayHorizon:new THREE.Color(0xb5d5ef),dayBottom:new THREE.Color(0xa3bfdc),
   warmTop:new THREE.Color(0x9a6486),warmHorizon:new THREE.Color(0xff956d),warmBottom:new THREE.Color(0x795b79),
   nightGround:new THREE.Color(0x080d17),dayGround:new THREE.Color(0x8599b1),
   nightHemisphere:new THREE.Color(0x172238),dayHemisphere:new THREE.Color(0xc3deff),
@@ -2625,7 +2627,7 @@ function updateDaylight(hours = state.dayTime) {
  const top=daylightColors.nightTop.clone().lerp(daylightColors.dayTop,daylight).lerp(daylightColors.warmTop,warm*0.56);
  const horizon=daylightColors.nightHorizon.clone().lerp(daylightColors.dayHorizon,daylight).lerp(daylightColors.warmHorizon,warm*0.92);
  scene.fog.color.copy(horizon);
- scene.fog.density=optimizerPresentation?0:(state.mode==='skier'?0.00135:0.00042);
+ scene.fog.density=optimizerPresentation||state.mode==='overview'?0:(state.mode==='skier'?0.00135:0.00042);
  const bottom=daylightColors.nightBottom.clone().lerp(daylightColors.dayBottom,daylight).lerp(daylightColors.warmBottom,warm*0.56);
  const sunColor=new THREE.Color().setRGB(...kelvinToLinearRgb(RESORT_SOLAR.sunTemperatureKelvin));
  const weatherLighting=weatherSystem.getLighting();
@@ -3540,8 +3542,9 @@ renderer.domElement.addEventListener('wheel', ev=>{
   if(state.mode !== 'overview') return;
   ev.preventDefault();
   const dir = new THREE.Vector3().subVectors(camera.position, controls.target);
-  let d = dir.length();
-  const factor = Math.exp(ev.deltaY * 0.0012);
+  let d = targetDist ?? dir.length();
+  const units=ev.deltaMode===1?16:ev.deltaMode===2?view.clientHeight:1;
+  const factor = Math.exp(THREE.MathUtils.clamp(ev.deltaY*units,-400,400) * 0.0012);
   d = THREE.MathUtils.clamp(d * factor, 30, sceneViewMaxDistance);
   targetDist = d;
 }, { passive:false });
@@ -5214,6 +5217,7 @@ function buildTestForest({reusePlacements=false}={}) {
   const forest=new THREE.Group();
   forest.visible=state.treesVisible&&!state.optimizeMode;
   forest.name='TestForest_Billboards_LOD';
+  forest.resolveTrunks=indexTrunks(trees);
   state.forestGroup=forest;
   scene.add(forest);
 
@@ -5226,11 +5230,11 @@ function buildTestForest({reusePlacements=false}={}) {
     });
     const sets=[];
     const dummy=new THREE.Object3D();
-    const geometry=new THREE.PlaneGeometry(1,1);
     byVariant.forEach((variantTrees,variantIndex)=>{
       if(!variantTrees.length)return;
       const treeTexture=aiPineTextures[variantIndex].clone();
-      const material=new THREE.MeshStandardMaterial({
+      const geometry=new THREE.PlaneGeometry(1,1);
+      const material=new THREE.MeshStandardNodeMaterial({
         map:treeTexture,
         color:0xffffff,
         emissive:0xffffff,
@@ -5268,6 +5272,7 @@ function buildTestForest({reusePlacements=false}={}) {
     state.billboardMeshes=sets;
     if(new URLSearchParams(location.search).get('winterPines')!=='0'){
       const near=makeWinterPines(THREE);
+      for(const set of sets)enablePineFade(THREE,set.mesh);
       forest.add(near.mesh,near.middle);
       forest.updatePines=near.update;
       lastBillboardCameraX=NaN;
@@ -5354,8 +5359,9 @@ let lastBillboardCameraY=NaN;
 let lastBillboardCameraX=NaN,lastBillboardCameraZ=NaN,lastForestBillboardUpdateAt=0;
 const FOREST_BILLBOARD_UPDATE_INTERVAL_MS=66;
 function updateForestBillboards() {
+  if(state.forestGroup?.visible===false)return;
   const now=performance.now();
-  const updateInterval=state.mode==='skier'?100:FOREST_BILLBOARD_UPDATE_INTERVAL_MS;
+  const updateInterval=state.forestGroup?.updatePines?32:FOREST_BILLBOARD_UPDATE_INTERVAL_MS;
   if(now-lastForestBillboardUpdateAt<updateInterval)return;
   const cameraX=camera.position.x,cameraZ=camera.position.z;
   if(Number.isFinite(lastBillboardCameraX)&&
@@ -5367,18 +5373,25 @@ function updateForestBillboards() {
     state.billboardMeshes.forEach(set=>{
       let count=0;
       const trees=set.trees||state.billboardTrees;
-      trees.forEach((t,i)=>{
-        if(near?.has(t))return;
+      const cos=Math.cos(set.offset),sin=Math.sin(set.offset);
+      trees.forEach(t=>{
+        const coverage=near?.get(t)||0;
+        if(coverage===1)return;
+        if(near)set.mesh.geometry.attributes.pineCoverage.setXY(count,coverage,1);
         const height=t.billboardHeight||t.height;
         const width=t.billboardWidth||t.width*1.08;
-        const yaw=Math.atan2(camera.position.x-t.x,camera.position.z-t.z)+set.offset;
-        forestQuaternion.setFromAxisAngle(forestUp,yaw);
-        forestPosition.set(t.x,t.y+height*.5,t.z);
-        forestScale.set(width,height,1);
-        forestMatrix.compose(forestPosition,forestQuaternion,forestScale);
+        // Compose directly from the horizontal direction. No per-tree
+        // trigonometry or quaternion work at the higher LOD update rate.
+        const dx=cameraX-t.x,dz=cameraZ-t.z;
+        const length=Math.sqrt(dx*dx+dz*dz);
+        const s=length?(dx*cos+dz*sin)/length:sin;
+        const c=length?(dz*cos-dx*sin)/length:cos;
+        forestMatrix.set(c*width,0,s,t.x, 0,height,0,t.y+height*.5,
+                         -s*width,0,c,t.z, 0,0,0,1);
         set.mesh.setMatrixAt(count++,forestMatrix);
       });
       set.mesh.count=count;
+      if(near)set.mesh.geometry.attributes.pineCoverage.needsUpdate=true;
       set.mesh.instanceMatrix.needsUpdate=true;
     });
     lastBillboardCameraX=cameraX;lastBillboardCameraZ=cameraZ;lastForestBillboardUpdateAt=now;
@@ -12118,9 +12131,10 @@ const insideSkiLoadValueEl=document.getElementById('insideSkiLoadValue');
 const outsideSkiLoadBarEl=document.getElementById('outsideSkiLoadBar');
 const totalSkiLoadValueEl=document.getElementById('totalSkiLoadValue');
 const skierLockHintEl = document.getElementById('skierLockHint');
-const skiHint='ЛКМ — толчок · тяни ← → для поворота, ↑ для стойки, ↓ для торможения · ПКМ — обзор';
+const skiHint='Мышь — поворот · ЛКМ — толчок · тяни вверх для стойки, вниз для торможения · ПКМ — обзор';
 const skierRouteAssistPanelEl=document.getElementById('skierRouteAssistPanel');
-const skierRouteAssistRouteButtonsEl=document.getElementById('skierRouteAssistRouteButtons');
+const skierCameraButtons=document.querySelectorAll('#skierHud [data-skier-camera]');
+let pisteMap=null;
 const skierRouteAssistStatusEl=document.getElementById('skierRouteAssistStatus');
 let skierRouteAssistSelectedPiste='';
 let skierDroneHandoffState=null;
@@ -12216,7 +12230,14 @@ let skierRouteAssistHudStateKey='';
 
 const skierContactShadow=makeContactShadow(THREE);
 scene.add(skierContactShadow);
-const skierController = new SkierController({
+class ForestSkierController extends SkierController {
+  _resolveObstacleMotion(x,z){
+    const motion=super._resolveObstacleMotion(x,z);
+    const forest=state.forestGroup;
+    return forest?.visible ? forest.resolveTrunks(this,motion) : motion;
+  }
+}
+const skierController = new ForestSkierController({
   camera,
   domElement: renderer.domElement,
   scene,
@@ -12226,6 +12247,10 @@ const skierController = new SkierController({
     const windIntensity=Math.max(0.18,Math.min(0.92,0.18+speed/48));
     skiWindFx?.style.setProperty('--ski-wind-opacity',String(tuck?windIntensity:0));
     skiWindFx?.style.setProperty('--ski-wind-duration',Math.max(0.34,1.05-speed*0.018)+'s');
+    for(const button of skierCameraButtons){
+      const pressed=String(button.dataset.skierCamera===cameraView);
+      if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+    }
     skierViewStatusEl.textContent=cameraView==='isometric'?'ИЗОМЕТРИЯ':cameraView==='third'?'3-Е ЛИЦО':'1-Е ЛИЦО';
     const mobileIsometricToggle=document.getElementById('mobileSkierIsometricToggle');
     if(mobileIsometricToggle){
@@ -12258,7 +12283,7 @@ const skierController = new SkierController({
   },
   onLiftInteract: () => handleSkierLiftInteraction()
 });
-const skierSnowTrails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters:0.30, maxLengthMeters:200, fadeStartMeters:155, leadMeters:1.0 });
+const skierSnowTrails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters:0.30, maxLengthMeters:200, fadeStartMeters:155, leadMeters:0.16 });
 const updatePowder=makePowder(THREE,scene);
 function handleSkierLiftInteraction(){
   if(state.mode!=='skier'||!skierController.active||skierModePreparing)return;
@@ -12782,7 +12807,9 @@ function resizeSceneAfterModeChange() {
 
 function captureOverviewSnapshot(){
   if(overviewSnapshot)return;
+  targetDist=null;
   overviewSnapshot={
+    fov:camera.fov,zoom:camera.zoom,near:camera.near,far:camera.far,up:camera.up.clone(),
     position:camera.position.clone(),quaternion:camera.quaternion.clone(),target:controls.target.clone(),
     terrainVisible:state.terrain?.visible??true,
     materials:state.terrainMats.map(m=>[m,m.opacity,m.transparent]),
@@ -12848,6 +12875,12 @@ function restoreSkierPerformanceProfile(){
 function restoreOverviewPresentation(){
   restoreSkierPerformanceProfile();
   if(!overviewSnapshot)return;
+  modeCameraTransition=null;
+  targetDist=null;
+  const {fov,zoom,near,far,up}=overviewSnapshot;
+  Object.assign(camera,{fov,zoom,near,far});
+  camera.up.copy(up);
+  camera.updateProjectionMatrix();
   state.terrainVisible=overviewSnapshot.terrainVisible;
   if(state.terrain)state.terrain.visible=overviewSnapshot.terrainVisible;
   (overviewSnapshot.materials||[]).forEach(([m,opacity,transparent])=>{m.opacity=opacity;m.transparent=transparent;});
@@ -12881,7 +12914,6 @@ function updateModeSwitcher(){
     ?'Лыжник для Queue 2 станет доступен после экспорта центральных линий и physics setup'
     :'Открыть режим лыжника';
   droneModeButton.disabled=originalTerrainLayer;
-  document.getElementById('presentDrone').disabled=originalTerrainLayer;
   optimizerToggleButton.disabled=originalTerrainLayer;
   optimizerToggleButton.title=originalTerrainLayer
     ?'Оптимизация доступна после выбора очереди 1 или 2'
@@ -13605,10 +13637,11 @@ function getSkierRouteAssistOptions(group){
       const sx=Number(spawn.position[0]),sz=Number(spawn.position[2]);
       const firstDistance=Math.hypot(firstX-sx,firstZ-sz);
       const lastDistance=Math.hypot(lastX-sx,lastZ-sz);
-      const startDistance=Math.min(firstDistance,lastDistance);
+      const reverse=last[1]===first[1]?lastDistance<firstDistance:last[1]>first[1];
+      const startDistance=reverse?lastDistance:firstDistance;
       if(!Number.isFinite(startDistance))continue;
       if(!nearestSpawn||startDistance<nearestSpawn.startDistance){
-        nearestSpawn={slot,startDistance,reverse:lastDistance<firstDistance};
+        nearestSpawn={slot,startDistance,reverse};
       }
     }
     if(!nearestSpawn)continue;
@@ -13661,7 +13694,22 @@ function updateSkierRouteAssistHud(){
   }
 }
 
+for(const button of skierCameraButtons){
+  button.addEventListener('pointerdown',event=>event.stopPropagation());
+  button.addEventListener('click',event=>{
+    event.stopPropagation();
+    if(state.mode!=='skier'||!skierController.active||skierController.liftRide||!skierController.inputEnabled)return;
+    skierController.setCameraPresentation(button.dataset.skierCamera);
+    if(event.detail)button.blur();
+  });
+}
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!skierRouteAssistPanelEl.hidden)closeSkierRouteAssistPicker();
+});
+
 function closeSkierRouteAssistPicker(){
+  pisteMap?.dispose();
+  pisteMap=null;
   const panel=skierRouteAssistPanelEl;
   if(panel){
     panel.hidden=true;
@@ -13719,6 +13767,10 @@ function maybeOpenSkierRoutePickerAtLowAltitude(){
 }
 
 function openSkierRouteAssistPicker(){
+  if(state.sceneLayer==='queue2'){
+    showModeSwitchFeedback('Для выбора трассы переключитесь на первую очередь.');
+    return false;
+  }
   const activeSkier=state.mode==='skier'&&skierController.active&&!skierModePreparing;
   const canLaunchFromCurrentMode=['overview','drone'].includes(state.mode)&&state.sceneLayer!=='original'&&!skierModePreparing;
   if(!activeSkier&&!canLaunchFromCurrentMode){
@@ -13729,7 +13781,7 @@ function openSkierRouteAssistPicker(){
     showModeSwitchFeedback('Геометрия трасс ещё загружается. Открой выбор склона после загрузки линий трасс.');
     return false;
   }
-  if(activeSkier&&document.pointerLockElement===renderer.domElement){
+  if(document.pointerLockElement===renderer.domElement){
     document.exitPointerLock?.();
   }
   if(skierRouteAssistPanelEl){
@@ -13745,42 +13797,12 @@ function openSkierRouteAssistPicker(){
   if(activeSkier&&skierController.setMouseSteeringPaused)skierController.setMouseSteeringPaused(true);
   if(!activeSkier&&skierController?.setMouseSteeringPaused)skierController.setMouseSteeringPaused(false);
 
-  skierRouteAssistRouteButtonsEl?.replaceChildren();
-  const groupOrder=['A','B','C','G','H','U'];
-  let availableCount=0;
-  for(const group of groupOrder){
-    const options=getSkierRouteAssistOptions(group);
-    const section=document.createElement('section');
-    section.className='assist-route-group';
-    const heading=document.createElement('div');
-    heading.className='assist-route-group-title';
-    heading.textContent=group;
-    const list=document.createElement('div');
-    list.className='assist-route-list';
-    for(const option of options){
-      const button=document.createElement('button');
-      button.type='button';
-      button.className='assist-route-button';
-      button.textContent=option.label;
-      button.title='Начать спуск '+option.label;
-      button.addEventListener('click',()=>{void startSkierMouseRoute(option.slot,option);});
-      list.appendChild(button);
-      availableCount++;
-    }
-    if(!options.length){
-      const empty=document.createElement('div');
-      empty.className='assist-route-empty';
-      empty.textContent='Трассы не найдены';
-      section.append(heading,empty);
-    }else{
-      section.append(heading,list);
-    }
-    skierRouteAssistRouteButtonsEl?.appendChild(section);
-  }
-  if(skierRouteAssistStatusEl){
-    skierRouteAssistStatusEl.textContent='';
-    if(!availableCount)skierRouteAssistStatusEl.textContent='Не удалось найти трассы A, B, C, G, H или U в slope-curves.json. Проверь линии склонов и стартовые точки.';
-  }
+  pisteMap?.dispose();
+  const options=['A','B','C','G','H','T','U'].flatMap(getSkierRouteAssistOptions);
+  skierRouteAssistStatusEl.textContent=options.length?'':'Нет доступных трасс или стартовых точек.';
+  pisteMap=options.length?createPisteMap(skierRouteAssistPanelEl,options,skierRouteAssistSelectedPiste,startSkierMouseRoute):null;
+  skierRouteAssistPanelEl.querySelector('.piste-start').hidden=!pisteMap;
+  document.getElementById('closeSkierRouteAssist').focus({preventScroll:true});
   return true;
 }
 
@@ -14351,7 +14373,6 @@ queue1SwitcherButton.addEventListener('click',event=>{
 document.getElementById('sceneLayerQueue2').addEventListener('click',()=>setGlobalSceneLayer('queue2'));
 updateSceneLayerSwitcher();
 
-document.getElementById('presentDrone').addEventListener('click',()=>setSceneMode('drone',{presentation:true}));
 document.getElementById('stopFlight').addEventListener('click',()=>droneController.brake());
 document.getElementById('flightAnalysis').addEventListener('click',()=>setSceneMode('overview'));
 document.getElementById('preciseFlight').addEventListener('click',()=>{
@@ -14793,7 +14814,7 @@ const framePerformanceSamples=[];
   }
   if(state.mode==='skier'){
     const skierUpdateStarted=performance.now();
-    skierController.update(dt);
+    if(!pisteMap)skierController.update(dt);
     updatePisteTitleTracker();
     runtimePerformance.skierUpdateMs=performance.now()-skierUpdateStarted;
   }else runtimePerformance.skierUpdateMs=0;
@@ -14804,14 +14825,14 @@ const framePerformanceSamples=[];
   runtimePerformance.skiTrailsUpdateMs=performance.now()-skiTrailsUpdateStarted;
   if(state.mode==='drone'){
     const started=performance.now();
-    droneController.update(dt);
+    if(!pisteMap)droneController.update(dt);
     runtimePerformance.droneUpdateMs=performance.now()-started;
   }else runtimePerformance.droneUpdateMs=0;
   if(modeCameraTransition)advanceModeCameraTransition(dt);
   if(state.mode === 'overview' && targetDist!==null){
     const dir=new THREE.Vector3().subVectors(camera.position,controls.target);
     const cur=dir.length();
-    const nd=THREE.MathUtils.lerp(cur,targetDist,0.15);
+    const nd=THREE.MathUtils.lerp(cur,targetDist,1-Math.exp(-9.75*dt));
     if(Math.abs(nd-targetDist)<0.5)targetDist=null;
     camera.position.copy(controls.target).addScaledVector(dir.normalize(),nd);
   }
@@ -14849,7 +14870,8 @@ const framePerformanceSamples=[];
   );
   try{
     updateMoundAngles();
-    if(!visualComparison.draw()) cameraOptics.render(dt, weatherSystem.sunGlow, opticsFocusTarget);
+    if(pisteMap)renderer.render(scene,pisteMap.camera);
+    else if(!visualComparison.draw()) cameraOptics.render(dt, weatherSystem.sunGlow, opticsFocusTarget);
   }catch(renderError){
     recordStartupRenderFailure(renderError);
     console.error('[Grade Optimizer WebGPU] Scene frame render failed:',renderError);

@@ -1,6 +1,6 @@
 // One transparent batch, fixed storage, in resort metres. Visual only.
 export function makePowder(T, scene, random=Math.random){
-  const count=240, cloud=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+  const count=320, cloud=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
     transparent:true,depthWrite:false,opacity:.72,color:0xe9f5ff,
     map:mist(T),toneMapped:false
   }),count)
@@ -22,23 +22,24 @@ export function makePowder(T, scene, random=Math.random){
     active=true
     const dt=Math.min(.08,Math.max(0,elapsed)),speed=s.velocity.length()
     const turn=Math.min(1,Math.abs(s.skiSteerAngle)/.46)
-    const cut=Math.min(1,turn+(s.snowBraking ? .88 : 0))
+    const impact=Math.min(1,Math.max(0,s.landingPulse||0))
+    const cut=Math.min(1,turn+(s.snowBraking ? .88 : 0)+impact)
     if(s.lastGroundContact&&s.airborneWorldY===null&&speed>2&&s.lastGroundNormal){
       right.crossVectors(s.velocity,s.lastGroundNormal).normalize()
-      budget+=dt*Math.min(360,(4+20*cut)*(speed-2))
+      budget+=dt*Math.min(490,(5+30*cut)*(speed-2))
       while(budget>=1){
         budget--
         const f=pool[cursor++%count]
-        const side=random()<.5?1:-1
-        const power=(.25+cut)*Math.min(1,speed/12)
+        const side=random()<.5+.32*Math.sign(s.skiSteerAngle)*turn?1:-1
+        const power=(.31+cut)*Math.min(1,speed/12)
         f.p.copy(s.position).addScaledVector(right,side*.18)
-          .addScaledVector(s.velocity,-(.45+random()*.35)/speed-random()*dt)
+          .addScaledVector(s.velocity,-(.25+random()*.48)/speed-random()*dt)
           .addScaledVector(s.lastGroundNormal,.075)
-        f.v.copy(s.velocity).multiplyScalar(.08+random()*.18)
-          .addScaledVector(right,side*(.4+random()*3)*power)
+        f.v.copy(s.velocity).multiplyScalar(.17+random()*.38)
+          .addScaledVector(right,side*(.5+random()*3.5)*power)
           .addScaledVector(s.lastGroundNormal,(1+random()*2.6)*power)
         f.life=f.total=.22+random()*.38
-        f.size=random()<.35?.016:(.09+random()*.33)*power
+        f.size=random()<.32 ? .018+random()*.045 : (.16+random()*.52)*power
       }
     }
     last.copy(s.position)

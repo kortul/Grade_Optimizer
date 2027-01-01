@@ -1,3 +1,4 @@
+import {cirrusTexture} from './cirrus.mjs';
 import {
   Fn, float, vec2, vec3, vec4, floor, fract, dot, mix, smoothstep,
   abs, exp, max, normalize, positionWorld, cameraPosition, uniform,
@@ -193,10 +194,15 @@ export class WeatherSystem {
     // This avoids SkyMesh's grey atmospheric scattering at the horizon while
     // preserving the calculated blue daytime, warm twilight and dark night.
     const skyColors = this.skyColorUniforms;
+    this.cirrus=cirrusTexture(THREE);
+    this.cirrusOffset=uniform(0);
+    this.skyLight=uniform(0);
+    this.sunHalo=uniform(0);
+    this.skyTint=uniform(new THREE.Color(0xfff5dc));
     this.skyMesh.material.colorNode = Fn(() => {
       const viewDirection = normalize(positionWorld.sub(cameraPosition));
       const elevation = viewDirection.y;
-      const upperAmount = smoothstep(0.0,0.72,elevation);
+      const upperAmount = smoothstep(-0.08,0.58,elevation);
       const lowerAmount = smoothstep(0.0,0.68,elevation.negate());
       const upperColor = mix(skyColors.horizon,skyColors.top,upperAmount);
       const lowerColor = mix(skyColors.horizon,skyColors.bottom,lowerAmount);
@@ -225,7 +231,26 @@ export class WeatherSystem {
       const starTint=mix(vec3(0.72,0.84,1.0),vec3(1.0,0.86,0.70),starZ);
       const starsColor=starTint.mul(starIntensity.mul(1.35));
 
-      return vec4(gradientColor.mul(exposure).add(starsColor),float(1));
+      // Project onto a curved cloud deck to bound compression near the horizon.
+      const sun=this.skyMesh.sunPosition;
+      const separation=max(float(0),float(1).sub(dot(viewDirection,sun)));
+      const forward=exp(separation.mul(-7));
+      const halo=forward.mul(.28).add(exp(separation.mul(-175)).mul(.37))
+        .add(exp(separation.mul(-9500)).mul(1.5));
+      const sky=gradientColor.add(this.skyTint.mul(halo).mul(this.sunHalo));
+      const layer=viewDirection.xz.div(max(elevation,float(0)).add(.19));
+      const drift=vec2(this.cirrusOffset,this.cirrusOffset.mul(.32));
+      const coords=layer.mul(vec2(.12,.27)).add(drift);
+      const veil=texture(this.cirrus,coords).r;
+      const strands=texture(this.cirrus,coords.mul(vec2(1.8,4.6)).add(veil.mul(.18))).r;
+      const density=veil.mul(.69).add(strands.mul(.31));
+      const cover=this.skyMesh.cloudCoverage;
+      const alpha=smoothstep(float(.56).sub(cover.mul(.36)),float(.81).sub(cover.mul(.25)),density)
+        .mul(smoothstep(.002,.095,elevation)).mul(smoothstep(0,.15,cover)).mul(.8);
+      const lit=mix(vec3(.67,.78,.92),this.skyTint,forward.mul(.7).add(.24))
+        .mul(this.skyLight).mul(strands.mul(.46).add(.86));
+      const clouds=lit.add(this.skyTint.mul(halo).mul(this.sunHalo).mul(.52));
+      return vec4(mix(sky,clouds,alpha).mul(exposure).add(starsColor.mul(float(1).sub(alpha))),float(1));
     })();
     // The palette is authored in display-referred sRGB; do not flatten its
     // saturation with ACES tone mapping after the gradient has been evaluated.
@@ -719,6 +744,9 @@ export class WeatherSystem {
     this.sunMaterial.color.copy(sunColor);
     const sunDiscStrength=Math.max(sunStrength,twilight*0.72);
     const normalizedSunPower=THREE.MathUtils.clamp(Number(sunPower),0,3);
+    this.skyLight.value=atmosphereStrength*Math.min(1,sunStrength+.36*twilight);
+    this.sunHalo.value=sunVisible?this.skyLight.value*Math.min(1,normalizedSunPower):0;
+    this.skyTint.value.copy(sunColor).lerp(new THREE.Color(0xffad6b),twilight*.8);
     const visibleCloudCoverage=this.cloudsVisible?this.params.clouds:0;
     this.sunMaterial.opacity=THREE.MathUtils.clamp(sunDiscStrength*normalizedSunPower*(1-visibleCloudCoverage*0.54)*(0.64+twilight*0.26),0,0.95);
     this.sunGlow.scale.setScalar(1640+twilight*1240+(1-sunStrength)*160);
@@ -839,6 +867,7 @@ export class WeatherSystem {
   update(deltaSeconds, cameraPosition, groundReference) {
     const dt = Math.min(Math.max(deltaSeconds || 0, 0), 0.05);
     this.elapsed += dt;
+    this.cirrusOffset.value+=dt*this.params.wind*.00009;
     if (cameraPosition) this.cameraPosition.copy(cameraPosition);
     else this.camera.getWorldPosition(this.cameraPosition);
     this.camera.getWorldQuaternion(this.cameraWeatherRig.quaternion);
@@ -926,6 +955,7 @@ export class WeatherSystem {
     this.scene.remove(this.cameraWeatherRig);
     if(this.scene.background===this.skyBackgroundColor)this.scene.background=this.previousSceneBackground??null;
     this.skyMesh.geometry.dispose();
+    this.cirrus.dispose();
     this.skyMesh.material.dispose();
     this.sunMaterial.dispose();this.sunTexture.dispose();
     this.cloudMaterials.forEach(material=>{

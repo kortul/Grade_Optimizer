@@ -1,3 +1,19 @@
+import {MeshStandardNodeMaterial} from 'three/webgpu'
+import {attribute,screenCoordinate,vec2} from 'three/tsl'
+import {trunkRadius,pineBreadth} from './forest-contact.mjs'
+
+// Adjacent bands claim complementary samples of a fixed screen pattern.
+// Keep depth writes and avoid transparency sorting or random temporal noise.
+export function enablePineFade(T,mesh){
+  const range=new T.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count*2),2)
+  for(let i=0;i<range.count;i++)range.setXY(i,0,1)
+  mesh.geometry.setAttribute('pineCoverage',range)
+  const bounds=attribute('pineCoverage','vec2')
+  const noise=screenCoordinate.xy.dot(vec2(.06711056,.00583715)).fract().mul(52.982).fract()
+  mesh.material.maskNode=noise.greaterThanEqual(bounds.x).and(noise.lessThan(bounds.y))
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+}
+
 // Fixed seeds keep the branches in place when the forest is rebuilt.
 function randomSequence(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -75,6 +91,7 @@ function branchAtlas(T){
   ctx.fillRect(0,0,24,24)
   const texture=new T.CanvasTexture(canvas)
   texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=4
   return texture
 }
 
@@ -93,7 +110,7 @@ function pineMesh(T,limit,detail,map){
   const sides=detail?16:6
   for(let i=0;i<sides;i++){
     const a=2*Math.PI*i/sides,b=2*Math.PI*(i+1)/sides
-    quad([point(a,.012,-.025),point(a,.001,.99),point(b,.001,.99),point(b,.012,-.025)],
+    quad([point(a,trunkRadius,-.025),point(a,.001,.99),point(b,.001,.99),point(b,trunkRadius,-.025)],
       [.022,.988,.022,.988],new T.Color(bark[i%4]))
   }
   const random=randomSequence(819)
@@ -130,9 +147,10 @@ function pineMesh(T,limit,detail,map){
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geometry.computeVertexNormals()
-  const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({
-    vertexColors:true,side:T.DoubleSide,roughness:.96,map,alphaTest:.32
+  const mesh=new T.InstancedMesh(geometry,new MeshStandardNodeMaterial({
+    vertexColors:true,side:T.DoubleSide,roughness:.96,map,alphaTest:.26,alphaToCoverage:true
   }),limit)
+  enablePineFade(T,mesh)
   mesh.count=0
   mesh.castShadow=mesh.receiveShadow=detail
   mesh.name=detail?'WinterPines':'WinterPinesMiddle'
@@ -144,38 +162,47 @@ export function makeWinterPines(T,limit=48){
   const mesh=pineMesh(T,limit,true,map)
   const middle=pineMesh(T,limit*3,false,map)
   const dummy=new T.Object3D()
-  let selected=new Set(),detailed=new Set()
+  function add(target,t,low,high){
+    if(high<=low)return
+    dummy.position.set(t.x,t.y,t.z)
+    dummy.rotation.y=t.x*7+t.z
+    const breadth=pineBreadth(t)
+    dummy.scale.set(breadth,t.billboardHeight,breadth)
+    dummy.updateMatrix()
+    target.geometry.attributes.pineCoverage.setXY(target.count,low,high)
+    target.setMatrixAt(target.count++,dummy.matrix)
+  }
+  function coverage(distance,end){
+    const t=Math.max(0,Math.min(1,(end-distance)/(end*.32)))
+    return t*t*(3-2*t)
+  }
   function update(sets,camera){
     const candidates=[]
     for(const set of sets)for(const t of set.trees){
       const h=t.billboardHeight
       const d=(camera.x-t.x)**2+(camera.z-t.z)**2+
         Math.max(0,Math.abs(camera.y-t.y-h/2)-h/2)**2
-      if(d>96**2)continue
-      const known=selected.has(t)
-      if(d<(known?96:84)**2)candidates.push({t,d,score:d*(detailed.has(t) ? .8 : known ? .9 : 1)})
+      if(d<96**2)candidates.push({t,d:Math.sqrt(d)})
     }
-    candidates.sort((a,b)=>a.score-b.score)
-    const previous=detailed
-    detailed=new Set()
-    selected=new Set()
+    candidates.sort((a,b)=>a.d-b.d)
+    // Taper to zero before the first omitted tree even when a budget binds.
+    // Two trees exchanging rank then have identical coverage at the boundary.
+    const closeEnd=Math.min(48,candidates[limit]?.d??Infinity)
+    const middleEnd=Math.min(96,candidates[limit*3]?.d??Infinity)
+    const selected=new Map()
     mesh.count=middle.count=0
     for(const {t,d} of candidates){
-      const close=mesh.count<limit && d<(previous.has(t)?48:40)**2
-      if(!close && middle.count>=limit*3)continue
-      if(close)detailed.add(t)
-      selected.add(t)
-      dummy.position.set(t.x,t.y,t.z)
-      dummy.rotation.y=t.x*7+t.z
-      const breadth=t.billboardHeight*(1+.12*Math.sin(t.x*3+t.z))
-      dummy.scale.set(breadth,t.billboardHeight,breadth)
-      dummy.updateMatrix()
-      const target=close?mesh:middle
-      target.setMatrixAt(target.count++,dummy.matrix)
+      if(d>=middleEnd)break
+      const close=coverage(d,closeEnd)
+      const total=coverage(d,middleEnd)
+      add(mesh,t,0,close)
+      add(middle,t,close,total)
+      selected.set(t,total)
     }
     for(const target of [mesh,middle]){
       target.visible=target.count>0
       if(target.visible){
+        target.geometry.attributes.pineCoverage.needsUpdate=true
         target.instanceMatrix.needsUpdate=true
         target.computeBoundingSphere()
       }

@@ -6,7 +6,7 @@ const TRACK_HALF_WIDTH_METERS = 0.065;
 const SAMPLE_HEIGHTS_METERS = [0.012, 0.004, 0.012];
 
 const EDGE_COLOR = new THREE.Color(0xf7fbff);
-const GROOVE_COLOR = new THREE.Color(0xb3c3cc);
+const GROOVE_COLOR = new THREE.Color(0x8ba7c0);
 
 function clampNumber(value, fallback, min, max) {
   const numeric = Number(value);
@@ -132,6 +132,8 @@ export class SkiSnowTrailSystem {
 
   _appendSample(position, normal, forward, connectFromPrevious) {
     const sample = {
+      skid:this.skid||0,
+      edge:this.edge||0,
       position: position.clone(),
       normal: normal.clone().normalize(),
       forward: forward.clone().normalize(),
@@ -192,9 +194,12 @@ export class SkiSnowTrailSystem {
     for (let lane = 0; lane < 2; lane++) {
       const offset = (lane - 0.5) * this.skiSeparationMeters;
       for (let column = 0; column < 3; column++) {
-        const lateral = offset + (column - 1) * this.trackHalfWidthMeters;
+        // Retain the load at imprint time. The outside ski cuts a wider lip.
+        const load=Math.max(0,(lane*2-1)*sample.edge);
+        const width=this.trackHalfWidthMeters*(.81+1.15*sample.skid+.42*load);
+        const lateral=offset+(column-1)*width;
         this._vertexScratch.copy(position).addScaledVector(right, lateral)
-          .addScaledVector(normal, SAMPLE_HEIGHTS_METERS[column])
+          .addScaledVector(normal, SAMPLE_HEIGHTS_METERS[column]+(column===1?0:.013*(sample.skid+load)))
           .applyMatrix4(this._worldToLocal).toArray(section, lane * 9 + column * 3);
       }
     }
@@ -303,6 +308,8 @@ export class SkiSnowTrailSystem {
       this._lastSpeed = speed;
       return;
     }
+    this.edge=THREE.MathUtils.clamp((skier.skiSteerAngle||0)/.46,-1,1);
+    this.skid=skier.snowBraking?1:Math.min(.5,Math.abs(this.edge)*speed/40);
     this._forward.multiplyScalar(1 / speed);
     this._currentPosition.copy(skier.position).addScaledVector(this._forward, this.leadMeters);
 
