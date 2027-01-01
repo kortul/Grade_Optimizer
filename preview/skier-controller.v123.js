@@ -1,5 +1,5 @@
 import { createRider, poseRider } from './freeride-rider.mjs';
-import { SkiInput } from './ski-input.mjs';
+import { SkiInput } from './ski-input.mjs?v=2';
 import * as THREE from 'three';
 import {
   MIN_TERRAIN_NORMAL_Y,
@@ -96,6 +96,7 @@ export class SkierController {
     this.airborneHeight = 0;
     // Visual-only clearance above the collision surface; physics keeps using this.position.
     this.visualHeightOffset = 0.10;
+    this.seamOffset=0;
     this.airborneVelocityY = 0;
     this.airborneWorldY = null;
     this.manualJumpImpulseNs = 255; // N·s; 3.4 m/s take-off at 75 kg
@@ -223,11 +224,30 @@ export class SkierController {
     this._onPointerDown=e=>{
       if(!this.active||!this.inputEnabled||this.mouseSteeringPaused||
         (this.liftRide&&e.button===0)||!this.skiInput.begin(e))return;
+      this.mouseSteerTarget=0;
       e.preventDefault();
       e.stopPropagation();
       try{this.domElement.setPointerCapture(e.pointerId);}catch{}
     };
+    this._onPointerLeave=()=>{
+      if(!this.skiInput.pointer)this.mouseSteerTarget=this.skiInput.steer=0;
+    };
     this._onPointerMove=e=>{
+      if(!this.active||!this.inputEnabled||this.mouseSteeringPaused)return;
+      const drag=this.skiInput.pointer;
+      if(!drag){
+        if(e.target!==this.domElement||this.liftRide||this.touchMode){
+          this._onPointerLeave();
+          return;
+        }
+        this.skiInput.hover(e,this.domElement.getBoundingClientRect());
+        this.mouseSteerTarget=this.skiInput.steer;
+        return;
+      }
+      if(e.pointerId===drag.pointerId&&e.buttons!==undefined&&!(e.buttons&(drag.look?2:1))){
+        this._resetSkiInput();
+        return;
+      }
       const look=this.skiInput.move(e);
       this.mouseSteerTarget=this.skiInput.steer;
       if(!look)return;
@@ -245,7 +265,8 @@ export class SkierController {
       this.mouseSteerTarget=this.skiInput.steer;
     };
     this._onPointerCancel=e=>{
-      if(this.skiInput.pointer?.pointerId===e.pointerId){
+      if(!this.skiInput.pointer)this._onPointerLeave();
+      else if(this.skiInput.pointer.pointerId===e.pointerId){
         this.skiInput.reset();
         this.mouseSteerTarget=0;
       }
@@ -264,6 +285,7 @@ export class SkierController {
     window.addEventListener('blur', this._onBlur);
     document.addEventListener('pointerlockchange', this._onPointerLock);
     this.domElement.addEventListener('pointerdown',this._onPointerDown);
+    this.domElement.addEventListener('pointerleave',this._onPointerLeave);
     window.addEventListener('pointermove',this._onPointerMove,true);
     window.addEventListener('pointerup',this._onPointerUp,true);
     window.addEventListener('pointercancel',this._onPointerCancel,true);
@@ -310,6 +332,7 @@ export class SkierController {
     }else{
       this.previousNonIsometricCamera=mode;
     }
+    this._onPointerLeave();
     this.cameraPresentation=mode;
     this.viewBlendTarget=mode==='first'?0:1;
     this.viewMode=mode==='first'?'first-person':mode==='third'?'third-person':'isometric';
@@ -719,7 +742,7 @@ export class SkierController {
       .addScaledVector(forward,0.95)
       .addScaledVector(normal,0.055);
     // Lift only the rendered ski/avatar rig in world Y; contact position and forces stay untouched.
-    this.skiRig.position.y+=this.airborneHeight+this.visualHeightOffset;
+    this.skiRig.position.y+=this.airborneHeight+this.visualHeightOffset+this.seamOffset;
     this._updateFirstPersonGear();
   }  _readKey(e) {
     const physical = {
@@ -1201,6 +1224,7 @@ export class SkierController {
     this.nextGroundSample=null;
     this.cameraGroundSample=null;
     this.cameraTurn=0;
+    this.seamOffset=0;
     this.cameraGrade=null;
     this.viewBlend=0;
     this.viewBlendTarget=0;
@@ -1380,9 +1404,10 @@ export class SkierController {
       -.046*turn,
       'YXZ'
     );
+    const riderY=this.position.y+this.airborneHeight+this.seamOffset;
     this.firstPersonPosition.set(
       this.position.x,
-      this.position.y+this.eyeHeight+this.airborneHeight-.21*this.stanceCameraBlend-compression,
+      riderY+this.eyeHeight-.21*this.stanceCameraBlend-compression,
       this.position.z
     );
     this.firstPersonQuaternion.setFromEuler(this.cameraEuler);
@@ -1430,14 +1455,10 @@ export class SkierController {
       const rightX=Math.cos(viewYaw),rightZ=-Math.sin(viewYaw);
       this.thirdPersonLookTarget.set(
         this.position.x,
-        this.position.y+this.airborneHeight+1.35-0.12*this.stanceCameraBlend,
+        riderY+1.35-0.12*this.stanceCameraBlend,
         this.position.z
       );
-      // Isometric framing: desktop keeps its established 4x overview; mobile stays at
-      // the preferred 6x distance. Both views sit behind and to the skier's right,
-      // looking down the piste over the right shoulder. Flipping the forward offset
-      // changes only the viewing direction, not the camera-to-skier distance.
-      const isometricDistanceScale=desktopIsometric?4:6;
+      const isometricDistanceScale=(desktopIsometric?4:6)*.85;
       const forwardOffset=-8.5*isometricDistanceScale;
       const lateralOffset=4.8*isometricDistanceScale;
       const heightOffset=5.6*isometricDistanceScale;
@@ -1460,11 +1481,13 @@ export class SkierController {
     }else{
       const viewYaw=this.headingYaw+this.lookYaw;
       const elevation=THREE.MathUtils.clamp(.235-this.lookPitch-.88*this.cameraGrade*Math.cos(this.lookYaw),.1,1.1);
-      const distance=5.1+1.05*pace-.32*this.stanceCameraBlend;
+      // Use the damped turn signal and shorten the look-ahead with the boom.
+      const carve=THREE.MathUtils.smoothstep(Math.abs(turn),.48,1);
+      const distance=(5.1+1.05*pace-.32*this.stanceCameraBlend)*(1-.18*carve);
       const horizontal=distance*Math.cos(elevation);
-      const lead=1.6+1.5*pace;
+      const lead=(1.6+1.5*pace)*(1-.25*carve);
       const gaze=this.headingYaw-.25*turn;
-      const pivotY=this.position.y+this.airborneHeight+1.42-.15*this.stanceCameraBlend;
+      const pivotY=riderY+1.42-.15*this.stanceCameraBlend;
       this.thirdPersonLookTarget.set(
         this.position.x-Math.sin(gaze)*lead,
         pivotY+lead*Math.tan(this.cameraGrade),
@@ -1499,9 +1522,10 @@ export class SkierController {
       // coordinates alone would add metres of lag on fast descents.
       if(this.thirdPersonCameraInitialized&&!isometric){
         this.chaseDelta.subVectors(this.position,this.chaseAnchor);
+        this.chaseDelta.y=riderY-this.chaseAnchor.y;
         this.thirdPersonCameraPosition.add(this.chaseDelta);
       }
-      this.chaseAnchor.copy(this.position);
+      this.chaseAnchor.copy(this.position).y=riderY;
       if(!this.thirdPersonCameraInitialized){
         this.thirdPersonCameraPosition.copy(this.camera.position);
         this.thirdPersonCameraQuaternion.copy(this.camera.quaternion);
@@ -2116,6 +2140,7 @@ export class SkierController {
     this.liftRide = null;
     this.keys.clear();
     this._resetSkiInput();
+    this.seamOffset=0;
     this.position.copy(hit.point);
     this.lastGroundNormal.copy(hit.normal);
     this.slopeDeg = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(hit.normal.y, -1, 1)));
@@ -2365,6 +2390,11 @@ export class SkierController {
       ?Infinity
       :Math.max(7,Math.min(14,this.velocity.length()*dt*1.25+5));
     const nextHit=this._groundAt(nextX,nextZ,expectedNextGroundY,nextMaxVerticalDelta);
+    // Carry the current tangent through a seam, then settle the residual over
+    // ~70 ms. Only the rendered rig and camera use this bounded correction.
+    this.seamOffset=nextHit&&!inFlight
+      ?THREE.MathUtils.clamp((this.seamOffset+expectedNextGroundY-nextHit.point.y)*Math.exp(-14*dt),-.07,.07)
+      :0;
     this.nextGroundSample=nextHit?{x:nextX,z:nextZ,hit:nextHit}:null;
     if(nextHit) {
       this.position.copy(nextHit.point);
@@ -2444,6 +2474,7 @@ export class SkierController {
     window.removeEventListener('blur',this._onBlur);
     document.removeEventListener('pointerlockchange',this._onPointerLock);
     this.domElement.removeEventListener('pointerdown',this._onPointerDown);
+    this.domElement.removeEventListener('pointerleave',this._onPointerLeave);
     window.removeEventListener('pointermove',this._onPointerMove,true);
     window.removeEventListener('pointerup',this._onPointerUp,true);
     window.removeEventListener('pointercancel',this._onPointerCancel,true);

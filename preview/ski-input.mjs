@@ -1,4 +1,4 @@
-// Distances in CSS pixels, relative to the start of this drag.
+// Hover steering uses the canvas centre. Drag distances are in CSS pixels.
 export class SkiInput {
   constructor(){ this.reset(); }
 
@@ -8,8 +8,18 @@ export class SkiInput {
     this.impulse=false;
   }
 
+  hover({clientX,buttons,pointerType},bounds){
+    if(this.pointer)return;
+    this.steer=0;
+    if(pointerType!=='mouse'||buttons||!bounds?.width)return;
+    const x=(clientX-bounds.left)/bounds.width-.5;
+    // Keep a neutral zone around the rider and room at both edges for HUD controls.
+    this.steer=Math.sign(x)*Math.min(1,Math.max(0,Math.abs(x)-.045)/.32);
+  }
+
   begin({pointerId,clientX,clientY,button,pointerType}){
     if(this.pointer||pointerType==='touch'||![0,2].includes(button))return false;
+    this.steer=0;
     this.pointer={pointerId,x:clientX,y:clientY,look:button===2,drag:false};
     return true;
   }

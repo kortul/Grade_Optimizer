@@ -1456,7 +1456,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 
 
 <style>
-#flightPanel,#app:is(.skier-mode,.drone-mode,.mobile-mode) #presentDrone,html.queue1-demo #presentDrone{display:none}
+#flightPanel{display:none}
 #app.flight-presentation #view > :not(canvas,#flightPanel,#sceneLoading){display:none!important}
 #app.flight-presentation #flightPanel{
   position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:30;
@@ -1524,9 +1524,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     <button id="moundAnalysisToggle" class="mound-analysis-icon-button" type="button" aria-label="АНАЛИЗ" title="АНАЛИЗ" aria-controls="moundAnalysisPanel" aria-expanded="false">АНАЛИЗ</button>
     <button id="overviewMode" class="active" type="button">ОБЗОР</button>
     <div class="mode-pair" role="group" aria-label="Режим лыжника">
-      <button id="skierMode" type="button" aria-label="Режим лыжника" title="Режим лыжника"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
+      <button id="skierMode" type="button" aria-label="Режим лыжника" title="Лыжник · выбрать трассу"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
     </div>
-    <button id="presentDrone" type="button" title="Показать курорт с дрона">Презентация</button>
     <button id="droneModeButton" type="button" aria-label="Режим дрона" title="Режим дрона"><span class="drone-mode-icon" aria-hidden="true">✥</span> ДРОН</button>
     <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2395,9 +2394,9 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <div><div class="mode-hud-eyebrow">РЕЖИМ ЛЫЖНИКА</div><span class="mode-hud-view-label" id="skierViewStatus">ИЗОМЕТРИЯ</span></div>
     </div>
     <div class="mode-hud-header-actions">
-      <span class="skier-first-person-shortcut" title="F — первое лицо"><kbd>F</kbd><span>1-Е ЛИЦО</span></span>
-      <span class="skier-camera-shortcut" title="C — третье лицо"><kbd>C</kbd><span>3-Е ЛИЦО</span></span>
-      <span class="skier-camera-shortcut" title="Z — вид сверху"><kbd>Z</kbd><span>ВИД СВЕРХУ</span></span>
+      <button type="button" data-skier-camera="first" aria-keyshortcuts="F" class="skier-first-person-shortcut" title="F — первое лицо"><kbd>F</kbd><span>1-Е ЛИЦО</span></button>
+      <button type="button" data-skier-camera="third" aria-keyshortcuts="C" class="skier-camera-shortcut" title="C — третье лицо"><kbd>C</kbd><span>3-Е ЛИЦО</span></button>
+      <button type="button" data-skier-camera="isometric" aria-keyshortcuts="Z" class="skier-camera-shortcut" title="Z — вид сверху"><kbd>Z</kbd><span>ВИД СВЕРХУ</span></button>
       <span class="mode-hud-status" id="groundState">Обычная езда</span>
       <button id="toggleSkierTutorial" class="mode-hud-toggle" type="button" aria-expanded="false" aria-controls="skierTutorialContent" title="Показать подсказки · H"><span class="tutorial-toggle-label">Показать</span><kbd>H</kbd></button>
       
@@ -2427,7 +2426,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <div class="control-tile"><div class="control-keys"><kbd>SHIFT</kbd></div><div><strong>Толчок палками</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>SPACE</kbd></div><div><strong>Прыжок</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>1 / 2 / 3 / 4</kbd></div><div><strong>Переместиться к другой стартовой вершине</strong></div></div>
-      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>ЛКМ — толчок · тяни для поворота и торможения · ПКМ — обзор</strong></div></div>
+      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Мышь — поворот · ЛКМ — толчок · тяни вверх для стойки, вниз для торможения · ПКМ — обзор</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>F / C</kbd></div><div><strong>Переключить вид камеры</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>E</kbd></div><div><strong>Сесть на кресло / высадиться у станции (10 м)</strong></div></div>
     </div>
@@ -2446,13 +2445,17 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 </div>
 
 <div id="skierRouteAssistPanel" hidden aria-label="Выбор склона для лыжника" role="dialog" aria-modal="false">
-  <div class="assist-panel-header">
-    <div><span class="assist-panel-kicker">РЕЖИМ ЛЫЖНИКА</span><strong class="assist-panel-title">Выбери склон</strong></div>
-    <button id="closeSkierRouteAssist" class="assist-panel-close" type="button" aria-label="Закрыть">×</button>
-  </div>
-  <div class="assist-panel-step">СКЛОНЫ</div>
-  <div id="skierRouteAssistRouteButtons" class="assist-route-groups"></div>
-  <div id="skierRouteAssistStatus" class="assist-panel-footer" aria-live="polite"></div>
+  <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg>
+  <header class="assist-panel-header">
+    <div><span class="assist-panel-kicker">ЛЫЖНИК   /   ПЕРВАЯ ОЧЕРЕДЬ</span><strong class="assist-panel-title">Выберите трассу</strong>
+    <small>Нажмите на линию или номер для старта</small></div>
+    <button id="closeSkierRouteAssist" class="assist-panel-close" type="button" aria-label="Закрыть" title="Закрыть (Esc)">×</button>
+  </header>
+  <footer>
+    <div class="piste-overview"><div class="piste-stats"></div><button type="button" class="piste-start"></button></div>
+    <div id="skierRouteAssistRouteButtons" class="assist-route-groups"></div>
+    <div id="skierRouteAssistStatus" class="assist-panel-footer" aria-live="polite"></div>
+  </footer>
 </div>
 
 <div id="droneHud" class="mode-hud drone-hud" role="region" aria-label="Подсказки управления дроном">
@@ -2754,8 +2757,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=13">
-  const appUrl=new URL('./app.analysis.v78.1.js?v=13',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=14">
+  const appUrl=new URL('./app.analysis.v78.1.js?v=14',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2774,7 +2777,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.analysis.v78.1.js?v=13',document.baseURI);
+  const moduleUrl=new URL('./app.analysis.v78.1.js?v=14',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     if(window.__GRADE_OPTIMIZER_STARTUP_DIAGNOSTICS__?.().deviceLost)return;
@@ -3873,49 +3876,47 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
   #droneHud .drone-mode-shortcut-note kbd{height:17px;min-width:18px}
 }
 
-/* Full-width, compact skier piste chooser: all route groups fit without an inner scrollbar. */
+#skierHud button[data-skier-camera]{
+  margin:0;width:100%;min-height:32px;cursor:pointer;pointer-events:auto;touch-action:manipulation
+}
+#skierHud [data-skier-camera]:is(:hover,:focus-visible,[aria-pressed=true]){
+  color:white;background:#225e87;border-color:#94dbff
+}
+body:has(.route-picker-open) #previewBadge{top:0;bottom:auto!important}
+@media(max-width:620px){#app.route-picker-open #skierRouteAssistPanel header{padding-top:24px}}
+#app.route-picker-open #view > :not(canvas,#skierRouteAssistPanel,#sceneLoading){visibility:hidden!important}
 #skierRouteAssistPanel{
-  position:fixed!important;top:10px!important;left:50%!important;right:auto!important;
-  transform:translateX(-50%)!important;
-  box-sizing:border-box!important;width:min(1120px,calc(100vw - 24px))!important;
-  max-width:calc(100vw - 24px)!important;max-height:none!important;
-  overflow:visible!important;overflow-x:visible!important;overflow-y:visible!important;
-  padding:10px 12px!important;z-index:90!important;
+  inset:0;width:100%;height:100%;max-width:none;max-height:none;z-index:110;
+  padding:0;border:none;border-radius:0;overflow:hidden;backdrop-filter:none;
+  background:linear-gradient(180deg,#07172ece,transparent 25%,#07172e09 65%,#07172ea1)
 }
-#skierRouteAssistPanel:not([hidden]){display:block!important}
-#skierRouteAssistPanel .assist-panel-header{margin-bottom:5px!important}
-#skierRouteAssistPanel .assist-panel-step{margin:4px 0 5px!important;font-size:9px!important}
-#skierRouteAssistPanel .assist-route-groups{
-  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
-  align-items:start;gap:6px!important;overflow:visible!important;
+#skierRouteAssistPanel:not([hidden]){display:flex;flex-direction:column;justify-content:space-between}
+#skierRouteAssistPanel svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#skierRouteAssistPanel polyline{stroke:#edf9ff;stroke-width:3;filter:drop-shadow(0 1px 2px #082338)}
+#skierRouteAssistPanel .piste-hit{stroke:transparent;stroke-width:14;cursor:pointer;filter:none;pointer-events:stroke}
+#skierRouteAssistPanel .piste-highlight{stroke:#ceff44;stroke-width:5;pointer-events:none}
+#skierRouteAssistPanel circle{fill:#162638;stroke:#ceff44;stroke-width:3;pointer-events:none}
+#skierRouteAssistPanel header{position:relative;padding:18px 24px;margin:0;text-shadow:0 1px 5px #14263e}
+#skierRouteAssistPanel .assist-panel-title{font-size:clamp(20px,3vw,32px);letter-spacing:-.03em}
+#skierRouteAssistPanel .assist-panel-kicker{color:#ceff44}
+#skierRouteAssistPanel small{font-size:12px}
+#skierRouteAssistPanel .assist-panel-close{background:#12283caa;cursor:pointer}
+#skierRouteAssistPanel footer{
+  position:relative;box-sizing:border-box;width:min(1030px,100%);margin:0 auto;
+  background:#0b1c2eee;backdrop-filter:blur(16px);border:1px solid #b6d5f047;
+  border-radius:18px 18px 0 0;padding:14px 18px;max-height:48%;overflow:auto
 }
-#skierRouteAssistPanel .assist-route-group{
-  min-width:0!important;padding:5px!important;gap:4px!important;overflow:visible!important;
-}
-#skierRouteAssistPanel .assist-route-group-title{font-size:9px!important;letter-spacing:.8px!important}
-#skierRouteAssistPanel .assist-route-list{
-  display:grid!important;grid-template-columns:repeat(auto-fill,minmax(26px,30px))!important;
-  justify-content:start!important;align-content:start;gap:3px!important;
-}
-#skierRouteAssistPanel .assist-route-button{
-  box-sizing:border-box!important;width:30px!important;min-width:30px!important;max-width:30px!important;
-  height:30px!important;min-height:30px!important;aspect-ratio:auto!important;
-  padding:2px!important;border-radius:5px!important;font-size:9px!important;line-height:1!important;
-}
-#skierRouteAssistPanel .assist-panel-footer{margin-top:5px!important}
-#skierRouteAssistPanel .assist-panel-close{position:relative;z-index:2;flex:0 0 32px;cursor:pointer;pointer-events:auto}
-#skierRouteAssistPanel[hidden]{display:none!important}
-@media(max-width:700px){
-  #skierRouteAssistPanel{top:8px!important;width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;padding:8px!important}
-  #skierRouteAssistPanel .assist-route-groups{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}
-  #skierRouteAssistPanel .assist-route-group{padding:4px!important}
-  #skierRouteAssistPanel .assist-route-list{grid-template-columns:repeat(auto-fill,minmax(23px,26px))!important;gap:2px!important}
-  #skierRouteAssistPanel .assist-route-button{width:26px!important;min-width:26px!important;max-width:26px!important;height:26px!important;min-height:26px!important;font-size:8px!important}
-}
-@media(max-width:380px){
-  #skierRouteAssistPanel{padding:6px!important}
-  #skierRouteAssistPanel .assist-route-groups{gap:3px!important}
-  #skierRouteAssistPanel .assist-route-group{padding:3px!important}
+#skierRouteAssistPanel .piste-overview{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#skierRouteAssistPanel .piste-stats{color:#eff9ff;font-size:14px;font-weight:600;white-space:pre-wrap}
+#skierRouteAssistPanel .piste-start{width:auto;margin:0;background:#ceff44;color:#102335;font-weight:800;white-space:nowrap;cursor:pointer}
+#skierRouteAssistPanel .assist-route-groups{grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:5px}
+#skierRouteAssistPanel .assist-route-button{background:#20364a;color:#eff9ff;border-color:#577085;aspect-ratio:auto;min-height:35px;font-size:12px;cursor:pointer}
+#skierRouteAssistPanel .assist-route-button[aria-current]{background:#ceff44;color:#102335}
+@media(max-width:620px),(max-height:480px){
+  #skierRouteAssistPanel header,#skierRouteAssistPanel footer{padding:9px 12px}
+  #skierRouteAssistPanel .piste-stats{font-size:11px}
+  #skierRouteAssistPanel .assist-route-groups{gap:3px;grid-template-columns:repeat(auto-fit,minmax(32px,1fr))}
+  #skierRouteAssistPanel .assist-route-button{min-height:30px}
 }
 #droneHud .drone-skier-header-action{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;
