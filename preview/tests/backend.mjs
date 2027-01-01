@@ -41,3 +41,19 @@ for(const backend of ['webgpu','webgl2']){
  assert.equal(alert.child.href,backend==='webgpu'?'https://example.test/preview/?snowReview=1&renderer=webgl2#view':undefined)
 }
 assert.equal(gpuFailure({forceWebGL:true},Error())[0],'webgl2-init')
+
+const waitFrames=Function('startupReport','window','document','requestAnimationFrame','cancelAnimationFrame',
+ 'let renderedFrameSerial=0;'+src.slice(src.indexOf('function waitForRenderedFrames'),src.indexOf('const snowReviewRequested'))+
+ 'return {waitForRenderedFrames,draw:()=>renderedFrameSerial++}')
+let tick
+const timer={setTimeout(fn,delay){assert.equal(delay,60000); tick=fn; return 1}}
+const frames=waitFrames({backend:'webgl2'},timer,{addEventListener(){},removeEventListener(){}},()=>1,()=>{})
+const ready=frames.waitForRenderedFrames(2)
+frames.draw()
+tick()
+frames.draw()
+tick()
+await ready
+const stalled=frames.waitForRenderedFrames(1)
+tick()
+await assert.rejects(stalled,/WEBGL2/)
