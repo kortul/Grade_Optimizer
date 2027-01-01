@@ -2774,22 +2774,21 @@ const weatherStatus = document.getElementById('weatherStatus');
 const weatherPresetButtons = [...document.querySelectorAll('[data-weather-preset]')];
 
 function syncTreesVisibility(){
-  const visible=!state.moundAnalysisMode&&!DEMO_TREES_DISABLED&&state.treesVisible&&!state.optimizeMode;
-  if(state.forestGroup)state.forestGroup.visible=visible;
+  // Original terrain temporarily masks the layer. Keep the queue preference intact.
+  const blocked=DEMO_TREES_DISABLED||state.sceneLayer==='original';
+  const checked=!blocked&&!!state.treesVisible;
+  if(state.forestGroup)state.forestGroup.visible=checked&&!state.moundAnalysisMode&&!state.optimizeMode;
   if(treesLayerVisibilityInput){
-    treesLayerVisibilityInput.checked=DEMO_TREES_DISABLED?false:!!state.treesVisible;
-    treesLayerVisibilityInput.disabled=DEMO_TREES_DISABLED;
+    treesLayerVisibilityInput.checked=checked;
+    treesLayerVisibilityInput.disabled=blocked;
   }
 }
 function applyTreesVisibility(visible){
-  // Demo pages exclude the forest without changing the main app's saved preference.
-  state.treesVisible=DEMO_TREES_DISABLED?false:!!visible;
+  if(DEMO_TREES_DISABLED||state.sceneLayer==='original')return syncTreesVisibility();
+  state.treesVisible=!!visible;
   syncTreesVisibility();
-  if(treesLayerVisibilityInput)treesLayerVisibilityInput.checked=!!state.treesVisible;
-  if(!DEMO_TREES_DISABLED){
-    try{localStorage.setItem('preview219:' + TREE_VISIBILITY_STORAGE_KEY,String(state.treesVisible));}
-    catch(error){console.warn('Не удалось сохранить видимость деревьев:',error);}
-  }
+  try{localStorage.setItem('preview219:' + TREE_VISIBILITY_STORAGE_KEY,String(state.treesVisible));}
+  catch(error){console.warn('Не удалось сохранить видимость деревьев:',error);}
 }
 function getSafetyFenceCenterlineRecords(){
   const curves=state.slopeCurvesData?.curves;
@@ -3024,10 +3023,7 @@ function updateWeatherControls() {
   weatherWindValue.textContent = weatherWindInput.value + ' км/ч';
   syncWeatherSunIntensityControl();
   if(weatherVolumetricsInput)weatherVolumetricsInput.checked=settings.volumetrics!==false;
-  if(treesLayerVisibilityInput){
-    treesLayerVisibilityInput.checked=QUEUE1_DEMO_MODE?false:!!state.treesVisible;
-    treesLayerVisibilityInput.disabled=QUEUE1_DEMO_MODE;
-  }
+  syncTreesVisibility();
   syncSafetyFenceControls();
   const sceneVolumetrics=document.getElementById('sceneVolumetrics');
   if(sceneVolumetrics)sceneVolumetrics.checked=settings.volumetrics!==false;
@@ -5176,8 +5172,7 @@ function buildTestForest({reusePlacements=false}={}) {
   trees=trees.concat(edgeTrees);
   state.forestBuildDiagnostics={
     ...state.forestBuildDiagnostics,
-    treeCount:trees.length,
-    visible:state.treesVisible&&!state.optimizeMode
+    treeCount:trees.length
   };
   // Fence generation includes every A/B/C/G/U/T/H piste centerline in the manifest.
   // Stage 1 remains the shared surface and its mesh child names are irrelevant.
@@ -5212,9 +5207,9 @@ function buildTestForest({reusePlacements=false}={}) {
   syncForestEdgeDensityControl();
   if(!trees.length)return;
   const forest=new THREE.Group();
-  forest.visible=state.treesVisible&&!state.optimizeMode;
   forest.name='TestForest_Billboards_LOD';
   state.forestGroup=forest;
+  syncTreesVisibility();
   scene.add(forest);
 
   // A single camera-facing card per tree: no intersecting planes, so no z-fighting.
@@ -12981,7 +12976,7 @@ function updateSceneLayerSwitcher(){
     originalButton.disabled=!state.canonicalTerrainLoaded||!state.baseTerrain;
     originalButton.title=original
       ?'Оригинальный рельеф · активен'
-      :'Показать исходный рельеф и деревья';
+      :'Показать исходный рельеф без деревьев';
   }
   if(queue1Button){
     queue1Button.classList.toggle('active',queue1);
@@ -13089,9 +13084,6 @@ async function setGlobalSceneLayer(layer,{preserveEditor=false}={}){
   state.sceneLayer=layer;
   const queueChanged=previousLayer!==layer;
   if(queueChanged){
-    // Automatic layer changes must not overwrite the user's saved tree preference.
-    if(layer==='original')state.treesVisible=false;
-    else if(previousLayer==='original')state.treesVisible=!DEMO_TREES_DISABLED;
     state.curves=null;
     state.optimizerQueue=null;
     state.optimizerSlope=null;
@@ -14489,7 +14481,7 @@ renderTreeAreaOverlays();
 window.__GRADE_OPTIMIZER_WEBGPU_DIAGNOSTICS__=()=>({
   backend:renderer.backend?.isWebGPUBackend===true?'WebGPU':(renderer.backend?.isWebGLBackend===true?'WebGL fallback':'unknown'),
   scene:{slope:state.slope,rootLoaded:!!state.root,canonicalTerrainLoaded:state.canonicalTerrainLoaded,canonicalTerrainError:state.canonicalTerrainError||'',terrain:state.terrain?.name||null,baseTerrain:state.baseTerrain?.name||null},
-  forest:{visible:!!state.forestGroup?.visible,treesVisible:state.treesVisible,treeCount:state.forestBuildDiagnostics?.treeCount??state.billboardTrees?.length??0,...(state.forestBuildDiagnostics||{})},
+  forest:{...(state.forestBuildDiagnostics||{}),visible:!!state.forestGroup?.visible,treesVisible:state.treesVisible,treeCount:state.forestBuildDiagnostics?.treeCount??state.billboardTrees?.length??0},
   materials:{terrainMaterialCount:state.terrainMats?.length||0,editorMaterialCount:editorMaterialTargets?.length||0,...webGpuMaterialAudit},
   fences:{
     enabled:state.safetyFencesVisible,
