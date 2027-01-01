@@ -20,7 +20,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
 import { SkierController } from './skier-controller.v123.js?v=130';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=2';
-import { DroneController } from './drone-controller.v79.js?v=80';
+import { DroneController } from './drone-controller.v79.js?v=81';
 import { WeatherSystem } from './weather-system.webgpu.v8.js?v=4';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind, enforceStageOneAngledBlackMaterial } from './stage-one-materials.v1.js?v=3';
@@ -4442,8 +4442,8 @@ function loadAiPineTextures(){
 }
 const TERRAIN_SNOW_TILE_METERS=120;
 
-function makeSnowTextures() {
-  if (snowTextures) return snowTextures;
+function makeSnowTextures(baseline=false) {
+  if (!baseline && snowTextures) return snowTextures;
   const size=512;
   const colorCanvas=document.createElement('canvas');
   colorCanvas.width=colorCanvas.height=size;
@@ -4480,7 +4480,7 @@ function makeSnowTextures() {
     // Deterministic crystal facets. No frame noise or extra GPU samples.
     const hash=Math.imul(x+size*y,0x9e3779b1);
     const grain=((hash^(hash>>>13))&255)/255;
-    const ribShade=ribShades[y%32]*(0.94+0.12*sine[(3*x+y)&mask])
+    const ribShade=baseline ? ridgeAt(y)*5+sine[(16*y+size/4)&mask]*4 : ribShades[y%32]*(0.94+0.12*sine[(3*x+y)&mask])
       + (grain-0.5)*3 + (grain>0.982?7:0);
     // Lift the groomed snow albedo slightly toward clean white without
     // changing the smoother Original Terrain material.
@@ -4503,7 +4503,7 @@ function makeSnowTextures() {
     const row=y*size*4;
     for(let x=0;x<64;x++){
       const i=row+x*4;
-      const value=128+40*ridgeAt(y)-10*sine[(128*y+size/4)&mask]+0.72*sine[(8*x+64*y)&mask];
+      const value=128+(baseline ? 42*ridgeAt(y) : 40*ridgeAt(y)-10*sine[(128*y+size/4)&mask])+0.72*sine[(8*x+64*y)&mask];
       bumpImage.data[i]=bumpImage.data[i+1]=bumpImage.data[i+2]=value;
       bumpImage.data[i+3]=255;
     }
@@ -4542,6 +4542,7 @@ function makeSnowTextures() {
 
   // The smooth map is used by Original Terrain; the explicit rib map and bump
   // are applied only to the semantic Stage 1 Slopes material.
+  if(baseline)return {map,bump,slopesMap};
   snowTextures={map,bump,slopesMap};
   return snowTextures;
 }
@@ -5184,9 +5185,9 @@ function buildTestForest({reusePlacements=false}={}) {
     });
     state.billboardMesh=sets.length?sets[0].mesh:null;
     state.billboardMeshes=sets;
-    if(new URLSearchParams(location.search).get('winterPines')==='1'){
+    if(new URLSearchParams(location.search).get('winterPines')!=='0'){
       const near=makeWinterPines(THREE);
-      forest.add(near.mesh);
+      forest.add(near.mesh,near.middle);
       forest.updatePines=near.update;
       lastBillboardCameraX=NaN;
     }
@@ -12219,6 +12220,7 @@ function handleSkierLiftInteraction(){
   dbg('ЛЫЖНИК: посадка в кресло '+candidate.routeName+' · '+candidate.stationSide+
     ' · seat '+candidate.chairIndex+' · '+Number(candidate.chairDistanceMeters).toFixed(1)+' м до станции');
 }
+const flightSpeed=document.getElementById('flightSpeed');
 const droneController=new DroneController({
   prepareHeight:root=>ensureTerrainHeightLookup(root),
   sampleHeight:sampleTerrainHeight,
@@ -12226,6 +12228,10 @@ const droneController=new DroneController({
   onPointerLock:locked=>{droneLockHintEl.textContent=locked?'Мышь захвачена · ESC освобождает курсор':'Кликни по сцене, чтобы снова захватить мышь';},
   onHud:({speed})=>{
     const value=String(Math.round(speed*3.6));
+    if(droneController.presentation){
+      const readout=value+' / '+Math.round(droneController.flightSpeed*3.6)+' км/ч';
+      if(flightSpeed.textContent!==readout)flightSpeed.textContent=readout;
+    }
     if(droneSpeedValueEl.textContent!==value)droneSpeedValueEl.textContent=value;
     const mobileSpeed=document.getElementById('mobileSpeedValue');
     if(mobileSpeed&&mobileSpeed.textContent!==value)mobileSpeed.textContent=value;
@@ -12800,6 +12806,7 @@ function updateModeSwitcher(){
     ?'Лыжник для Queue 2 станет доступен после экспорта центральных линий и physics setup'
     :'Открыть режим лыжника';
   droneModeButton.disabled=originalTerrainLayer;
+  document.getElementById('presentDrone').disabled=originalTerrainLayer;
   optimizerToggleButton.disabled=originalTerrainLayer;
   optimizerToggleButton.title=originalTerrainLayer
     ?'Оптимизация доступна после выбора очереди 1 или 2'
@@ -13267,7 +13274,7 @@ function restoreSkierDroneHandoffState(){
   return true;
 }
 
-async function setSceneMode(mode,{skierSpawnHint=null}={}){
+async function setSceneMode(mode,{skierSpawnHint=null,presentation=false}={}){
   if(state.moundAnalysisMode)moundAnalysisTab.close();
   if(mode!=='skier'&&renderer?.domElement)renderer.domElement.style.cursor='default';
   if(QUEUE1_DEMO_MODE&&mode!=='overview')return;
@@ -13343,6 +13350,15 @@ async function setSceneMode(mode,{skierSpawnHint=null}={}){
     skierController.stop({keepSceneModel:mode==='drone'||mode==='overview'});
   }
   if(previousMode==='drone'){
+    if(mode==='overview'&&droneController.presentation&&overviewSnapshot){
+      // Resume orbit around the current line of sight. Clear any pending overview zoom.
+      targetDist=null;
+      overviewSnapshot.position.copy(camera.position);
+      overviewSnapshot.quaternion.copy(camera.quaternion);
+      camera.getWorldDirection(overviewSnapshot.target)
+        .multiplyScalar(controls.minDistance*2).add(camera.position);
+    }
+    appRoot.classList.remove('flight-presentation');
     droneController.stop();
   }
 
@@ -13441,7 +13457,8 @@ async function setSceneMode(mode,{skierSpawnHint=null}={}){
       restoreOverviewPresentation();
       camera.position.y+=3;
     }
-    droneController.start();controls.enabled=false;syncSlopeAnalysisLabelRendererVisibility();
+    droneController.start({presentation});controls.enabled=false;syncSlopeAnalysisLabelRendererVisibility();
+    appRoot.classList.toggle('flight-presentation',presentation);
     appRoot.classList.add('drone-mode');appRoot.classList.remove('skier-mode');
   }else{
     if(overviewSnapshot){
@@ -14265,6 +14282,14 @@ queue1SwitcherButton.addEventListener('click',event=>{
 document.getElementById('sceneLayerQueue2').addEventListener('click',()=>setGlobalSceneLayer('queue2'));
 updateSceneLayerSwitcher();
 
+document.getElementById('presentDrone').addEventListener('click',()=>setSceneMode('drone',{presentation:true}));
+document.getElementById('stopFlight').addEventListener('click',()=>droneController.brake());
+document.getElementById('flightAnalysis').addEventListener('click',()=>setSceneMode('overview'));
+document.getElementById('preciseFlight').addEventListener('click',()=>{
+  appRoot.classList.remove('flight-presentation');
+  droneController.stop();
+  droneController.start();
+});
 overviewModeButton.addEventListener('click',()=>{
   if(state.optimizeMode)setOptimizerOpen(false);
   setSceneMode('overview');
@@ -14522,6 +14547,8 @@ function waitForRenderedFrames(count=2,timeoutMs=20000){
     schedule();
   });
 }
+const snowReviewRequested=WORKSPACE_QUERY.get('snowReview')==='1';
+let reviewingSnow=false;
 let startupStage='чтение списка склонов';
 markStartup('slopeListStart');
 initialSlopeNames(withStartupTimeout,startupReport.slopeAttempts).then(async names=>{
@@ -14581,6 +14608,12 @@ initialSlopeNames(withStartupTimeout,startupReport.slopeAttempts).then(async nam
   startupStage='готово';
   startupReport.status='ready';
   markStartup('ready');
+  if(snowReviewRequested){
+    reviewingSnow=true;
+    const {reviewSnow}=await import('./snow-review.mjs');
+    await reviewSnow({THREE,renderer,scene,camera,sun,stage:getOptimizerStageOneAsset()?.root,
+      curves:state.slopeCurvesData?.curves,before:makeSnowTextures(true),after:makeSnowTextures()});
+  }
 }).catch(error=>{
   Object.assign(startupReport,{status:'failed',stage:startupStage,error:String(error?.message||error)});
   markStartup('failed');
@@ -14603,10 +14636,12 @@ const rafIntervalSamples=[];
 const FRAME_PERFORMANCE_SAMPLE_LIMIT=120;
 const framePerformanceSamples=[];
 (function loop(){
+  if(reviewingSnow)return;
   requestAnimationFrame(loop);
   // Avoid compiling and drawing an empty scene while the list and canonical
   // terrain are in flight. Subsequent slope changes keep the normal loop.
   if(renderedFrameSerial===0&&!state.root)return;
+  if(snowReviewRequested&&startupReport.marks.workspaceReady===undefined)return;
   const now = performance.now();
   if(document.hidden){
     previousFrameTime=now;
