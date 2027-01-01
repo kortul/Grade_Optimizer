@@ -1,3 +1,4 @@
+import {makeWinterPines} from './winter-pines.mjs';
 import {parkingMask} from './parking-clearance.mjs';
 import {activePistes,sampleForest} from './forest-grid.mjs';
 import * as THREE from 'three/webgpu';
@@ -5184,6 +5185,12 @@ function buildTestForest({reusePlacements=false}={}) {
     });
     state.billboardMesh=sets.length?sets[0].mesh:null;
     state.billboardMeshes=sets;
+    if(new URLSearchParams(location.search).get('winterPines')==='1'){
+      const near=makeWinterPines(THREE);
+      forest.add(near.mesh);
+      forest.updatePines=near.update;
+      lastBillboardCameraX=NaN;
+    }
     state.billboardTrees=trees.map(t=>({
       x:t.x,y:t.y,z:t.z,
       height:t.billboardHeight||t.height,
@@ -5262,6 +5269,7 @@ const forestPosition=new THREE.Vector3();
 const forestScale=new THREE.Vector3();
 const forestQuaternion=new THREE.Quaternion();
 const forestMatrix=new THREE.Matrix4();
+let lastBillboardCameraY=NaN;
 let lastBillboardCameraX=NaN,lastBillboardCameraZ=NaN,lastForestBillboardUpdateAt=0;
 const FOREST_BILLBOARD_UPDATE_INTERVAL_MS=66;
 function updateForestBillboards() {
@@ -5270,11 +5278,16 @@ function updateForestBillboards() {
   if(now-lastForestBillboardUpdateAt<updateInterval)return;
   const cameraX=camera.position.x,cameraZ=camera.position.z;
   if(Number.isFinite(lastBillboardCameraX)&&
-     (cameraX-lastBillboardCameraX)**2+(cameraZ-lastBillboardCameraZ)**2<0.0001)return;
+     (cameraX-lastBillboardCameraX)**2+(cameraZ-lastBillboardCameraZ)**2+
+     (state.forestGroup?.updatePines?(camera.position.y-lastBillboardCameraY)**2:0)<0.0001)return;
   if(state.billboardMeshes?.length){
+    lastBillboardCameraY=camera.position.y;
+    const near=state.forestGroup?.updatePines?.(state.billboardMeshes,camera.position);
     state.billboardMeshes.forEach(set=>{
+      let count=0;
       const trees=set.trees||state.billboardTrees;
       trees.forEach((t,i)=>{
+        if(near?.has(t))return;
         const height=t.billboardHeight||t.height;
         const width=t.billboardWidth||t.width*1.08;
         const yaw=Math.atan2(camera.position.x-t.x,camera.position.z-t.z)+set.offset;
@@ -5282,8 +5295,9 @@ function updateForestBillboards() {
         forestPosition.set(t.x,t.y+height*.5,t.z);
         forestScale.set(width,height,1);
         forestMatrix.compose(forestPosition,forestQuaternion,forestScale);
-        set.mesh.setMatrixAt(i,forestMatrix);
+        set.mesh.setMatrixAt(count++,forestMatrix);
       });
+      set.mesh.count=count;
       set.mesh.instanceMatrix.needsUpdate=true;
     });
     lastBillboardCameraX=cameraX;lastBillboardCameraZ=cameraZ;lastForestBillboardUpdateAt=now;
