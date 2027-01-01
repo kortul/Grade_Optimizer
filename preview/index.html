@@ -1455,6 +1455,20 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 </style>
 
 
+<style>
+#flightPanel,#app:is(.skier-mode,.drone-mode,.mobile-mode) #presentDrone,html.queue1-demo #presentDrone{display:none}
+#app.flight-presentation #view > :not(canvas,#flightPanel,#sceneLoading){display:none!important}
+#app.flight-presentation #flightPanel{
+  position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:30;
+  display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;
+  width:min(550px,95%);padding:10px;border:1px solid #ffffff30;border-radius:12px;
+  background:#101e2eee;color:#eff8ff;font-size:12px;font-variant-numeric:tabular-nums
+}
+#flightPanel small{flex:1 0 100%;text-align:center;color:#c5ddec;font-size:11px}
+#flightPanel button{width:auto;margin:0;padding:8px 11px;background:#33475d;font-size:12px}
+#flightPanel #flightAnalysis{background:#206baf}
+#flightPanel #stopFlight{background:#903f38}
+</style>
 </head>
 <body>
 <div id="app"><div id="panel">
@@ -1497,6 +1511,13 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   <div class="wind-edge wind-edge-left"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="wind-edge wind-edge-right"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
+<div id="flightPanel" role="region" aria-label="Презентация с дрона">
+  <small>ЛКМ · курс и полёт &nbsp; ПКМ · высота &nbsp; Колесо · скорость &nbsp; Двойной щелчок · лететь к точке</small>
+  <span id="flightSpeed"></span>
+  <button type="button" id="stopFlight">Стоп</button>
+  <button type="button" id="preciseFlight" title="Управление клавиатурой с захватом мыши">Точное управление</button>
+  <button type="button" id="flightAnalysis">К анализу</button>
+</div>
 <div id="sceneBar">
   <div class="sceneMode">
     <button id="optimizerToggle" type="button" aria-expanded="false">ОПТИМИЗАЦИЯ СКЛОНОВ</button>
@@ -1505,6 +1526,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     <div class="mode-pair" role="group" aria-label="Режим лыжника">
       <button id="skierMode" type="button" aria-label="Режим лыжника" title="Режим лыжника"><span class="mode-switch-icon" aria-hidden="true">⛷</span> ЛЫЖНИК</button>
     </div>
+    <button id="presentDrone" type="button" title="Показать курорт с дрона">Презентация</button>
     <button id="droneModeButton" type="button" aria-label="Режим дрона" title="Режим дрона"><span class="drone-mode-icon" aria-hidden="true">✥</span> ДРОН</button>
     <button id="slopeLayersToggle" class="slope-layers-icon-button" type="button" aria-label="Слои" title="Слои анализа склонов" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2732,8 +2754,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=6">
-  const appUrl=new URL('./app.analysis.v78.1.js?v=6',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=10">
+  const appUrl=new URL('./app.analysis.v78.1.js?v=10',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2752,7 +2774,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.analysis.v78.1.js?v=6',document.baseURI);
+  const moduleUrl=new URL('./app.analysis.v78.1.js?v=10',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
@@ -2768,7 +2790,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       if(!nativeWebGpuWasActive){
         if(previousWebGpuError&&previousWebGpuError!==detailText)webGpuHint='\nДиагностика WebGPU: '+previousWebGpuError;
         else if(/DEVICE LOST/i.test(previousWebGpuStatus))webGpuHint='\nWebGPU: GPU device lost.';
-        else if(/НЕ ЗАПУЩЕН/i.test(previousWebGpuStatus))webGpuHint='\nWebGPU native backend не прошёл инициализацию.';
+        else if(/НЕ ЗАПУЩЕН/i.test(previousWebGpuStatus))webGpuHint='\nНе удалось запустить графический модуль.';
         else if(/INITIALIZING/i.test(previousWebGpuStatus))webGpuHint='\nWebGPU ещё не подтвердил запуск native backend.';
       }
       errorBox.textContent=detailText+webGpuHint;
