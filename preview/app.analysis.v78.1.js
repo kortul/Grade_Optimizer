@@ -1,5 +1,6 @@
+import {makePowder} from './powder.mjs';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
-import {makeWinterPines} from './winter-pines.mjs';
+import {makeWinterPines} from './winter-pines.mjs?v=3';
 import {parkingMask} from './parking-clearance.mjs';
 import {activePistes,sampleForest} from './forest-grid.mjs';
 import * as THREE from 'three/webgpu';
@@ -19,7 +20,7 @@ import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './ski
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
-import { SkierController } from './skier-controller.v123.js?v=132';
+import { SkierController } from './skier-controller.v123.js?v=133';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=2';
 import { DroneController } from './drone-controller.v79.js?v=81';
 import { WeatherSystem } from './weather-system.webgpu.v8.js?v=4';
@@ -30,7 +31,7 @@ import { prioritizeStageOneAngledOverlappingSlopes, enforceStageOneSurfaceRender
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from './stage-one-shadow-proxies.v2.js';
 import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps, resolveRendererFrameStats } from './render-performance.v1.js';
-import { CameraOptics } from './camera-optics.webgpu.v7.js?v=1';
+import { CameraOptics } from './camera-optics.webgpu.v7.js?v=2';
 import { buildSlopeAngleSpatialIndex, forEachSlopeAngleSpatialCandidate } from './slope-label-index.v1.js';
 import { isSlopeLabelTerrainOccluded } from './slope-label-occlusion.v2.js?v=1';
 import {
@@ -740,7 +741,7 @@ view.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = null;
-scene.fog = null; // No distance haze: keep the alpine scene crisp.
+scene.fog = new THREE.FogExp2(0xc5ddf6,0.00042);
 
 // A shared MRT annotation channel keeps all drawing overlays out of CameraOptics.
 const CAMERA_ANNOTATION_MRT=mrt({overlayMask:vec4(1,1,1,1)});
@@ -2582,7 +2583,7 @@ scene.add(moonLight);
 scene.add(moonLight.target);
 const daylightColors = {
   nightTop:new THREE.Color(0x01030a),nightHorizon:new THREE.Color(0x070b16),nightBottom:new THREE.Color(0x03050c),
-  dayTop:new THREE.Color(0x287bd1),dayHorizon:new THREE.Color(0x60b0f0),dayBottom:new THREE.Color(0x609fd5),
+  dayTop:new THREE.Color(0x287bd1),dayHorizon:new THREE.Color(0xc5ddf6),dayBottom:new THREE.Color(0xa3bfdc),
   warmTop:new THREE.Color(0x9a6486),warmHorizon:new THREE.Color(0xff956d),warmBottom:new THREE.Color(0x795b79),
   nightGround:new THREE.Color(0x080d17),dayGround:new THREE.Color(0x8599b1),
   nightHemisphere:new THREE.Color(0x172238),dayHemisphere:new THREE.Color(0xc3deff),
@@ -2623,6 +2624,8 @@ function updateDaylight(hours = state.dayTime) {
  );
  const top=daylightColors.nightTop.clone().lerp(daylightColors.dayTop,daylight).lerp(daylightColors.warmTop,warm*0.56);
  const horizon=daylightColors.nightHorizon.clone().lerp(daylightColors.dayHorizon,daylight).lerp(daylightColors.warmHorizon,warm*0.92);
+ scene.fog.color.copy(horizon);
+ scene.fog.density=optimizerPresentation?0:(state.mode==='skier'?0.00135:0.00042);
  const bottom=daylightColors.nightBottom.clone().lerp(daylightColors.dayBottom,daylight).lerp(daylightColors.warmBottom,warm*0.56);
  const sunColor=new THREE.Color().setRGB(...kelvinToLinearRgb(RESORT_SOLAR.sunTemperatureKelvin));
  const weatherLighting=weatherSystem.getLighting();
@@ -4492,6 +4495,29 @@ function makeSnowTextures(baseline=false) {
   corduroyCanvas.width=corduroyCanvas.height=size;
   const corduroyCtx=corduroyCanvas.getContext('2d');
   const corduroyImage=corduroyCtx.createImageData(size,size);
+  // Periodic value noise softens individual grooves where loose powder
+  // collects. One feathered pass boundary per five-metre grooming lane.
+  const drift=new Float32Array(size*size);
+  for(const period of [128,64,32,16,8,4]){
+    const cells=size/period;
+    const value=(x,y)=>{
+      let n=Math.imul(1+(x%cells)+(y%cells)*cells+period*301,0x45d9f3b);
+      n=Math.imul(n^(n>>>16),0x45d9f3b);
+      return ((n^(n>>>16))&65535)/65535-.5;
+    };
+    for(let y=0;y<size;y++){
+      const v=y%period/period,b=v*v*(3-2*v),row=Math.floor(y/period);
+      for(let x=0;x<size;x+=period){
+        const c=x/period;
+        const left=value(c,row)*(1-b)+value(c,row+1)*b;
+        const right=value(c+1,row)*(1-b)+value(c+1,row+1)*b;
+        for(let j=0;j<period;j++){
+          const u=j/period;
+          drift[y*size+x+j]+=left+(right-left)*u*u*(3-2*u);
+        }
+      }
+    }
+  }
   const ridgeAt=y=>sine[(64*y+size/4)&mask];
   const ribShades=Float64Array.from({length:32},(_,y)=>ridgeAt(y)*8-2.5*sine[(128*y+size/4)&mask]);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -4499,8 +4525,10 @@ function makeSnowTextures(baseline=false) {
     // Deterministic crystal facets. No frame noise or extra GPU samples.
     const hash=Math.imul(x+size*y,0x9e3779b1);
     const grain=((hash^(hash>>>13))&255)/255;
-    const ribShade=baseline ? ridgeAt(y)*5+sine[(16*y+size/4)&mask]*4 : ribShades[y%32]*(0.94+0.12*sine[(3*x+y)&mask])
-      + (grain-0.5)*3 + (grain>0.982?7:0);
+    const dust=drift[y*size+x];
+    const overlap=Math.exp(-((y-252+2*dust)**2)/45);
+    const ribShade=baseline ? ridgeAt(y)*5+sine[(16*y+size/4)&mask]*4 : ribShades[y%32]*(.73-.2*dust-.27*overlap)+dust*5+overlap*6
+      + (grain-0.5)*8 + (grain>0.982?7:0);
     // Lift the groomed snow albedo slightly toward clean white without
     // changing the smoother Original Terrain material.
     corduroyImage.data[i]=Math.max(0,Math.min(255,colorImage.data[i]+4+ribShade));
@@ -4562,7 +4590,33 @@ function makeSnowTextures(baseline=false) {
   // The smooth map is used by Original Terrain; the explicit rib map and bump
   // are applied only to the semantic Stage 1 Slopes material.
   if(baseline)return {map,bump,slopesMap};
-  snowTextures={map,bump,slopesMap};
+  // Encode the slope of each groomer flute in tangent space. Unlike a
+  // screen-space derivative of height this filters to a flat distant normal.
+  const normals=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=4*(y*size+x);
+    const seed=Math.imul(x+y*size,0x45d9f3b);
+    const chip=((seed^(seed>>>16))&255)/255-.5;
+    const loose=drift[y*size+x];
+    const dx=.185*chip+.024*sine[(x*17+y*3)&mask];
+    const dy=(bumpImage.data[4*((y+1)&mask)*size]-bumpImage.data[4*((y-1)&mask)*size])*.005
+      *Math.max(.06,.57-.24*loose-.36*Math.exp(-((y-252+2*loose)**2)/45))+.15*chip;
+    const scale=127/Math.sqrt(1+dx*dx+dy*dy);
+    normals[i]=128+scale*dx;
+    normals[i+1]=128+scale*dy;
+    normals[i+2]=128+scale;
+    normals[i+3]=255;
+  }
+  const normal=new THREE.DataTexture(normals,size,size);
+  normal.flipY=true;
+  normal.wrapS=normal.wrapT=THREE.RepeatWrapping;
+  normal.repeat.copy(bump.repeat);
+  normal.generateMipmaps=true;
+  normal.minFilter=THREE.LinearMipmapLinearFilter;
+  normal.magFilter=THREE.LinearFilter;
+  normal.anisotropy=bump.anisotropy;
+  normal.needsUpdate=true;
+  snowTextures={map,bump,slopesMap,normal};
   return snowTextures;
 }
 
@@ -4607,6 +4661,14 @@ function applySnowCorduroyToStageOneAsset(root) {
     tileMeters:TERRAIN_SNOW_TILE_METERS
   });
   if(report.meshCount){
+    root.traverse(obj=>{
+      for(const m of [obj.material].flat()){
+        if(m?.userData?.gradeOptimizerSnowSurface==='corduroy'){
+          m.normalMap=textures.normal;
+          m.needsUpdate=true;
+        }
+      }
+    });
     console.info('[Grade Optimizer WebGPU] Snow corduroy assigned to Stage 1 Slopes material only:',report);
   }
   return report;
@@ -12197,6 +12259,7 @@ const skierController = new SkierController({
   onLiftInteract: () => handleSkierLiftInteraction()
 });
 const skierSnowTrails = new SkiSnowTrailSystem(scene, { sampleSpacingMeters:0.30, maxLengthMeters:200, fadeStartMeters:155, leadMeters:1.0 });
+const updatePowder=makePowder(THREE,scene);
 function handleSkierLiftInteraction(){
   if(state.mode!=='skier'||!skierController.active||skierModePreparing)return;
   if(skierController.liftRide){
@@ -14627,7 +14690,7 @@ initialSlopeNames(withStartupTimeout,startupReport.slopeAttempts).then(async nam
   markStartup('ready');
   if(snowReviewRequested){
     reviewingSnow=true;
-    const {reviewSnow}=await import('./snow-review.mjs?v=2');
+    const {reviewSnow}=await import('./snow-review.mjs?v=3');
     await reviewSnow({signal:deviceLifetime.signal,THREE,renderer,scene,camera,sun,stage:getOptimizerStageOneAsset()?.root,
       curves:state.slopeCurvesData?.curves,before:makeSnowTextures(true),after:makeSnowTextures()});
   }
@@ -14735,6 +14798,7 @@ const framePerformanceSamples=[];
     runtimePerformance.skierUpdateMs=performance.now()-skierUpdateStarted;
   }else runtimePerformance.skierUpdateMs=0;
   const skiTrailsUpdateStarted=performance.now();
+  updatePowder(skierController,camera,dt,state.mode==='skier'&&!state.optimizeMode);
   skierSnowTrails.update(skierController, { enabled:state.mode==='skier'&&!state.optimizeMode, dt });
   skierSnowTrails.setVisible(!state.optimizeMode&&['overview','skier','drone'].includes(state.mode));
   runtimePerformance.skiTrailsUpdateMs=performance.now()-skiTrailsUpdateStarted;
