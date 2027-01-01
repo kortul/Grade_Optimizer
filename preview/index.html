@@ -2427,7 +2427,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <div class="control-tile"><div class="control-keys"><kbd>SHIFT</kbd></div><div><strong>Толчок палками</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>SPACE</kbd></div><div><strong>Прыжок</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>1 / 2 / 3 / 4</kbd></div><div><strong>Переместиться к другой стартовой вершине</strong></div></div>
-      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Поворот курсором · ЛКМ — камера</strong></div></div>
+      <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>ЛКМ — толчок · тяни для поворота и торможения · ПКМ — обзор</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>F / C</kbd></div><div><strong>Переключить вид камеры</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>E</kbd></div><div><strong>Сесть на кресло / высадиться у станции (10 м)</strong></div></div>
     </div>
@@ -2438,7 +2438,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <button id="skierSwitchDrone" class="mode-switch-action" type="button"><span>Полететь на дроне</span><span class="action-shortcut">V&nbsp; ↗</span></button>
       <button id="exitSkier" class="mode-overview-action" type="button"><span>Общий обзор</span><kbd>Q</kbd></button>
     </div>
-    <div id="skierLockHint" class="mode-lock-hint">E — подъёмник · ESC — освободить мышь</div>
+    <div id="skierLockHint" class="mode-lock-hint">E — подъёмник · Геймпад — левый стик и кнопка A</div>
   </div>
 
 
@@ -2754,8 +2754,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=10">
-  const appUrl=new URL('./app.analysis.v78.1.js?v=10',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=11">
+  const appUrl=new URL('./app.analysis.v78.1.js?v=11',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2774,9 +2774,10 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.analysis.v78.1.js?v=10',document.baseURI);
+  const moduleUrl=new URL('./app.analysis.v78.1.js?v=11',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
+    if(window.__GRADE_OPTIMIZER_STARTUP_DIAGNOSTICS__?.().deviceLost)return;
     window.__GRADE_OPTIMIZER_STARTUP_FAILED=true;
     const detailText=String(message?.stack||message?.message||message||'Unknown startup error');
     const nativeWebGpuWasActive=status?.dataset?.state==='active';

@@ -17,7 +17,8 @@ export function reviewViews(THREE,curves){
   ]};
 }
 
-export async function reviewSnow({THREE,renderer,scene,camera,sun,stage,curves,before,after}){
+export async function reviewSnow({signal,THREE,renderer,scene,camera,sun,stage,curves,before,after}){
+  if(signal?.aborted)return;
   const {anchor,side,views}=reviewViews(THREE,curves);
   const materials=new Set();
   stage?.traverseVisible(obj=>{
@@ -30,6 +31,7 @@ export async function reviewSnow({THREE,renderer,scene,camera,sun,stage,curves,b
   panel.oncancel=e=>e.preventDefault();
   document.body.append(panel);
   panel.showModal();
+  signal?.addEventListener('abort',()=>panel.close(),{once:true});
   const progress=document.createElement('p');
   panel.append(progress);
   const cam=camera.clone();
@@ -53,6 +55,7 @@ export async function reviewSnow({THREE,renderer,scene,camera,sun,stage,curves,b
     for(const textures of [before,after]){
       progress.textContent='Подготовка кадров · '+title;
       await new Promise(requestAnimationFrame);
+      if(signal?.aborted)return;
       for(const m of materials){
         m.map=textures.slopesMap;
         m.bumpMap=textures.bump;
@@ -64,6 +67,7 @@ export async function reviewSnow({THREE,renderer,scene,camera,sun,stage,curves,b
       img.style.width='50%';
       img.alt=title+(textures===before?' до':' после');
       await img.decode();
+      if(signal?.aborted)return;
       row.append(img);
     }
   }
@@ -84,6 +88,7 @@ export async function reviewSnow({THREE,renderer,scene,camera,sun,stage,curves,b
     let start;
     for(let i=0;i<=60;i++){
       const now=await new Promise(requestAnimationFrame);
+      if(signal?.aborted)return;
       if(!i)start=now;
       cam.position.copy(eye).addScaledVector(travel,2*i/60);
       renderer.render(scene,cam);

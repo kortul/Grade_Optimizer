@@ -28,3 +28,16 @@ for(const mode of ['webgpu','webgl2','unknown','failed']){
  }
 }
 console.log('Simulated native, fallback, unknown and failed startup OK')
+
+const installLossHandler=Function('renderer','startupReport','webgpuPreviewStatus','webgpuPreviewError','document','window',
+ src.slice(src.indexOf('const originalOnDeviceLost'),src.indexOf('renderer.setPixelRatio',src.indexOf('const originalOnDeviceLost')))+';return deviceLifetime.signal')
+for(const backend of ['webgpu','webgl2']){
+ const renderer={onDeviceLost(){}}, report={backend}, alert={style:{},append(node){this.child=node}}
+ const href='https://example.test/preview/?snowReview=1&renderer='+backend+'#view'
+ const signal=installLossHandler(renderer,report,null,alert,{createElement:()=>({style:{}})},{location:{href}})
+ renderer.onDeviceLost({message:'Lost'})
+ assert.equal(signal.aborted,true)
+ assert.equal(report.status,'device-lost')
+ assert.equal(alert.child.href,backend==='webgpu'?'https://example.test/preview/?snowReview=1&renderer=webgl2#view':undefined)
+}
+assert.equal(gpuFailure({forceWebGL:true},Error())[0],'webgl2-init')

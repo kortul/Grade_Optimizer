@@ -19,6 +19,7 @@ export function observeNativeInit(renderer, report) {
 }
 
 export function gpuFailure(report, error) {
+  if (report.forceWebGL) return ['webgl2-init', 'Не удалось запустить WebGL2. Проверьте аппаратное ускорение браузера.'];
   const detail = report.nativeError || String(error?.message || error);
   if (!report.secure) return ['insecure-context', 'Откройте страницу по HTTPS.'];
   if (!report.api) return ['api-unavailable', 'WebGPU недоступен. Проверьте версию браузера и аппаратное ускорение.'];
