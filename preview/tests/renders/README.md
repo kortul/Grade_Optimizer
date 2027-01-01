@@ -1,0 +1,1 @@
+Synthetic lighting and pose study with Preview meshes, generated with Three.js WebGLRenderer. Flat test surface and illustrative tree positions. Not a screenshot of the surveyed resort or a performance benchmark.

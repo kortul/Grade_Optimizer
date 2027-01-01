@@ -1,0 +1,72 @@
+// One transparent batch, fixed storage, in resort metres. Visual only.
+export function makePowder(T, scene, random=Math.random){
+  const count=240, cloud=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    transparent:true,depthWrite:false,opacity:.72,color:0xe9f5ff,
+    map:mist(T),toneMapped:false
+  }),count)
+  cloud.name='Ski edge snow'
+  cloud.visible=false
+  cloud.frustumCulled=false
+  cloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(cloud)
+  const pool=Array.from({length:count},()=>({p:new T.Vector3(),v:new T.Vector3(),life:0}))
+  const right=new T.Vector3(),dummy=new T.Object3D(),last=new T.Vector3()
+  let cursor=0,budget=0,active=false
+  return function update(s,camera,elapsed,enabled){
+    if(!enabled||!s.active||s.liftRide||last.distanceToSquared(s.position)>64){
+      if(active)for(const f of pool)f.life=0
+      budget=0
+      cloud.visible=active=false
+      if(!enabled||!s.active||s.liftRide)return
+    }
+    active=true
+    const dt=Math.min(.08,Math.max(0,elapsed)),speed=s.velocity.length()
+    const turn=Math.min(1,Math.abs(s.skiSteerAngle)/.46)
+    const cut=Math.min(1,turn+(s.snowBraking ? .88 : 0))
+    if(s.lastGroundContact&&s.airborneWorldY===null&&speed>2&&s.lastGroundNormal){
+      right.crossVectors(s.velocity,s.lastGroundNormal).normalize()
+      budget+=dt*Math.min(360,(4+20*cut)*(speed-2))
+      while(budget>=1){
+        budget--
+        const f=pool[cursor++%count]
+        const side=random()<.5?1:-1
+        const power=(.25+cut)*Math.min(1,speed/12)
+        f.p.copy(s.position).addScaledVector(right,side*.18)
+          .addScaledVector(s.velocity,-(.45+random()*.35)/speed-random()*dt)
+          .addScaledVector(s.lastGroundNormal,.075)
+        f.v.copy(s.velocity).multiplyScalar(.08+random()*.18)
+          .addScaledVector(right,side*(.4+random()*3)*power)
+          .addScaledVector(s.lastGroundNormal,(1+random()*2.6)*power)
+        f.life=f.total=.22+random()*.38
+        f.size=random()<.35?.016:(.09+random()*.33)*power
+      }
+    }
+    last.copy(s.position)
+    cloud.count=0
+    dummy.quaternion.copy(camera.quaternion)
+    for(const f of pool){
+      if(f.life<=0)continue
+      const t=f.life/f.total
+      dummy.position.copy(f.p)
+      dummy.scale.setScalar(f.size*Math.sin(t*2.7))
+      dummy.updateMatrix()
+      cloud.setMatrixAt(cloud.count++,dummy.matrix)
+      f.life-=dt
+      f.p.addScaledVector(f.v,dt)
+      f.v.y-=9.81*dt
+    }
+    cloud.visible=cloud.count>0
+    if(cloud.visible)cloud.instanceMatrix.needsUpdate=true
+  }
+}
+function mist(T){
+  const data=new Uint8Array(64*64*4).fill(255)
+  for(let i=0;i<4096;i++){
+    const r=Math.hypot((i%64)-31.5,(i>>6)-31.5)/32
+    data[i*4+3]=255*Math.max(0,1-r*r)**4
+  }
+  const map=new T.DataTexture(data,64,64)
+  map.magFilter=map.minFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
+}

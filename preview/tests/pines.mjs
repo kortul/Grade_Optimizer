@@ -63,7 +63,21 @@ for(let i=0;i<position.count;i++){
    bark.add(color.getX(i))
 }
 assert.ok(bark.size>=3)
-assert.ok(position.count/3<=1300)
+// Indexed sprays share corners. Count actual triangles and include indices
+// in the geometry budget, including the distant band.
+for(const {geometry,material} of [pines.mesh,pines.middle]){
+ const {position,uv}=geometry.attributes
+ assert.ok(geometry.index.count/3<=1300)
+ assert.ok(geometry.index.array.every(i=>i<position.count))
+ assert.equal(uv.count,position.count)
+ assert.ok(uv.array.every(v=>v>=0 && v<=1))
+ assert.ok(new Set(uv.array).size>=10)
+ assert.ok(material.alphaTest>0 && !material.transparent)
+ geometry.computeBoundingBox()
+ assert.ok(geometry.boundingBox.max.y>=.98 && geometry.boundingBox.max.y<1.04)
+ assert.ok(geometry.boundingBox.min.y>=-.03)
+}
+assert.ok(pines.middle.geometry.index.count<pines.mesh.geometry.index.count/3)
 
 const dense=makeWinterPines(T)
 const grove=Array.from({length:5500},(_,i)=>({x:i%75-37,z:Math.floor(i/75)-37,y:0,billboardHeight:12}))
@@ -71,7 +85,7 @@ const selected=dense.update([{trees:grove}],new T.Vector3())
 assert.equal(dense.mesh.count,48)
 assert.equal(dense.middle.count,144)
 assert.equal(selected.size,192)
-const bytes=[dense.mesh,dense.middle].reduce((n,m)=>n+m.instanceMatrix.array.byteLength+
+const bytes=[dense.mesh,dense.middle].reduce((n,m)=>n+m.instanceMatrix.array.byteLength+m.geometry.index.array.byteLength+
   Object.values(m.geometry.attributes).reduce((a,v)=>a+v.array.byteLength,0),0)
 assert.ok(bytes<=160*1024)
 console.log('Middle band, bark and dense forest budget passed',bytes,'bytes')

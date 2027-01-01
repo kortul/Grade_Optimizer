@@ -51,3 +51,8 @@ assert.ok(Math.abs(views[0][1].y-anchor.y-1.65)<1e-6)
 assert.ok(Math.abs(side.dot(views[0][2].clone().sub(anchor)))<1e-6)
 assert.throws(()=>reviewViews(THREE,[{id:'a1',queue:'queue2',points:[[0,0,0]]}]))
 assert.deepEqual(reviewViews(THREE,curves).views,views)
+const field=textures.normal.image.data
+assert.equal(field.length,512*512*4)
+assert.ok(field[2]>236)
+assert.ok((field[1+2*512*4]-128)*(field[1+6*512*4]-128)<0)
+assert.deepEqual(textures.normal.repeat,slopesMap.repeat)

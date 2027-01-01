@@ -221,7 +221,12 @@ export class CameraOptics {
     let beauty;
     let overlayMask=null;
     let current;
-    if(this._performanceProfile==='skier'){
+    // Some WebGL2 materials only provide the beauty output. Extra active
+    // attachments invalidate those draws on strict GL drivers.
+    if(this.renderer.backend?.isWebGLBackend){
+      beauty=scenePass.getTextureNode('output');
+      current=beauty;
+    }else if(this._performanceProfile==='skier'){
       // Keep velocity for the required motion-blur effect, but omit the unused
       // annotation mask attachment because annotations are hidden while skiing.
       const sceneMrt=mrt({output,velocity});

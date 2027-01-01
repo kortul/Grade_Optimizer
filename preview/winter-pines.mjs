@@ -1,58 +1,137 @@
-// Shared geometry per detail band. Coordinates are fractions of the existing tree height.
-function pineMesh(T,limit,detail){
-  const vertices=[],colors=[]
-  function face(a,b,c,hex){
-    vertices.push(...a,...b,...c)
-    const color=new T.Color(hex)
-    for(let i=0;i<3;i++)colors.push(color.r,color.g,color.b)
+// Fixed seeds keep the branches in place when the forest is rebuilt.
+function randomSequence(seed){
+  return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+}
+
+// Four snow loads on the same sized spray. Both detail bands sample this
+// atlas. Leave the corner white so the bark can use vertex colours alone.
+function branchAtlas(T){
+  if(typeof document==='undefined')return null
+  const canvas=document.createElement('canvas')
+  canvas.width=512
+  canvas.height=1024
+  const ctx=canvas.getContext('2d'),random=randomSequence(313)
+  ctx.lineCap='round'
+  function line(x,y,u,v,width,color){
+    ctx.beginPath()
+    ctx.moveTo(x,y)
+    ctx.lineTo(u,v)
+    ctx.strokeStyle=color
+    ctx.lineWidth=width
+    ctx.stroke()
+  }
+  function powder(x,y,r){
+    const shade=ctx.createLinearGradient(x,y-r,x,y+r)
+    shade.addColorStop(0,'#ffffff')
+    shade.addColorStop(.38,'#e1effc')
+    shade.addColorStop(1,'#7494b1')
+    ctx.beginPath()
+    ctx.ellipse(x,y,1.55*r,r,random()*.45,0,Math.PI*2)
+    ctx.fillStyle=shade
+    ctx.fill()
+  }
+  const greens=['#234237','#1b372f','#4a6955','#365847','#102927','#607763']
+  for(let row=0;row<4;row++){
+    ctx.save()
+    ctx.translate(0,row*256)
+    ctx.beginPath()
+    ctx.rect(0,5,508,246)
+    ctx.clip()
+    line(0,74,466,74,12,'#524133')
+    const snow=[]
+    for(let i=0;i<25;i++){
+      const x=i*18,y=72+random()*11
+      const length=(.26+random()*.74)*Math.min(154,(490-x)*.88)
+      const dx=length*(.38+random()*.38),dy=length*.82
+      line(x,y,x+dx,y+dy,6,'#1a3229')
+      for(let j=0;j<14;j++){
+        const t=j/14,u=x+dx*t,v=y+dy*t
+        const reach=(.18+random()*.32)*length*(1-t*.58)
+        const a=random()*1.95-.18
+        const p=reach*Math.cos(a),q=reach*Math.sin(a)
+        line(u,v,u+p,v+q,4,greens[i%4])
+        for(let k=0;k<16;k++){
+          const s=random(),angle=a+random()*2.5-1.25
+          const l=7+random()*15
+          line(u+p*s,v+q*s,u+p*s+l*Math.cos(angle),v+q*s+l*Math.sin(angle),
+            1.8+random()*2,greens[Math.floor(random()*greens.length)])
+        }
+      }
+      if(random()<.18+row*.23){
+        const depth=.22+random()*.61
+        for(let t=depth;t>=0;t-=.12){
+          snow.push([x+t*dx,y+t*dy,(8+random()*17)*(1-t)])
+        }
+      }
+    }
+    snow.sort((a,b)=>b[1]-a[1])
+    for(const args of snow)powder(...args)
+    for(let x=10;x<458;x+=12){
+      if(row||random()<.33)powder(x,68+random()*7,(8+row*5+random()*20)*(1-x/860))
+    }
+    ctx.restore()
+  }
+  ctx.fillStyle='#fff'
+  ctx.fillRect(0,0,24,24)
+  const texture=new T.CanvasTexture(canvas)
+  texture.colorSpace=T.SRGBColorSpace
+  return texture
+}
+
+function pineMesh(T,limit,detail,map){
+  const vertices=[],colors=[],uv=[],indices=[]
+  function quad(points,rect,base,tip=base){
+    const i=vertices.length/3
+    for(const p of points)vertices.push(...p)
+    for(const c of [base,tip,tip,base])colors.push(c.r,c.g,c.b)
+    const [u,v,w,h]=rect
+    uv.push(u,v,w,v,w,h,u,h)
+    indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   const point=(angle,r,y)=>[Math.cos(angle)*r,y,Math.sin(angle)*r]
-  for(let i=0;i<8;i++){
-    const a=point(i*Math.PI/4,.013,0),b=point((i+1)*Math.PI/4,.013,0)
-    const bark=[0x604532,0x765741,0x47372d,0x50382c]
-    face(a,b,[0,.99,0],bark[i%4])
-    if(detail){
-      const ridge=point((i+.5)*Math.PI/4,.014,.025)
-      const top=point((i+.5)*Math.PI/4,.011,.24+.09*Math.sin(i))
-      face(a,ridge,top,bark[(i+1)%4])
-      face(b,ridge,top,bark[(i+2)%4])
-    }
+  const bark=[0x604532,0x765741,0x47372d,0x50382c]
+  const sides=detail?16:6
+  for(let i=0;i<sides;i++){
+    const a=2*Math.PI*i/sides,b=2*Math.PI*(i+1)/sides
+    quad([point(a,.012,-.025),point(a,.001,.99),point(b,.001,.99),point(b,.012,-.025)],
+      [.022,.988,.022,.988],new T.Color(bark[i%4]))
   }
-  for(let k=0;k<(detail?14:7);k++){
-    const y=.22+k*(detail ? .055 : .12),n=detail?10-Math.floor(k/3):5
+  const random=randomSequence(819)
+  // Two hanging fans meet along the branch spine. The distant band keeps
+  // a steeper single fan per branch on alternating whorls.
+  for(let k=0;k<19;k++){
+    const height=.182+k*.044,n=12-Math.floor(k/3)
     for(let j=0;j<n;j++){
-      const angle=k*2.4+j*Math.PI*2/n
-      const length=(1-y)*(.24+.065*Math.sin(13*k+7*j))
-      const base=[0,y,0], tip=point(angle,length,y-length*.46)
-      const l=point(angle-2.7/n,length*.52,y-length*.35)
-      const r=point(angle+2.7/n,length*.52,y-length*.35)
-      const cap=point(angle,length*.45,y+.014)
-      if(!detail){
-        for(const side of [l,r]){
-          face(base,side,cap,0x345248)
-          face(side,tip,cap,(j+k)%4?0xcadbe7:0x38594d)
+      const angle=k*2.4+(j+random()*.45)*Math.PI*2/n
+      const y=height+(random()-.5)*.045
+      const length=Math.pow(1-y,.76)*(.15+random()*.16)
+      const drop=length*(.22+random()*.37)-.009
+      const row=Math.min(3,Math.floor(random()*3.6+height*.8))
+      const slope=.68+random()*.53
+      if(!detail && k%2)continue
+      for(const sign of detail?[-1,1]:[j%2?1:-1]){
+        const spread=length*(detail ? .68 : .86)
+        function vertex(t,edge){
+          const p=point(angle,length*t,y-drop*t)
+          const d=spread*edge*(.94+t*.14)
+          p[0]-=sign*Math.sin(angle)*d*Math.cos(slope)
+          p[1]=Math.max(.018,p[1]-d*Math.sin(slope))
+          p[2]+=sign*Math.cos(angle)*d*Math.cos(slope)
+          return p
         }
-        continue
-      }
-      face(base,l,tip,0x203e36);face(base,r,tip,0x2a4b41)
-      const snow=(j+k)%4!==0
-      // Split sprays droop below the snow ridge on either side.
-      for(const sign of [-1,1]){
-        const side=sign<0?l:r
-        const spray=point(angle+sign*2.9/n,length*.83,y-length*.56)
-        face(side,spray,tip,0x223e35)
-        face(cap,spray,tip,snow?0xbbd1e0:0x33564b)
-        face(base,side,cap,snow?0xb7cede:0x38594d)
-        face(side,cap,spray,snow?0xe2eef5:0x29473c)
+        quad([vertex(0,-.18),vertex(1,-.18),vertex(1,.72),vertex(0,.72)],
+          [0,1-row/4-.025,1,1-(row+1)/4],new T.Color(.19,.24,.31),new T.Color(1,1,1))
       }
     }
   }
   const geometry=new T.BufferGeometry()
+  geometry.setIndex(indices)
   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geometry.computeVertexNormals()
   const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({
-    vertexColors:true,side:T.DoubleSide,roughness:.96
+    vertexColors:true,side:T.DoubleSide,roughness:.96,map,alphaTest:.32
   }),limit)
   mesh.count=0
   mesh.castShadow=mesh.receiveShadow=detail
@@ -61,8 +140,9 @@ function pineMesh(T,limit,detail){
 }
 
 export function makeWinterPines(T,limit=48){
-  const mesh=pineMesh(T,limit,true)
-  const middle=pineMesh(T,limit*3,false)
+  const map=branchAtlas(T)
+  const mesh=pineMesh(T,limit,true,map)
+  const middle=pineMesh(T,limit*3,false,map)
   const dummy=new T.Object3D()
   let selected=new Set(),detailed=new Set()
   function update(sets,camera){

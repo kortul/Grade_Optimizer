@@ -59,6 +59,7 @@ export async function reviewSnow({signal,THREE,renderer,scene,camera,sun,stage,c
       for(const m of materials){
         m.map=textures.slopesMap;
         m.bumpMap=textures.bump;
+        m.normalMap=textures.normal||null;
         m.needsUpdate=true;
       }
       renderer.render(scene,cam);
