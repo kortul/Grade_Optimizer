@@ -521,8 +521,7 @@ function resolveViewportPixelRatio(width=view.clientWidth,height=view.clientHeig
     {maxWidth:MAX_RENDER_WIDTH,maxHeight:MAX_RENDER_HEIGHT,performanceProfileActive,performancePixelRatio:0.72}
   ));
 }
-// This isolated preview requires a real WebGPU backend. It never silently
-// accepts WebGPURenderer's WebGL fallback as a successful WebGPU test.
+// Prefer WebGPU and report the backend actually initialized by Three.js.
 function withStartupTimeout(promise,timeoutMs,description){
   const duration=Math.max(0,Number(timeoutMs)||0);
   let timeoutId=0;
@@ -587,15 +586,15 @@ if(startupSceneLoading){
 }
 try{
   observeNativeInit(renderer,startupReport);
-  await withStartupTimeout(renderer.init(),30000,'WebGPU не завершил инициализацию');
+  await withStartupTimeout(renderer.init(),30000,'Графический модуль не завершил инициализацию');
   startupReport.backend=renderer.backend?.isWebGPUBackend?'webgpu':renderer.backend?.isWebGLBackend?'webgl2':'unknown';
-  if(renderer.backend?.isWebGPUBackend!==true){
-    throw new Error('WebGPU backend не активировался. Renderer выбрал резервный backend.');
+  if(startupReport.backend==='unknown'){
+    throw new Error('Неизвестный графический модуль.');
   }
   markStartup('rendererReady');
   startupReport.status='loading';
   if(webgpuPreviewStatus){
-    webgpuPreviewStatus.textContent='WEBGPU ACTIVE · THREE.JS r187';
+    webgpuPreviewStatus.textContent=startupReport.backend.toUpperCase()+' ACTIVE · THREE.JS r187';
     webgpuPreviewStatus.dataset.state='active';
   }
 }catch(error){
@@ -604,12 +603,12 @@ try{
   markStartup('failed');
   console.error('[Grade Optimizer WebGPU]',code,startupReport);
   if(webgpuPreviewStatus){
-    webgpuPreviewStatus.textContent='WEBGPU НЕ ЗАПУЩЕН';
+    webgpuPreviewStatus.textContent='РЕНДЕР НЕ ЗАПУЩЕН';
     webgpuPreviewStatus.dataset.state='error';
   }
   if(webgpuPreviewError){
     webgpuPreviewError.style.display='block';
-    webgpuPreviewError.textContent=hint+' ['+code+']\n'+(startupReport.nativeError||startupReport.error)+'\nWebGL fallback отключён.';
+    webgpuPreviewError.textContent=hint+' ['+code+']\n'+(startupReport.nativeError||startupReport.error)+(startupReport.nativeError&&startupReport.error!==startupReport.nativeError?'\n'+startupReport.error:'');
   }
   throw error;
 }
@@ -618,12 +617,12 @@ renderer.onDeviceLost=info=>{
   startupReport.deviceLost={at:Math.round(performance.now()),reason:info?.reason,message:info?.message};
   originalOnDeviceLost(info);
   if(webgpuPreviewStatus){
-    webgpuPreviewStatus.textContent='WEBGPU DEVICE LOST';
+    webgpuPreviewStatus.textContent=startupReport.backend.toUpperCase()+' DEVICE LOST';
     webgpuPreviewStatus.dataset.state='error';
   }
   if(webgpuPreviewError){
     webgpuPreviewError.style.display='block';
-    webgpuPreviewError.textContent='GPU device lost: '+(info?.message||info?.reason||'unknown reason')+'\\nПерезагрузите страницу после проверки браузера и GPU-драйвера. WebGL fallback отключён.';
+    webgpuPreviewError.textContent='GPU device lost: '+(info?.message||info?.reason||'unknown reason')+'\\nПерезагрузите страницу после проверки браузера и GPU-драйвера.';
   }
 };
 renderer.setPixelRatio(resolveViewportPixelRatio(view.clientWidth,view.clientHeight));
