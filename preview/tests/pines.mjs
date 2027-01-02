@@ -102,7 +102,8 @@ assert.ok(stop.x<12&&stop.z<0&&skier.velocity.length()<1e-8)
 skier.position.set(10,0,.4)
 skier.velocity.set(36,0,0)
 const side=collide(skier,{x:14,z:.4})
-assert.ok(side.x<12&&skier.velocity.x>0&&skier.velocity.length()<36)
+assert.ok(side.x<14&&side.z>.4&&skier.velocity.x>0&&skier.velocity.length()<36)
+assert.ok(Math.hypot(side.x-12,side.z)>.6+.012*12)
 skier.airborneWorldY=14
 assert.equal(collide(skier,target),target)
 skier.airborneWorldY=null
