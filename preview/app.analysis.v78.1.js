@@ -1,8 +1,8 @@
 import {createPisteMap} from './piste-map.mjs';
 import {makePowder} from './powder.mjs?v=2';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
-import {makeWinterPines,enablePineFade} from './winter-pines.mjs?v=4';
-import {indexTrunks} from './forest-contact.mjs';
+import {makeWinterPines,enablePineFade} from './winter-pines.mjs?v=5';
+import {indexTrunks} from './forest-contact.mjs?v=2';
 import {parkingMask} from './parking-clearance.mjs';
 import {activePistes,sampleForest} from './forest-grid.mjs';
 import * as THREE from 'three/webgpu';
@@ -5357,7 +5357,8 @@ function updateForestBillboards() {
   if(state.forestGroup?.visible===false)return;
   const now=performance.now();
   const updateInterval=state.forestGroup?.updatePines?32:FOREST_BILLBOARD_UPDATE_INTERVAL_MS;
-  if(now-lastForestBillboardUpdateAt<updateInterval)return;
+  const riding=state.mode==='skier'&&state.forestGroup?.updatePines;
+  if(!riding&&now-lastForestBillboardUpdateAt<updateInterval)return;
   const cameraX=camera.position.x,cameraZ=camera.position.z;
   if(Number.isFinite(lastBillboardCameraX)&&
      (cameraX-lastBillboardCameraX)**2+(cameraZ-lastBillboardCameraZ)**2+
@@ -5372,8 +5373,11 @@ function updateForestBillboards() {
       trees.forEach(t=>{
         const coverage=near?.get(t)||0;
         if(coverage===1)return;
-        if(near)set.mesh.geometry.attributes.pineCoverage.setXY(count,coverage,1);
         const height=t.billboardHeight||t.height;
+        if(near){
+          set.mesh.geometry.attributes.pineCoverage.setXY(count,coverage,1);
+          set.mesh.geometry.attributes.pineCenter.setXYZ(count,t.x,t.y+height*.5,t.z);
+        }
         const width=t.billboardWidth||t.width*1.08;
         // Compose directly from the horizontal direction. No per-tree
         // trigonometry or quaternion work at the higher LOD update rate.
@@ -5386,7 +5390,10 @@ function updateForestBillboards() {
         set.mesh.setMatrixAt(count++,forestMatrix);
       });
       set.mesh.count=count;
-      if(near)set.mesh.geometry.attributes.pineCoverage.needsUpdate=true;
+      if(near){
+        set.mesh.geometry.attributes.pineCoverage.needsUpdate=true;
+        set.mesh.geometry.attributes.pineCenter.needsUpdate=true;
+      }
       set.mesh.instanceMatrix.needsUpdate=true;
     });
     lastBillboardCameraX=cameraX;lastBillboardCameraZ=cameraZ;lastForestBillboardUpdateAt=now;
