@@ -67,7 +67,10 @@ export function indexTrunks(trees){
       // incoming speed around the bark, never back along the approach.
       if(pass===0&&skier.airborneWorldY==null&&speed2>=1&&incidence>.8){
         const floor=.34*Math.sqrt(speed2/tangent2)*(incidence-.8)*5
-        const side=Math.abs(projected)>1e-6?Math.sign(projected):Math.sign(-skier.skiSteerAngle)||1
+        // Let deliberate steering choose the assisted slide only when the
+        // natural tangent is weaker than the requested share of that slide.
+        const steer=-Math.sin(skier.skiSteerAngle||0)
+        const side=Math.abs(projected)<floor*Math.abs(steer)?Math.sign(steer):Math.sign(projected)||1
         if(Math.abs(slide)<floor)slide=side*floor
       }
       // At rest the controller cannot turn until speed exceeds 0.20 m/s.

@@ -1,6 +1,6 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {cameraPosition,cameraViewMatrix,vec4,Fn,positionLocal,positionPrevious,attribute,positionGeometry,varying,vec3} from 'three/tsl'
-import {trunkRadius,pineBreadth} from './forest-contact.mjs?v=4'
+import {trunkRadius,pineBreadth} from './forest-contact.mjs?v=5'
 
 // Use continuous patches in object space so a moving camera never
 // resamples a screen-door pattern. Shared branch faces use the same mask.

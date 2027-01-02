@@ -118,3 +118,23 @@ test('centered downhill hits clear the trunk even without input',()=>{
     assert.ok(skier.position.x>0&&Math.abs(skier.position.z)>radius)
   }
 })
+
+test('a centimetre of offset cannot override deliberate steering on a near-centred hit',()=>{
+  for(const hz of [30,60,120])for(const direction of [-1,1]){
+    const skier=rider()
+    const {position:p,velocity:v}=skier
+    p.set(-radius-.006,0,-direction*.01)
+    v.x=1.1
+    skier.skiSteerAngle=.46*direction
+    for(let i=0;i<2*hz;i++){
+      if(i)v.x+=3/hz
+      const speed=v.length()
+      const next=collide(skier,{x:p.x+v.x/hz,z:p.z+v.z/hz})
+      assert.ok(v.length()<=speed+1e-10)
+      assert.ok(Math.hypot(next.x,next.z)>=radius-1e-10)
+      assert.ok(direction*(next.z-p.z)>0,'slide towards the steering input')
+      p.set(next.x,0,next.z)
+    }
+    assert.ok(p.x>radius,'pass the trunk within two seconds')
+  }
+})
