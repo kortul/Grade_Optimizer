@@ -1,6 +1,6 @@
 import {makeGuide} from './ride-guide.mjs';
 import {sceneWindow} from './scene-window.mjs';
-import {coverRideBanks} from './ride-banks.mjs?v=5';
+import {coverRideBanks} from './ride-banks.mjs?v=6';
 import {createPisteMap} from './piste-map.mjs';
 import {makePowder} from './powder.mjs?v=5';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
@@ -14762,6 +14762,7 @@ const framePerformanceSamples=[];
     runtimePerformance.skierUpdateMs=performance.now()-skierUpdateStarted;
   }else runtimePerformance.skierUpdateMs=0;
   updateRideGuide();
+  skierPerformanceRestore?.restoreBanks.update?.(skierController);
   const skiTrailsUpdateStarted=performance.now();
   updatePowder(skierController,camera,dt,state.mode==='skier'&&!state.optimizeMode);
   skierSnowTrails.update(skierController, { enabled:state.mode==='skier'&&!state.optimizeMode, dt });
