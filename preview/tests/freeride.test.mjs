@@ -144,3 +144,31 @@ test('small seam is absorbed visually while the contact follows the true grade',
   assert.ok(Math.abs(c.slopeDeg-THREE.MathUtils.radToDeg(Math.atan(.2)))<.001);
   c.dispose();
 });
+
+test('X follows velocity through the heading seam and keeps F/C/Z and mobile cycling',()=>{
+  const c=skier();
+  const key=code=>c._onKeyDown({code,preventDefault(){},stopPropagation(){}});
+  key('KeyX');
+  assert.equal(c.cameraPresentation,'chase');
+  const face=yaw=>c.velocity.set(-18*Math.sin(yaw),0,-18*Math.cos(yaw));
+  face(Math.PI-.08);
+  for(let i=0;i<120;i++)c._syncCamera();
+  assert.ok(c.camera.fov>60);
+  const old=c.chaseYaw;
+  face(-Math.PI+.08);
+  c._syncCamera();
+  assert.ok(c.chaseYaw>old&&c.chaseYaw<old+.08);
+  const straight=c.thirdPersonDesiredPosition.length();
+  c.skiSteerAngle=.46;
+  for(let i=0;i<55;i++)c._syncCamera();
+  assert.ok(c.thirdPersonDesiredPosition.length()<straight*.85);
+  assert.equal(c.toggleIsometricCamera(),'isometric');
+  assert.equal(c.toggleIsometricCamera(),'chase');
+  for(const [code,name] of [['KeyF','first'],['KeyC','third'],['KeyZ','isometric']]){
+    key(code);
+    assert.equal(c.cameraPresentation,name);
+  }
+  assert.equal(c.cycleCameraPresentation(),'chase');
+  assert.equal(c.cycleCameraPresentation(),'first');
+  c.dispose();
+});

@@ -2401,6 +2401,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <button type="button" data-skier-camera="first" aria-keyshortcuts="F" class="skier-first-person-shortcut" title="F — первое лицо"><kbd>F</kbd><span>1-Е ЛИЦО</span></button>
       <button type="button" data-skier-camera="third" aria-keyshortcuts="C" class="skier-camera-shortcut" title="C — третье лицо"><kbd>C</kbd><span>3-Е ЛИЦО</span></button>
       <button type="button" data-skier-camera="isometric" aria-keyshortcuts="Z" class="skier-camera-shortcut" title="Z — вид сверху"><kbd>Z</kbd><span>ВИД СВЕРХУ</span></button>
+      <button type="button" data-skier-camera="chase" aria-keyshortcuts="X" class="skier-camera-shortcut" title="X — камера следования"><kbd>X</kbd><span>СЛЕДОМ</span></button>
       <span class="mode-hud-status" id="groundState">Обычная езда</span>
       <button id="toggleSkierTutorial" class="mode-hud-toggle" type="button" aria-expanded="false" aria-controls="skierTutorialContent" title="Показать подсказки · H"><span class="tutorial-toggle-label">Показать</span><kbd>H</kbd></button>
       
@@ -2431,7 +2432,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
       <div class="control-tile"><div class="control-keys"><kbd>SPACE</kbd></div><div><strong>Прыжок</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>1 / 2 / 3 / 4</kbd></div><div><strong>Переместиться к другой стартовой вершине</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd class="key-mouse">МЫШЬ</kbd></div><div><strong>Мышь — поворот · ЛКМ — толчок · тяни вверх для стойки, вниз для торможения · ПКМ — обзор</strong></div></div>
-      <div class="control-tile"><div class="control-keys"><kbd>F / C</kbd></div><div><strong>Переключить вид камеры</strong></div></div>
+      <div class="control-tile"><div class="control-keys"><kbd>F C Z X</kbd></div><div><strong>Переключить вид камеры</strong></div></div>
       <div class="control-tile"><div class="control-keys"><kbd>E</kbd></div><div><strong>Сесть на кресло / высадиться у станции (10 м)</strong></div></div>
     </div>
   </section>
@@ -2756,8 +2757,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=18">
-  const appUrl=new URL('./app.analysis.v78.1.js?v=18',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=19">
+  const appUrl=new URL('./app.analysis.v78.1.js?v=19',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2776,7 +2777,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.analysis.v78.1.js?v=18',document.baseURI);
+  const moduleUrl=new URL('./app.analysis.v78.1.js?v=19',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     if(window.__GRADE_OPTIMIZER_STARTUP_DIAGNOSTICS__?.().deviceLost)return;
@@ -3887,6 +3888,11 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
   #droneHud .drone-mode-shortcut-note kbd{height:17px;min-width:18px}
 }
 
+#skierHud .mode-hud-header-actions{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#skierHud .mode-hud-status,#skierHud .mode-hud-toggle{grid-column:span 2}
+@media(min-width:1120px){
+  #skierHud button[data-skier-camera]{grid-column:span 1;font-size:10px;padding:4px 2px;gap:3px}
+}
 #skierHud button[data-skier-camera]{
   margin:0;width:100%;min-height:32px;cursor:pointer;pointer-events:auto;touch-action:manipulation
 }

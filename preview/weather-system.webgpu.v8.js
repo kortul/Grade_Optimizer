@@ -5,7 +5,7 @@ import {
   instancedBufferAttribute, positionLocal, texture, uv, sin, cos
 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
-import { calculateCloudSpriteCount } from './weather-cloud-visibility.v1.js';
+
 
 // TSL port of the original weather volume fields. The cloud plane integrates
 // six vertical density samples and preserves the original coverage / wind /
@@ -95,7 +95,7 @@ function buildCloudVolumeNode(u){
 }
 
 /*
- * Grade Optimizer — sky, AI cloud atlas and volumetric weather.
+ * Grade Optimizer — sky, cirrus and volumetric weather.
  * Volumetric clouds retain the original activation threshold for all cloud presets.
  */
 
@@ -241,17 +241,18 @@ export class WeatherSystem {
       const sky=gradientColor.add(this.skyTint.mul(halo.mul(this.sunHalo).add(rim.mul(.095))));
       const layer=viewDirection.xz.div(max(elevation,float(0)).add(.19));
       const drift=vec2(this.cirrusOffset,this.cirrusOffset.mul(.32));
-      const coords=layer.mul(vec2(.12,.27)).add(drift);
+      const coords=layer.mul(vec2(.22,.26)).add(drift);
       const veil=texture(this.cirrus,coords).r;
-      const strands=texture(this.cirrus,coords.mul(vec2(1.8,4.6)).add(veil.mul(.18))).r;
-      const filaments=texture(this.cirrus,coords.mul(vec2(3.2,9)).add(strands.mul(.21))).r;
+      const strands=texture(this.cirrus,coords.mul(vec2(2.1,2.7)).add(veil.mul(.18))).r;
+      const filaments=texture(this.cirrus,coords.mul(vec2(5.1,6.3)).add(strands.mul(.21))).r;
       const density=veil.mul(.51).add(strands.mul(.32)).add(filaments.mul(.17));
       const cover=this.skyMesh.cloudCoverage;
-      const alpha=smoothstep(float(.54).sub(cover.mul(.29)),float(.72).sub(cover.mul(.24)),density)
-        .mul(smoothstep(.001,.055,elevation)).mul(smoothstep(0,.15,cover)).mul(.8);
+      const alpha=smoothstep(float(.57).sub(cover.mul(.33)),float(.79).sub(cover.mul(.28)),density)
+        .mul(smoothstep(.015,.13,elevation)).mul(smoothstep(0,.15,cover)).mul(.8);
       const lit=mix(vec3(.67,.78,.92),this.skyTint,forward.mul(.7).add(.24))
         .mul(this.skyLight).mul(strands.mul(.55).add(filaments.mul(.36)).add(.83));
-      const clouds=lit.add(this.skyTint.mul(halo).mul(this.sunHalo).mul(.52));
+      const silver=filaments.sub(veil).max(0).mul(this.skyLight).mul(.36);
+      const clouds=lit.add(silver).add(this.skyTint.mul(halo).mul(this.sunHalo).mul(.52));
       return vec4(mix(sky,clouds,alpha).mul(exposure).add(starsColor.mul(float(1).sub(alpha))),float(1));
     })();
     // The palette is authored in display-referred sRGB; do not flatten its
@@ -282,60 +283,8 @@ export class WeatherSystem {
     this.sunGlow.renderOrder = -950;
     this.scene.add(this.sunGlow);
 
-    this.cloudFallbackTexture = this.makeCloudTexture();
-    this.cloudMaterials = Array.from({ length: 9 }, () => new THREE.SpriteMaterial({
-      map: this.cloudFallbackTexture, color: 0xffffff, transparent: true,
-      opacity: 0.68, alphaTest: 0.012, depthWrite: false, depthTest: true,
-      fog: false, toneMapped: false
-    }));
-    this.cloudAtlasTexture = new THREE.TextureLoader().load(
-      new URL('./assets/cloud-atlas.v1.svg', import.meta.url).href,
-      texture => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.generateMipmaps = true;
-        this.cloudMaterials.forEach((material,index) => {
-          const map = texture.clone();
-          const column = index % 3, row = Math.floor(index / 3);
-          map.wrapS = THREE.ClampToEdgeWrapping;
-          map.wrapT = THREE.ClampToEdgeWrapping;
-          map.repeat.set(1/3,1/3);
-          map.offset.set(column/3,1-(row+1)/3);
-          map.colorSpace = THREE.SRGBColorSpace;
-          map.minFilter = THREE.LinearMipmapLinearFilter;
-          map.magFilter = THREE.LinearFilter;
-          map.generateMipmaps = true;
-          map.needsUpdate = true;
-          material.map = map;
-          material.needsUpdate = true;
-        });
-      },
-      undefined,
-      error => console.warn('AI cloud atlas load failed; keeping procedural fallback.',error)
-    );
-    this.clouds = [];
     let seed = 0x5a17c9;
     const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    const goldenAngle = Math.PI * (3-Math.sqrt(5));
-    for(let i=0;i<48;i++){
-      const azimuth=i*goldenAngle+random()*0.28;
-      const elevation=0.055+random()*0.33;
-      const radius=8300+random()*1500;
-      const horizontal=Math.cos(elevation)*radius;
-      const offset=new THREE.Vector3(Math.cos(azimuth)*horizontal,Math.sin(elevation)*radius,Math.sin(azimuth)*horizontal);
-      const cloudType=Math.floor(random()*this.cloudMaterials.length);
-      const sprite=new THREE.Sprite(this.cloudMaterials[cloudType]);
-      sprite.name='GO_Cloud_'+String(i+1).padStart(2,'0');
-      const width=1050+random()*1650;
-      const height=width*(0.54+random()*0.12);
-      sprite.scale.set(width,height,1);
-      sprite.renderOrder=-890;
-      sprite.visible=false;
-      this.scene.add(sprite);
-      this.clouds.push({sprite,offset,baseX:offset.x,baseZ:offset.z,phase:random()*Math.PI*2,cloudType});
-    }
-
     this.cloudVolumeUniforms={
       time:uniform(0),coverage:uniform(this.params.clouds),wind:uniform(this.params.wind),
       daylight:uniform(1),twilight:uniform(0),rayStrength:uniform(0),
@@ -568,64 +517,6 @@ export class WeatherSystem {
     return texture;
   }
 
-  makeCloudTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    let seed = 0x5f31a7;
-    const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-
-    // Connected cumulus banks with cool shaded undersides and bright upper lobes.
-    for (let bank = 0; bank < 7; bank++) {
-      const cx = 70 + random() * 884;
-      const cy = 170 + random() * 165;
-      const spreadX = 95 + random() * 105;
-      const spreadY = 34 + random() * 28;
-      const puffs = 7 + Math.floor(random() * 8);
-      const base = ctx.createLinearGradient(0, cy - 45, 0, cy + 125);
-      base.addColorStop(0, 'rgba(255,255,255,0)');
-      base.addColorStop(0.28, 'rgba(242,248,252,0.22)');
-      base.addColorStop(0.72, 'rgba(160,181,199,0.24)');
-      base.addColorStop(1, 'rgba(160,181,199,0)');
-      ctx.fillStyle = base;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 34, spreadX * 1.35, spreadY * 1.25, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      for (let puff = 0; puff < puffs; puff++) {
-        const x = cx + (random() - 0.5) * spreadX * 2.15;
-        const y = cy + (random() - 0.5) * spreadY * 1.35;
-        const rx = 24 + random() * (36 + spreadX * 0.34);
-        const ry = 20 + random() * (24 + spreadY * 0.55);
-        const shade = ctx.createRadialGradient(x + rx * 0.12, y + ry * 0.5, 1, x, y + ry * 0.28, Math.max(rx, ry) * 1.22);
-        shade.addColorStop(0, 'rgba(108,132,153,0.28)');
-        shade.addColorStop(0.58, 'rgba(151,171,189,0.16)');
-        shade.addColorStop(1, 'rgba(170,190,207,0)');
-        ctx.fillStyle = shade;
-        ctx.beginPath();
-        ctx.ellipse(x, y + ry * 0.2, rx * 1.1, ry * 0.9, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        const light = ctx.createRadialGradient(x - rx * 0.24, y - ry * 0.38, 1, x, y, Math.max(rx, ry) * 1.18);
-        light.addColorStop(0, 'rgba(255,255,255,0.86)');
-        light.addColorStop(0.36, 'rgba(252,254,255,0.78)');
-        light.addColorStop(0.68, 'rgba(229,239,247,0.42)');
-        light.addColorStop(1, 'rgba(215,229,239,0)');
-        ctx.fillStyle = light;
-        ctx.beginPath();
-        ctx.ellipse(x, y - ry * 0.12, rx, ry, (random() - 0.5) * 0.22, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    const texture = new this.THREE.CanvasTexture(canvas);
-    texture.colorSpace = this.THREE.SRGBColorSpace;
-    texture.minFilter = this.THREE.LinearMipmapLinearFilter;
-    texture.magFilter = this.THREE.LinearFilter;
-    texture.generateMipmaps = true;
-    return texture;
-  }
-
   makeGodRayTexture() {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 768;
@@ -718,22 +609,7 @@ export class WeatherSystem {
   }
 
   syncCloudPresentation(){
-    const coverage=this.cloudsVisible?this.params.clouds:0;
-    const volumetricActive=this.shouldRenderCloudVolume();
-    const visibleCount=calculateCloudSpriteCount(coverage,volumetricActive,this.clouds.length);
-    this.clouds.forEach(({sprite,offset},index)=>{
-      sprite.visible=index<visibleCount;
-      if(sprite.visible)sprite.position.copy(this.cameraPosition).add(offset);
-    });
-    // Match the former layered setup: dim atlas sprites supplement the
-    // volumetric field; without volumetrics, sprites become the main cloud layer.
-    const spriteOpacity=this.params.volumetrics===false
-      ?0.18+coverage*0.60
-      :0.12+coverage*0.12;
-    this.cloudMaterials.forEach(material=>{
-      material.opacity=coverage>VOLUMETRIC_CLOUD_MIN_COVERAGE?spriteOpacity:0;
-    });
-    this.cloudVolume.visible=volumetricActive;
+    this.cloudVolume.visible=this.shouldRenderCloudVolume();
   }
 
   drawSky({top,horizon,bottom,sunColor,sunStrength=1,sunPower=1,sunDirection,sunVisible=true,twilight=0,atmosphereStrength=1}) {
@@ -892,18 +768,6 @@ export class WeatherSystem {
     }
 
     const wind = this.params.wind;
-    const drift = wind * dt * 1.7;
-    const breeze = wind * dt * 0.34;
-    for (const cloud of this.clouds) {
-      cloud.offset.x += drift;
-      cloud.offset.z += breeze;
-      if (cloud.offset.x > 10400) cloud.offset.x -= 20800;
-      if (cloud.offset.x < -10400) cloud.offset.x += 20800;
-      if (cloud.offset.z > 10400) cloud.offset.z -= 20800;
-      if (cloud.offset.z < -10400) cloud.offset.z += 20800;
-      if (cloud.sprite.visible) cloud.sprite.position.copy(this.cameraPosition).add(cloud.offset);
-    }
-
     // Snow is a camera-space layer: every active flake starts in front of the lens
     // and remains inside the view frustum. This avoids invisible particles behind
     // the camera and keeps the effect stable while skiing or flying.
@@ -953,18 +817,12 @@ export class WeatherSystem {
     this.scene.remove(this.moon);
     this.scene.remove(this.moonGlow);
     this.scene.remove(this.skyMesh);
-    this.clouds.forEach(({sprite})=>this.scene.remove(sprite));
     this.scene.remove(this.cameraWeatherRig);
     if(this.scene.background===this.skyBackgroundColor)this.scene.background=this.previousSceneBackground??null;
     this.skyMesh.geometry.dispose();
     this.cirrus.dispose();
     this.skyMesh.material.dispose();
     this.sunMaterial.dispose();this.sunTexture.dispose();
-    this.cloudMaterials.forEach(material=>{
-      if(material.map&&material.map!==this.cloudFallbackTexture)material.map.dispose();
-      material.dispose();
-    });
-    this.cloudAtlasTexture.dispose();this.cloudFallbackTexture.dispose();
     this.cloudVolumeGeometry.dispose();this.cloudVolumeMaterial.dispose();
     this.moonTexture.dispose();this.moonGlowTexture.dispose();
     this.moonMaterial.dispose();this.moonGlowMaterial.dispose();
