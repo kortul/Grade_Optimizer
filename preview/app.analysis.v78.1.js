@@ -1,16 +1,16 @@
 import {makeGuide} from './ride-guide.mjs';
 import {sceneWindow} from './scene-window.mjs';
-import {coverRideBanks} from './ride-banks.mjs?v=6';
+import {coverRideBanks} from './ride-banks.mjs?v=7';
 import {createPisteMap} from './piste-map.mjs';
 import {makePowder} from './powder.mjs?v=5';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
 import {makeWinterPines,setupPineCards} from './winter-pines.mjs?v=9';
 import {indexTrunks} from './forest-contact.mjs?v=5';
 import {parkingMask} from './parking-clearance.mjs';
-import {activePistes,sampleForest} from './forest-grid.mjs';
+import {activePistes,sampleForest} from './forest-grid.mjs?v=2';
 import * as THREE from 'three/webgpu';
 import { observeNativeInit, gpuFailure, initialSlopeNames } from './startup-reliability.v1.js?v=2';
-import { mrt, vec4 } from 'three/tsl';
+import { mrt, vec4, vec3, normalWorld } from 'three/tsl';
 import { calculateSolarPosition, kelvinToLinearRgb, geographicSunToSceneDirection } from './solar-position.v1.js?v=1';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -55,7 +55,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v15.js?v=3';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v15.js?v=4';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
@@ -156,7 +156,7 @@ usable:90, earthwork_w:0.03, max_fill:0, off_range:3, cross_max:3, labelOpacity:
   labelsVisible:true, terrainLabelsVisible:true, terrainSlopesVisible:false,
   root:null, terrain:null, terrainMats:[], curves:null, canonicalTerrainLoaded:false, canonicalTerrainError:'',
   designGroup:null, labelsGroup:null, terrainLabelsGroup:null,
-  homePos:null, homeTarget:null, savedOverviewCameras:{}, mode:'overview', moundAnalysisMode:false, moundAnalysisAssets:[], moundAnalysisAssetBuffers:new Map(), moundAnalysisTransitionId:0, dayTime:13, autoTime:false, optimizeMode:false, optimizerSunRotation:0,
+  homePos:null, homeTarget:null, savedOverviewCameras:{}, mode:'overview', moundAnalysisMode:false, moundAnalysisAssets:[], moundAnalysisAssetBuffers:new Map(), moundAnalysisTransitionId:0, dayTime:21.25, autoTime:false, optimizeMode:false, optimizerSunRotation:0,
   forestGroup:null, billboardMesh:null, billboardMeshes:[], billboardTrees:[],
   importedAssets:[], baseTerrain:null, baseTerrainMats:[], activeTerrainAssetId:null,
   treeAreas:[],treeAreaGroup:null,
@@ -2575,7 +2575,7 @@ const RESORT_SOLAR=Object.freeze({
 // not SI lux. Keep 100,000 lux as the resort reference and map it to 1.0 scene unit.
 const RENDERER_SUN_REFERENCE_LUX=100000;
 const SOLAR_CALENDAR_STORAGE_KEY='grade_optimizer_solar_calendar_v1';
-let solarMonth=3;
+let solarMonth=6;
 try{
  const savedMonth=Number(localStorage.getItem('preview219:' + SOLAR_CALENDAR_STORAGE_KEY));
  if(Number.isInteger(savedMonth)&&savedMonth>=1&&savedMonth<=12)solarMonth=savedMonth;
@@ -3991,17 +3991,33 @@ function ensureWebGpuCompatibleMaterials(root){
 }
 function configureWebGpuStageOneMaterialProfiles(root){
   const stats=enforceStageOneAngledBlackMaterial(THREE,root);
+  // Only Maya's authored Angled slots. Use the actual face normal to reveal benches.
+  const converted=new Map();
+  function terrace(m){
+    if(!m?.userData?.gradeOptimizerAngledBlackMaterial)return m;
+    if(converted.has(m))return converted.get(m);
+    const mat=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide,roughness:.92});
+    mat.name=m.name;
+    mat.userData={...m.userData,terrace:true};
+    const snow=normalWorld.y.abs().smoothstep(.76,.985);
+    mat.colorNode=snow.mix(vec3(.11,.155,.19),vec3(.67,.77,.84));
+    converted.set(m,mat);
+    return mat;
+  }
+  root?.traverse(o=>{
+    if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(terrace):terrace(o.material);
+  });
   if(root){
     root.userData=root.userData||{};
     root.userData.gradeOptimizerWebGpuStageOneMaterialProfile={
       angledMeshes:stats.angledMeshes,
       angledMaterials:stats.angledSlots,
-      appearance:'unlit-black',
-      toneMapped:false,
-      fog:false
+      appearance:'terrace-snow',
+      toneMapped:true,
+      fog:true
     };
   }
-  console.info('[Grade Optimizer WebGPU] Stage 1 Angled surfaces locked to unlit black:',stats);
+  console.info('[Grade Optimizer WebGPU] Stage 1 terrace materials:',stats);
   return stats;
 }
 
@@ -4393,7 +4409,7 @@ function forestPlacementRandom(x,z,salt=0){
 function buildSlopeEdgeTreePlacements(edgeCandidates,densityPercent,baseTrees,maxElevation=FOREST_MIN_ELEVATION_METERS+1){
   const density=normalizeForestEdgeDensity(densityPercent)/100;
   if(density<=0||!edgeCandidates.length)return [];
-  const maxTrees=Math.round(FOREST_EDGE_TREE_TARGET_PER_100_PERCENT*density);
+  const maxTrees=Math.round(FOREST_EDGE_TREE_TARGET_PER_100_PERCENT*density)+Math.min(Math.round(240*density),edgeCandidates.filter(c=>c.pocket).length);
   const minSpacing=Math.max(4.1,10.5-(density-1)*2.8);
   const cellSize=18,occupied=new Map(),edgeTrees=[];
   const addOccupied=tree=>{
@@ -4413,13 +4429,14 @@ function buildSlopeEdgeTreePlacements(edgeCandidates,densityPercent,baseTrees,ma
   const keepByBand=[0.88,0.55,0.16];
   for(let index=0;index<edgeCandidates.length&&edgeTrees.length<maxTrees;index++){
     const candidate=edgeCandidates[index];
+    if(!candidate.pocket&&edgeTrees.length>=Math.round(FOREST_EDGE_TREE_TARGET_PER_100_PERCENT*density))continue;
     const band=candidate.edgeDistance<20?0:candidate.edgeDistance<45?1:2;
-    const chance=Math.min(1,density*keepByBand[band]*(0.85+0.15*forestElevationDensity(candidate.y,maxElevation)));
+    const chance=candidate.pocket?Math.min(1,density):Math.min(1,density*keepByBand[band]*(0.85+0.15*forestElevationDensity(candidate.y,maxElevation)));
     if(forestPlacementRandom(candidate.x,candidate.z,band+401)>chance||!canPlace(candidate))continue;
     const random=forestPlacementRandom(candidate.z,candidate.x,band+917);
-    const height=6.8+random*7.8;
+    const height=candidate.pocket?4.6+random*5.2:6.8+random*7.8;
     const tree={x:candidate.x,y:candidate.y,z:candidate.z,height,
-      width:height*(0.44+forestPlacementRandom(candidate.x,candidate.z,band+1201)*0.12),edgeSprite:true};
+      pocket:!!candidate.pocket,width:height*(0.44+forestPlacementRandom(candidate.x,candidate.z,band+1201)*0.12),edgeSprite:true};
     edgeTrees.push(tree);addOccupied(tree);
   }
   return edgeTrees;
@@ -5136,7 +5153,7 @@ function buildTestForest({reusePlacements=false}={}) {
   const areasKey=JSON.stringify(state.treeAreas.map(area=>({id:area.id,points:area.points})));
   // The scene layer, not the editor visibility of a future mesh, owns the forest.
   const slopeAssets=activePistes(state.importedAssets,state.sceneLayer);
-  const slopeKey=state.sceneLayer+'|'+slopeAssetsSignature(slopeAssets,{includeHiddenRootAssets:true});
+  const slopeKey=state.sceneLayer+'|'+(state.slopeOptimizationData?.slopes?.length||0)+'|'+slopeAssetsSignature(slopeAssets,{includeHiddenRootAssets:true});
   const buildings=state.importedAssets.filter(a=>a.meta?.category==='building'&&a.meta.forestBlocker&&a.root&&isImportedAssetInScenePhase(a.meta))
     .map(a=>new THREE.Box3().setFromObject(a.root).expandByScalar(6));
   const liftTreeExclusionLookup=buildLiftTreeExclusionLookup(state.skiLiftsData,{
@@ -5146,7 +5163,7 @@ function buildTestForest({reusePlacements=false}={}) {
   if(!reusePlacements||forestPlacementCache?.terrain!==forestTerrain||forestPlacementCache.boundsKey!==boundsKey||
     forestPlacementCache.areasKey!==areasKey||forestPlacementCache.slopeKey!==slopeKey||
     forestPlacementCache.clearanceKey!==forestClearanceKey){
-    const candidates=sampleForest(THREE,forestTerrain,bounds,slopeAssets,FOREST_MIN_ELEVATION_METERS);
+    const candidates=sampleForest(THREE,forestTerrain,bounds,slopeAssets,FOREST_MIN_ELEVATION_METERS,state.slopeOptimizationData?.slopes,state.sceneLayer);
     const trees=[],edgeCandidates=[];
     let liftExcluded=0;
     for(const c of candidates){
@@ -14816,7 +14833,12 @@ const framePerformanceSamples=[];
   );
   try{
     updateMoundAngles();
-    if(pisteMap)renderer.render(scene,pisteMap.camera);
+    if(pisteMap){
+      const density=scene.fog.density;
+      scene.fog.density=0;
+      try{renderer.render(scene,pisteMap.camera);}
+      finally{scene.fog.density=density;}
+    }
     else if(!visualComparison.draw()) cameraOptics.render(dt, weatherSystem.sunGlow, opticsFocusTarget);
   }catch(renderError){
     recordStartupRenderFailure(renderError);
