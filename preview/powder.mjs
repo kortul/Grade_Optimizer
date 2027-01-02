@@ -26,12 +26,12 @@ export function makePowder(T, scene, random=Math.random){
     const cut=Math.min(1,turn+(s.snowBraking ? .88 : 0)+impact)
     if(s.lastGroundContact&&s.airborneWorldY===null&&speed>2&&s.lastGroundNormal){
       right.crossVectors(s.velocity,s.lastGroundNormal).normalize()
-      budget+=dt*Math.min(490,(5+30*cut)*(speed-2))
+      budget+=dt*Math.min(490,(8+40*cut)*(speed-2))
       while(budget>=1){
         budget--
         const f=pool[cursor++%count]
         const side=random()<.5+.32*Math.sign(s.skiSteerAngle)*turn?1:-1
-        const power=(.31+cut)*Math.min(1,speed/12)
+        const power=(.43+cut)*Math.min(1,speed/10)
         f.p.copy(s.position).addScaledVector(right,side*.18)
           .addScaledVector(s.velocity,-(.25+random()*.48)/speed-random()*dt)
           .addScaledVector(s.lastGroundNormal,.075)
@@ -39,7 +39,7 @@ export function makePowder(T, scene, random=Math.random){
           .addScaledVector(right,side*(.5+random()*3.5)*power)
           .addScaledVector(s.lastGroundNormal,(1+random()*2.6)*power)
         f.life=f.total=.22+random()*.38
-        f.size=random()<.32 ? .018+random()*.045 : (.16+random()*.52)*power
+        f.size=random()<.32 ? .018+random()*.045 : (.24+random()*.64)*power
       }
     }
     last.copy(s.position)
@@ -64,7 +64,7 @@ function mist(T){
   const data=new Uint8Array(64*64*4).fill(255)
   for(let i=0;i<4096;i++){
     const r=Math.hypot((i%64)-31.5,(i>>6)-31.5)/32
-    data[i*4+3]=255*Math.max(0,1-r*r)**4
+    data[i*4+3]=255*Math.max(0,1-r*r)**2.7*(.82+.11*Math.sin(i*.72)+.07*Math.sin(i*2.15))
   }
   const map=new T.DataTexture(data,64,64)
   map.magFilter=map.minFilter=T.LinearFilter

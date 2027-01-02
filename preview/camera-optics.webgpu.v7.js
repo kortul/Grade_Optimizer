@@ -290,12 +290,19 @@ export class CameraOptics {
 
     // Apply the existing color controls in the same linear-light image pipeline.
     const luma=current.rgb.dot(vec3(0.2126,0.7152,0.0722));
-    let graded=vec3(luma).mix(current.rgb,this.saturation);
+    let graded=this.saturation.mix(vec3(luma),current.rgb);
     graded=graded.sub(vec3(0.18)).mul(this.contrast).add(vec3(0.18));
     graded=graded.mul(this.temperatureScale);
     graded=graded.add(vec3(-1,1,-1).mul(this.tintStrength).mul(0.012));
     graded=graded.add(vec3(1).sub(graded).max(0).mul(this.shadowLift));
     graded=graded.div(vec3(1).add(graded.max(0).mul(this.highlightCompression)));
+    if(this._performanceProfile==='skier'){
+      // Cool the shadows and keep sunlit ridges neutral. The shoulder
+      // still runs through the selected output transform below.
+      const fill=graded.g.smoothstep(.04,.64);
+      const ice=fill.mix(vec3(.76,.91,1.12),vec3(1.05,1.04,1.02));
+      graded=graded.mul(ice);
+    }
     current=vec4(graded,current.a);
 
     // Distortion and sharpening share one compact screen-space texture stage.
@@ -405,7 +412,8 @@ export class CameraOptics {
   setMotionBlurSpeed(speedMetersPerSecond){
     const speed=Math.max(0,Number(speedMetersPerSecond)||0);
     const blend=Math.max(0,Math.min(1,(speed-3.0)/24.0));
-    this.motionBlurAmount.value=blend*0.95;
+    // Shorter shutter during a descent keeps fast foreground branches legible.
+    this.motionBlurAmount.value=blend*(this._performanceProfile==='skier' ? .32 : .95);
   }
 
   setFocusTarget(target){

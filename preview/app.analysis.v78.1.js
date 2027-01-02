@@ -1,6 +1,7 @@
-import {coverRideBanks} from './ride-banks.mjs?v=2';
+import {sceneWindow} from './scene-window.mjs';
+import {coverRideBanks} from './ride-banks.mjs?v=3';
 import {createPisteMap} from './piste-map.mjs';
-import {makePowder} from './powder.mjs?v=2';
+import {makePowder} from './powder.mjs?v=3';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
 import {makeWinterPines,enablePineFade} from './winter-pines.mjs?v=7';
 import {indexTrunks} from './forest-contact.mjs?v=4';
@@ -23,10 +24,10 @@ import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './ski
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
-import { SkierController } from './skier-controller.v123.js?v=135';
+import { SkierController } from './skier-controller.v123.js?v=136';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=3';
 import { DroneController } from './drone-controller.v79.js?v=81';
-import { WeatherSystem } from './weather-system.webgpu.v8.js?v=5';
+import { WeatherSystem } from './weather-system.webgpu.v8.js?v=6';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind, enforceStageOneAngledBlackMaterial } from './stage-one-materials.v1.js?v=3';
 import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=3';
@@ -34,7 +35,7 @@ import { prioritizeStageOneAngledOverlappingSlopes, enforceStageOneSurfaceRender
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from './stage-one-shadow-proxies.v2.js';
 import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps, resolveRendererFrameStats } from './render-performance.v1.js';
-import { CameraOptics } from './camera-optics.webgpu.v7.js?v=2';
+import { CameraOptics } from './camera-optics.webgpu.v7.js?v=3';
 import { buildSlopeAngleSpatialIndex, forEachSlopeAngleSpatialCandidate } from './slope-label-index.v1.js';
 import { isSlopeLabelTerrainOccluded } from './slope-label-occlusion.v2.js?v=1';
 import {
@@ -2627,8 +2628,14 @@ function updateDaylight(hours = state.dayTime) {
  );
  const top=daylightColors.nightTop.clone().lerp(daylightColors.dayTop,daylight).lerp(daylightColors.warmTop,warm*0.56);
  const horizon=daylightColors.nightHorizon.clone().lerp(daylightColors.dayHorizon,daylight).lerp(daylightColors.warmHorizon,warm*0.92);
+ if(state.mode==='skier'){
+   const clear=daylight*(1-warm)*(1-weatherSystem.params.snowfall);
+   top.lerp(new THREE.Color(0x063b82),clear*.98);
+   horizon.lerp(new THREE.Color(0x448ecc),clear*.98);
+ }
  scene.fog.color.copy(horizon);
- scene.fog.density=optimizerPresentation||state.mode==='overview'?0:(state.mode==='skier'?0.00135:0.00042);
+ if(state.mode==='skier')scene.fog.color.lerp(new THREE.Color(0xb7d2ec),daylight*(1-warm)*.54);
+ scene.fog.density=optimizerPresentation||state.mode==='overview'?0:(state.mode==='skier' ? .00074:0.00042);
  const bottom=daylightColors.nightBottom.clone().lerp(daylightColors.dayBottom,daylight).lerp(daylightColors.warmBottom,warm*0.56);
  const sunColor=new THREE.Color().setRGB(...kelvinToLinearRgb(RESORT_SOLAR.sunTemperatureKelvin));
  const weatherLighting=weatherSystem.getLighting();
@@ -4616,7 +4623,25 @@ function makeSnowTextures(baseline=false) {
   normal.magFilter=THREE.LinearFilter;
   normal.anisotropy=bump.anisotropy;
   normal.needsUpdate=true;
-  snowTextures={map,bump,slopesMap,normal};
+  // Pack loose powder and two surface gradients into one seamless mip chain.
+  const pack=v=>Math.min(255,Math.max(0,128+v));
+  const windData=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const j=y*size+x;
+
+    windData[4*j]=pack(drift[j]*92);
+    windData[4*j+1]=pack(260*(drift[y*size+((x+1)&mask)]-drift[y*size+((x-1)&mask)]));
+    windData[4*j+2]=pack(260*(drift[((y+1)&mask)*size+x]-drift[((y-1)&mask)*size+x]));
+    windData[4*j+3]=255;
+  }
+  const wind=new THREE.DataTexture(windData,size,size);
+  wind.wrapS=wind.wrapT=THREE.RepeatWrapping;
+  wind.generateMipmaps=true;
+  wind.minFilter=THREE.LinearMipmapLinearFilter;
+  wind.magFilter=THREE.LinearFilter;
+  wind.anisotropy=normal.anisotropy;
+  wind.needsUpdate=true;
+  snowTextures={map,bump,slopesMap,normal,wind};
   return snowTextures;
 }
 
@@ -8021,14 +8046,15 @@ function syncSunShadowCoverage(now=performance.now()){
   shadowCoverageLastUpdateAt=now;
   const anchor=state.mode==='overview'?controls.target:camera.position;
   const drone=state.mode==='drone'&&!state.optimizeMode;
-  const halfSpan=drone?320:THREE.MathUtils.clamp((controls.getDistance()||1100)*0.68,700,2400);
+  const riding=state.mode==='skier';
+  const halfSpan=riding?56:drone?320:THREE.MathUtils.clamp((controls.getDistance()||1100)*0.68,700,2400);
   const moved=!shadowAnchorCacheValid||shadowAnchorCache.distanceToSquared(anchor)>144;
   const spanChanged=Math.abs(halfSpan-activeShadowHalfSpan)>40;
   if(!moved&&!spanChanged)return;
   shadowAnchorCache.copy(anchor);
   shadowAnchorCacheValid=true;
   activeShadowHalfSpan=halfSpan;
-  const center=drone?snapShadowCenter(THREE,anchor,weatherSystem.sunDirection,halfSpan,sun.shadow.mapSize.x):anchor;
+  const center=(drone||riding)?snapShadowCenter(THREE,anchor,weatherSystem.sunDirection,halfSpan,sun.shadow.mapSize.x):anchor;
   sun.target.position.copy(center);
   sun.position.copy(center).addScaledVector(weatherSystem.sunDirection,1400);
   sun.shadow.camera.left=-halfSpan;
@@ -10788,6 +10814,7 @@ async function openClientWorkspace(value,{updateUrl=true,onProgress}={}){
     renderTreeAreaOverlays();
     clearImportedClientAssets();
     let activeTerrain=null,loaded=0,totalMeshCount=0,totalVisibleMeshCount=0,totalVertexCount=0;
+    const models=[];
     for(const [index,item] of manifest.assets.entries()){
       if(/^analysis_h_variant_\d+$/i.test(String(item?.id||''))||String(item?.phase||'').trim().toLowerCase()==='analysis')continue;
       if(STRAIGHT_SLOPES_DEMO_MODE&&item.id!=='slopes_stage1'&&
@@ -10795,7 +10822,9 @@ async function openClientWorkspace(value,{updateUrl=true,onProgress}={}){
       if(typeof item.file!=='string'||!/^models\/[A-Za-z0-9_.-]+\.(glb|fbx)$/i.test(item.file)){
         console.warn('Пропущен файл модели с некорректным путём:',item.file);continue;
       }
-      onProgress?.(65+23*index/manifest.assets.length,'Загружаем модель · '+(item.name||item.file));
+      models.push({index,item});
+    }
+    const readModel=async({item})=>{
       let buffer,sourcePath=item.file;
       const isStageOneAsset=item.id==='slopes_stage1'||
         /slopes[_ -]*stage[_ -]*1/i.test(String(item.name||''));
@@ -10832,6 +10861,11 @@ async function openClientWorkspace(value,{updateUrl=true,onProgress}={}){
         }
         buffer=await modelResponse.arrayBuffer();
       }
+      return {buffer,sourcePath,isStageOneAsset};
+    };
+    for await(const {entry:{index,item},data} of sceneWindow(models,readModel,useBrowserBackup?1:3)){
+      onProgress?.(65+23*index/manifest.assets.length,'Загружаем модель · '+(item.name||item.file));
+      const {buffer,sourcePath,isStageOneAsset}=data;
       const gltf=await parseSceneModel(buffer,sourcePath,'./clients/'+slug+'/models/');
       const root=gltf.scene||gltf.scenes?.[0];
       if(!root)throw new Error('Модель без сцены: '+item.name);
@@ -12762,7 +12796,7 @@ function applySkierPerformanceProfile(){
   const bokehPass=getCameraOpticsPassHandle('bokehPass',false);
   const lensPass=getCameraOpticsPassHandle('lensPass',false);
   skierPerformanceRestore={
-    restoreBanks:coverRideBanks(scene,makeSnowTextures().map,TERRAIN_SNOW_TILE_METERS),
+    restoreBanks:coverRideBanks(scene,makeSnowTextures().map,TERRAIN_SNOW_TILE_METERS,makeSnowTextures().wind),
     cameraOpticsEnabled:cameraOptics.enabled,
     bloomPassEnabled:bloomPass.enabled,
     bokehPassEnabled:bokehPass.enabled,
@@ -12781,7 +12815,12 @@ function applySkierPerformanceProfile(){
       lensPass.enabled=skierPerformanceRestore.lensPassEnabled;
     }
   }
-  renderer.shadowMap.enabled=false;
+  // Local sun shadows on supported desktops. Keep the low-cost contact
+  // fallback on mobile and the fastest quality setting.
+  renderer.shadowMap.enabled=skierPerformanceRestore.shadowMapEnabled&&
+    !mobileTouch.enabled&&opticsSettings.shadowQuality>0&&opticsSettings.quality!=='performance';
+  shadowAnchorCacheValid=false;
+  skierController.skierAvatar?.traverse(o=>{if(o.isMesh)o.castShadow=renderer.shadowMap.enabled;});
   // Keep the ordinary cloud sprites, but bypass the expensive volumetric cloud pass while skiing.
   weatherSystem.setVolumetricsVisible(false);
   const performanceRatio=Math.min(skierPerformanceRestore.pixelRatio,resolveViewportPixelRatio(view.clientWidth,view.clientHeight,true));
@@ -12799,6 +12838,8 @@ function restoreSkierPerformanceProfile(){
   getCameraOpticsPassHandle('bokehPass',false).enabled=skierPerformanceRestore.bokehPassEnabled;
   getCameraOpticsPassHandle('lensPass',false).enabled=skierPerformanceRestore.lensPassEnabled;
   renderer.shadowMap.enabled=skierPerformanceRestore.shadowMapEnabled;
+  skierController.skierAvatar?.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+  shadowAnchorCacheValid=false;
   weatherSystem.setVolumetricsVisible(skierPerformanceRestore.volumetricsVisible);
   renderer.setPixelRatio(resolveViewportPixelRatio(view.clientWidth,view.clientHeight,false));
   renderer.setSize(view.clientWidth,view.clientHeight,false);

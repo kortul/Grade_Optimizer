@@ -38,3 +38,16 @@ test('off-piste snow restores the analysis terrain and leaves vertices intact',(
   restore()
   assert.equal(terrain.material,base)
 })
+
+test('ride groomer material uses filtered normals, leaving the shared source intact',()=>{
+  const base=new MeshBasicMaterial()
+  base.map=new Texture()
+  base.normalMap=new Texture()
+  base.userData.gradeOptimizerSnowSurface='corduroy'
+  const piste=new Mesh(undefined,base)
+  const restore=coverRideBanks(piste,new Texture(),120,new Texture())
+  assert.equal(piste.material.name,'Ride groomed snow')
+  assert.ok(piste.material.normalNode&&piste.material.colorNode)
+  restore()
+  assert.equal(piste.material,base)
+})
