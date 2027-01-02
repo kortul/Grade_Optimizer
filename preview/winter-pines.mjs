@@ -1,15 +1,22 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {attribute,screenCoordinate,vec2} from 'three/tsl'
-import {trunkRadius,pineBreadth} from './forest-contact.mjs'
+import {attribute,cameraProjectionMatrix,cameraViewMatrix,varying,vec2,vec4,viewportCoordinate,viewportSize} from 'three/tsl'
+import {trunkRadius,pineBreadth} from './forest-contact.mjs?v=3'
 
-// Adjacent bands claim complementary samples of a fixed screen pattern.
+// Adjacent bands claim complementary samples relative to the same tree.
 // Keep depth writes and avoid transparency sorting or random temporal noise.
 export function enablePineFade(T,mesh){
   const range=new T.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count*2),2)
   for(let i=0;i<range.count;i++)range.setXY(i,0,1)
-  mesh.geometry.setAttribute('pineCoverage',range)
+  mesh.geometry.setAttribute('pineCoverage',range.setUsage(T.DynamicDrawUsage))
+  const centers=new T.InstancedBufferAttribute(new Float32Array(range.count*3),3)
+  mesh.geometry.setAttribute('pineCenter',centers.setUsage(T.DynamicDrawUsage))
   const bounds=attribute('pineCoverage','vec2')
-  const noise=screenCoordinate.xy.dot(vec2(.06711056,.00583715)).fract().mul(52.982).fract()
+  // Follow the projected crown instead of sliding a fixed screen-door mask
+  // across moving trees. Snap once per vertex so both silhouettes agree.
+  const clip=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(attribute('pineCenter','vec3'),1)))
+  const center=clip.xy.div(clip.w.max(.001)).mul(vec2(.5,-.5)).add(.5).mul(viewportSize)
+  const pixel=viewportCoordinate.sub(varying(center.round())).floor()
+  const noise=pixel.dot(vec2(.06711056,.00583715)).fract().mul(52.982).fract()
   mesh.material.maskNode=noise.greaterThanEqual(bounds.x).and(noise.lessThan(bounds.y))
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
 }
@@ -169,11 +176,12 @@ export function makeWinterPines(T,limit=48){
     const breadth=pineBreadth(t)
     dummy.scale.set(breadth,t.billboardHeight,breadth)
     dummy.updateMatrix()
+    target.geometry.attributes.pineCenter.setXYZ(target.count,t.x,t.y+t.billboardHeight*.5,t.z)
     target.geometry.attributes.pineCoverage.setXY(target.count,low,high)
     target.setMatrixAt(target.count++,dummy.matrix)
   }
   function coverage(distance,end){
-    const t=Math.max(0,Math.min(1,(end-distance)/(end*.32)))
+    const t=Math.max(0,Math.min(1,(end-distance)/(end*.375)))
     return t*t*(3-2*t)
   }
   function update(sets,camera){
@@ -202,6 +210,7 @@ export function makeWinterPines(T,limit=48){
     for(const target of [mesh,middle]){
       target.visible=target.count>0
       if(target.visible){
+        target.geometry.attributes.pineCenter.needsUpdate=true
         target.geometry.attributes.pineCoverage.needsUpdate=true
         target.instanceMatrix.needsUpdate=true
         target.computeBoundingSphere()

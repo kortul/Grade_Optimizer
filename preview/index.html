@@ -599,6 +599,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--ui-accent)}
   transition:width .28s cubic-bezier(.22,.75,.22,1);
 }
 #sceneLoading .load-track:after{display:none}
+#sceneLoading.is-error .load-percent,#sceneLoading.is-error .load-mountain-stage{display:none}
 #sceneLoading.is-complete{opacity:0;pointer-events:none}
 #sceneLoading.is-complete .load-card{transform:translateY(-5px) scale(.995);opacity:.9}
 @media(max-width:520px){
@@ -2651,11 +2652,6 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   50%{opacity:1;transform:scaleX(1.04)}
 }
 /* A separate sweep stays active even while the main thread is busy. */
-#sceneLoading.is-waiting-frame .load-track-fill{
-  width:100%!important;
-  transform-origin:left center;
-  transition:none!important;
-}
 #sceneLoading.is-waiting-frame .load-track:after{
   content:"";
   display:block;
@@ -2757,8 +2753,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=14">
-  const appUrl=new URL('./app.analysis.v78.1.js?v=14',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=16">
+  const appUrl=new URL('./app.analysis.v78.1.js?v=16',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2777,7 +2773,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.analysis.v78.1.js?v=14',document.baseURI);
+  const moduleUrl=new URL('./app.analysis.v78.1.js?v=16',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     if(window.__GRADE_OPTIMIZER_STARTUP_DIAGNOSTICS__?.().deviceLost)return;
@@ -2801,6 +2797,9 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
     }
     const overlay=document.getElementById('sceneLoading');
     if(overlay){
+      overlay.classList.remove('is-complete','is-waiting-frame');
+      overlay.classList.add('is-error');
+      overlay.setAttribute('aria-busy','false');
       overlay.style.display='flex';
       const title=overlay.querySelector('.load-title');
       const sub=overlay.querySelector('.load-sub');
@@ -3862,6 +3861,15 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 #app.mobile-mode #sceneBar #toolbarMoreIcons{display:none!important}
 
 /* Skier help: one readable column, no duplicate action row or HUD cursor badge. */
+/* Keep the middle of the downhill view clear for the skier and poles. */
+@media(min-width:721px){
+  #skierHud{width:min(520px,39vw)!important}
+  #skierHud .mode-hud-status,#skierHud .mode-hud-toggle{grid-column:span 3}
+}
+@media(min-width:721px) and (max-width:1150px){
+  #skierHud button[data-skier-camera]{font-size:clamp(9px,1vw,11px);gap:3px;padding:4px 2px}
+  #skierHud button[data-skier-camera] kbd{min-width:16px;padding:0 2px}
+}
 #skierHud .mode-hud-collapsible{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
 #skierHud .mode-controls{margin:0;padding:11px 12px}
 #skierHud .control-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px}

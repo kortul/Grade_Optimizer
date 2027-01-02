@@ -1,8 +1,9 @@
+import {coverRideBanks} from './ride-banks.mjs';
 import {createPisteMap} from './piste-map.mjs';
 import {makePowder} from './powder.mjs?v=2';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
-import {makeWinterPines,enablePineFade} from './winter-pines.mjs?v=4';
-import {indexTrunks} from './forest-contact.mjs';
+import {makeWinterPines,enablePineFade} from './winter-pines.mjs?v=6';
+import {indexTrunks} from './forest-contact.mjs?v=3';
 import {parkingMask} from './parking-clearance.mjs';
 import {activePistes,sampleForest} from './forest-grid.mjs';
 import * as THREE from 'three/webgpu';
@@ -2776,22 +2777,21 @@ const weatherStatus = document.getElementById('weatherStatus');
 const weatherPresetButtons = [...document.querySelectorAll('[data-weather-preset]')];
 
 function syncTreesVisibility(){
-  const visible=!state.moundAnalysisMode&&!DEMO_TREES_DISABLED&&state.treesVisible&&!state.optimizeMode;
-  if(state.forestGroup)state.forestGroup.visible=visible;
+  // Original terrain temporarily masks the layer. Keep the queue preference intact.
+  const blocked=DEMO_TREES_DISABLED||state.sceneLayer==='original';
+  const checked=!blocked&&!!state.treesVisible;
+  if(state.forestGroup)state.forestGroup.visible=checked&&!state.moundAnalysisMode&&!state.optimizeMode;
   if(treesLayerVisibilityInput){
-    treesLayerVisibilityInput.checked=DEMO_TREES_DISABLED?false:!!state.treesVisible;
-    treesLayerVisibilityInput.disabled=DEMO_TREES_DISABLED;
+    treesLayerVisibilityInput.checked=checked;
+    treesLayerVisibilityInput.disabled=blocked;
   }
 }
 function applyTreesVisibility(visible){
-  // Demo pages exclude the forest without changing the main app's saved preference.
-  state.treesVisible=DEMO_TREES_DISABLED?false:!!visible;
+  if(DEMO_TREES_DISABLED||state.sceneLayer==='original')return syncTreesVisibility();
+  state.treesVisible=!!visible;
   syncTreesVisibility();
-  if(treesLayerVisibilityInput)treesLayerVisibilityInput.checked=!!state.treesVisible;
-  if(!DEMO_TREES_DISABLED){
-    try{localStorage.setItem('preview219:' + TREE_VISIBILITY_STORAGE_KEY,String(state.treesVisible));}
-    catch(error){console.warn('Не удалось сохранить видимость деревьев:',error);}
-  }
+  try{localStorage.setItem('preview219:' + TREE_VISIBILITY_STORAGE_KEY,String(state.treesVisible));}
+  catch(error){console.warn('Не удалось сохранить видимость деревьев:',error);}
 }
 function getSafetyFenceCenterlineRecords(){
   const curves=state.slopeCurvesData?.curves;
@@ -3026,10 +3026,7 @@ function updateWeatherControls() {
   weatherWindValue.textContent = weatherWindInput.value + ' км/ч';
   syncWeatherSunIntensityControl();
   if(weatherVolumetricsInput)weatherVolumetricsInput.checked=settings.volumetrics!==false;
-  if(treesLayerVisibilityInput){
-    treesLayerVisibilityInput.checked=QUEUE1_DEMO_MODE?false:!!state.treesVisible;
-    treesLayerVisibilityInput.disabled=QUEUE1_DEMO_MODE;
-  }
+  syncTreesVisibility();
   syncSafetyFenceControls();
   const sceneVolumetrics=document.getElementById('sceneVolumetrics');
   if(sceneVolumetrics)sceneVolumetrics.checked=settings.volumetrics!==false;
@@ -5179,8 +5176,7 @@ function buildTestForest({reusePlacements=false}={}) {
   trees=trees.concat(edgeTrees);
   state.forestBuildDiagnostics={
     ...state.forestBuildDiagnostics,
-    treeCount:trees.length,
-    visible:state.treesVisible&&!state.optimizeMode
+    treeCount:trees.length
   };
   // Fence generation includes every A/B/C/G/U/T/H piste centerline in the manifest.
   // Stage 1 remains the shared surface and its mesh child names are irrelevant.
@@ -5215,10 +5211,10 @@ function buildTestForest({reusePlacements=false}={}) {
   syncForestEdgeDensityControl();
   if(!trees.length)return;
   const forest=new THREE.Group();
-  forest.visible=state.treesVisible&&!state.optimizeMode;
   forest.name='TestForest_Billboards_LOD';
   forest.resolveTrunks=indexTrunks(trees);
   state.forestGroup=forest;
+  syncTreesVisibility();
   scene.add(forest);
 
   // A single camera-facing card per tree: no intersecting planes, so no z-fighting.
@@ -5362,7 +5358,8 @@ function updateForestBillboards() {
   if(state.forestGroup?.visible===false)return;
   const now=performance.now();
   const updateInterval=state.forestGroup?.updatePines?32:FOREST_BILLBOARD_UPDATE_INTERVAL_MS;
-  if(now-lastForestBillboardUpdateAt<updateInterval)return;
+  const riding=state.mode==='skier'&&state.forestGroup?.updatePines;
+  if(!riding&&now-lastForestBillboardUpdateAt<updateInterval)return;
   const cameraX=camera.position.x,cameraZ=camera.position.z;
   if(Number.isFinite(lastBillboardCameraX)&&
      (cameraX-lastBillboardCameraX)**2+(cameraZ-lastBillboardCameraZ)**2+
@@ -5377,8 +5374,11 @@ function updateForestBillboards() {
       trees.forEach(t=>{
         const coverage=near?.get(t)||0;
         if(coverage===1)return;
-        if(near)set.mesh.geometry.attributes.pineCoverage.setXY(count,coverage,1);
         const height=t.billboardHeight||t.height;
+        if(near){
+          set.mesh.geometry.attributes.pineCoverage.setXY(count,coverage,1);
+          set.mesh.geometry.attributes.pineCenter.setXYZ(count,t.x,t.y+height*.5,t.z);
+        }
         const width=t.billboardWidth||t.width*1.08;
         // Compose directly from the horizontal direction. No per-tree
         // trigonometry or quaternion work at the higher LOD update rate.
@@ -5391,7 +5391,10 @@ function updateForestBillboards() {
         set.mesh.setMatrixAt(count++,forestMatrix);
       });
       set.mesh.count=count;
-      if(near)set.mesh.geometry.attributes.pineCoverage.needsUpdate=true;
+      if(near){
+        set.mesh.geometry.attributes.pineCoverage.needsUpdate=true;
+        set.mesh.geometry.attributes.pineCenter.needsUpdate=true;
+      }
       set.mesh.instanceMatrix.needsUpdate=true;
     });
     lastBillboardCameraX=cameraX;lastBillboardCameraZ=cameraZ;lastForestBillboardUpdateAt=now;
@@ -7631,83 +7634,9 @@ const sceneLoadingDom={
   live:sceneLoadingEl?.querySelector('#sceneLoadingLive')
 };
 let sceneLoadingProgress=0;
-let sceneLoadingProgressTimer=null;
-let sceneLoadingProgressAnimationStarted=false;
-function stopSceneLoadingProgressAnimation(){
-  if(sceneLoadingProgressTimer!==null){
-    window.clearInterval(sceneLoadingProgressTimer);
-    sceneLoadingProgressTimer=null;
-  }
-  sceneLoadingProgressAnimationStarted=false;
-  if(sceneLoadingEl){
-    sceneLoadingEl.classList.remove('is-waiting-frame');
-    sceneLoadingEl.style.removeProperty('--scene-loading-progress-start');
-    sceneLoadingEl.style.removeProperty('--scene-loading-fill-start');
-    sceneLoadingDom.trackFill?.style.removeProperty('transform');
-  }
-}
-function startSceneLoadingProgressAnimation(){
-  if(sceneLoadingProgressAnimationStarted||!sceneLoadingEl)return;
-  sceneLoadingProgressAnimationStarted=true;
-  const startedAt=performance.now();
-  const startValue=THREE.MathUtils.clamp(sceneLoadingProgress,96,98.9);
-  const progressCap=99.45;
-  const progressTimeConstantMs=15500;
-  sceneLoadingEl.classList.add('is-waiting-frame');
-  const statusSteps=[
-    {at:0,message:'Проверяем первый кадр'},
-    {at:3800,message:'Подготавливаем графику для отображения'},
-    {at:7800,message:'Проверяем отображение склонов'},
-    {at:12000,message:'Синхронизируем освещение и материалы'},
-    {at:17500,message:'Завершаем запуск 3D-сцены'},
-    {at:24500,message:'Готовим сцену к показу'},
-    {at:33000,message:'Ожидаем завершения первого кадра'}
-  ];
-  const waitingMessages=[
-    'Завершаем проверку отображения',
-    'Ждём подтверждения первого кадра',
-    'Сцена почти готова — заканчиваем вывод изображения'
-  ];
-  const update=()=>{
-    if(!sceneLoadingEl||!sceneLoadingEl.isConnected){
-      stopSceneLoadingProgressAnimation();
-      return;
-    }
-    const elapsed=Math.max(0,performance.now()-startedAt);
-    // This is an estimated "working" animation, not a measured percentage.
-    // It advances visibly at first, then eases toward 99% without faking readiness.
-    const ratio=1-Math.exp(-elapsed/progressTimeConstantMs);
-    const estimated=startValue+(progressCap-startValue)*ratio;
-    sceneLoadingProgress=Math.max(sceneLoadingProgress,Math.min(progressCap,estimated));
-    const rounded=Math.min(99,Math.round(sceneLoadingProgress));
-    const padded=String(rounded).padStart(2,'0');
-    let message;
-    if(elapsed<statusSteps[statusSteps.length-1].at){
-      message=([...statusSteps].reverse().find(step=>elapsed>=step.at)||statusSteps[0]).message;
-    }else{
-      const cycle=Math.floor((elapsed-statusSteps[statusSteps.length-1].at)/7200);
-      message=waitingMessages[cycle%waitingMessages.length];
-    }
-    if(sceneLoadingDom.percent)sceneLoadingDom.percent.textContent=padded;
-    if(sceneLoadingDom.readout)sceneLoadingDom.readout.textContent=padded+' / 100';
-    if(sceneLoadingDom.mountainFill)sceneLoadingDom.mountainFill.style.transform='scaleY('+(sceneLoadingProgress/100)+')';
-    if(sceneLoadingDom.trackFill){
-      sceneLoadingDom.trackFill.style.width='100%';
-      sceneLoadingDom.trackFill.style.transform='scaleX('+(sceneLoadingProgress/100)+')';
-    }
-    if(sceneLoadingDom.track){
-      sceneLoadingDom.track.setAttribute('aria-valuenow',String(rounded));
-      sceneLoadingDom.track.setAttribute('aria-valuetext',rounded+'% · '+message);
-    }
-    if(sceneLoadingDom.message&&sceneLoadingDom.message.textContent!==message){
-      sceneLoadingDom.message.textContent=message;
-    }
-  };
-  sceneLoadingProgressTimer=window.setInterval(update,160);
-  update();
-}
 function setSceneLoadingProgress(value,message='',stage='TERRAIN',phase=1){
-  if(!sceneLoadingEl)return;
+  if(!sceneLoadingEl||window.__GRADE_OPTIMIZER_STARTUP_FAILED||startupReport.deviceLost)return;
+  sceneLoadingEl.classList.toggle('is-waiting-frame',stage==='RENDERING');
   const requested=Number(value);
   const bounded=THREE.MathUtils.clamp(Number.isFinite(requested)?requested:sceneLoadingProgress,0,100);
   sceneLoadingProgress=Math.max(sceneLoadingProgress,bounded);
@@ -7727,10 +7656,8 @@ function setSceneLoadingProgress(value,message='',stage='TERRAIN',phase=1){
     if(sceneLoadingDom.live)sceneLoadingDom.live.textContent=stage==='READY'?'READY':'LIVE · '+stage;
   }
   if(sceneLoadingDom.phase)sceneLoadingDom.phase.textContent=String(phase).padStart(2,'0')+' / 04';
-  if(stage==='RENDERING'&&/первый кадр/i.test(message))startSceneLoadingProgressAnimation();
 }
 function resetSceneLoading(){
-  stopSceneLoadingProgressAnimation();
   sceneLoadingProgress=0;
   sceneLoadingEl.style.display='flex';
   sceneLoadingEl.classList.remove('is-complete');
@@ -7750,13 +7677,12 @@ function updateSceneLoadingAssetProgress(event,start,end,description,stage='TERR
   }
 }
 async function finishSceneLoading(isCurrent=()=>true){
-  if(!sceneLoadingEl)return;
-  stopSceneLoadingProgressAnimation();
+  if(!sceneLoadingEl||window.__GRADE_OPTIMIZER_STARTUP_FAILED||startupReport.deviceLost)return;
   setSceneLoadingProgress(100,'Готово','READY',4);
   sceneLoadingEl.setAttribute('aria-busy','false');
   sceneLoadingEl.classList.add('is-complete');
   await new Promise(resolve=>setTimeout(resolve,340));
-  if(!isCurrent())return;
+  if(!isCurrent()||window.__GRADE_OPTIMIZER_STARTUP_FAILED)return;
   sceneLoadingEl.style.display='none';
   sceneLoadingEl.classList.remove('is-complete');
 }
@@ -8271,15 +8197,18 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
   const loadSub=sceneLoadingDom.message;
   if(loadTitle)loadTitle.textContent='Подготавливаем склоны';
   if(loadSub)loadSub.textContent='Подключаемся к данным рельефа и собираем зимнюю сцену';
-  setSceneLoadingProgress(5,'Готовим рельеф','INITIALIZING',1);
+  // During startup the base terrain is only the first part of the project.
+  const scale=deferSceneLoadingHide?0.5:1;
+  const reportTerrain=(value,...args)=>setSceneLoadingProgress(value*scale,...args);
+  reportTerrain(5,'Готовим рельеф','INITIALIZING',1);
   try{
     let root=null;
     let canonicalTerrain=null;
     // Every piste is optimized against the same canonical Original Terrain.
     try{
-      setSceneLoadingProgress(8,'Загружаем рельеф','TERRAIN',1);
+      reportTerrain(8,'Загружаем рельеф','TERRAIN',1);
       canonicalTerrain=await loadCanonicalTerrainFbx(isCurrentLoad,event=>{
-        if(isCurrentLoad())updateSceneLoadingAssetProgress(event,8,64,'Загружаем рельеф','TERRAIN',1);
+        if(isCurrentLoad())updateSceneLoadingAssetProgress(event,8*scale,64*scale,'Загружаем рельеф','TERRAIN',1);
       });
     }catch(realTerrainError){
       if(!isCurrentLoad())return;
@@ -8296,7 +8225,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     }else{
       const gltf=await withStartupTimeout(
         loadGLTF('./assets/'+id+'.gltf'+bust(),event=>{
-          if(isCurrentLoad())updateSceneLoadingAssetProgress(event,Math.max(8,sceneLoadingProgress),64,'Загружаем резервный склон '+id,'TERRAIN',1);
+          if(isCurrentLoad())updateSceneLoadingAssetProgress(event,Math.max(8*scale,sceneLoadingProgress),64*scale,'Загружаем резервный склон '+id,'TERRAIN',1);
         }),
         20000,
         'Резервная модель склона GLTF не ответила'
@@ -8310,7 +8239,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     disableMaterialEmissionByDefault(root);
     scene.add(root);state.root=root;
     root.updateMatrixWorld(true);
-    setSceneLoadingProgress(70,'Собираем зимний ландшафт','LANDSCAPE',2);
+    reportTerrain(70,'Собираем зимний ландшафт','LANDSCAPE',2);
     if(canonicalTerrain){
       state.terrain=canonicalTerrain.terrainMesh;
       setTerrainSnowMaterial(canonicalTerrain.terrainMesh,canonicalTerrain.metersPerUnit);
@@ -8343,7 +8272,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     root.updateMatrixWorld(true);
     refreshEditorAssetList();
     buildTestForest();
-    setSceneLoadingProgress(80,'Формируем зимний лес','LANDSCAPE',2);
+    reportTerrain(80,'Формируем зимний лес','LANDSCAPE',2);
     const loadedRoot=state.root;
     if(!DEMO_TREES_DISABLED)loadAiPineTextures().then(textures=>{
       if(!textures||state.root!==loadedRoot)return;
@@ -8358,24 +8287,24 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     });
     dbg('Terrain загружен.');
     if(state.optimizeMode){
-      setSceneLoadingProgress(83,'Готовим инструменты оптимизации','OPTIMIZATION',3);
+      reportTerrain(83,'Готовим инструменты оптимизации','OPTIMIZATION',3);
     }else{
-      setSceneLoadingProgress(87,'Настраиваем освещение и камеру','LIGHTING',3);
+      reportTerrain(87,'Настраиваем освещение и камеру','LIGHTING',3);
     }
     if(state.optimizeMode){
       await loadOptimizerData(id,isCurrentLoad);
       if(!isCurrentLoad())return;
-      setSceneLoadingProgress(88,'Подготавливаем данные рельефа','OPTIMIZATION',3);
+      reportTerrain(88,'Подготавливаем данные рельефа','OPTIMIZATION',3);
       await ensureSlopeOptimizerHeightLookup();
       await ensureSlopeOptimizerStageOneSurfaceLookup();
       if(!isCurrentLoad())return;
-      setSceneLoadingProgress(92,'Завершаем подготовку','OPTIMIZATION',3);
+      reportTerrain(92,'Завершаем подготовку','OPTIMIZATION',3);
     }else{
       state.curves=null;
       document.getElementById('stats').textContent='Презентационный режим. Откройте «Оптимизация», чтобы загрузить инструменты выравнивания.';
       document.getElementById('mayaLabels').textContent='Инструменты оптимизации не загружены.';
     }
-    setSceneLoadingProgress(state.optimizeMode?93:90,'Настраиваем освещение и камеру','CAMERA',4);
+    reportTerrain(state.optimizeMode?93:90,'Настраиваем освещение и камеру','CAMERA',4);
     const viewTarget=state.terrain||root;
     const box=new THREE.Box3().setFromObject(viewTarget);
     const ctr=box.getCenter(new THREE.Vector3()),sz=box.getSize(new THREE.Vector3()).length();
@@ -8391,7 +8320,7 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     restoreSavedOverviewCameraForCurrentSlope();
     focusCameraOnSelectedSlope();
     updateModeSwitcher();
-    setSceneLoadingProgress(96,'Готовим сцену к показу','RENDERING',4);
+    reportTerrain(94,'Готовим сцену к показу','CAMERA',4);
     if(state.optimizeMode){
       await new Promise(r=>setTimeout(r,50));
       if(!isCurrentLoad())return;
@@ -8404,7 +8333,6 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
     }else{
       document.getElementById('stats').textContent='Рельеф загружен. Режим презентации готов.';
     }
-    setSceneLoadingProgress(96,'Проверяем первый кадр','RENDERING',4);
   }catch(err){
     if(!isCurrentLoad())return;
     const msg=err&&(err.message||err.description)?(err.message||err.description):String(err);
@@ -8435,10 +8363,9 @@ async function loadSlope(id,{deferSceneLoadingHide=false}={}){
       if(isCurrentLoad()){
         if(state.mode==='overview'){controls.enabled=true;controls.update();}
         if(!deferSceneLoadingHide&&!window.__GRADE_OPTIMIZER_STARTUP_FAILED){
+          setSceneLoadingProgress(96,'Проверяем первый кадр','RENDERING',4);
           await waitForRenderedFrames(1);
           if(isCurrentLoad())await finishSceneLoading(isCurrentLoad);
-        }else{
-          setSceneLoadingProgress(96,'Проверяем первый кадр','RENDERING',4);
         }
         if(resumePendingSkier)requestAnimationFrame(()=>setSceneMode('skier'));
 
@@ -10649,7 +10576,7 @@ async function autosaveProjectToBrowser({force=false,silent=false}={}){
     }
   }
 }
-async function openClientWorkspace(value,{updateUrl=true}={}){
+async function openClientWorkspace(value,{updateUrl=true,onProgress}={}){
   const slug=normalizeClientId(value);
   if(!slug){setClientWorkspaceStatus('Project ID: латиница, цифры и дефис; 1–40 символов.',true);return false;}
   const previousSlug=currentClientSlug;
@@ -10841,6 +10768,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       }
     }
     moundAnalysisTab.refresh();
+    onProgress?.(55,'Загружаем данные проекта');
     await loadClientManifestDataFiles(manifest,slug);
     await buildSlopeAnalysisFromManifest(manifest);
     renderParkingCurveOverlays(manifest?.parkingCurves||null);
@@ -10860,13 +10788,14 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
     renderTreeAreaOverlays();
     clearImportedClientAssets();
     let activeTerrain=null,loaded=0,totalMeshCount=0,totalVisibleMeshCount=0,totalVertexCount=0;
-    for(const item of manifest.assets){
+    for(const [index,item] of manifest.assets.entries()){
       if(/^analysis_h_variant_\d+$/i.test(String(item?.id||''))||String(item?.phase||'').trim().toLowerCase()==='analysis')continue;
       if(STRAIGHT_SLOPES_DEMO_MODE&&item.id!=='slopes_stage1'&&
         !(item.category==='terrain'&&item.activeTerrain))continue;
       if(typeof item.file!=='string'||!/^models\/[A-Za-z0-9_.-]+\.(glb|fbx)$/i.test(item.file)){
         console.warn('Пропущен файл модели с некорректным путём:',item.file);continue;
       }
+      onProgress?.(65+23*index/manifest.assets.length,'Загружаем модель · '+(item.name||item.file));
       let buffer,sourcePath=item.file;
       const isStageOneAsset=item.id==='slopes_stage1'||
         /slopes[_ -]*stage[_ -]*1/i.test(String(item.name||''));
@@ -10994,6 +10923,7 @@ async function openClientWorkspace(value,{updateUrl=true}={}){
       if(meta.category==='terrain'&&meta.activeTerrain)activeTerrain=asset;
       loaded++;
     }
+    onProgress?.(88,'Собираем сцену проекта');
     if(activeTerrain)activateImportedTerrain(activeTerrain,{rebuildForest:false,refreshList:false,persist:false});
     else{
       state.terrain=state.baseTerrain;
@@ -12832,6 +12762,7 @@ function applySkierPerformanceProfile(){
   const bokehPass=getCameraOpticsPassHandle('bokehPass',false);
   const lensPass=getCameraOpticsPassHandle('lensPass',false);
   skierPerformanceRestore={
+    restoreBanks:coverRideBanks(scene,makeSnowTextures().map,TERRAIN_SNOW_TILE_METERS),
     cameraOpticsEnabled:cameraOptics.enabled,
     bloomPassEnabled:bloomPass.enabled,
     bokehPassEnabled:bokehPass.enabled,
@@ -12861,6 +12792,7 @@ function applySkierPerformanceProfile(){
 }
 function restoreSkierPerformanceProfile(){
   if(!skierPerformanceRestore)return;
+  skierPerformanceRestore.restoreBanks();
   cameraOptics.setPerformanceProfile?.('default');
   cameraOptics.enabled=skierPerformanceRestore.cameraOpticsEnabled;
   getCameraOpticsPassHandle('bloomPass',true).enabled=skierPerformanceRestore.bloomPassEnabled;
@@ -13013,7 +12945,7 @@ function updateSceneLayerSwitcher(){
     originalButton.disabled=!state.canonicalTerrainLoaded||!state.baseTerrain;
     originalButton.title=original
       ?'Оригинальный рельеф · активен'
-      :'Показать исходный рельеф и деревья';
+      :'Показать исходный рельеф без деревьев';
   }
   if(queue1Button){
     queue1Button.classList.toggle('active',queue1);
@@ -13121,9 +13053,6 @@ async function setGlobalSceneLayer(layer,{preserveEditor=false}={}){
   state.sceneLayer=layer;
   const queueChanged=previousLayer!==layer;
   if(queueChanged){
-    // Automatic layer changes must not overwrite the user's saved tree preference.
-    if(layer==='original')state.treesVisible=false;
-    else if(previousLayer==='original')state.treesVisible=!DEMO_TREES_DISABLED;
     state.curves=null;
     state.optimizerQueue=null;
     state.optimizerSlope=null;
@@ -14510,7 +14439,7 @@ renderTreeAreaOverlays();
 window.__GRADE_OPTIMIZER_WEBGPU_DIAGNOSTICS__=()=>({
   backend:renderer.backend?.isWebGPUBackend===true?'WebGPU':(renderer.backend?.isWebGLBackend===true?'WebGL fallback':'unknown'),
   scene:{slope:state.slope,rootLoaded:!!state.root,canonicalTerrainLoaded:state.canonicalTerrainLoaded,canonicalTerrainError:state.canonicalTerrainError||'',terrain:state.terrain?.name||null,baseTerrain:state.baseTerrain?.name||null},
-  forest:{visible:!!state.forestGroup?.visible,treesVisible:state.treesVisible,treeCount:state.forestBuildDiagnostics?.treeCount??state.billboardTrees?.length??0,...(state.forestBuildDiagnostics||{})},
+  forest:{...(state.forestBuildDiagnostics||{}),visible:!!state.forestGroup?.visible,treesVisible:state.treesVisible,treeCount:state.forestBuildDiagnostics?.treeCount??state.billboardTrees?.length??0},
   materials:{terrainMaterialCount:state.terrainMats?.length||0,editorMaterialCount:editorMaterialTargets?.length||0,...webGpuMaterialAudit},
   fences:{
     enabled:state.safetyFencesVisible,
@@ -14673,37 +14602,37 @@ initialSlopeNames(withStartupTimeout,startupReport.slopeAttempts).then(async nam
   }
   markStartup('terrainReady');
   if(currentClientSlug){
-    try{
-      startupStage='загрузка проекта '+currentClientSlug;
-      const workspaceOpened=await openClientWorkspace(currentClientSlug,{updateUrl:false});
-      if(workspaceOpened)markStartup('workspaceReady');
-      if(!workspaceOpened)throw new Error('Проект '+currentClientSlug+' не завершил загрузку: '+(clientWorkspaceStatus?.textContent||'см. консоль браузера'));
-      if(STRAIGHT_SLOPES_DEMO_MODE){
-        state.sceneLayer='queue1';
-        await setOptimizerOpen(true);
-        await buildStraightSlopesDemo();
-      }else if(!QUEUE1_DEMO_MODE&&WORKSPACE_QUERY.get('tab')==='analysis'&&state.moundAnalysisAssets.length){
-        startupStage='открытие анализа';
-        document.getElementById('moundAnalysisToggle').click();
-      }
-    }finally{
-      // The remote manifest may replace the terrain, restore a saved camera, and import
-      // Stage 1 after loadSlope() has completed. Keep the loading cover until that final
-      // camera pose has actually passed through the renderer.
-      syncViewportSize();
-      if(state.mode==='overview'){
-        controls.enabled=true;
-        controls.update();
-      }
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld(true);
-      startupStage='ожидание первого кадра после восстановления проекта';
-      await waitForRenderedFrames(2);
-      if(state.mode==='overview')controls.update();
-      camera.updateMatrixWorld(true);
-      await waitForRenderedFrames(1);
-      await finishSceneLoading(()=>true);
+    startupStage='загрузка проекта '+currentClientSlug;
+    const onProgress=(value,message)=>setSceneLoadingProgress(value,message,'PROJECT',3);
+    onProgress(50,'Открываем проект');
+    const workspaceOpened=await openClientWorkspace(currentClientSlug,{updateUrl:false,onProgress});
+    if(workspaceOpened)markStartup('workspaceReady');
+    if(!workspaceOpened)throw new Error('Проект '+currentClientSlug+' не завершил загрузку: '+(clientWorkspaceStatus?.textContent||'см. консоль браузера'));
+    if(STRAIGHT_SLOPES_DEMO_MODE){
+      state.sceneLayer='queue1';
+      await setOptimizerOpen(true);
+      await buildStraightSlopesDemo();
+    }else if(!QUEUE1_DEMO_MODE&&WORKSPACE_QUERY.get('tab')==='analysis'&&state.moundAnalysisAssets.length){
+      startupStage='открытие анализа';
+      document.getElementById('moundAnalysisToggle').click();
     }
+    // The remote manifest may replace the terrain, restore a saved camera, and import
+    // Stage 1 after loadSlope() has completed. Keep the loading cover until that final
+    // camera pose has actually passed through the renderer.
+    syncViewportSize();
+    if(state.mode==='overview'){
+      controls.enabled=true;
+      controls.update();
+    }
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    startupStage='ожидание первого кадра после восстановления проекта';
+    setSceneLoadingProgress(96,'Проверяем первый кадр','RENDERING',4);
+    await waitForRenderedFrames(2);
+    if(state.mode==='overview')controls.update();
+    camera.updateMatrixWorld(true);
+    await waitForRenderedFrames(1);
+    await finishSceneLoading(()=>true);
   }
   if(startupReport.deviceLost)return;
   startupStage='готово';

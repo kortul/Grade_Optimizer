@@ -12,10 +12,10 @@ enablePineFade(T,cards)
 const pines=makeWinterPines(T,2)
 const state={forestGroup:{updatePines:pines.update},billboardMeshes:[{mesh:cards,trees,offset:0}]}
 const camera={position:new T.Vector3()}
-let now=0
+let now=0,frameMs=200
 const step=Function('THREE','state','camera','performance',
  src.slice(src.indexOf('const forestUp='),src.indexOf('function disposeObjectTree(root)'))+
- ';return updateForestBillboards')(T,state,camera,{now:()=>now+=200})
+ ';return updateForestBillboards')(T,state,camera,{now:()=>now+=frameMs})
 function check(x,y){
  camera.position.set(x,y,0)
  step()
@@ -23,7 +23,10 @@ function check(x,y){
  for(const mesh of [pines.mesh,pines.middle,cards]){
    const range=mesh.geometry.attributes.pineCoverage
    for(let i=0;i<mesh.count;i++){
-     layers.get(mesh.instanceMatrix.array[16*i+12]).push([range.getX(i),range.getY(i),mesh])
+     const anchor=mesh.geometry.attributes.pineCenter
+     const x=mesh.instanceMatrix.array[16*i+12]
+     assert.deepEqual([anchor.getX(i),anchor.getY(i),anchor.getZ(i)],[x,6,0])
+     layers.get(x).push([range.getX(i),range.getY(i),mesh])
    }
  }
  // Every sample belongs to exactly one LOD, even where two overlap.
@@ -53,6 +56,24 @@ for(const [start,end,mesh] of [[30,48,pines.mesh],[64,96,pines.middle]]){
  }
  assert.equal(previous,0)
 }
+// At 24 m/s each 60 Hz frame advances 40 cm. The previous 32 ms
+// throttle froze every second frame, then jumped through two steps.
+state.mode='skier'
+frameMs=1000/60
+for(const [start,end,mesh] of [[30,48,pines.mesh],[60,96,pines.middle]]){
+ let previous=1
+ for(let i=1;i<=(end-start)/.4;i++){
+   const layers=check(90+start+i*.4,0)
+   const weight=layers.find(l=>l[2]===mesh)?.[1]||0
+   assert.ok(previous>weight&&previous-weight<.034)
+   previous=weight
+ }
+ assert.equal(previous,0)
+}
+const version=cards.instanceMatrix.version
+step()
+assert.equal(cards.instanceMatrix.version,version)
+frameMs=200
 const approaching=check(134,0)
 check(130,0)
 assert.deepEqual(check(134,0),approaching)
@@ -102,7 +123,8 @@ assert.ok(stop.x<12&&stop.z<0&&skier.velocity.length()<1e-8)
 skier.position.set(10,0,.4)
 skier.velocity.set(36,0,0)
 const side=collide(skier,{x:14,z:.4})
-assert.ok(side.x<12&&skier.velocity.x>0&&skier.velocity.length()<36)
+assert.ok(side.x<14&&side.z>.4&&skier.velocity.x>0&&skier.velocity.length()<36)
+assert.ok(Math.hypot(side.x-12,side.z)>.6+.012*12)
 skier.airborneWorldY=14
 assert.equal(collide(skier,target),target)
 skier.airborneWorldY=null

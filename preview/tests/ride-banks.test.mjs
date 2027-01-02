@@ -1,0 +1,29 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Group,Mesh,MeshBasicMaterial,Texture,DoubleSide} from 'three/webgpu'
+import {coverRideBanks} from '../ride-banks.mjs'
+
+test('ride snow restores shared black slots without touching terrain or disposing shared maps',()=>{
+  const root=new Group(),map=new Texture()
+  const bank=new MeshBasicMaterial({side:DoubleSide,polygonOffset:true,polygonOffsetFactor:-2})
+  bank.userData.gradeOptimizerAngledBlackMaterial=true
+  const piste=new MeshBasicMaterial(),slots=[piste,bank]
+  const a=new Mesh(undefined,slots),b=new Mesh(a.geometry,bank),other=new Mesh(a.geometry,piste)
+  root.add(a,b,other)
+  let disposed=0
+  map.addEventListener('dispose',()=>assert.fail('shared map disposed'))
+  const restore=coverRideBanks(root,map,120)
+  assert.equal(a.material[0],piste)
+  assert.equal(other.material,piste)
+  assert.equal(a.material[1],b.material)
+  assert.equal(b.material.isMeshStandardNodeMaterial,true)
+  assert.equal(b.material.side,DoubleSide)
+  assert.equal(b.material.polygonOffsetFactor,-2)
+  assert.equal(a.geometry.attributes.uv,undefined)
+  b.material.addEventListener('dispose',()=>disposed++)
+  restore()
+  restore()
+  assert.equal(disposed,1)
+  assert.equal(a.material,slots)
+  assert.equal(b.material,bank)
+})
