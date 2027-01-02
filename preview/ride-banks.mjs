@@ -3,7 +3,7 @@ import {positionWorld,texture,vec3,vec4,normalView,normalMap,cameraViewMatrix,ca
 
 // World-space snow for the skier only. Keep engineering material slots and
 // source UVs untouched, including meshes shared with the analysis view.
-export function coverRideBanks(root,map,tileMeters,field=null,sun=null){
+export function coverRideBanks(root,map,tileMeters,field=null,sun=null,cut=null){
   const swaps=[], replacements=new Map()
   function snow(source){
     const terrain=source?.userData?.gradeOptimizerTerrainTexture==='low-frequency-snow-albedo-only'
@@ -13,6 +13,7 @@ export function coverRideBanks(root,map,tileMeters,field=null,sun=null){
     const material=new MeshStandardNodeMaterial()
     for(const key of ['side','opacity','transparent','alphaTest','depthTest','depthWrite',
       'polygonOffset','polygonOffsetFactor','polygonOffsetUnits','wireframe'])material[key]=source[key]
+    if(cut)material.maskNode=cut.keepSurface()
     material.name='Ride bank snow'
     material.roughness=.96
     const base=texture(map,positionWorld.xz.div(tileMeters)).rgb
@@ -50,11 +51,11 @@ export function coverRideBanks(root,map,tileMeters,field=null,sun=null){
         // Mip filtering and distance fade suppress sub-pixel glitter.
         const v=eye.normalize()
         const seed=fine.a
-        const alignment=seed.mul(153).add(v.x.mul(12)).add(v.z.mul(17)).add(v.y.mul(7)).sin()
-        const glint=alignment.smoothstep(.94,1).mul(seed.smoothstep(.71,.91))
+        const alignment=seed.mul(28).add(v.x.mul(12)).add(v.z.mul(17)).add(v.y.mul(7)).sin()
+        const glint=alignment.smoothstep(.91,1).mul(seed.smoothstep(.60,.82))
           .mul(distance.smoothstep(5,20).oneMinus())
           .mul(reference('intensity','float',sun).clamp(0,1))
-        material.emissiveNode=vec3(2.1,2.35,2.5).mul(glint)
+        material.emissiveNode=vec3(2.6,2.85,3.0).mul(glint)
       }
       material.normalNode=n.add(detail.mul(groomed ? .16 : .53)).normalize()
       material.roughnessNode=large.mul(.24).add(groomed ? .69 : .88).clamp(.48,.99)

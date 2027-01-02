@@ -1,7 +1,7 @@
 import {sceneWindow} from './scene-window.mjs';
-import {coverRideBanks} from './ride-banks.mjs?v=4';
+import {coverRideBanks} from './ride-banks.mjs?v=5';
 import {createPisteMap} from './piste-map.mjs';
-import {makePowder} from './powder.mjs?v=4';
+import {makePowder} from './powder.mjs?v=5';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
 import {makeWinterPines,setupPineCards} from './winter-pines.mjs?v=8';
 import {indexTrunks} from './forest-contact.mjs?v=4';
@@ -24,8 +24,8 @@ import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './ski
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
-import { SkierController } from './skier-controller.v123.js?v=137';
-import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=4';
+import { SkierController } from './skier-controller.v123.js?v=138';
+import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=5';
 import { DroneController } from './drone-controller.v79.js?v=81';
 import { WeatherSystem } from './weather-system.webgpu.v8.js?v=7';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
@@ -12801,7 +12801,7 @@ function applySkierPerformanceProfile(){
   const bokehPass=getCameraOpticsPassHandle('bokehPass',false);
   const lensPass=getCameraOpticsPassHandle('lensPass',false);
   skierPerformanceRestore={
-    restoreBanks:coverRideBanks(scene,makeSnowTextures().map,TERRAIN_SNOW_TILE_METERS,makeSnowTextures().wind,sun),
+    restoreBanks:coverRideBanks(scene,makeSnowTextures().map,TERRAIN_SNOW_TILE_METERS,makeSnowTextures().wind,sun,skierSnowTrails.cut),
     cameraOpticsEnabled:cameraOptics.enabled,
     bloomPassEnabled:bloomPass.enabled,
     bokehPassEnabled:bokehPass.enabled,

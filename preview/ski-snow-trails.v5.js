@@ -1,10 +1,11 @@
+import {SnowCut} from './snow-cut.mjs';
 import * as THREE from 'three';
 
 const TRACK_SEPARATION_METERS = 0.36;
 const TRACK_HALF_WIDTH_METERS = 0.065;
 // Packed heel, edge cuts and pushed-up loose powder, in half-widths.
 const CROSS = [-1.52, -.96, -.61, 0, .61, .96, 1.52];
-const TINT = [0xc1cfde,0xffffff,0x6985ac,0x415e82,0x738aae,0xffffff,0xc1cfde].map(hex=>new THREE.Color(hex));
+const TINT = [0xc1cfde,0xffffff,0xbacde0,0x8ea8c3,0xc3d3e2,0xffffff,0xc1cfde].map(hex=>new THREE.Color(hex));
 const COLUMNS = CROSS.length, ROW = 2*COLUMNS, INDICES = 12*(COLUMNS-1);
 
 // The renderer clears ranges after upload. Coalesce successive rows so the
@@ -67,6 +68,7 @@ export class SkiSnowTrailSystem {
     this._vertexScratch = new THREE.Vector3();
     this._normalToLocal = new THREE.Matrix3();
     this._slot = 0;
+    this.cut = new SnowCut();
     this._relief = new Float32Array(COLUMNS);
     this._worldToLocal = new THREE.Matrix4();
     this._terrainRef = null;
@@ -87,7 +89,7 @@ export class SkiSnowTrailSystem {
       vertexColors: true,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.96,
+      opacity: 1,
       forceSinglePass: true,
       depthWrite: false,
       polygonOffset: true,
@@ -147,6 +149,7 @@ export class SkiSnowTrailSystem {
   _appendSample(position, normal, forward, connectFromPrevious) {
     const sample = {
       slot: this._slot++ % this.capacity,
+      kind:this.kind,
       skid:this.skid||0,
       edge:this.edge||0,
       position: position.clone(),
@@ -158,6 +161,7 @@ export class SkiSnowTrailSystem {
 
     const previous = this.samples.at(-1);
     sample.distance = previous ? previous.position.distanceTo(position) : 0;
+    sample.odometer=(previous?.odometer||0)+sample.distance;
     sample.section = null;
     // Only the last endpoint becomes an interior join when extending a run.
     if (previous && sample.connectFromPrevious) previous.section = null;
@@ -207,23 +211,31 @@ export class SkiSnowTrailSystem {
 
     const start=sample.slot*ROW;
     const heights=this._relief;
+    const loose=sample.kind==='powder';
+    sample.cut=sample.kind&&sample.relief>=0 ? [] : null;
     for(let lane=0;lane<2;lane++){
       const sign=2*lane-1;
-      const load=Math.max(0,sign*sample.edge);
+      const load=Math.max(0,-sign*sample.edge);
       const pressure=.65*sample.skid+.35*load;
       const offset=sign*.5*this.skiSeparationMeters;
       // Preserve the inner channel even during a hard stop. Loose powder
       // piles higher on the outside of the turn, where the edge is loaded.
       const noise=Math.sin(position.x*39+position.z*19+lane*11);
-      const width=this.trackHalfWidthMeters*(1.03+1.15*sample.skid+.33*load);
+      const width=this.trackHalfWidthMeters*(1.08+1.28*sample.skid+.36*load+(loose ? .4 : 0));
       const reach=Math.min(width,this.skiSeparationMeters*.32);
-      const ridge=(.048+.074*pressure)*(1+.18*noise);
+      const ridge=(.048+.074*pressure+(loose ? .034 : 0))*(1+.18*noise);
       heights[0]=heights[6]=.006+.004*pressure;
       heights[1]=ridge*(lane===0?1:.66);
       heights[5]=ridge*(lane===1?1:.66);
       heights[2]=heights[4]=.026+.004*pressure;
-      // Leave the packed base just above the immutable analytical snow.
       heights[3]=.018;
+      if(sample.cut){
+        const depth=(loose ? .083+.066*pressure : .028+.034*pressure)*sample.relief;
+        heights[2]=heights[4]=.012-depth*.22;
+        heights[3]=.018*(1-sample.relief)-depth;
+        sample.cut.push({x:position.x+right.x*offset,z:position.z+right.z*offset,
+          y:position.y+right.y*offset,radius:reach*.81*sample.relief});
+      }
       for(let j=0;j<COLUMNS;j++){
         const vertex=start+lane*COLUMNS+j;
         const outward=CROSS[j]*sign>0;
@@ -256,6 +268,10 @@ export class SkiSnowTrailSystem {
     for(let i=0;i<this.samples.length;i++){
       const sample=this.samples[i],base=sample.slot*ROW;
       age-=sample.distance;
+      // Transition back to the distant non-cut ribbon outside the local tile.
+      const relief=sample.kind&&sample.connectFromPrevious&&this.samples[i+1]?.connectFromPrevious
+        ?THREE.MathUtils.clamp((6.4-age)*1.25,0,1):0;
+      if(relief!==sample.relief){sample.section=null;sample.relief=relief}
       if(!sample.section){
         this._section(i);
         queueRow(position,base*3,ROW*3);
@@ -292,6 +308,7 @@ export class SkiSnowTrailSystem {
     }
     this._vertexCursor=this._connectedSegmentCount ? ROW*this.samples.length : 0;
     this.geometry.setDrawRange(0,cursor);
+    this.cut.rebuild(this.samples);
     if(cursor){
       index.clearUpdateRanges();
       index.addUpdateRange(0,cursor);
@@ -343,6 +360,7 @@ export class SkiSnowTrailSystem {
       this._lastSpeed = speed;
       return;
     }
+    this.kind=skier.nextGroundSample?.hit?.snowKind||null;
     this.edge=THREE.MathUtils.clamp((skier.skiSteerAngle||0)/.46,-1,1);
     this.skid=skier.snowBraking?1:Math.min(.5,Math.abs(this.edge)*speed/40);
     this._forward.multiplyScalar(1 / speed);
@@ -418,6 +436,7 @@ export class SkiSnowTrailSystem {
   }
 
   clear() {
+    this.cut.reset();
     this.samples.length = 0;
     this._hasLastSample = false;
     this._connectNext = false;
@@ -465,6 +484,7 @@ export class SkiSnowTrailSystem {
 
   dispose() {
     this.scene.remove(this.group);
+    this.cut.dispose();
     this.geometry.dispose();
     this.material.dispose();
   }
