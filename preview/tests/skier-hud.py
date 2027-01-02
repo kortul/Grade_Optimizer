@@ -13,6 +13,7 @@ with sync_playwright() as pw:
     page.evaluate("""() => {
       document.querySelector('#app').classList.add('skier-mode')
       document.querySelector('#sceneLoading').remove()
+      document.querySelector('#nextSlope').hidden=false
       document.querySelector('#skierViewStatus').textContent='3-Е ЛИЦО'
       document.querySelector('#groundState').textContent='Скоростная стойка'
     }""")
@@ -22,9 +23,17 @@ with sync_playwright() as pw:
         right = hud.evaluate('e=>e.getBoundingClientRect().right')
         print(width, right)
         assert 0 < right <= width * .42, 'HUD encroaches on skier and poles'
+        prompt = page.locator('#nextSlope').bounding_box()
+        assert 90 < prompt['width'] < 180 and prompt['x'] > right
+        assert prompt['x'] + prompt['width'] <= width
         buttons = hud.locator('[data-skier-camera]')
         assert buttons.count() == 4
         for button in buttons.all():
             assert button.is_visible()
             assert button.evaluate('e=>e.scrollWidth<=e.clientWidth+1'), button.inner_text()
+    page.set_viewport_size({'width':390, 'height':844})
+    page.evaluate("document.getElementById('app').classList.add('mobile-mode')")
+    assert page.locator('#nextSlope').bounding_box()['width'] < 180
+    page.evaluate("document.getElementById('app').classList.remove('skier-mode')")
+    assert not page.locator('#nextSlope').is_visible()
     browser.close()
