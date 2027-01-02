@@ -57,6 +57,7 @@ export class CameraOptics {
     this.bloomThreshold=uniform(0.78);
     this.bloomRadius=uniform(0.42);
     this.motionBlurAmount=uniform(0);
+    this.chaseLens=uniform(0);
     this.flareStrength=uniform(0);
     this.flareThreshold=uniform(0.72);
     this.dirtStrength=uniform(0);
@@ -223,17 +224,19 @@ export class CameraOptics {
     let current;
     // Some WebGL2 materials only provide the beauty output. Extra active
     // attachments invalidate those draws on strict GL drivers.
-    if(this.renderer.backend?.isWebGLBackend){
+    if(this._performanceProfile==='skier'){
+      // Sample the scene directly. No velocity attachment, blur taps or
+      // intermediate full-screen copy for the wide chase lens.
+      beauty=scenePass.getTextureNode('output');
+      const p=screenUV.sub(.5);
+      const r2=p.dot(p).mul(2);
+      const warped=screenUV.sub(p.mul(r2).mul(this.chaseLens));
+      const shade=r2.mul(r2).mul(this.chaseLens).mul(1.35);
+      const ride=beauty.sample(warped);
+      current=vec4(ride.rgb.mul(shade.oneMinus()),ride.a);
+    }else if(this.renderer.backend?.isWebGLBackend){
       beauty=scenePass.getTextureNode('output');
       current=beauty;
-    }else if(this._performanceProfile==='skier'){
-      // Keep velocity for the required motion-blur effect, but omit the unused
-      // annotation mask attachment because annotations are hidden while skiing.
-      const sceneMrt=mrt({output,velocity});
-      scenePass.setMRT(sceneMrt);
-      beauty=scenePass.getTextureNode('output');
-      const velocityNode=scenePass.getTextureNode('velocity');
-      current=motionBlur(beauty,velocityNode.mul(this.motionBlurAmount),int(8));
     }else{
       const sceneMrt=mrt({output,velocity,overlayMask:vec4(0,0,0,0)});
       sceneMrt.setClearColor('overlayMask',0x000000,0);
@@ -409,11 +412,11 @@ export class CameraOptics {
     return resolveMaxResolutionPixelRatio(requested,this.width,this.height);
   }
 
-  setMotionBlurSpeed(speedMetersPerSecond){
+  setMotionBlurSpeed(speedMetersPerSecond,chase=false){
     const speed=Math.max(0,Number(speedMetersPerSecond)||0);
     const blend=Math.max(0,Math.min(1,(speed-3.0)/24.0));
-    // Shorter shutter during a descent keeps fast foreground branches legible.
-    this.motionBlurAmount.value=blend*(this._performanceProfile==='skier' ? .32 : .95);
+    this.chaseLens.value=chase ? .085+.065*blend : 0;
+    this.motionBlurAmount.value=blend*.95;
   }
 
   setFocusTarget(target){

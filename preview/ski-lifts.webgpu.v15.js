@@ -1,3 +1,4 @@
+import { liftFinishes } from './lift-finishes.mjs';
 import * as THREE from 'three';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import {
@@ -410,6 +411,7 @@ export class SkiLiftSystem {
     this.root = new THREE.Group(); this.root.name = 'GradeOptimizer_SkiLifts'; this.scene?.add(this.root);
     this.routeRecords = []; this.chairBatches = []; this.panel = null; this.panelStatus = null;
     this.loadWarnings = [];
+    this.finishes = liftFinishes();
     this.lodGeometryCache = new Map();
     this.lodBatchRecords = [];
     this.stationLodTargets = [];
@@ -451,6 +453,7 @@ export class SkiLiftSystem {
         geometry.dispose?.();
       }
     }
+    this.finishes.dispose();
     this.root.clear(); this.routeRecords = []; this.chairBatches = [];
     this.lodGeometryCache.clear(); this.lodBatchRecords = [];
     this.stationLodTargets = []; this.stationLodNodes = [];
@@ -1253,7 +1256,7 @@ export class SkiLiftSystem {
       clone.name = 'Lift_' + side.toUpperCase() + '_Station';
       clone.traverse(node => {
         node.visible = true;
-        if (node.isMesh) { node.castShadow = false; node.receiveShadow = true; }
+        if (node.isMesh) { node.material = this.finishes.apply(node); node.castShadow = false; node.receiveShadow = true; }
       });
       // The exported FBX keeps the Maya hierarchy. Match its actual imported template
       // root, convert the template's local scene units to metres, then apply the
@@ -1438,7 +1441,7 @@ export class SkiLiftSystem {
       }
       const anchorWorld = target || new THREE.Vector3();
       const anchorToOrigin = new THREE.Matrix4().makeTranslation(-anchorWorld.x, -anchorWorld.y, -anchorWorld.z);
-      const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, placements.length);
+      const batch = new THREE.InstancedMesh(sourceMesh.geometry, this.finishes.apply(sourceMesh), placements.length);
       batch.name = 'Lift_' + label;
       batch.castShadow = false;
       batch.receiveShadow = true;
@@ -1457,7 +1460,7 @@ export class SkiLiftSystem {
       record.group.add(batch);
       const batchRecord = {
         mesh: batch, meshes: [batch], matrices: instanceMatrices,
-        geometryUuid: sourceMesh.geometry.uuid, material: sourceMesh.material,
+        geometryUuid: sourceMesh.geometry.uuid, material: batch.material,
         capacity: placements.length, group: record.group, record, role: 'support',
         distances: SKI_LIFT_LOD_DISTANCES.support,
         lodCenter: sourceMesh.geometry.boundingSphere?.center?.clone() || new THREE.Vector3()
@@ -1728,7 +1731,7 @@ export class SkiLiftSystem {
     }
     const inverseTemplate = matrixFromMeters(template?.transform?.worldMatrixMeters).invert();
     for (const sourceMesh of meshNodes(sourceTemplateRoot)) {
-      const batch = new THREE.InstancedMesh(sourceMesh.geometry, sourceMesh.material, 1000);
+      const batch = new THREE.InstancedMesh(sourceMesh.geometry, this.finishes.apply(sourceMesh), 1000);
       batch.name = 'Lift_Chairs_SourceHidden_' + (record.data.name || record.data.id);
       batch.castShadow = false; batch.receiveShadow = true;
       batch.visible = false;
@@ -1737,7 +1740,7 @@ export class SkiLiftSystem {
       const batchRecord = {
         mesh: batch, meshes: [batch], matrices: [], geometryUuid: sourceMesh.geometry.uuid,
         sourceGeometry: sourceMesh.geometry,
-        material: sourceMesh.material, capacity: 1000, group: record.group, record,
+        material: batch.material, capacity: 1000, group: record.group, record,
         role: 'chair', lowPolyReady: false, distances: SKI_LIFT_LOD_DISTANCES.chair,
         lodCenter: sourceMesh.geometry.boundingSphere?.center?.clone() || new THREE.Vector3(),
         inverseTemplate, sourceMeshWorld: sourceMesh.matrixWorld.clone()

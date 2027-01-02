@@ -32,14 +32,18 @@ export function makePowder(T, scene, random=Math.random){
         const f=pool[cursor++%count]
         const side=random()<.5+.32*Math.sign(s.skiSteerAngle)*turn?1:-1
         const power=(.43+cut)*Math.min(1,speed/10)
+        const chip=random()<.36
+        f.drag=chip?1.1:3.3
+        f.gravity=chip?9.81:4.7
         f.p.copy(s.position).addScaledVector(right,side*.18)
           .addScaledVector(s.velocity,-(.25+random()*.48)/speed-random()*dt)
           .addScaledVector(s.lastGroundNormal,.075)
         f.v.copy(s.velocity).multiplyScalar(.17+random()*.38)
-          .addScaledVector(right,side*(.5+random()*3.5)*power)
-          .addScaledVector(s.lastGroundNormal,(1+random()*2.6)*power)
-        f.life=f.total=.22+random()*.38
-        f.size=random()<.32 ? .018+random()*.045 : (.24+random()*.64)*power
+          .addScaledVector(right,side*(.5+random()*(chip?4.7:3.2))*power)
+          .addScaledVector(s.lastGroundNormal,(1+random()*(chip?3.5:2.4))*power)
+        f.life=f.total=chip ? .19+random()*.26 : .31+random()*.39
+        f.size=chip ? .019+random()*.057 : (.33+random()*.83)*power
+        f.aspect=chip ? 1 : 1+random()*.55
       }
     }
     last.copy(s.position)
@@ -49,12 +53,14 @@ export function makePowder(T, scene, random=Math.random){
       if(f.life<=0)continue
       const t=f.life/f.total
       dummy.position.copy(f.p)
-      dummy.scale.setScalar(f.size*Math.sin(t*2.7))
+      const size=f.size*Math.sin(t*2.85)
+      dummy.scale.set(size*f.aspect,size,1)
       dummy.updateMatrix()
       cloud.setMatrixAt(cloud.count++,dummy.matrix)
       f.life-=dt
       f.p.addScaledVector(f.v,dt)
-      f.v.y-=9.81*dt
+      f.v.multiplyScalar(Math.exp(-dt*f.drag))
+      f.v.y-=f.gravity*dt
     }
     cloud.visible=cloud.count>0
     if(cloud.visible)cloud.instanceMatrix.needsUpdate=true
@@ -63,7 +69,9 @@ export function makePowder(T, scene, random=Math.random){
 function mist(T){
   const data=new Uint8Array(64*64*4).fill(255)
   for(let i=0;i<4096;i++){
-    const r=Math.hypot((i%64)-31.5,(i>>6)-31.5)/32
+    const x=(i%64)-31.5,y=(i>>6)-31.5
+    const billow=.11*Math.sin(.28*x+.09*y)*Math.cos(.31*y)+.06*Math.sin(.61*x+.44*y)
+    const r=Math.hypot(x,y)/32*(1+billow)
     data[i*4+3]=255*Math.max(0,1-r*r)**2.7*(.82+.11*Math.sin(i*.72)+.07*Math.sin(i*2.15))
   }
   const map=new T.DataTexture(data,64,64)

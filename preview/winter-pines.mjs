@@ -1,6 +1,6 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {Fn,positionLocal,positionPrevious,attribute,positionGeometry,varying,vec3} from 'three/tsl'
-import {trunkRadius,pineBreadth} from './forest-contact.mjs?v=4'
+import {cameraPosition,cameraViewMatrix,vec4,Fn,positionLocal,positionPrevious,attribute,positionGeometry,varying,vec3} from 'three/tsl'
+import {trunkRadius,pineBreadth} from './forest-contact.mjs?v=5'
 
 // Use continuous patches in object space so a moving camera never
 // resamples a screen-door pattern. Shared branch faces use the same mask.
@@ -23,6 +23,47 @@ export function enablePineFade(T,mesh){
     return positionLocal
   })()
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+}
+
+// One fixed slot per distant crown. Camera-facing orientation is computed
+// at its four vertices, so riding no longer streams every matrix every frame.
+export function setupPineCards(T,sets){
+  const slots=new Map()
+  for(const {mesh,trees} of sets){
+    enablePineFade(T,mesh)
+    const {pineCenter,pineCoverage}=mesh.geometry.attributes
+    const sizes=new T.InstancedBufferAttribute(new Float32Array(trees.length*2),2)
+    mesh.geometry.setAttribute('pineSize',sizes)
+    trees.forEach((t,i)=>{
+      slots.set(t,{i,range:pineCoverage})
+      pineCenter.setXYZ(i,t.x,t.y+t.billboardHeight*.5,t.z)
+      sizes.setXY(i,t.billboardWidth,t.billboardHeight)
+    })
+    const center=attribute('pineCenter','vec3')
+    const delta=cameraPosition.xz.sub(center.xz)
+    const facing=delta.div(delta.length().max(.0001))
+    const offset=positionGeometry.xy.mul(attribute('pineSize','vec2'))
+    const corner=vec3(offset.x.mul(facing.y),offset.y,offset.x.mul(facing.x).negate())
+    const point=center.add(corner.mul(attribute('pineCoverage','vec2').x.lessThan(1).select(1,0)))
+    mesh.material.positionNode=Fn(()=>{
+      positionPrevious.assign(point)
+      return point
+    })()
+    mesh.material.normalNode=varying(cameraViewMatrix.mul(vec4(facing.x,0,facing.y,0)).xyz).normalize()
+  }
+  let previous=new Map()
+  return selected=>{
+    const dirty=new Set()
+    function write(tree,value){
+      const {range,i}=slots.get(tree)
+      range.setX(i,value)
+      dirty.add(range)
+    }
+    for(const tree of previous.keys())if(!selected.has(tree))write(tree,0)
+    for(const [tree,value] of selected)if(value!==previous.get(tree))write(tree,value)
+    for(const range of dirty)range.needsUpdate=true
+    previous=selected
+  }
 }
 
 // Fixed seeds keep the branches in place when the forest is rebuilt.
@@ -188,13 +229,29 @@ export function makeWinterPines(T,limit=48){
     const t=Math.max(0,Math.min(1,(end-distance)/(end*.375)))
     return t*t*(3-2*t)
   }
+  // A set belongs to one forest build. Refresh the index on a rebuild.
+  let indexedSets,tiles
   function update(sets,camera){
+    if(sets!==indexedSets){
+      indexedSets=sets
+      tiles=new Map()
+      for(const set of sets)for(const t of set.trees){
+        const key=Math.floor(t.x/96)+','+Math.floor(t.z/96)
+        if(!tiles.has(key))tiles.set(key,[])
+        tiles.get(key).push(t)
+      }
+    }
     const candidates=[]
-    for(const set of sets)for(const t of set.trees){
+    const cx=Math.floor(camera.x/96),cz=Math.floor(camera.z/96)
+    for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){
+      const group=tiles.get(i+','+j)
+      if(!group)continue
+      for(const t of group){
       const h=t.billboardHeight
       const d=(camera.x-t.x)**2+(camera.z-t.z)**2+
         Math.max(0,Math.abs(camera.y-t.y-h/2)-h/2)**2
       if(d<96**2)candidates.push({t,d:Math.sqrt(d)})
+      }
     }
     candidates.sort((a,b)=>a.d-b.d)
     // Taper to zero before the first omitted tree even when a budget binds.
