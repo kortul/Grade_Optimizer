@@ -123,22 +123,36 @@ for(const s of process.argv[2]?[file(process.argv[2],'utf8'),src]:[src]){
  }
 }
 
-// Exercise the actual transition and layer checkbox without a WebGPU device.
-for(const disabled of [false,true]){
- const current={sceneLayer:'queue1',forestGroup:{},treesVisible:!disabled}
- const input={}
- const change=Function('state','treesLayerVisibilityInput','DEMO_TREES_DISABLED',
-   at(src,'function syncTreesVisibility','function applyTreesVisibility')+
-   'return layer=>{'+at(src,'  const previousLayer=state.sceneLayer;','    state.curves=null;')+
-   '}syncTreesVisibility()}')(current,input,disabled)
- for(const layer of ['original','queue2','original','queue1']){
+// Exercise the layer transition, rebuild and real checkbox handler without a GPU.
+for(const disabled of [false,true])for(const preference of [true,false]){
+ const current={sceneLayer:'queue1',forestGroup:{},treesVisible:preference&&!disabled}
+ const input={},writes=[]
+ const {change,apply,sync}=Function('state','treesLayerVisibilityInput','DEMO_TREES_DISABLED','localStorage','TREE_VISIBILITY_STORAGE_KEY',
+   at(src,'function syncTreesVisibility','function getSafetyFenceCenterlineRecords')+
+   'return {apply:applyTreesVisibility,sync:syncTreesVisibility,change(layer){'+
+   at(src,'  const previousLayer=state.sceneLayer;','    state.curves=null;')+
+   '}syncTreesVisibility()}}')(current,input,disabled,{setItem:(k,v)=>writes.push(v)},'trees')
+ for(const layer of ['original','queue2','original','queue1','queue2']){
    change(layer)
-   const visible=!disabled&&layer!=='original'
+   const blocked=disabled||layer==='original'
+   const visible=!blocked&&preference
    assert.equal(current.forestGroup.visible,visible)
    assert.equal(input.checked,visible)
+   assert.equal(input.disabled,blocked)
+   current.forestGroup={}
+   sync()
+   if(blocked)apply(!preference)
+   assert.equal(current.forestGroup.visible,visible)
+   assert.equal(current.treesVisible,preference&&!disabled)
+   assert.equal(input.checked,visible)
+   assert.deepEqual(writes,[])
  }
- current.treesVisible=false
- change('queue2')
- assert.equal(input.checked,false)
+ if(!disabled){
+   apply(!preference)
+   change('original')
+   change('queue1')
+   assert.equal(current.forestGroup.visible,!preference)
+   assert.deepEqual(writes,[String(!preference)])
+ }
 }
 console.log('Tree layer transitions OK')
