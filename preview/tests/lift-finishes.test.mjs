@@ -33,3 +33,19 @@ test('FBX lift finishes reuse shared LOD slots and leave geometry, template mate
   assert.notEqual(registry.apply(mesh)[0],chair)
   registry.dispose()
 })
+
+import {Group,Vector3,Line2NodeMaterial} from 'three/webgpu'
+import {Line2} from 'three/addons/lines/webgpu/Line2.js'
+import {SkiLiftSystem} from '../ski-lifts.webgpu.v15.js'
+
+test('cable casing follows the same corrected polyline without occluding the dark core',()=>{
+  const record={data:{id:'test'},group:new Group(),cableData:{points:[new Vector3(),new Vector3(12,4,0)]}}
+  SkiLiftSystem.prototype._buildCable.call({Line2Class:Line2,Line2NodeMaterialClass:Line2NodeMaterial},record)
+  const [rim,core]=record.group.children
+  assert.equal(core,record.cableMesh)
+  assert.equal(core.geometry,rim.geometry)
+  assert.ok(core.material.linewidth<rim.material.linewidth)
+  assert.ok(core.material.depthTest&&rim.material.depthTest)
+  assert.equal(rim.material.depthWrite,false)
+  assert.ok(rim.renderOrder<core.renderOrder)
+})

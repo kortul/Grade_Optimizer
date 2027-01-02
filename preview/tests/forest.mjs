@@ -75,7 +75,7 @@ for(const layer of ['queue1','queue2']){
  else first=trees
 }
 const buildings=manifest.assets.filter(a=>['skicenter','spa'].includes(a.id)).map(meta=>({id:meta.id,meta,root:load(dir+meta.file,meta)}))
-const state={treeAreas:manifest.treeAreas,forestEdgeDensity:manifest.forestEdgeDensity,baseTerrain:terrain,skiLiftsData:JSON.parse(file(dir+'data/ski-lifts.json')),importedAssets:[...assets,...buildings]}
+const state={slopeOptimizationData:{slopes},treeAreas:manifest.treeAreas,forestEdgeDensity:manifest.forestEdgeDensity,baseTerrain:terrain,skiLiftsData:JSON.parse(file(dir+'data/ski-lifts.json')),importedAssets:[...assets,...buildings]}
 state.parkingCurvesData=JSON.parse(file(dir+'data/parking-curves.json'))
 const mask=parkingMask(state.parkingCurvesData)
 const square=[[0,0,0],[32,0,0],[32,0,32],[0,0,32]]
@@ -106,6 +106,10 @@ for(const s of process.argv[2]?[file(process.argv[2],'utf8'),src]:[src]){
    for(const a of assets)a.root.visible=a.meta.phase==='stage_1'||layer==='queue2'
    const trees=build({reusePlacements:true})
    console.log('runtime',layer,trees.length,trees.filter(t=>t.edgeSprite&&t.y<50).length,'low')
+   const added=trees.filter(t=>t.pocket)
+   const lowerA=added.filter(t=>t.x>380&&t.x<610&&t.z> -1100&&t.z< -880)
+   console.log('infill',added.length,'lower A sector',lowerA.length)
+   if(s===src)assert.ok(lowerA.length>0)
    if(s===src){
      if(!firstLayout)firstLayout=trees
      else if(layer==='queue1')assert.deepEqual(trees,firstLayout)

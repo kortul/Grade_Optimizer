@@ -23,24 +23,27 @@ button{color:#eef6fa;background:#23374b;font:inherit;border:0;border-radius:22px
 button[aria-pressed=true]{color:#10253b;background:#b8f693}
 </style>
 <main>
-<header><h1>Снежный покров · A1</h1><a href="../?v=23">Открыть Preview ↗</a></header>
+<header><h1>Снежный покров · A1</h1><a href="../?v=24">Открыть Preview ↗</a></header>
 <nav><button aria-pressed="true" type="button">Спуск</button><button aria-pressed="false" type="button">Фактура вблизи</button></nav>
 <figure>
-<img src="renders/ride-v23.png" width="1100" height="700" alt="Снежный покров с ветровым рельефом">
-<img id="before" src="renders/ride-v22.png" width="1100" height="700" alt="Предыдущая версия спуска">
+<img src="renders/ride-v24.png" width="1100" height="700" alt="Снежный покров с ветровым рельефом">
+<img id="before" src="renders/ride-v23.png" width="1100" height="700" alt="Предыдущая версия спуска">
 <i aria-hidden="true"></i>
 <input type="range" min="0" max="100" value="44" aria-label="Доля предыдущего кадра">
 </figure>
-<footer><a href="renders/ride-v22.png">До · v22</a><a href="renders/ride-v23.png">После · v23</a></footer>
-<p>Передвиньте разделитель мышью или стрелками. Слева версия 22, справа версия 23. Сравните снег справа от лыжника и на дальнем участке трассы.</p>
+<footer><a href="renders/ride-v23.png">До · v23</a><a href="renders/ride-v24.png">После · v24</a></footer>
+<p>Передвиньте разделитель мышью или стрелками. Слева версия 23, справа версия 24. В v24 солнце установлено на 15 июня, 21:15. В v23 использован дневной свет марта. На крупном плане видны переходы от вельвета к ледяному насту.</p>
 <p>Контрольный поворот на A1 при 34 км/ч, камера C. В обоих случаях использован один сценарий управления в Chromium с WebGL2. Для крупного плана камера зафиксирована над снегом. Положение отдельных снежинок случайное. Отрисованы контрольные кадры, частота кадров здесь не измерялась.</p>
-<a href="../?v=23&amp;perf=1">Открыть с показателями FPS и p95 ↗</a>
+<a href="../?v=24&amp;perf=1">Открыть с показателями FPS и p95 ↗</a>
+<h2>Выбор трассы после спуска</h2>
+<p>Карта открыта из режима лыжника. На ней отключён туман, видны уступы террас и посадки между трассами.</p>
+<a href="renders/map-v24.png"><img src="renders/map-v24.png" alt="Карта спусков с освещёнными террасами" loading="lazy"></a>
 </main>
 <script>
 const buttons=document.querySelectorAll('button')
 buttons.forEach((button,i)=>button.onclick=()=>{
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
-  for(const item of document.querySelectorAll('img,footer a')){
+  for(const item of document.querySelectorAll('figure img,footer a')){
     const key=item.tagName==='IMG'?'src':'href'
     item[key]=item[key].replace(/(ride|field)-v/,i?'field-v':'ride-v')
   }

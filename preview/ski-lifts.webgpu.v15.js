@@ -1095,7 +1095,7 @@ export class SkiLiftSystem {
     const geometry=new LineGeometry();
     geometry.setPositions(positions);
     const material=new this.Line2NodeMaterialClass({
-      color:0x263344,
+      color:0x111f2a,
       linewidth:2.5,
       worldUnits:false,
       transparent:false,
@@ -1113,7 +1113,18 @@ export class SkiLiftSystem {
     mesh.userData.lineWidthPixels=2.5;
     record.cableMesh=mesh;
     record.cableLineWidthPixels=2.5;
-    record.group.add(mesh);
+    // A depth-tested pale casing keeps the cable readable against dark banks.
+    const borderMaterial=material.clone();
+    borderMaterial.color.setHex(0xe4f1fa);
+    borderMaterial.linewidth=4.0;
+    borderMaterial.depthWrite=false;
+    const border=new this.Line2Class(geometry,borderMaterial);
+    border.name=mesh.name+'_rim';
+    border.userData.skiLiftOwned=true;
+    border.frustumCulled=false;
+    border.renderOrder=1;
+    mesh.renderOrder=2;
+    record.group.add(border,mesh);
   }
   _findTemplateRoot(sourceRoot, template) {
     const wanted = String(template?.rootNodeName || '').split(':').pop().trim();
