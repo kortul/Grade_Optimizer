@@ -14,6 +14,15 @@ import { buildRouteAssistPath, projectRouteAssist, computeRouteAssistSteering, c
 import { buildFreerideGear } from './freeride-gear.mjs';
 import { computePisteNetworkSteering, constrainToNearestPiste } from './skier-route-assist.v2.js?v=3';
 
+// Optional presentation metadata only. Never used to select a hit.
+function snowKind(material){
+  const data=material?.userData
+  if(data?.gradeOptimizerSnowSurface==='corduroy'||material?.name==='Ride groomed snow')return 'groomed'
+  if(data?.gradeOptimizerTerrainTexture==='low-frequency-snow-albedo-only'||
+     data?.gradeOptimizerAngledBlackMaterial||material?.name==='Ride bank snow')return 'powder'
+  return null
+}
+
 /**
  * Terrain-following alpine skier point-mass model.
  *
@@ -825,7 +834,12 @@ export class SkierController {
       const positions=geometry.attributes.position;
       const index=geometry.index;
       const elementCount=index?index.count:positions.count;
+      const kinds=[mesh.material].flat().map(snowKind)
+      let groupIndex=0
       for(let offset=0;offset+2<elementCount;offset+=3){
+        const groups=geometry.groups||[]
+        while(groupIndex<groups.length&&offset>=groups[groupIndex].start+groups[groupIndex].count)groupIndex++
+        const slot=Array.isArray(mesh.material)?groups[groupIndex]?.materialIndex??0:0
         const ia=index?index.getX(offset):offset;
         const ib=index?index.getX(offset+1):offset+1;
         const ic=index?index.getX(offset+2):offset+2;
@@ -850,7 +864,7 @@ export class SkierController {
               bx:b.x,by:b.y,bz:b.z,
               cx:c.x,cy:c.y,cz:c.z,
               fnx:faceNormal.x,fny:faceNormal.y,fnz:faceNormal.z,
-              surfaceName:mesh.name||mesh.uuid,den
+              surfaceName:mesh.name||mesh.uuid,snowKind:kinds[slot],den
             };
             const ix0=Math.max(0,Math.floor((Math.min(a.x,b.x,c.x)-minX)/cellSizeX));
             const ix1=Math.min(cols-1,Math.floor((Math.max(a.x,b.x,c.x)-minX)/cellSizeX));
@@ -928,7 +942,7 @@ export class SkierController {
       candidates.push({
         point:new THREE.Vector3(x,y,z),
         normal:new THREE.Vector3(normal.x,normal.y,normal.z),
-        surfaceName:t.surfaceName,
+        surfaceName:t.surfaceName,snowKind:t.snowKind,
         source:'lookup'
       });
     }
@@ -992,6 +1006,7 @@ export class SkierController {
         point:hit.point,
         normal,
         surfaceName:hit.object.name||hit.object.uuid,
+        snowKind:snowKind(Array.isArray(hit.object.material)?hit.object.material[hit.face.materialIndex]:hit.object.material),
         source:'raycast'
       });
       if(referenceY===null||referenceY===undefined||!Number.isFinite(Number(referenceY)))break;
