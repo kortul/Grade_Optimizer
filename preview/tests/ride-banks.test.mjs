@@ -27,3 +27,14 @@ test('ride snow restores shared black slots without touching terrain or disposin
   assert.equal(a.material,slots)
   assert.equal(b.material,bank)
 })
+
+test('off-piste snow restores the analysis terrain and leaves vertices intact',()=>{
+  const base=new MeshBasicMaterial()
+  base.userData.gradeOptimizerTerrainTexture='low-frequency-snow-albedo-only'
+  const terrain=new Mesh(undefined,base),geometry=terrain.geometry
+  const restore=coverRideBanks(terrain,new Texture(),120)
+  assert.ok(terrain.material.roughnessNode)
+  assert.equal(terrain.geometry,geometry)
+  restore()
+  assert.equal(terrain.material,base)
+})

@@ -63,6 +63,14 @@ test('mouse hover steers only on the active canvas and clears on interruption',(
     pointerId:1,pointerType:'mouse',buttons:0,target:events,clientX,clientY:100,...extra
   });
   const steer=()=>c.skiInput.read().steer;
+  c.touchMode=true;
+  move(620);
+  assert.ok(steer()>.5);
+  c.skiInput.begin({pointerId:1,button:0,clientX:620,clientY:100});
+  c._onPointerUp({pointerId:1,pointerType:'mouse',buttons:0,target:events,clientX:620,clientY:100});
+  c._onPointerCancel({type:'lostpointercapture',pointerId:1});
+  assert.ok(steer()>.5);
+  c.touchMode=false;
   move(150);
   assert.equal(steer(),-1);
   move(510);
@@ -99,7 +107,7 @@ test('isometric radius shrinks by 15%, chase boom eases in and out on hard turns
     c.touchMode=mobile;
     c._syncCamera();
     const radius=c.thirdPersonDesiredPosition.distanceTo(c.thirdPersonLookTarget);
-    assert.ok(Math.abs(radius-Math.hypot(8.5,4.8,5.6)*(mobile?6:4)*.85)<1e-6);
+    assert.ok(Math.abs(radius-Math.hypot(8.5,4.8,5.6)*(mobile?5.1:3.4)*.85)<1e-6);
   }
   c.touchMode=false;
   c.setCameraPresentation('third');

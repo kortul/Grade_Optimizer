@@ -15,13 +15,13 @@ function rider(){
   })
 }
 
-test('repeated inward pressure permits steering after a direct stop at 30, 60 and 120 Hz',()=>{
+test('repeated inward pressure permits steering after a direct hit at 30, 60 and 120 Hz',()=>{
   for(const hz of [30,60,120]){
     const skier=rider()
     skier.velocity.set(10,0,0)
     const stop=collide(skier,{x:1,z:0})
     assert.equal(stop.x,-radius)
-    assert.equal(skier.velocity.length(),0)
+    assert.ok(Math.abs(skier.velocity.length()-3.4)<1e-6)
     skier.velocity.z=2
     for(let i=0;i<hz;i++){
       const {position:p,velocity:v}=skier
@@ -99,4 +99,22 @@ for(const direction of [-1,1])test(`steering ${direction} clears the trunk consi
   assert.ok(Math.min(...distances)>.25)
   assert.ok(Math.max(...distances)-Math.min(...distances)<.01,`one-second travel (m): ${distances}`)
   assert.ok(Math.max(...speeds)-Math.min(...speeds)<.01,`one-second speed (m/s): ${speeds}`)
+})
+
+test('centered downhill hits clear the trunk even without input',()=>{
+  for(const hz of [30,60,120])for(const steer of [-.4,0,.4]){
+    const skier=rider()
+    skier.skiSteerAngle=steer
+    skier.position.x-=.05
+    skier.velocity.x=12
+    for(let i=0;i<hz;i++){
+      const {position:p,velocity:v}=skier
+      v.x+=4/hz
+      const next=collide(skier,{x:p.x+v.x/hz,z:p.z+v.z/hz})
+      assert.ok(next.x>=p.x-1e-8&&Math.hypot(next.x,next.z)>=radius-1e-8)
+      if(!i)assert.ok(v.length()>3&&v.length()<5)
+      p.set(next.x,0,next.z)
+    }
+    assert.ok(skier.position.x>0&&Math.abs(skier.position.z)>radius)
+  }
 })

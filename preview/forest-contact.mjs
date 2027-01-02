@@ -63,6 +63,13 @@ export function indexTrunks(trees){
       const tangent2=nx*nx+ty*ty+nz*nz
       const projected=(-nz*velocity.x+ty*velocity.y+nx*velocity.z)/tangent2
       let slide=(1-.2*incidence)*projected
+      // A centered hit has no natural tangent. Guide a fraction of the
+      // incoming speed around the bark, never back along the approach.
+      if(pass===0&&skier.airborneWorldY==null&&speed2>=1&&incidence>.8){
+        const floor=.34*Math.sqrt(speed2/tangent2)*(incidence-.8)*5
+        const side=Math.abs(projected)>1e-6?Math.sign(projected):Math.sign(-skier.skiSteerAngle)||1
+        if(Math.abs(slide)<floor)slide=side*floor
+      }
       // At rest the controller cannot turn until speed exceeds 0.20 m/s.
       // Let edged skis guide downhill pressure around the trunk without
       // adding energy, even if each frame starts directly against the bark.

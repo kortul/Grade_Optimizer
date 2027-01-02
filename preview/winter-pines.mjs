@@ -1,9 +1,9 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {attribute,cameraProjectionMatrix,cameraViewMatrix,varying,vec2,vec4,viewportCoordinate,viewportSize} from 'three/tsl'
-import {trunkRadius,pineBreadth} from './forest-contact.mjs?v=3'
+import {Fn,positionLocal,positionPrevious,attribute,positionGeometry,varying,vec3} from 'three/tsl'
+import {trunkRadius,pineBreadth} from './forest-contact.mjs?v=4'
 
-// Adjacent bands claim complementary samples relative to the same tree.
-// Keep depth writes and avoid transparency sorting or random temporal noise.
+// Use continuous patches in object space so a moving camera never
+// resamples a screen-door pattern. Shared branch faces use the same mask.
 export function enablePineFade(T,mesh){
   const range=new T.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count*2),2)
   for(let i=0;i<range.count;i++)range.setXY(i,0,1)
@@ -11,13 +11,17 @@ export function enablePineFade(T,mesh){
   const centers=new T.InstancedBufferAttribute(new Float32Array(range.count*3),3)
   mesh.geometry.setAttribute('pineCenter',centers.setUsage(T.DynamicDrawUsage))
   const bounds=attribute('pineCoverage','vec2')
-  // Follow the projected crown instead of sliding a fixed screen-door mask
-  // across moving trees. Snap once per vertex so both silhouettes agree.
-  const clip=cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(attribute('pineCenter','vec3'),1)))
-  const center=clip.xy.div(clip.w.max(.001)).mul(vec2(.5,-.5)).add(.5).mul(viewportSize)
-  const pixel=viewportCoordinate.sub(varying(center.round())).floor()
-  const noise=pixel.dot(vec2(.06711056,.00583715)).fract().mul(52.982).fract()
+  const seed=attribute('pineCenter','vec3').dot(vec3(.137,.061,.039)).fract()
+  const p=varying(positionGeometry)
+  const wave=p.dot(vec3(11,7,9)).add(p.dot(vec3(19,-23,14)).sin().mul(.36)).add(seed)
+  const noise=wave.fract().mul(2).sub(1).abs().min(.99999)
   mesh.material.maskNode=noise.greaterThanEqual(bounds.x).and(noise.lessThan(bounds.y))
+  // Detail slots are re-sorted by distance. They do not identify the
+  // same tree on consecutive frames. Retain camera motion only.
+  mesh.material.positionNode=Fn(()=>{
+    positionPrevious.assign(positionLocal)
+    return positionLocal
+  })()
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
 }
 
@@ -134,7 +138,7 @@ function pineMesh(T,limit,detail,map){
       const slope=.68+random()*.53
       if(!detail && k%2)continue
       for(const sign of detail?[-1,1]:[j%2?1:-1]){
-        const spread=length*(detail ? .68 : .86)
+        const spread=length*.68
         function vertex(t,edge){
           const p=point(angle,length*t,y-drop*t)
           const d=spread*edge*(.94+t*.14)

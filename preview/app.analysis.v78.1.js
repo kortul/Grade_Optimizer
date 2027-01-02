@@ -1,9 +1,9 @@
-import {coverRideBanks} from './ride-banks.mjs';
+import {coverRideBanks} from './ride-banks.mjs?v=2';
 import {createPisteMap} from './piste-map.mjs';
 import {makePowder} from './powder.mjs?v=2';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
-import {makeWinterPines,enablePineFade} from './winter-pines.mjs?v=6';
-import {indexTrunks} from './forest-contact.mjs?v=3';
+import {makeWinterPines,enablePineFade} from './winter-pines.mjs?v=7';
+import {indexTrunks} from './forest-contact.mjs?v=4';
 import {parkingMask} from './parking-clearance.mjs';
 import {activePistes,sampleForest} from './forest-grid.mjs';
 import * as THREE from 'three/webgpu';
@@ -23,7 +23,7 @@ import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './ski
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
-import { SkierController } from './skier-controller.v123.js?v=134';
+import { SkierController } from './skier-controller.v123.js?v=135';
 import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=3';
 import { DroneController } from './drone-controller.v79.js?v=81';
 import { WeatherSystem } from './weather-system.webgpu.v8.js?v=5';
@@ -10204,7 +10204,7 @@ async function loadMoundAnalysisAssets(revision,onReady){
         for(let attempt=0;attempt<2;attempt++){
           if(!state.moundAnalysisMode||revision!==state.moundAnalysisTransitionId)return false;
           try{
-            const response=await fetch('./clients/'+currentClientSlug+'/'+item.file+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(20000)});
+            const response=await fetch('./clients/'+currentClientSlug+'/'+item.file,{cache:'no-cache',signal:AbortSignal.timeout(20000)});
             if(!response.ok)throw new Error(item.name+' (HTTP '+response.status+')');
             buffer=await response.arrayBuffer();
             break;
@@ -10692,7 +10692,7 @@ async function openClientWorkspace(value,{updateUrl=true,onProgress}={}){
         const index=backupAssets.findIndex(asset=>asset.id===remoteAsset.id);
         if(index>=0)backupAssets[index]={...remoteAsset};
         else backupAssets.push({...remoteAsset});
-        const modelResponse=await fetch('./clients/'+slug+'/'+remoteAsset.file+'?t='+Date.now(),{cache:'no-store'});
+        const modelResponse=await fetch('./clients/'+slug+'/'+remoteAsset.file,{cache:'no-cache'});
         if(!modelResponse.ok){
           throw new Error('Не удалось подмешать опубликованную геометрию Queue 2 '+remoteAsset.name+' ('+modelResponse.status+').');
         }
@@ -10813,7 +10813,7 @@ async function openClientWorkspace(value,{updateUrl=true,onProgress}={}){
         let modelResponse=null;
         if(isStageOneAsset&&/\.glb$/i.test(item.file)){
           const preferredFbxPath=item.file.replace(/\.glb$/i,'.fbx');
-          const fbxResponse=await fetch('./clients/'+slug+'/'+preferredFbxPath+'?t='+Date.now(),{cache:'no-store'});
+          const fbxResponse=await fetch('./clients/'+slug+'/'+preferredFbxPath,{cache:'no-cache'});
           if(fbxResponse.ok){
             modelResponse=fbxResponse;
             sourcePath=preferredFbxPath;
@@ -10827,7 +10827,7 @@ async function openClientWorkspace(value,{updateUrl=true,onProgress}={}){
           }
         }
         if(!modelResponse){
-          modelResponse=await fetch('./clients/'+slug+'/'+item.file+'?t='+Date.now(),{cache:'no-store'});
+          modelResponse=await fetch('./clients/'+slug+'/'+item.file,{cache:'no-cache'});
           if(!modelResponse.ok)throw new Error('Не удалось загрузить модель '+item.name+' ('+modelResponse.status+').');
         }
         buffer=await modelResponse.arrayBuffer();

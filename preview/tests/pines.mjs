@@ -119,7 +119,7 @@ const skier={position:new T.Vector3(10,0,-2),velocity:new T.Vector3(25,0,25),
  obstacleCollisionRadius:.6,obstacleCollisionHeight:1.8,lastGroundNormal:new T.Vector3(0,1,0)}
 const target={x:14,z:2}
 const stop=collide(skier,target)
-assert.ok(stop.x<12&&stop.z<0&&skier.velocity.length()<1e-8)
+assert.ok(skier.velocity.length()>10&&skier.velocity.length()<13&&Math.hypot(stop.x-12,stop.z)>.73)
 skier.position.set(10,0,.4)
 skier.velocity.set(36,0,0)
 const side=collide(skier,{x:14,z:.4})
@@ -145,7 +145,7 @@ assert.equal(rider._resolveObstacleMotion(14,0).x,14)
 assert.equal(rider.velocity.x,50)
 state.forestGroup.visible=true
 assert.ok(rider._resolveObstacleMotion(14,0).x<12)
-assert.equal(rider.velocity.length(),0)
+assert.ok(Math.abs(rider.velocity.length()-17)<1e-6)
 rider.setStaticObstacleBoxes([{minX:10.8,maxX:11,minZ:-1,maxZ:1}])
 assert.ok(rider._resolveObstacleMotion(14,0).blockedX)
 console.log('Layer visibility and static obstacles passed')

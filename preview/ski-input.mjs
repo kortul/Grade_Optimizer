@@ -14,7 +14,7 @@ export class SkiInput {
     if(pointerType!=='mouse'||buttons||!bounds?.width)return;
     const x=(clientX-bounds.left)/bounds.width-.5;
     // Keep a neutral zone around the rider and room at both edges for HUD controls.
-    this.steer=Math.sign(x)*Math.min(1,Math.max(0,Math.abs(x)-.045)/.32);
+    this.steer=Math.sign(x)*Math.min(1,Math.max(0,Math.abs(x)-.026)/.22);
   }
 
   begin({pointerId,clientX,clientY,button,pointerType}){

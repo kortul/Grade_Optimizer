@@ -6,14 +6,20 @@ import {positionWorld,texture} from 'three/tsl'
 export function coverRideBanks(root,map,tileMeters){
   const swaps=[], replacements=new Map()
   function snow(source){
-    if(source?.userData?.gradeOptimizerAngledBlackMaterial!==true)return source
+    const terrain=source?.userData?.gradeOptimizerTerrainTexture==='low-frequency-snow-albedo-only'
+    if(!terrain&&source?.userData?.gradeOptimizerAngledBlackMaterial!==true)return source
     if(replacements.has(source))return replacements.get(source)
     const material=new MeshStandardNodeMaterial()
     for(const key of ['side','opacity','transparent','alphaTest','depthTest','depthWrite',
       'polygonOffset','polygonOffsetFactor','polygonOffsetUnits','wireframe'])material[key]=source[key]
     material.name='Ride bank snow'
     material.roughness=.96
-    material.colorNode=texture(map,positionWorld.xz.div(tileMeters)).rgb
+    const base=texture(map,positionWorld.xz.div(tileMeters)).rgb
+    // Cross the broad drifts with smaller, oblique wind-packed patches.
+    const windUV=positionWorld.xz.add(positionWorld.zx.mul(.37)).div(5.2)
+    const wind=texture(map,windUV).r
+    material.colorNode=base.mul(wind.mul(.36).add(.69))
+    material.roughnessNode=wind.mul(.24).add(.74)
     replacements.set(source,material)
     return material
   }
