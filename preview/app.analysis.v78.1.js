@@ -1,3 +1,4 @@
+import {coverRideBanks} from './ride-banks.mjs';
 import {createPisteMap} from './piste-map.mjs';
 import {makePowder} from './powder.mjs?v=2';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
@@ -12834,6 +12835,7 @@ function applySkierPerformanceProfile(){
   const bokehPass=getCameraOpticsPassHandle('bokehPass',false);
   const lensPass=getCameraOpticsPassHandle('lensPass',false);
   skierPerformanceRestore={
+    restoreBanks:coverRideBanks(scene,makeSnowTextures().map,TERRAIN_SNOW_TILE_METERS),
     cameraOpticsEnabled:cameraOptics.enabled,
     bloomPassEnabled:bloomPass.enabled,
     bokehPassEnabled:bokehPass.enabled,
@@ -12863,6 +12865,7 @@ function applySkierPerformanceProfile(){
 }
 function restoreSkierPerformanceProfile(){
   if(!skierPerformanceRestore)return;
+  skierPerformanceRestore.restoreBanks();
   cameraOptics.setPerformanceProfile?.('default');
   cameraOptics.enabled=skierPerformanceRestore.cameraOpticsEnabled;
   getCameraOpticsPassHandle('bloomPass',true).enabled=skierPerformanceRestore.bloomPassEnabled;
