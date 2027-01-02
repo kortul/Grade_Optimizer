@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Светлое · A1 · Сравнение</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b141d;color:#eef6fa;font:16px/1.5 system-ui,sans-serif}
+main{width:min(100% - 32px,1000px);margin:clamp(16px,4vh,48px) auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,36px);margin:0;font-weight:650;letter-spacing:-.03em}
+a{color:#b8f693;text-decoration:none}
+figure{margin:20px 0 8px;position:relative;overflow:hidden;border-radius:12px;--split:44%}
+img{display:block;width:100%;height:auto}
+#before{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+i{position:absolute;inset:0 auto 0 var(--split);background:white;width:2px;box-shadow:0 0 6px #0007}
+i:after{content:"↔";position:absolute;top:50%;transform:translate(-50%,-50%);background:#fff;color:#152835;border-radius:50%;padding:5px 10px;font:700 20px system-ui}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:3px solid #b8f693}
+p{color:#afc0ce;font-size:14px;max-width:76ch}
+</style>
+<main>
+<header><h1>Снег в повороте · A1</h1><a href="../?v=20">Открыть Preview ↗</a></header>
+<figure>
+<img src="renders/snow-v20.png" width="1100" height="700" alt="Колея в ратраченном снегу при повороте">
+<img id="before" src="renders/snow-v19.png" width="1100" height="700" alt="Предыдущая версия спуска">
+<i aria-hidden="true"></i>
+<input type="range" min="0" max="100" value="44" aria-label="Доля предыдущего кадра">
+</figure>
+<footer><a href="renders/snow-v19.png">До · v19</a><a href="renders/snow-v20.png">После · v20</a></footer>
+<p>Передвиньте разделитель мышью или стрелками. Слева версия 19, справа версия 20. Сравните глубину борозд за лыжами и направление снежной пыли.</p>
+<p>Контрольный поворот на A1 при 34 км/ч, камера C. В обоих случаях использован один сценарий управления в Chromium с WebGL2. Положение отдельных снежинок случайное. Отрисованы контрольные кадры, частота кадров здесь не измерялась.</p>
+<a href="../?v=20&amp;perf=1">Открыть с показателями FPS и p95 ↗</a>
+</main>
+<script>
+const slider=document.querySelector('input')
+function show(){slider.parentElement.style.setProperty('--split',slider.value+'%')}
+slider.addEventListener('input',show)
+show()
+</script>
+</html>

@@ -1,7 +1,7 @@
 // One transparent batch, fixed storage, in resort metres. Visual only.
 export function makePowder(T, scene, random=Math.random){
-  const count=320, cloud=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
-    transparent:true,depthWrite:false,opacity:.72,color:0xe9f5ff,
+  const count=416, cloud=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    transparent:true,depthWrite:false,opacity:.48,color:0xe9f5ff,
     map:mist(T),toneMapped:false
   }),count)
   cloud.name='Ski edge snow'
@@ -22,18 +22,20 @@ export function makePowder(T, scene, random=Math.random){
     active=true
     const dt=Math.min(.08,Math.max(0,elapsed)),speed=s.velocity.length()
     const turn=Math.min(1,Math.abs(s.skiSteerAngle)/.46)
+    const loose=s.nextGroundSample?.hit?.snowKind==='powder'
     const impact=Math.min(1,Math.max(0,s.landingPulse||0))
     const cut=Math.min(1,turn+(s.snowBraking ? .88 : 0)+impact)
     if(s.lastGroundContact&&s.airborneWorldY===null&&speed>2&&s.lastGroundNormal){
       right.crossVectors(s.velocity,s.lastGroundNormal).normalize()
-      budget+=dt*Math.min(490,(8+40*cut)*(speed-2))
+      budget+=dt*Math.min(610,((loose?14:6)+(loose?65:48)*cut)*(speed-2))
       while(budget>=1){
         budget--
         const f=pool[cursor++%count]
-        const side=random()<.5+.32*Math.sign(s.skiSteerAngle)*turn?1:-1
-        const power=(.43+cut)*Math.min(1,speed/10)
-        const chip=random()<.36
-        f.drag=chip?1.1:3.3
+        // The downhill velocity rotates inward. Throw snow out of the arc.
+        const side=random()<.5-.39*Math.sign(s.skiSteerAngle)*turn?1:-1
+        const power=((loose ? .52 : .24)+(loose ? 1.17 : .97)*cut)*Math.min(1,speed/9)
+        const chip=random()<(loose ? .3 : .43)
+        f.drag=chip?1.1:2.6
         f.gravity=chip?9.81:4.7
         f.p.copy(s.position).addScaledVector(right,side*.18)
           .addScaledVector(s.velocity,-(.25+random()*.48)/speed-random()*dt)
@@ -42,16 +44,18 @@ export function makePowder(T, scene, random=Math.random){
           .addScaledVector(right,side*(.5+random()*(chip?4.7:3.2))*power)
           .addScaledVector(s.lastGroundNormal,(1+random()*(chip?3.5:2.4))*power)
         f.life=f.total=chip ? .19+random()*.26 : .31+random()*.39
-        f.size=chip ? .019+random()*.057 : (.33+random()*.83)*power
+        f.size=chip ? .019+random()*.057 : (.36+random()*.91)*power
         f.aspect=chip ? 1 : 1+random()*.55
+        f.spin=random()*Math.PI*2
       }
     }
     last.copy(s.position)
     cloud.count=0
-    dummy.quaternion.copy(camera.quaternion)
     for(const f of pool){
       if(f.life<=0)continue
       const t=f.life/f.total
+      dummy.quaternion.copy(camera.quaternion)
+      dummy.rotateZ(f.spin+(1-t)*.65)
       dummy.position.copy(f.p)
       const size=f.size*Math.sin(t*2.85)
       dummy.scale.set(size*f.aspect,size,1)
