@@ -1,13 +1,14 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {positionWorld,texture} from 'three/tsl'
+import {positionWorld,texture,vec3,vec4,normalView,normalMap,cameraViewMatrix} from 'three/tsl'
 
 // World-space snow for the skier only. Keep engineering material slots and
 // source UVs untouched, including meshes shared with the analysis view.
-export function coverRideBanks(root,map,tileMeters){
+export function coverRideBanks(root,map,tileMeters,field=null){
   const swaps=[], replacements=new Map()
   function snow(source){
     const terrain=source?.userData?.gradeOptimizerTerrainTexture==='low-frequency-snow-albedo-only'
-    if(!terrain&&source?.userData?.gradeOptimizerAngledBlackMaterial!==true)return source
+    const groomed=field&&source?.map&&source.normalMap&&source.userData?.gradeOptimizerSnowSurface==='corduroy'
+    if(!groomed&&!terrain&&source?.userData?.gradeOptimizerAngledBlackMaterial!==true)return source
     if(replacements.has(source))return replacements.get(source)
     const material=new MeshStandardNodeMaterial()
     for(const key of ['side','opacity','transparent','alphaTest','depthTest','depthWrite',
@@ -20,6 +21,22 @@ export function coverRideBanks(root,map,tileMeters){
     const wind=texture(map,windUV).r
     material.colorNode=base.mul(wind.mul(.36).add(.69))
     material.roughnessNode=wind.mul(.24).add(.74)
+    if(field){
+      const large=texture(field,windUV.mul(.29)).r.sub(.5)
+      const fine=texture(field,windUV.mul(1.63))
+      const frost=large.mul(.23).add(fine.r.sub(.5).mul(.15))
+      const drift=vec3(fine.g.sub(.5),0,fine.b.sub(.5))
+      const detail=cameraViewMatrix.mul(vec4(drift,0)).xyz
+      let surface=base, n=normalView
+      if(groomed){
+        material.name='Ride groomed snow'
+        surface=texture(source.map).rgb
+        n=normalMap(texture(source.normalMap))
+      }
+      material.colorNode=surface.mul(vec3(1.25,1.15,1.06).add(frost.mul(groomed ? .85 : 1.55)))
+      material.normalNode=n.add(detail.mul(groomed ? .16 : .53)).normalize()
+      material.roughnessNode=large.mul(.24).add(groomed ? .69 : .88).clamp(.48,.99)
+    }
     replacements.set(source,material)
     return material
   }

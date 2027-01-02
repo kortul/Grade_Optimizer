@@ -202,7 +202,7 @@ export class WeatherSystem {
     this.skyMesh.material.colorNode = Fn(() => {
       const viewDirection = normalize(positionWorld.sub(cameraPosition));
       const elevation = viewDirection.y;
-      const upperAmount = smoothstep(-0.08,0.58,elevation);
+      const upperAmount = smoothstep(-0.045,0.34,elevation).pow(.62);
       const lowerAmount = smoothstep(0.0,0.68,elevation.negate());
       const upperColor = mix(skyColors.horizon,skyColors.top,upperAmount);
       const lowerColor = mix(skyColors.horizon,skyColors.bottom,lowerAmount);
@@ -235,20 +235,22 @@ export class WeatherSystem {
       const sun=this.skyMesh.sunPosition;
       const separation=max(float(0),float(1).sub(dot(viewDirection,sun)));
       const forward=exp(separation.mul(-7));
-      const halo=forward.mul(.28).add(exp(separation.mul(-175)).mul(.37))
+      const halo=forward.mul(.13).add(exp(separation.mul(-175)).mul(.37))
         .add(exp(separation.mul(-9500)).mul(1.5));
-      const sky=gradientColor.add(this.skyTint.mul(halo).mul(this.sunHalo));
+      const rim=exp(abs(elevation).mul(-34)).mul(this.skyLight);
+      const sky=gradientColor.add(this.skyTint.mul(halo.mul(this.sunHalo).add(rim.mul(.095))));
       const layer=viewDirection.xz.div(max(elevation,float(0)).add(.19));
       const drift=vec2(this.cirrusOffset,this.cirrusOffset.mul(.32));
       const coords=layer.mul(vec2(.12,.27)).add(drift);
       const veil=texture(this.cirrus,coords).r;
       const strands=texture(this.cirrus,coords.mul(vec2(1.8,4.6)).add(veil.mul(.18))).r;
-      const density=veil.mul(.69).add(strands.mul(.31));
+      const filaments=texture(this.cirrus,coords.mul(vec2(3.2,9)).add(strands.mul(.21))).r;
+      const density=veil.mul(.51).add(strands.mul(.32)).add(filaments.mul(.17));
       const cover=this.skyMesh.cloudCoverage;
-      const alpha=smoothstep(float(.56).sub(cover.mul(.36)),float(.81).sub(cover.mul(.25)),density)
-        .mul(smoothstep(.002,.095,elevation)).mul(smoothstep(0,.15,cover)).mul(.8);
+      const alpha=smoothstep(float(.54).sub(cover.mul(.29)),float(.72).sub(cover.mul(.24)),density)
+        .mul(smoothstep(.001,.055,elevation)).mul(smoothstep(0,.15,cover)).mul(.8);
       const lit=mix(vec3(.67,.78,.92),this.skyTint,forward.mul(.7).add(.24))
-        .mul(this.skyLight).mul(strands.mul(.46).add(.86));
+        .mul(this.skyLight).mul(strands.mul(.55).add(filaments.mul(.36)).add(.83));
       const clouds=lit.add(this.skyTint.mul(halo).mul(this.sunHalo).mul(.52));
       return vec4(mix(sky,clouds,alpha).mul(exposure).add(starsColor.mul(float(1).sub(alpha))),float(1));
     })();
@@ -726,7 +728,7 @@ export class WeatherSystem {
     // Match the former layered setup: dim atlas sprites supplement the
     // volumetric field; without volumetrics, sprites become the main cloud layer.
     const spriteOpacity=this.params.volumetrics===false
-      ?0.50+coverage*0.30
+      ?0.18+coverage*0.60
       :0.12+coverage*0.12;
     this.cloudMaterials.forEach(material=>{
       material.opacity=coverage>VOLUMETRIC_CLOUD_MIN_COVERAGE?spriteOpacity:0;

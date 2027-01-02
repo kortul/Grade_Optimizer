@@ -1486,17 +1486,17 @@ export class SkierController {
       );
     }else{
       const viewYaw=this.headingYaw+this.lookYaw;
-      const elevation=THREE.MathUtils.clamp(.235-this.lookPitch-.88*this.cameraGrade*Math.cos(this.lookYaw),.1,1.1);
+      const elevation=THREE.MathUtils.clamp(.155-this.lookPitch-.88*this.cameraGrade*Math.cos(this.lookYaw),.1,1.1);
       // Use the damped turn signal and shorten the look-ahead with the boom.
       const carve=THREE.MathUtils.smoothstep(Math.abs(turn),.48,1);
-      const distance=(5.1+1.05*pace-.32*this.stanceCameraBlend)*(1-.18*carve);
+      const distance=(4.55+1.15*pace-.32*this.stanceCameraBlend)*(1-.18*carve);
       const horizontal=distance*Math.cos(elevation);
       const lead=(1.6+1.5*pace)*(1-.25*carve);
       const gaze=this.headingYaw-.25*turn;
       const pivotY=riderY+1.42-.15*this.stanceCameraBlend;
       this.thirdPersonLookTarget.set(
         this.position.x-Math.sin(gaze)*lead,
-        pivotY+lead*Math.tan(this.cameraGrade),
+        pivotY+.18+lead*Math.tan(this.cameraGrade),
         this.position.z-Math.cos(gaze)*lead
       );
       this.thirdPersonDesiredPosition.set(
