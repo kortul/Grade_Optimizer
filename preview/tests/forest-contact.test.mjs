@@ -36,6 +36,19 @@ test('repeated inward pressure permits steering after a direct stop at 30, 60 an
   }
 })
 
+test('a slow first head-on impact stops even with steering at 30, 60 and 120 Hz',()=>{
+  for(const hz of [30,60,120])for(const direction of [-1,1]){
+    const skier=rider()
+    skier.position.x-=.006
+    skier.velocity.x=.9
+    skier.skiSteerAngle=.46*direction
+    const next=collide(skier,{x:skier.position.x+skier.velocity.x/hz,z:0})
+    assert.ok(Math.abs(next.x+radius)<1e-10)
+    assert.equal(next.z,0)
+    assert.equal(skier.velocity.length(),0)
+  }
+})
+
 test('shallow hits preserve speed along the slope without a normal impulse',()=>{
   const skier=rider()
   skier.lastGroundNormal.set(0,1,-.5).normalize()
