@@ -60,3 +60,20 @@ test('remaining travel is checked against the next trunk and static obstacles',(
   skier.velocity.set(1,0,10)
   assert.ok(collide(skier,target).z<=1.4)
 })
+
+test('steering redirects repeated downhill pressure from rest below the normal turn threshold',()=>{
+  for(const hz of [30,60,120])for(const direction of [-1,1]){
+    const skier=rider()
+    skier.skiSteerAngle=.46*direction
+    for(let i=0;i<hz;i++){
+      const {position:p,velocity:v}=skier
+      v.x+=3/hz
+      const speed=v.length()
+      const next=collide(skier,{x:p.x+v.x/hz,z:p.z+v.z/hz})
+      assert.ok(v.length()<=speed+1e-10)
+      assert.ok(Math.hypot(next.x,next.z)>=radius-1e-10)
+      p.set(next.x,0,next.z)
+    }
+    assert.ok(skier.position.z*direction>.25)
+  }
+})

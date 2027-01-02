@@ -57,7 +57,17 @@ export function indexTrunks(trees){
       // fraction contributes to drag, so grazing contacts do not compound it.
       const ty=skier.airborneWorldY==null&&n.y>0?(nz*n.x-nx*n.z)/n.y:0
       const incidence=(dx*nx+dz*nz)**2/((dx*dx+dz*dz)*(nx*nx+nz*nz))
-      const slide=(1-.2*incidence)*(-nz*velocity.x+ty*velocity.y+nx*velocity.z)/(nx*nx+ty*ty+nz*nz)
+      const tangent2=nx*nx+ty*ty+nz*nz
+      let slide=(1-.2*incidence)*(-nz*velocity.x+ty*velocity.y+nx*velocity.z)/tangent2
+      // At rest the controller cannot turn until speed exceeds 0.20 m/s.
+      // Let edged skis guide downhill pressure around the trunk without
+      // adding energy, even if each frame starts directly against the bark.
+      if(pass===0&&time<.5&&skier.airborneWorldY==null&&skier.skiSteerAngle&&speed2<1){
+        const inward=-(velocity.x*nx+velocity.z*nz)/Math.sqrt(nx*nx+nz*nz)
+        const limit=Math.sqrt((speed2+velocity.y**2)/tangent2)
+        slide-=Math.sin(skier.skiSteerAngle)*Math.max(0,inward)/Math.sqrt(tangent2)
+        slide=Math.max(-limit,Math.min(limit,slide))
+      }
       velocity.set(-nz*slide,ty*slide,nx*slide)
       dt*=1-time
       if(dt<=0||target.blockedX||target.blockedZ)break
