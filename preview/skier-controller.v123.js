@@ -1,5 +1,5 @@
 import { createRider, poseRider } from './freeride-rider.mjs';
-import { SkiInput } from './ski-input.mjs?v=2';
+import { SkiInput } from './ski-input.mjs?v=3';
 import * as THREE from 'three';
 import {
   MIN_TERRAIN_NORMAL_Y,
@@ -236,7 +236,7 @@ export class SkierController {
       if(!this.active||!this.inputEnabled||this.mouseSteeringPaused)return;
       const drag=this.skiInput.pointer;
       if(!drag){
-        if(e.target!==this.domElement||this.liftRide||this.touchMode){
+        if(e.target!==this.domElement||this.liftRide){
           this._onPointerLeave();
           return;
         }
@@ -261,11 +261,17 @@ export class SkierController {
       }
     };
     this._onPointerUp=e=>{
+      const released=this.skiInput.pointer?.pointerId===e.pointerId;
       this.skiInput.end(e);
+      if(released&&e.target===this.domElement&&!this.liftRide){
+        this.skiInput.hover(e,this.domElement.getBoundingClientRect());
+      }
       this.mouseSteerTarget=this.skiInput.steer;
     };
     this._onPointerCancel=e=>{
-      if(!this.skiInput.pointer)this._onPointerLeave();
+      if(!this.skiInput.pointer){
+        if(e.type!=='lostpointercapture')this._onPointerLeave();
+      }
       else if(this.skiInput.pointer.pointerId===e.pointerId){
         this.skiInput.reset();
         this.mouseSteerTarget=0;
@@ -1458,7 +1464,7 @@ export class SkierController {
         riderY+1.35-0.12*this.stanceCameraBlend,
         this.position.z
       );
-      const isometricDistanceScale=(desktopIsometric?4:6)*.85;
+      const isometricDistanceScale=desktopIsometric?2.89:4.335;
       const forwardOffset=-8.5*isometricDistanceScale;
       const lateralOffset=4.8*isometricDistanceScale;
       const heightOffset=5.6*isometricDistanceScale;
@@ -2393,7 +2399,7 @@ export class SkierController {
     // Carry the current tangent through a seam, then settle the residual over
     // ~70 ms. Only the rendered rig and camera use this bounded correction.
     this.seamOffset=nextHit&&!inFlight
-      ?THREE.MathUtils.clamp((this.seamOffset+expectedNextGroundY-nextHit.point.y)*Math.exp(-14*dt),-.07,.07)
+      ?THREE.MathUtils.clamp((this.seamOffset+expectedNextGroundY-nextHit.point.y)*Math.exp(-10*dt),-.085,.085)
       :0;
     this.nextGroundSample=nextHit?{x:nextX,z:nextZ,hit:nextHit}:null;
     if(nextHit) {
