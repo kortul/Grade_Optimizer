@@ -61,13 +61,20 @@ export function indexTrunks(trees){
       const ty=skier.airborneWorldY==null&&n.y>0?(nz*n.x-nx*n.z)/n.y:0
       const incidence=(dx*nx+dz*nz)**2/((dx*dx+dz*dz)*(nx*nx+nz*nz))
       const tangent2=nx*nx+ty*ty+nz*nz
-      let slide=(1-.2*incidence)*(-nz*velocity.x+ty*velocity.y+nx*velocity.z)/tangent2
+      const projected=(-nz*velocity.x+ty*velocity.y+nx*velocity.z)/tangent2
+      let slide=(1-.2*incidence)*projected
       // At rest the controller cannot turn until speed exceeds 0.20 m/s.
       // Let edged skis guide downhill pressure around the trunk without
       // adding energy, even if each frame starts directly against the bark.
       if(pass===0&&atBark&&skier.airborneWorldY==null&&skier.skiSteerAngle&&speed2<1){
         const inward=-(velocity.x*nx+velocity.z*nz)/Math.sqrt(nx*nx+nz*nz)
-        const limit=Math.sqrt((speed2+velocity.y**2)/tangent2)
+        // Inward pressure adds velocity proportional to dt. Its energy
+        // grows as dt², so a long step must only redirect the share that
+        // equivalent 1/120 s contacts could supply. Keep the existing
+        // tangential motion and never exceed the incoming energy.
+        const available=(speed2+velocity.y**2)/tangent2
+        const share=1/Math.max(1,120*dt)
+        const limit=Math.sqrt(Math.min(available,projected**2+(available-projected**2)*share))
         slide-=Math.sin(skier.skiSteerAngle)*Math.max(0,inward)/Math.sqrt(tangent2)
         slide=Math.max(-limit,Math.min(limit,slide))
       }

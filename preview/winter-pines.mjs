@@ -1,6 +1,6 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
 import {attribute,cameraProjectionMatrix,cameraViewMatrix,varying,vec2,vec4,viewportCoordinate,viewportSize} from 'three/tsl'
-import {trunkRadius,pineBreadth} from './forest-contact.mjs?v=2'
+import {trunkRadius,pineBreadth} from './forest-contact.mjs?v=3'
 
 // Adjacent bands claim complementary samples relative to the same tree.
 // Keep depth writes and avoid transparency sorting or random temporal noise.

@@ -74,19 +74,29 @@ test('remaining travel is checked against the next trunk and static obstacles',(
   assert.ok(collide(skier,target).z<=1.4)
 })
 
-test('steering redirects repeated downhill pressure from rest below the normal turn threshold',()=>{
-  for(const hz of [30,60,120])for(const direction of [-1,1]){
+for(const direction of [-1,1])test(`steering ${direction} clears the trunk consistently from rest at 30, 60 and 120 Hz`,()=>{
+  const distances=[],speeds=[]
+  for(const hz of [30,60,120]){
     const skier=rider()
     skier.skiSteerAngle=.46*direction
-    for(let i=0;i<hz;i++){
+    for(let i=0;i<2*hz;i++){
       const {position:p,velocity:v}=skier
       v.x+=3/hz
       const speed=v.length()
       const next=collide(skier,{x:p.x+v.x/hz,z:p.z+v.z/hz})
       assert.ok(v.length()<=speed+1e-10)
       assert.ok(Math.hypot(next.x,next.z)>=radius-1e-10)
+      assert.ok(next.x>=p.x-1e-10,'no reflection')
+      assert.ok((next.z-p.z)*direction>0,'progress in the selected direction')
       p.set(next.x,0,next.z)
+      if(i+1===hz){
+        distances.push(p.z*direction)
+        speeds.push(v.length())
+      }
     }
-    assert.ok(skier.position.z*direction>.25)
+    assert.ok(skier.position.z*direction>radius&&skier.position.x>0,'clear of trunk after two seconds')
   }
+  assert.ok(Math.min(...distances)>.25)
+  assert.ok(Math.max(...distances)-Math.min(...distances)<.01,`one-second travel (m): ${distances}`)
+  assert.ok(Math.max(...speeds)-Math.min(...speeds)<.01,`one-second speed (m/s): ${speeds}`)
 })
