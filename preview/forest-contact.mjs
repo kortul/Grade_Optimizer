@@ -17,7 +17,7 @@ export function indexTrunks(trees){
     if(a<1e-14)return null
     const y=skier.airborneWorldY??skier.position.y
     const pad=skier.obstacleCollisionRadius+1
-    let time=1,nx=0,nz=0
+    let time=1,nx=0,nz=0,atBark=false
     for(let i=cell(Math.min(x,x+dx)-pad);i<=cell(Math.max(x,x+dx)+pad);i++){
       for(let j=cell(Math.min(z,z+dz)-pad);j<=cell(Math.max(z,z+dz)+pad);j++){
         const trees=grid.get(i+','+j)
@@ -31,13 +31,16 @@ export function indexTrunks(trees){
           if(disc<=0)continue
           const hit=Math.max(0,(-b-Math.sqrt(disc))/a)
           if(hit>=time)continue
+          // A tangent step can leave a submillimetre gap before the next
+          // frame. Measure proximity in metres, independent of frame time.
+          atBark=u*u+v*v<=(radius+.001)**2
           time=hit
           nx=u+dx*hit
           nz=v+dz*hit
         }
       }
     }
-    return time===1?null:{time,nx,nz}
+    return time===1?null:{time,nx,nz,atBark}
   }
 
   return (skier,target)=>{
@@ -50,7 +53,7 @@ export function indexTrunks(trees){
     for(let pass=0;pass<3;pass++){
       const hit=sweep(skier,x,z,dx,dz)
       if(!hit)return pass===0?target:{...target,x:x+dx,z:z+dz}
-      const {time,nx,nz}=hit
+      const {time,nx,nz,atBark}=hit
       x+=dx*time
       z+=dz*time
       // Project onto the intersection of snow and trunk. Only the inward
@@ -62,7 +65,7 @@ export function indexTrunks(trees){
       // At rest the controller cannot turn until speed exceeds 0.20 m/s.
       // Let edged skis guide downhill pressure around the trunk without
       // adding energy, even if each frame starts directly against the bark.
-      if(pass===0&&time<.5&&skier.airborneWorldY==null&&skier.skiSteerAngle&&speed2<1){
+      if(pass===0&&atBark&&skier.airborneWorldY==null&&skier.skiSteerAngle&&speed2<1){
         const inward=-(velocity.x*nx+velocity.z*nz)/Math.sqrt(nx*nx+nz*nz)
         const limit=Math.sqrt((speed2+velocity.y**2)/tangent2)
         slide-=Math.sin(skier.skiSteerAngle)*Math.max(0,inward)/Math.sqrt(tangent2)
