@@ -1,9 +1,9 @@
 import {sceneWindow} from './scene-window.mjs';
-import {coverRideBanks} from './ride-banks.mjs?v=3';
+import {coverRideBanks} from './ride-banks.mjs?v=4';
 import {createPisteMap} from './piste-map.mjs';
-import {makePowder} from './powder.mjs?v=3';
+import {makePowder} from './powder.mjs?v=4';
 import {makeContactShadow,snapShadowCenter} from './winter-shadows.mjs';
-import {makeWinterPines,enablePineFade} from './winter-pines.mjs?v=7';
+import {makeWinterPines,setupPineCards} from './winter-pines.mjs?v=8';
 import {indexTrunks} from './forest-contact.mjs?v=4';
 import {parkingMask} from './parking-clearance.mjs';
 import {activePistes,sampleForest} from './forest-grid.mjs';
@@ -24,10 +24,10 @@ import { getSkierRouteCurveQueue, isSkierRouteCurveAllowedForQueue } from './ski
 import { Line2 } from 'three/addons/lines/webgpu/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { resampleSlopeAnalysisLinePositions, SLOPE_ANALYSIS_LINE_SAMPLE_SPACING_METERS } from './slope-line-lod.v1.js?v=1';
-import { SkierController } from './skier-controller.v123.js?v=136';
-import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=3';
+import { SkierController } from './skier-controller.v123.js?v=137';
+import { SkiSnowTrailSystem } from './ski-snow-trails.v5.js?v=4';
 import { DroneController } from './drone-controller.v79.js?v=81';
-import { WeatherSystem } from './weather-system.webgpu.v8.js?v=6';
+import { WeatherSystem } from './weather-system.webgpu.v8.js?v=7';
 import { compactStageOneMaterialGroups } from './stage-one-material-groups.v1.js';
 import { classifyStageOneSurfaceKind, hasStageOneSurfaceMaterialPair, shareStageOneMaterialsByKind, enforceStageOneAngledBlackMaterial } from './stage-one-materials.v1.js?v=3';
 import { applyStageOneSnowCorduroy } from './stage-one-snow-materials.v1.js?v=3';
@@ -35,7 +35,7 @@ import { prioritizeStageOneAngledOverlappingSlopes, enforceStageOneSurfaceRender
 import { selectStageOneEmbankmentShadowGroups, extractStageOneEmbankmentShadowGeometry } from './stage-one-shadow-proxies.v2.js';
 import { mergeImportedMaterialsByName } from './editor-shared-materials.v1.js';
 import { resolveRendererPixelRatio, resolveMaxResolutionPixelRatio, calculateRollingFps, resolveRendererFrameStats } from './render-performance.v1.js';
-import { CameraOptics } from './camera-optics.webgpu.v7.js?v=3';
+import { CameraOptics } from './camera-optics.webgpu.v7.js?v=4';
 import { buildSlopeAngleSpatialIndex, forEachSlopeAngleSpatialCandidate } from './slope-label-index.v1.js';
 import { isSlopeLabelTerrainOccluded } from './slope-label-occlusion.v2.js?v=1';
 import {
@@ -54,7 +54,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v15.js?v=1';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v15.js?v=2';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
@@ -2735,6 +2735,8 @@ autoDayButton.addEventListener('click', () => {
 setTimeOfDay(state.dayTime);
 syncSolarCalendarControls();
 syncEffectiveSunIntensityControls();
+const rideTiming=WORKSPACE_QUERY.get('perf')==='1';
+if(rideTiming)state.fpsVisible=true;
 if(showFpsToggleButton&&fpsHudElement){
   const syncFpsToggle=()=>{
     const label=state.fpsVisible?'Скрыть FPS':'Показать FPS';
@@ -4632,7 +4634,9 @@ function makeSnowTextures(baseline=false) {
     windData[4*j]=pack(drift[j]*92);
     windData[4*j+1]=pack(260*(drift[y*size+((x+1)&mask)]-drift[y*size+((x-1)&mask)]));
     windData[4*j+2]=pack(260*(drift[((y+1)&mask)*size+x]-drift[((y-1)&mask)*size+x]));
-    windData[4*j+3]=255;
+    // Independent ice facets, stable in world space and mip filtered.
+    const facet=Math.imul(j+157,0x45d9f3b);
+    windData[4*j+3]=(facet^(facet>>>16))&255;
   }
   const wind=new THREE.DataTexture(windData,size,size);
   wind.wrapS=wind.wrapT=THREE.RepeatWrapping;
@@ -5293,7 +5297,7 @@ function buildTestForest({reusePlacements=false}={}) {
     state.billboardMeshes=sets;
     if(new URLSearchParams(location.search).get('winterPines')!=='0'){
       const near=makeWinterPines(THREE);
-      for(const set of sets)enablePineFade(THREE,set.mesh);
+      forest.updateCards=setupPineCards(THREE,sets);
       forest.add(near.mesh,near.middle);
       forest.updatePines=near.update;
       lastBillboardCameraX=NaN;
@@ -5392,7 +5396,8 @@ function updateForestBillboards() {
   if(state.billboardMeshes?.length){
     lastBillboardCameraY=camera.position.y;
     const near=state.forestGroup?.updatePines?.(state.billboardMeshes,camera.position);
-    state.billboardMeshes.forEach(set=>{
+    if(near&&state.forestGroup.updateCards)state.forestGroup.updateCards(near);
+    else state.billboardMeshes.forEach(set=>{
       let count=0;
       const trees=set.trees||state.billboardTrees;
       const cos=Math.cos(set.offset),sin=Math.sin(set.offset);
@@ -12125,7 +12130,7 @@ const runtimePerformance={
 
 function summarizeFramePerformance(){
   if(!framePerformanceSamples.length)return {sampleCount:0,windowSeconds:0,metrics:{}};
-  const keys=['frameMs','unaccountedMs','skierUpdateMs','skiTrailsUpdateMs','weatherUpdateMs','forestUpdateMs','opticsMs','labelsMs'];
+  const keys=['rafIntervalMs','frameMs','unaccountedMs','skierUpdateMs','skiTrailsUpdateMs','weatherUpdateMs','forestUpdateMs','opticsMs','labelsMs'];
   const metrics={};
   for(const key of keys){
     const values=framePerformanceSamples.map(sample=>Number(sample[key])||0).sort((a,b)=>a-b);
@@ -12138,7 +12143,7 @@ function summarizeFramePerformance(){
   }
   return {
     sampleCount:framePerformanceSamples.length,
-    windowSeconds:framePerformanceSamples.length/RENDER_FPS_LIMIT,
+    windowSeconds:metrics.rafIntervalMs.averageMs*framePerformanceSamples.length/1000,
     metrics
   };
 }
@@ -12215,7 +12220,7 @@ const skierController = new ForestSkierController({
       const pressed=String(button.dataset.skierCamera===cameraView);
       if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
     }
-    skierViewStatusEl.textContent=cameraView==='isometric'?'ИЗОМЕТРИЯ':cameraView==='third'?'3-Е ЛИЦО':'1-Е ЛИЦО';
+    skierViewStatusEl.textContent=cameraView==='chase'?'СЛЕДОМ':cameraView==='isometric'?'ИЗОМЕТРИЯ':cameraView==='third'?'3-Е ЛИЦО':'1-Е ЛИЦО';
     const mobileIsometricToggle=document.getElementById('mobileSkierIsometricToggle');
     if(mobileIsometricToggle){
       const isometricActive=cameraView==='isometric';
@@ -12796,7 +12801,7 @@ function applySkierPerformanceProfile(){
   const bokehPass=getCameraOpticsPassHandle('bokehPass',false);
   const lensPass=getCameraOpticsPassHandle('lensPass',false);
   skierPerformanceRestore={
-    restoreBanks:coverRideBanks(scene,makeSnowTextures().map,TERRAIN_SNOW_TILE_METERS,makeSnowTextures().wind),
+    restoreBanks:coverRideBanks(scene,makeSnowTextures().map,TERRAIN_SNOW_TILE_METERS,makeSnowTextures().wind,sun),
     cameraOpticsEnabled:cameraOptics.enabled,
     bloomPassEnabled:bloomPass.enabled,
     bokehPassEnabled:bokehPass.enabled,
@@ -12821,7 +12826,7 @@ function applySkierPerformanceProfile(){
     !mobileTouch.enabled&&opticsSettings.shadowQuality>0&&opticsSettings.quality!=='performance';
   shadowAnchorCacheValid=false;
   skierController.skierAvatar?.traverse(o=>{if(o.isMesh)o.castShadow=renderer.shadowMap.enabled;});
-  // Keep the ordinary cloud sprites, but bypass the expensive volumetric cloud pass while skiing.
+  // Retain sky shading without the volume pass during descent.
   weatherSystem.setVolumetricsVisible(false);
   const performanceRatio=Math.min(skierPerformanceRestore.pixelRatio,resolveViewportPixelRatio(view.clientWidth,view.clientHeight,true));
   if(Math.abs(performanceRatio-skierPerformanceRestore.pixelRatio)>0.001){
@@ -13295,7 +13300,7 @@ function captureSkierDroneHandoffState(){
     ]).filter(point=>point.every(Number.isFinite))
     :[];
   skierDroneHandoffState={
-    cameraPresentation:['first','third','isometric'].includes(skierController?.cameraPresentation)
+    cameraPresentation:['first','third','isometric','chase'].includes(skierController?.cameraPresentation)
       ?skierController.cameraPresentation:'isometric',
     previousNonIsometricCamera:skierController?.previousNonIsometricCamera==='third'?'third':'first',
     isometricCameraOrbitYaw:Number(skierController?.isometricCameraOrbitYaw)||0,
@@ -13334,7 +13339,7 @@ function restoreSkierDroneHandoffState(){
     trackedPisteName=saved.trackedPisteName||null;
   }
 
-  const cameraView=['first','third','isometric'].includes(saved.cameraPresentation)
+  const cameraView=['first','third','isometric','chase'].includes(saved.cameraPresentation)
     ?saved.cameraPresentation:'isometric';
   skierController.setCameraPresentation(cameraView);
   skierController.previousNonIsometricCamera=saved.previousNonIsometricCamera;
@@ -14743,6 +14748,7 @@ const framePerformanceSamples=[];
   previousFrameTime=now;
   if(modeChangedForFps){
     rafFpsMode=state.mode;
+    framePerformanceSamples.length=0;
     rafIntervalSamples.length=0;
   }else if(rafIntervalMs>0&&rafIntervalMs<1000){
     rafIntervalSamples.push(rafIntervalMs);
@@ -14752,7 +14758,13 @@ const framePerformanceSamples=[];
   runtimePerformance.rafSampleCount=rafIntervalSamples.length;
   runtimePerformance.fps=calculateRollingFps(rafIntervalSamples);
   if(state.fpsVisible&&fpsHudElement&&now-runtimePerformance.fpsHudLastUpdate>=250){
-    fpsHudElement.textContent='FPS: '+Math.round(runtimePerformance.fps||0);
+    let line='FPS: '+Math.round(runtimePerformance.fps||0);
+    if(rideTiming&&rafIntervalSamples.length){
+      const samples=rafIntervalSamples.slice().sort((a,b)=>a-b);
+      const p95=samples[Math.ceil(.95*samples.length)-1];
+      line+=' · '+(renderer.backend?.isWebGPUBackend?'WebGPU':'WebGL2')+' · p95 '+p95.toFixed(1)+' мс';
+    }
+    fpsHudElement.textContent=line;
     runtimePerformance.fpsHudLastUpdate=now;
   }
   const dt = Math.min(Math.max(rafIntervalMs/1000,0),0.04);
@@ -14836,7 +14848,8 @@ const framePerformanceSamples=[];
   const opticsStarted=performance.now();
   cameraOptics.setMotionBlurSpeed(
     state.mode==='skier'&&!skierController.liftRide&&skierController.cameraPresentation!=='isometric'
-      ?skierController.velocity.length():0
+      ?skierController.velocity.length():0,
+    state.mode==='skier'&&!skierController.liftRide&&skierController.cameraPresentation==='chase'
   );
   try{
     updateMoundAngles();
@@ -14905,6 +14918,7 @@ const framePerformanceSamples=[];
   }
   runtimePerformance.frameCount++;
   framePerformanceSamples.push({
+    rafIntervalMs:modeChangedForFps?0:rafIntervalMs,
     frameMs:runtimePerformance.frameMs,
     unaccountedMs:Math.max(0,runtimePerformance.frameMs-runtimePerformance.skierUpdateMs-runtimePerformance.skiTrailsUpdateMs-runtimePerformance.weatherUpdateMs-runtimePerformance.forestUpdateMs-runtimePerformance.renderMs),
     skierUpdateMs:runtimePerformance.skierUpdateMs,

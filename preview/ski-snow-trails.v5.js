@@ -1,29 +1,32 @@
 import * as THREE from 'three';
 
-const VERTICES_PER_SEGMENT = 24; // two skis × two colour bands × two triangles
 const TRACK_SEPARATION_METERS = 0.36;
 const TRACK_HALF_WIDTH_METERS = 0.065;
-const SAMPLE_HEIGHTS_METERS = [0.012, 0.004, 0.012];
+// Packed heel, edge cuts and pushed-up loose powder, in half-widths.
+const CROSS = [-1.52, -.96, -.61, 0, .61, .96, 1.52];
+const TINT = [0xc1cfde,0xffffff,0x6985ac,0x415e82,0x738aae,0xffffff,0xc1cfde].map(hex=>new THREE.Color(hex));
+const COLUMNS = CROSS.length, ROW = 2*COLUMNS, INDICES = 12*(COLUMNS-1);
 
-const EDGE_COLOR = new THREE.Color(0xf7fbff);
-const GROOVE_COLOR = new THREE.Color(0x8ba7c0);
+// The renderer clears ranges after upload. Coalesce successive rows so the
+// fade zone costs one or two GPU writes, even when it spans the ring split.
+function queueRow(attribute,start,count){
+  const ranges=attribute.updateRanges,last=ranges.at(-1);
+  if(last&&start>=last.start&&start<=last.start+last.count){
+    last.count=Math.max(last.count,start+count-last.start);
+  }else if(ranges.length>=4){
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0,attribute.array.length);
+  }else attribute.addUpdateRange(start,count);
+}
 
 function clampNumber(value, fallback, min, max) {
   const numeric = Number(value);
   return THREE.MathUtils.clamp(Number.isFinite(numeric) ? numeric : fallback, min, max);
 }
 
-/**
- * Bounded skier grooves made from independent, non-indexed quads.
- *
- * Every interval is its own pair of ski-groove strips. There are no shared
- * ribbon vertices, no mutable index buffer and no degenerate triangles used
- * to hide gaps. A gap (airborne, lift, respawn or teleport) simply has no
- * segment connecting the samples on either side.
- *
- * Physics coordinates are world-space. The mesh remains a child of the scene
- * and each generated vertex is converted to the mesh group's local frame.
- */
+// Each sampled cross section owns a fixed ring slot. Only the leading join
+// and new sections need position and normal writes. The index stream skips
+// breaks in contact, including jumps, lifts and teleports.
 export class SkiSnowTrailSystem {
   constructor(scene, {
     sampleSpacingMeters = 0.30,
@@ -62,6 +65,9 @@ export class SkiSnowTrailSystem {
     this._right = new THREE.Vector3();
     this._outgoing = new THREE.Vector3();
     this._vertexScratch = new THREE.Vector3();
+    this._normalToLocal = new THREE.Matrix3();
+    this._slot = 0;
+    this._relief = new Float32Array(COLUMNS);
     this._worldToLocal = new THREE.Matrix4();
     this._terrainRef = null;
     this._lastSpawnSignature = '';
@@ -76,30 +82,37 @@ export class SkiSnowTrailSystem {
     this.group.name = 'GradeOptimizer_Ski_Snow_Trails';
     this.group.visible = true;
 
-    this.material = new THREE.MeshBasicMaterial({
+    this.material = new THREE.MeshLambertMaterial({
       color: 0xffffff,
       vertexColors: true,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.96,
+      forceSinglePass: true,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1
     });
 
-    this.positions = new Float32Array(this.maxSegments * VERTICES_PER_SEGMENT * 3);
-    this.colors = new Float32Array(this.maxSegments * VERTICES_PER_SEGMENT * 4);
+    this.positions = new Float32Array(this.capacity * ROW * 3);
+    this.colors = new Float32Array(this.capacity * ROW * 4);
+    this.normals = new Float32Array(this.positions.length);
+    const Index = this.capacity*ROW>65535 ? Uint32Array : Uint16Array;
+    this.indices = new Index(this.maxSegments * INDICES);
     this.geometry = new THREE.BufferGeometry();
-    this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
-    this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 4).setUsage(THREE.DynamicDrawUsage));
+    for(const [name,data,size] of [['position',this.positions,3],['normal',this.normals,3],['color',this.colors,4]]){
+      this.geometry.setAttribute(name,new THREE.BufferAttribute(data,size).setUsage(THREE.DynamicDrawUsage));
+    }
+    this.geometry.setIndex(new THREE.BufferAttribute(this.indices,1).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setDrawRange(0, 0);
 
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.name = 'Skier_Dynamic_Snow_Grooves';
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = false;
-    this.mesh.receiveShadow = false;
+    this.mesh.receiveShadow = true;
+    this.mesh.raycast = ()=>{};
     this.mesh.renderOrder = 4;
     this.group.add(this.mesh);
     this.scene.add(this.group);
@@ -126,12 +139,14 @@ export class SkiSnowTrailSystem {
     this.group.updateWorldMatrix(true, false);
     if (this._cachedFrame?.equals(this.group.matrixWorld)) return;
     this._cachedFrame = this.group.matrixWorld.clone();
+    this._normalToLocal.setFromMatrix4(this.group.matrixWorld).transpose();
     this._worldToLocal.copy(this.group.matrixWorld).invert();
     for (const sample of this.samples) sample.section = null;
   }
 
   _appendSample(position, normal, forward, connectFromPrevious) {
     const sample = {
+      slot: this._slot++ % this.capacity,
       skid:this.skid||0,
       edge:this.edge||0,
       position: position.clone(),
@@ -172,7 +187,7 @@ export class SkiSnowTrailSystem {
     return 1 - fade * fade * (3 - 2 * fade);
   }
 
-  // Adjacent quads copy the same six points, even on a banked turn.
+  // Project the same cross section onto both adjacent strips.
   // Blend directions only within a continuous run, never across a jump.
   _section(index) {
     const sample = this.samples[index];
@@ -190,80 +205,100 @@ export class SkiSnowTrailSystem {
     right.cross(normal).normalize();
     if (right.lengthSq() < 1e-8) right.set(1, 0, 0);
 
-    const section = new Float32Array(18);
-    for (let lane = 0; lane < 2; lane++) {
-      const offset = (lane - 0.5) * this.skiSeparationMeters;
-      for (let column = 0; column < 3; column++) {
-        // Retain the load at imprint time. The outside ski cuts a wider lip.
-        const load=Math.max(0,(lane*2-1)*sample.edge);
-        const width=this.trackHalfWidthMeters*(.81+1.15*sample.skid+.42*load);
-        const lateral=offset+(column-1)*width;
-        this._vertexScratch.copy(position).addScaledVector(right, lateral)
-          .addScaledVector(normal, SAMPLE_HEIGHTS_METERS[column]+(column===1?0:.013*(sample.skid+load)))
-          .applyMatrix4(this._worldToLocal).toArray(section, lane * 9 + column * 3);
+    const start=sample.slot*ROW;
+    const heights=this._relief;
+    for(let lane=0;lane<2;lane++){
+      const sign=2*lane-1;
+      const load=Math.max(0,sign*sample.edge);
+      const pressure=.65*sample.skid+.35*load;
+      const offset=sign*.5*this.skiSeparationMeters;
+      // Preserve the inner channel even during a hard stop. Loose powder
+      // piles higher on the outside of the turn, where the edge is loaded.
+      const noise=Math.sin(position.x*39+position.z*19+lane*11);
+      const width=this.trackHalfWidthMeters*(1.03+1.15*sample.skid+.33*load);
+      const reach=Math.min(width,this.skiSeparationMeters*.32);
+      const ridge=(.048+.074*pressure)*(1+.18*noise);
+      heights[0]=heights[6]=.006+.004*pressure;
+      heights[1]=ridge*(lane===0?1:.66);
+      heights[5]=ridge*(lane===1?1:.66);
+      heights[2]=heights[4]=.026+.004*pressure;
+      // Leave the packed base just above the immutable analytical snow.
+      heights[3]=.018;
+      for(let j=0;j<COLUMNS;j++){
+        const vertex=start+lane*COLUMNS+j;
+        const outward=CROSS[j]*sign>0;
+        const span=outward?width:reach;
+        this._vertexScratch.copy(position).addScaledVector(right,offset+CROSS[j]*span)
+          .addScaledVector(normal,heights[j]).applyMatrix4(this._worldToLocal)
+          .toArray(this.positions,vertex*3);
+        const lo=Math.max(0,j-1),hi=Math.min(COLUMNS-1,j+1);
+        const tilt=(heights[lo]-heights[hi])/((CROSS[hi]-CROSS[lo])*span);
+        this._vertexScratch.copy(normal).addScaledVector(right,tilt)
+          .applyMatrix3(this._normalToLocal).normalize().toArray(this.normals,vertex*3);
+        const tint=TINT[j], shade=1+.1*noise-.15*pressure;
+        this.colors[vertex*4]=tint.r*shade;
+        this.colors[vertex*4+1]=tint.g*shade;
+        this.colors[vertex*4+2]=tint.b*shade;
       }
     }
-    sample.section = section;
-    return section;
+    sample.section=this.positions.subarray(start*3,(start+ROW)*3);
+    sample.alpha=-1;
+    return sample.section;
   }
 
-  _emitVertex(section, point, alpha) {
-    const vertex = this._vertexCursor++;
-    const offset = point * 3;
-    this.positions[vertex * 3] = section[offset];
-    this.positions[vertex * 3 + 1] = section[offset + 1];
-    this.positions[vertex * 3 + 2] = section[offset + 2];
-    const color = point % 3 === 1 ? GROOVE_COLOR : EDGE_COLOR;
-    color.toArray(this.colors, vertex * 4);
-    this.colors[vertex * 4 + 3] = alpha;
-  }
-
-  _writeSegment(start, end, alphaStart, alphaEnd) {
-    for (let lane = 0; lane < 2; lane++) {
-      for (let column = 0; column < 2; column++) {
-        const a = lane * 3 + column;
-        this._emitVertex(start, a, alphaStart);
-        this._emitVertex(end, a, alphaEnd);
-        this._emitVertex(start, a + 1, alphaStart);
-        this._emitVertex(start, a + 1, alphaStart);
-        this._emitVertex(end, a, alphaEnd);
-        this._emitVertex(end, a + 1, alphaEnd);
-      }
-    }
-  }
-
-  _rebuildGeometry() {
+  _rebuildGeometry(){
     this._prepareCoordinateFrame();
-    this._vertexCursor = 0;
-    this._connectedSegmentCount = 0;
-    this._disconnectedSegmentCount = 0;
-    let age = this._trailLengthMeters;
-    for (let index = 1; index < this.samples.length; index++) {
-      const sample = this.samples[index];
-      const startAge = age;
-      age -= sample.distance;
-      if (sample.distance <= 1e-5) continue;
-      if (!sample.connectFromPrevious) {
+    const {position,normal,color}=this.geometry.attributes;
+    const index=this.geometry.index;
+    let age=this._trailLengthMeters,cursor=0;
+    this._connectedSegmentCount=this._disconnectedSegmentCount=0;
+    let dirty=false,fade=false;
+    for(let i=0;i<this.samples.length;i++){
+      const sample=this.samples[i],base=sample.slot*ROW;
+      age-=sample.distance;
+      if(!sample.section){
+        this._section(i);
+        queueRow(position,base*3,ROW*3);
+        queueRow(normal,base*3,ROW*3);
+        dirty=true;
+      }
+      const alpha=this._fadeAlpha(age);
+      if(sample.alpha!==alpha){
+        for(let j=0;j<ROW;j++){
+          const col=j%COLUMNS;
+          this.colors[(base+j)*4+3]=col===0||col===COLUMNS-1 ? 0 : alpha;
+        }
+        sample.alpha=alpha;
+        queueRow(color,base*4,ROW*4);
+        fade=true;
+      }
+      if(!i||sample.distance<=1e-5)continue;
+      if(!sample.connectFromPrevious){
         this._disconnectedSegmentCount++;
         continue;
       }
-      this._writeSegment(this._section(index - 1), this._section(index),
-        this._fadeAlpha(startAge), this._fadeAlpha(age));
+      const prev=this.samples[i-1].slot*ROW;
+      for(let j=0;j<ROW;j++){
+        if(j%COLUMNS===COLUMNS-1)continue;
+        const a=prev+j,b=base+j;
+        this.indices[cursor++]=a;
+        this.indices[cursor++]=a+1;
+        this.indices[cursor++]=b;
+        this.indices[cursor++]=b;
+        this.indices[cursor++]=a+1;
+        this.indices[cursor++]=b+1;
+      }
       this._connectedSegmentCount++;
     }
-
-    const vertexCount = this._vertexCursor;
-    this.geometry.setDrawRange(0, vertexCount);
-    const positionAttribute = this.geometry.getAttribute('position');
-    const colorAttribute = this.geometry.getAttribute('color');
-    positionAttribute.clearUpdateRanges();
-    colorAttribute.clearUpdateRanges();
-    if (vertexCount) {
-      positionAttribute.addUpdateRange(0, vertexCount * 3);
-      colorAttribute.addUpdateRange(0, vertexCount * 4);
+    this._vertexCursor=this._connectedSegmentCount ? ROW*this.samples.length : 0;
+    this.geometry.setDrawRange(0,cursor);
+    if(cursor){
+      index.clearUpdateRanges();
+      index.addUpdateRange(0,cursor);
+      index.needsUpdate=true;
     }
-    positionAttribute.needsUpdate = true;
-    colorAttribute.needsUpdate = true;
+    if(dirty)position.needsUpdate=normal.needsUpdate=true;
+    if(fade)color.needsUpdate=true;
   }
 
   update(skier, { enabled = true, dt = 1 / 60 } = {}) {
@@ -416,7 +451,7 @@ export class SkiSnowTrailSystem {
       capacity: this.capacity,
       maxSamples: this.capacity,
       vertices: this._vertexCursor,
-      indices: 0,
+      indices: this.geometry.drawRange.count,
       leadMeters: this.leadMeters,
       maxTrailLengthMeters: this.maxTrailLengthMeters,
       fadeStartMeters: this.fadeStartMeters,

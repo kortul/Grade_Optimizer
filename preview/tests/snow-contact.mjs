@@ -18,3 +18,25 @@ const field=cirrusTexture(T)
 assert.equal(field.wrapS,T.RepeatWrapping)
 assert.deepEqual(field.image.data,cirrusTexture(T).image.data)
 assert.ok(new Set(field.image.data).size>170)
+
+// Seven samples per ski: feathered edge, crest, inner wall, floor, mirror.
+const brake=t._section(10)
+assert.ok(brake[4]-brake[10]>.045)
+assert.ok(brake[10]>0)
+assert.ok(t.geometry.attributes.normal.array.every(Number.isFinite))
+assert.equal(t.geometry.drawRange.count,t.getStats().segmentCount*72)
+assert.equal(t.geometry.attributes.color.getW(0),0)
+const short=new SkiSnowTrailSystem(new T.Scene(),{leadMeters:0,maxLengthMeters:3})
+s.airborneWorldY=null
+for(let i=0;i<140;i++){
+ s.position.z-=.31
+ s.airborneWorldY=i===134?1:null
+ short.update(s)
+}
+assert.ok(short.getStats().disconnectedSegments>0)
+const live=new Set(short.samples.map(sample=>sample.slot))
+assert.equal(live.size,short.samples.length)
+for(const idx of short.indices.subarray(0,short.geometry.drawRange.count)){
+ assert.ok(live.has(Math.floor(idx/14)))
+}
+for(const attr of Object.values(short.geometry.attributes))assert.ok(attr.updateRanges.length<=4)

@@ -165,6 +165,7 @@ export class SkierController {
     this.chaseDelta=new THREE.Vector3();
     this.cameraTurn=0;
     this.cameraGrade=null;
+    this.chaseFovOffset=0;
     this.skierAvatar = this._createSkierAvatar();
     for (const root of [this.skiRig, this.skierAvatar]) {
       root?.traverse(object => {
@@ -204,6 +205,11 @@ export class SkierController {
       if(e.code==='KeyC'){
         e.preventDefault();e.stopPropagation();
         if(!e.repeat&&this.inputEnabled)this.setCameraPresentation('third');
+        return;
+      }
+      if(e.code==='KeyX'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+        e.preventDefault();e.stopPropagation();
+        if(!e.repeat)this.setCameraPresentation('chase');
         return;
       }
       if(e.code==='KeyZ'){
@@ -329,10 +335,10 @@ export class SkierController {
   }
 
   setCameraPresentation(mode){
-    if(!['first','third','isometric'].includes(mode))return false;
+    if(!['first','third','isometric','chase'].includes(mode))return false;
     if(mode==='isometric'){
       if(this.cameraPresentation!=='isometric'){
-        this.previousNonIsometricCamera=this.cameraPresentation==='third'?'third':'first';
+        this.previousNonIsometricCamera=this.cameraPresentation;
       }
       this.lastMouseSteeringActivityAt=performance.now();
     }else{
@@ -341,7 +347,7 @@ export class SkierController {
     this._onPointerLeave();
     this.cameraPresentation=mode;
     this.viewBlendTarget=mode==='first'?0:1;
-    this.viewMode=mode==='first'?'first-person':mode==='third'?'third-person':'isometric';
+    this.viewMode=mode==='first'?'first-person':mode==='third'?'third-person':mode;
     this.thirdPersonCameraInitialized=false;
     this.isometricCameraHeadingYaw=null;
     if(mode==='isometric'){
@@ -368,19 +374,19 @@ export class SkierController {
 
   toggleIsometricCamera(){
     const next=this.cameraPresentation==='isometric'
-      ?(this.previousNonIsometricCamera==='third'?'third':'first')
+      ?this.previousNonIsometricCamera
       :'isometric';
     return this.setCameraPresentation(next);
   }
 
   cycleCameraPresentation(){
-    const order=['first','third','isometric'];
+    const order=['first','third','isometric','chase'];
     const index=Math.max(0,order.indexOf(this.cameraPresentation));
     return this.setCameraPresentation(order[(index+1)%order.length]);
   }
 
   cycleAssistedCameraPresentation(){
-    const order=['isometric','first','third'];
+    const order=['isometric','chase','first','third'];
     const index=Math.max(0,order.indexOf(this.cameraPresentation));
     return this.setCameraPresentation(order[(index+1)%order.length]);
   }
@@ -1232,6 +1238,7 @@ export class SkierController {
     this.cameraTurn=0;
     this.seamOffset=0;
     this.cameraGrade=null;
+    this.chaseFovOffset=0;
     this.viewBlend=0;
     this.viewBlendTarget=0;
     this.viewMode='first-person';
@@ -1280,7 +1287,7 @@ export class SkierController {
   _applyAutomaticSpeedAssist(normal,dt) {
     const cameraPresentation=this.cameraPresentation;
     const isometric=cameraPresentation==='isometric';
-    if((!isometric&&cameraPresentation!=='first'&&cameraPresentation!=='third')||
+    if((!isometric&&cameraPresentation!=='first'&&cameraPresentation!=='third'&&cameraPresentation!=='chase')||
        this.liftRide||this.airborneWorldY!==null)return false;
 
     // First- and third-person assists are reserved for terrain at or above 29 m.
@@ -1420,7 +1427,7 @@ export class SkierController {
 
     // Isometric mode uses a cinematic front three-quarter view: the skier's
     // face stays visible while the camera follows the current piste direction.
-    // The regular first/third-person camera placement below remains unchanged.
+    const chase=this.cameraPresentation==='chase';
     const isometric=this.cameraPresentation==='isometric';
     if(isometric){
       let targetYaw=this.headingYaw;
@@ -1483,6 +1490,30 @@ export class SkierController {
         this.thirdPersonLookTarget.x+forwardX*adjustedForwardOffset+rightX*adjustedLateralOffset,
         this.thirdPersonLookTarget.y+adjustedHeightOffset,
         this.thirdPersonLookTarget.z+forwardZ*adjustedForwardOffset+rightZ*adjustedLateralOffset
+      );
+    }else if(chase){
+      // A trailing boom follows the velocity heading through the shortest arc.
+      // Let the ski line lead the shot, then move in as the rider carves.
+      if(!this.thirdPersonCameraInitialized)this.chaseYaw=this.headingYaw;
+      const delta=this.headingYaw-this.chaseYaw;
+      this.chaseYaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*5.2));
+      const yaw=this.chaseYaw+this.lookYaw;
+      const carve=THREE.MathUtils.smoothstep(Math.abs(turn),.22,.95);
+      const distance=(7.1+1.5*pace)*(1-.28*carve);
+      const elevation=THREE.MathUtils.clamp(.31-this.lookPitch-.87*this.cameraGrade,.12,1.14);
+      const horizontal=distance*Math.cos(elevation);
+      const lead=2.4+1.9*pace;
+      const pivotY=riderY+1.25-.12*this.stanceCameraBlend;
+      this.thirdPersonDesiredPosition.set(
+        this.position.x+Math.sin(yaw)*horizontal,
+        pivotY+distance*Math.sin(elevation),
+        this.position.z+Math.cos(yaw)*horizontal
+      );
+      const gaze=this.chaseYaw+.5*Math.sin(this.headingYaw-this.chaseYaw)-.16*turn;
+      this.thirdPersonLookTarget.set(
+        this.position.x-Math.sin(gaze)*lead,
+        pivotY+lead*Math.tan(this.cameraGrade)+.35,
+        this.position.z-Math.cos(gaze)*lead
       );
     }else{
       const viewYaw=this.headingYaw+this.lookYaw;
@@ -1550,7 +1581,7 @@ export class SkierController {
         this.camera.lookAt(this.thirdPersonCameraLookTarget);
       }else{
         this.camera.lookAt(this.thirdPersonLookTarget);
-        this.camera.rotateZ(-.025*turn);
+        this.camera.rotateZ((chase ? -.067 : -.025)*turn);
         this.thirdPersonCameraLookTarget.copy(this.thirdPersonLookTarget);
       }
       this.thirdPersonCameraQuaternion.copy(this.camera.quaternion);
@@ -1559,7 +1590,10 @@ export class SkierController {
     const blendFollow=1-Math.exp(-dt*4.2);
     this.viewBlend+=(this.viewBlendTarget-this.viewBlend)*blendFollow;
     if(Math.abs(this.viewBlendTarget-this.viewBlend)<0.001)this.viewBlend=this.viewBlendTarget;
-    const targetFov=resolveSkierViewFov(this.cameraFovBase,this.viewBlend,this.firstPersonFovScale);
+    const baseFov=resolveSkierViewFov(this.cameraFovBase,this.viewBlend,this.firstPersonFovScale);
+    const offset=chase ? (5+7*pace)*this.viewBlend : 0;
+    this.chaseFovOffset+=(offset-this.chaseFovOffset)*(1-Math.exp(-dt*6));
+    const targetFov=baseFov===null?null:Math.min(170,baseFov+this.chaseFovOffset);
     if(Number.isFinite(targetFov)&&Math.abs(this.camera.fov-targetFov)>0.01){
       this.camera.fov=targetFov;
       this.camera.updateProjectionMatrix();
@@ -1797,7 +1831,7 @@ export class SkierController {
     this.onHud({
       speed:this.velocity.length(),slope:this.slopeDeg,grounded:true,
       acceleration:this.lastLongitudinalAccel,snowMu:this.snowMu,tuck:false,
-      cameraView:this.cameraPresentation==='isometric'?'isometric':(this.viewBlendTarget>0.5?'third':'first'),massKg:this.massKg
+      cameraView:this.cameraPresentation,massKg:this.massKg
     });
     return true;
   }
@@ -1877,7 +1911,7 @@ export class SkierController {
     this.onHud({
       speed:0,slope:this.slopeDeg,grounded:true,
       acceleration:0,snowMu:this.snowMu,tuck:false,
-      cameraView:this.cameraPresentation==='isometric'?'isometric':(this.viewBlendTarget>0.5?'third':'first'),massKg:this.massKg
+      cameraView:this.cameraPresentation,massKg:this.massKg
     });
     this.lastStartError=null;
     this.lastStartDiagnostics=null;
@@ -1923,7 +1957,7 @@ export class SkierController {
     this.onHud({
       speed:0,slope:this.slopeDeg,grounded:true,
       acceleration:0,snowMu:this.snowMu,tuck:false,
-      cameraView:this.cameraPresentation==='isometric'?'isometric':(this.viewBlendTarget>0.5?'third':'first'),massKg:this.massKg
+      cameraView:this.cameraPresentation,massKg:this.massKg
     });
     this.lastStartError=null;
     this.lastStartDiagnostics=null;
@@ -2174,7 +2208,7 @@ export class SkierController {
     this.onHud({
       speed: 0, slope: this.slopeDeg, grounded: true, acceleration: 0,
       snowMu: this.snowMu, tuck: false, massKg: this.massKg,
-      liftRide: false, cameraView:this.cameraPresentation==='isometric'?'isometric':(this.viewBlendTarget>0.5?'third':'first')
+      liftRide: false, cameraView:this.cameraPresentation
     });
     return hit;
   }
@@ -2451,7 +2485,7 @@ export class SkierController {
       normalForceN:this.normalForceN,lateralForceN:this.lateralForceN,totalSkiLoadN:this.totalSkiLoadN,
       outsideSkiLoadN:this.outsideSkiLoadN,insideSkiLoadN:this.insideSkiLoadN,
       outsideLoadShare:this.outsideLoadShare,lateralAcceleration:this.lateralAcceleration,
-      cameraView:this.cameraPresentation==='isometric'?'isometric':(this.viewBlendTarget>0.5?'third':'first')
+      cameraView:this.cameraPresentation
     });
   }
 

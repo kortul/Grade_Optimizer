@@ -16,14 +16,14 @@ with sync_playwright() as pw:
       document.querySelector('#skierViewStatus').textContent='3-Е ЛИЦО'
       document.querySelector('#groundState').textContent='Скоростная стойка'
     }""")
-    for width in [721, 820, 1000, 1024, 1152, 1280, 1440, 1920]:
+    for width in [721, 820, 1000, 1024, 1120, 1152, 1280, 1440, 1920]:
         page.set_viewport_size({'width':width, 'height':640})
         hud = page.locator('#skierHud')
         right = hud.evaluate('e=>e.getBoundingClientRect().right')
         print(width, right)
         assert 0 < right <= width * .42, 'HUD encroaches on skier and poles'
         buttons = hud.locator('[data-skier-camera]')
-        assert buttons.count() == 3
+        assert buttons.count() == 4
         for button in buttons.all():
             assert button.is_visible()
             assert button.evaluate('e=>e.scrollWidth<=e.clientWidth+1'), button.inner_text()

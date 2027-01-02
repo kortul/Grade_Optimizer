@@ -20,15 +20,19 @@ figure:focus-within{outline:3px solid #b8f693}
 p{color:#afc0ce;font-size:14px;max-width:76ch}
 </style>
 <main>
-<header><h1>Светлое · Трасса A1</h1><a href="../?v=18">Открыть Preview ↗</a></header>
+<header><h1>Светлое · Трасса A1</h1><a href="../?v=19">Открыть Preview ↗</a></header>
 <figure>
-<img src="renders/a1-after-18.png" width="1000" height="640" alt="Новая версия с тенью лыжника и видимым дальним лесом">
-<img id="before" src="renders/a1-before-18.png" width="1000" height="640" alt="Предыдущая версия спуска">
+<img src="renders/a1-v19.png" width="1000" height="640" alt="Новая версия с обновлёнными подъёмниками, снегом и долиной">
+<img id="before" src="renders/a1-after-18.png" width="1000" height="640" alt="Предыдущая версия спуска">
 <i aria-hidden="true"></i>
 <input type="range" min="0" max="100" value="44" aria-label="Доля предыдущего кадра">
 </figure>
-<footer><a href="renders/a1-before-18.png">До · v17</a><a href="renders/a1-after-18.png">После · v18</a></footer>
-<p>Перетащите разделитель или используйте стрелки. Оба кадра сняты в Chromium с WebGL2 на старте A1 при скорости около 15 км/ч. Камера в новой версии ближе и ниже, поэтому контуры не совпадают.</p>
+<footer><a href="renders/a1-after-18.png">До · v18</a><a href="renders/a1-v19.png">После · v19</a></footer>
+<p>Перетащите разделитель или используйте стрелки. Оба кадра сняты в Chromium с WebGL2 на старте A1 при скорости около 15 км/ч. В обоих кадрах выбрана камера C. Для проверки новой камеры нажмите X или «Следом» во время спуска. Кадр v19 снят до финальной корректировки высоты краёв лыжни и яркости бликов.</p>
+<a href="../?v=19&amp;perf=1">Открыть с показателями FPS и p95 ↗</a>
+<h2>Материалы подъёмников</h2>
+<p>Отдельный тест на трёх моделях проекта в Chromium.</p>
+<a href="renders/lifts-v19.png"><img src="renders/lifts-v19.png" alt="Опора, кресло и станция с новыми материалами"></a>
 </main>
 <script>
 const slider=document.querySelector('input')

@@ -1,9 +1,9 @@
 import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {positionWorld,texture,vec3,vec4,normalView,normalMap,cameraViewMatrix} from 'three/tsl'
+import {positionWorld,texture,vec3,vec4,normalView,normalMap,cameraViewMatrix,cameraPosition,reference,vec2} from 'three/tsl'
 
 // World-space snow for the skier only. Keep engineering material slots and
 // source UVs untouched, including meshes shared with the analysis view.
-export function coverRideBanks(root,map,tileMeters,field=null){
+export function coverRideBanks(root,map,tileMeters,field=null,sun=null){
   const swaps=[], replacements=new Map()
   function snow(source){
     const terrain=source?.userData?.gradeOptimizerTerrainTexture==='low-frequency-snow-albedo-only'
@@ -34,6 +34,28 @@ export function coverRideBanks(root,map,tileMeters,field=null){
         n=normalMap(texture(source.normalMap))
       }
       material.colorNode=surface.mul(vec3(1.25,1.15,1.06).add(frost.mul(groomed ? .85 : 1.55)))
+      const eye=cameraPosition.sub(positionWorld)
+      const distance=eye.length()
+      if(!groomed){
+        // Broad changes in snow cover across the distant valley. A slow
+        // second octave breaks the tile repetition without changing heights.
+        const basin=texture(field,positionWorld.xz.mul(vec2(.0013,.0018))).r
+        const distant=distance.smoothstep(130,660)
+        const patch=basin.mul(.78).add(large.mul(.28)).smoothstep(.26,.55)
+        const tint=patch.mix(vec3(.24,.36,.45),vec3(.99,1,1))
+        material.colorNode=material.colorNode.mul(distant.mix(vec3(1),tint))
+      }
+      if(sun){
+        // Each crystal occupies the same piece of snow as the camera moves.
+        // Mip filtering and distance fade suppress sub-pixel glitter.
+        const v=eye.normalize()
+        const seed=fine.a
+        const alignment=seed.mul(153).add(v.x.mul(12)).add(v.z.mul(17)).add(v.y.mul(7)).sin()
+        const glint=alignment.smoothstep(.94,1).mul(seed.smoothstep(.71,.91))
+          .mul(distance.smoothstep(5,20).oneMinus())
+          .mul(reference('intensity','float',sun).clamp(0,1))
+        material.emissiveNode=vec3(2.1,2.35,2.5).mul(glint)
+      }
       material.normalNode=n.add(detail.mul(groomed ? .16 : .53)).normalize()
       material.roughnessNode=large.mul(.24).add(groomed ? .69 : .88).clamp(.48,.99)
     }
