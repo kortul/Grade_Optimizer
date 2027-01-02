@@ -2391,6 +2391,14 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 </div>
 
 
+<style>
+#nextSlope{width:max-content;margin:0;pointer-events:auto;position:fixed;bottom:calc(34px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:220;display:none;background:#102634ef;color:#eef8ff;border:1px solid #ffffff44;padding:11px 16px;border-radius:24px;font:600 14px system-ui;cursor:pointer;white-space:nowrap;box-shadow:0 3px 14px #11253833}
+#app.skier-mode:not(.route-picker-open) #nextSlope:not([hidden]){display:block}
+@media(max-width:960px){#nextSlope{left:auto;right:14px;top:calc(80px + env(safe-area-inset-top));bottom:auto;transform:none;font-size:13px;padding:10px 13px}}
+#nextSlope span{color:#ceff44;margin-left:6px}
+#nextSlope:is(:hover,:focus-visible){background:#21435c;border-color:#ceff44}
+</style>
+<button id="nextSlope" type="button" hidden>Другой склон <span aria-hidden="true">↗</span></button>
 <div id="skierHud" class="mode-hud skier-hud" role="region" aria-label="Подсказки управления лыжником">
   <div class="mode-hud-header">
     <div class="mode-hud-identity">
@@ -2757,8 +2765,8 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
   }
 })();
 </script>
-<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=21">
-  const appUrl=new URL('./app.analysis.v78.1.js?v=21',document.baseURI);
+<script type="module" id="gradeOptimizerAppModuleBootstrap" data-module-url="./app.analysis.v78.1.js?v=22">
+  const appUrl=new URL('./app.analysis.v78.1.js?v=22',document.baseURI);
   const refreshToken=window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN;
   if(refreshToken)appUrl.searchParams.set('__go_force_refresh',refreshToken);
   import(appUrl.href).then(()=>{
@@ -2777,7 +2785,7 @@ html.grade-optimizer-straight-slopes-demo #legend .optimizer-legend-sun-strength
 (()=>{
   const status=document.getElementById('webgpuPreviewStatus');
   const errorBox=document.getElementById('webgpuPreviewError');
-  const moduleUrl=new URL('./app.analysis.v78.1.js?v=21',document.baseURI);
+  const moduleUrl=new URL('./app.analysis.v78.1.js?v=22',document.baseURI);
   if(window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN)moduleUrl.searchParams.set('__go_force_refresh',window.__GRADE_OPTIMIZER_FORCE_REFRESH_TOKEN);
   function showError(message){
     if(window.__GRADE_OPTIMIZER_STARTUP_DIAGNOSTICS__?.().deviceLost)return;

@@ -1095,28 +1095,24 @@ export class SkiLiftSystem {
     const geometry=new LineGeometry();
     geometry.setPositions(positions);
     const material=new this.Line2NodeMaterialClass({
-      color:0x87939a,
-      linewidth:3,
+      color:0x263344,
+      linewidth:2.5,
       worldUnits:false,
-      transparent:true,
-      alphaToCoverage:true,
+      transparent:false,
+      alphaToCoverage:false,
       depthTest:true,
-      depthWrite:false,
+      depthWrite:true,
       toneMapped:false
     });
-    if(this.annotationMrtNode){
-      material.mrtNode=this.annotationMrtNode;
-      material.needsUpdate=true;
-    }
     const mesh=new this.Line2Class(geometry,material);
     mesh.computeLineDistances();
     mesh.name='Lift_Cable_'+(record.data.name||record.data.id);
     mesh.frustumCulled=false;
     mesh.userData.skiLiftOwned=true;
     mesh.userData.cableRepresentation='WebGPU Line2NodeMaterial';
-    mesh.userData.lineWidthPixels=3;
+    mesh.userData.lineWidthPixels=2.5;
     record.cableMesh=mesh;
-    record.cableLineWidthPixels=3;
+    record.cableLineWidthPixels=2.5;
     record.group.add(mesh);
   }
   _findTemplateRoot(sourceRoot, template) {

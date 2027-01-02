@@ -1,3 +1,4 @@
+import {makeGuide} from './ride-guide.mjs';
 import {sceneWindow} from './scene-window.mjs';
 import {coverRideBanks} from './ride-banks.mjs?v=5';
 import {createPisteMap} from './piste-map.mjs';
@@ -54,7 +55,7 @@ import { integrateEarthworkQuad } from './optimizer-earthwork-volumes.v2.js';
 import { splitTriangleByScalarBands } from './optimizer-zone-geometry.v1.js';
 import { resampleByHorizontalLength, resampleByStationIndex } from './optimizer-boundary-resampling.v1.js';
 import { ResortMultiplayer } from './multiplayer.v22.js?v=2';
-import { SkiLiftSystem } from './ski-lifts.webgpu.v15.js?v=2';
+import { SkiLiftSystem } from './ski-lifts.webgpu.v15.js?v=3';
 import { buildLiftTreeExclusionLookup, isTreePointInLiftClearance } from './forest-clearance.v1.js?v=2';
 import { MULTIPLAYER_SERVER_URL } from './multiplayer-config.v1.js';
 import { createProjectAnnotationSystem } from './project-annotations.v2.js?v=2';
@@ -12107,11 +12108,28 @@ let pisteMap=null;
 const skierRouteAssistStatusEl=document.getElementById('skierRouteAssistStatus');
 let skierRouteAssistSelectedPiste='';
 let skierDroneHandoffState=null;
-const SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS=28;
-const SKIER_AUTO_ROUTE_PICKER_REARM_METERS=32;
-let skierLowAltitudePickerLastY=null;
-let skierLowAltitudePickerOpenedForDescent=false;
-let skierLowAltitudePickerRetryAt=0;
+const nextSlope=document.getElementById('nextSlope');
+nextSlope.addEventListener('click',openSkierRouteAssistPicker);
+let guide=null,guideCurve=null,guideGrid=null,guideLabel=null;
+function updateRideGuide(){
+  const riding=state.mode==='skier'&&skierController.active&&!state.optimizeMode&&
+    state.sceneLayer!=='queue2'&&!skierController.liftRide&&!pisteMap;
+  const showNext=riding&&skierController.position.y<28&&skierRouteAssistPanelEl.hidden;
+  if(nextSlope.hidden===showNext)nextSlope.hidden=!showNext;
+  const label=riding?trackedPisteName:null;
+  const grid=skierController.terrainLookup;
+  if(guideLabel===label&&guideGrid===grid&&guideCurve===state.slopeCurvesData)return;
+  guideLabel=label;guideGrid=grid;guideCurve=state.slopeCurvesData;
+  if(guide){
+    guide.removeFromParent();guide.geometry.dispose();guide.material.dispose();guide=null;
+  }
+  if(!label)return;
+  const axis=guideCurve?.curves?.find(curve=>isSkierRouteCurveAllowedForQueue(curve,'queue1')&&
+    extractPisteIdentity(curve)?.label===label);
+  if(!axis)return;
+  guide=makeGuide(axis.points,(x,z,y)=>grid?skierController._groundFromLookup(x,z,y,12)?.point.y:y);
+  scene.add(guide);
+}
 const droneLockHintEl=document.getElementById('droneLockHint'),droneSpeedValueEl=document.getElementById('droneSpeedValue');
 let overviewSnapshot = null;
 let skierPhysicsSurfaceCache={key:'',root:null};
@@ -12231,7 +12249,7 @@ const skierController = new ForestSkierController({
         :'Включить изометрическую камеру';
     }
     updateSkierRouteAssistHud();
-    maybeOpenSkierRoutePickerAtLowAltitude();
+
     updateSkierSteeringCursor();
     speedValueEl.textContent = String(Math.round(speed*3.6));
     const mobileSpeed=document.getElementById('mobileSpeedValue');if(mobileSpeed)mobileSpeed.textContent=String(Math.round(speed*3.6));
@@ -13555,11 +13573,6 @@ async function setSceneMode(mode,{skierSpawnHint=null,presentation=false}={}){
   state.mode=mode;
   applyStageGeometryOpacity();
   updateSceneLayerSwitcher();
-  if(mode!=='skier'){
-    skierLowAltitudePickerLastY=null;
-    skierLowAltitudePickerOpenedForDescent=false;
-    skierLowAltitudePickerRetryAt=0;
-  }
   syncSlopeBoundaryPreviewVisibility();
   applyTerrainLook();
   if(mode==='skier'&&state.terrain)state.terrain.visible=true;
@@ -13698,49 +13711,6 @@ function closeSkierRouteAssistPicker(){
   return true;
 }
 
-function maybeOpenSkierRoutePickerAtLowAltitude(){
-  if(state.mode!=='skier'||!skierController.active||skierModePreparing)return false;
-  const altitude=Number(skierController.position?.y);
-  if(!Number.isFinite(altitude))return false;
-
-  if(altitude>=SKIER_AUTO_ROUTE_PICKER_REARM_METERS){
-    skierLowAltitudePickerLastY=altitude;
-    skierLowAltitudePickerOpenedForDescent=false;
-    skierLowAltitudePickerRetryAt=0;
-    return false;
-  }
-
-  const previousAltitude=skierLowAltitudePickerLastY;
-  skierLowAltitudePickerLastY=altitude;
-  if(skierRouteAssistPanelEl&&!skierRouteAssistPanelEl.hidden){
-    skierLowAltitudePickerOpenedForDescent=true;
-    return false;
-  }
-  if(altitude>=SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS||skierLowAltitudePickerOpenedForDescent)return false;
-
-  const firstLowAltitudeSample=previousAltitude===null;
-  const crossedLowAltitudeThreshold=previousAltitude!==null&&
-    previousAltitude>=SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS;
-  const retryWhileWaitingForRouteData=previousAltitude!==null&&
-    previousAltitude<SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS;
-  if(!firstLowAltitudeSample&&!crossedLowAltitudeThreshold&&!retryWhileWaitingForRouteData)return false;
-
-  const now=performance.now();
-  if(now<skierLowAltitudePickerRetryAt)return false;
-  if(!state.slopeCurvesData?.curves?.length){
-    skierLowAltitudePickerRetryAt=now+1500;
-    return false;
-  }
-  const opened=openSkierRouteAssistPicker();
-  if(opened){
-    skierLowAltitudePickerOpenedForDescent=true;
-    skierLowAltitudePickerRetryAt=0;
-  }else{
-    skierLowAltitudePickerRetryAt=now+1500;
-  }
-  return opened;
-}
-
 function openSkierRouteAssistPicker(){
   if(state.sceneLayer==='queue2'){
     showModeSwitchFeedback('Для выбора трассы переключитесь на первую очередь.');
@@ -13766,9 +13736,7 @@ function openSkierRouteAssistPicker(){
     skierRouteAssistPanelEl.style.removeProperty('display');
     appRoot.classList.add('route-picker-open');
   }
-  if(activeSkier&&Number(skierController.position?.y)<SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS){
-    skierLowAltitudePickerOpenedForDescent=true;
-  }
+  nextSlope.hidden=true;
   if(activeSkier&&skierController.setMouseSteeringPaused)skierController.setMouseSteeringPaused(true);
   if(!activeSkier&&skierController?.setMouseSteeringPaused)skierController.setMouseSteeringPaused(false);
 
@@ -13840,13 +13808,6 @@ async function startSkierMouseRoute(slot,option){
   const selectedSpawnHint={
     fromPiste:true,position:routeStart.position,headingYaw:routeStart.headingYaw,slot:summit
   };
-  // Treat the selected route's spawn altitude as the current baseline so a
-  // piste that starts below 28m does not immediately reopen the same picker.
-  skierLowAltitudePickerLastY=routeStart.position[1];
-  if(skierRouteAssistPanelEl&&!skierRouteAssistPanelEl.hidden&&
-     Number(routeStart.position[1])<SKIER_AUTO_ROUTE_PICKER_ALTITUDE_METERS){
-    skierLowAltitudePickerOpenedForDescent=true;
-  }
   const alreadyActive=state.mode==='skier'&&skierController.active;
   if(!alreadyActive){
     if(skierRouteAssistStatusEl)skierRouteAssistStatusEl.textContent='Подготавливаю лыжника на склоне '+option.label+'…';
@@ -14800,6 +14761,7 @@ const framePerformanceSamples=[];
     updatePisteTitleTracker();
     runtimePerformance.skierUpdateMs=performance.now()-skierUpdateStarted;
   }else runtimePerformance.skierUpdateMs=0;
+  updateRideGuide();
   const skiTrailsUpdateStarted=performance.now();
   updatePowder(skierController,camera,dt,state.mode==='skier'&&!state.optimizeMode);
   skierSnowTrails.update(skierController, { enabled:state.mode==='skier'&&!state.optimizeMode, dt });
