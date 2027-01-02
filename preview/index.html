@@ -3861,6 +3861,15 @@ html.queue1-demo #webgpuPreviewError{z-index:1000}
 #app.mobile-mode #sceneBar #toolbarMoreIcons{display:none!important}
 
 /* Skier help: one readable column, no duplicate action row or HUD cursor badge. */
+/* Keep the middle of the downhill view clear for the skier and poles. */
+@media(min-width:721px){
+  #skierHud{width:min(520px,39vw)!important}
+  #skierHud .mode-hud-status,#skierHud .mode-hud-toggle{grid-column:span 3}
+}
+@media(min-width:721px) and (max-width:1150px){
+  #skierHud button[data-skier-camera]{font-size:clamp(9px,1vw,11px);gap:3px;padding:4px 2px}
+  #skierHud button[data-skier-camera] kbd{min-width:16px;padding:0 2px}
+}
 #skierHud .mode-hud-collapsible{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
 #skierHud .mode-controls{margin:0;padding:11px 12px}
 #skierHud .control-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px}
