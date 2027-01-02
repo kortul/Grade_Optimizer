@@ -16,8 +16,8 @@ with sync_playwright() as pw:
       document.querySelector('#skierViewStatus').textContent='3-Е ЛИЦО'
       document.querySelector('#groundState').textContent='Скоростная стойка'
     }""")
-    for width in [721, 820, 1000, 1024, 1120, 1152, 1280, 1440, 1920]:
-        page.set_viewport_size({'width':width, 'height':640})
+    for width in [568, 640, 720, 721, 820, 1000, 1024, 1120, 1152, 1280, 1440, 1920]:
+        page.set_viewport_size({'width':width, 'height':min(480,width*2//3) if width<=720 else 640})
         hud = page.locator('#skierHud')
         right = hud.evaluate('e=>e.getBoundingClientRect().right')
         print(width, right)
